@@ -1,0 +1,34 @@
+{
+  // src内の実装とテストを対象にする，型チェック用の基本設定．
+  "compilerOptions": {
+    // Node.js 24で利用できる，十分に普及したJavaScript構文を基準にする．
+    "target": "ES2023",
+    // Node.jsのES Modules / CommonJSの読み込み規則に合わせて解析する．
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    // ブラウザーのDOM型を自動では含めず，サーバー向けの型環境にする．
+    "lib": ["ES2023"],
+    // process，Buffer，Node.jsの標準モジュールなどの型を読み込む．
+    "types": ["node"],
+    // null・undefinedや，暗黙のanyなどを厳しく検査する．
+    "strict": true,
+    // 配列・オブジェクトを添字で参照した結果にundefinedの可能性を含める．
+    "noUncheckedIndexedAccess": true,
+    // 「プロパティがない」と「値としてundefinedを渡す」を区別する．
+    "exactOptionalPropertyTypes": true,
+    // 型だけのimportはimport typeで書く．実行時のimportと区別する．
+    "verbatimModuleSyntax": true,
+    // tsxなど，ファイル単位で変換するツールでも扱える書き方に制限する．
+    "isolatedModules": true,
+    // ファイル名の大文字・小文字の不一致を検出する．
+    "forceConsistentCasingInFileNames": true,
+    // 依存ライブラリの型定義内部の検査を省く．自分のコードは検査する．
+    "skipLibCheck": true,
+    // 基本設定ではJavaScriptを出力しない．ビルド用設定で上書きする．
+    "noEmit": true
+  },
+  // テストもsrc内に*.test.tsとして置くため，この範囲で型チェックできる．
+  "include": ["src/**/*.ts"],
+  // インストールしたパッケージと生成物は，自分のソースとしては取り込まない．
+  "exclude": ["node_modules", "dist", "coverage"]
+}

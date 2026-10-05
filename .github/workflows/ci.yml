@@ -1,0 +1,46 @@
+# GitHubのActions画面に表示されるワークフロー名．
+name: CI
+
+# mainへのpushと，mainに対するPull Requestで検査する．
+# workflow_dispatchにより，Actions画面から手動実行することもできる．
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# この検査はリポジトリの読み取り権限だけで動く．
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # GitHubが用意するUbuntu環境．自分のWSL上で動くわけではない．
+    runs-on: ubuntu-24.04
+    # 想定外に終了しない処理を，最大10分で打ち切る．
+    timeout-minutes: 10
+    env:
+      # CIではコミットしないため，HuskyのGitフックをインストールしない．
+      HUSKY: '0'
+    steps:
+      # リポジトリのファイルをCI環境へ取り込む．
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      # ローカルと同じ，mise.tomlに固定したNode.jsを使う．
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: mise.toml
+          # npmのダウンロードキャッシュを再利用する．node_modulesの保存ではない．
+          cache: npm
+
+      # package-lock.jsonに記録した依存関係を再現する．
+      - name: Install dependencies
+        run: npm ci
+
+      # 型・lint・整形・テスト・ビルドを順番に検査する．
+      # 自動修正はせず，問題があれば失敗として報告する．
+      - name: Check project
+        run: npm run check

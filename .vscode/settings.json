@@ -1,0 +1,17 @@
+{
+  // 保存時にPrettierで整形する．
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true,
+  // 手動保存時に，ESLintの自動修正も実行する．
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit"
+  },
+  // 新規ファイルの改行コードをLFにする．
+  "files.eol": "\n",
+  // エディターでも，プロジェクトに入れたTypeScriptを使う．
+  "typescript.tsdk": "node_modules/typescript/lib",
+  // TypeScriptを開いた際に，上記のバージョンを利用するか確認できるようにする．
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+  // JavaScriptの設定ファイルとTypeScriptのソースで，ESLintを動かす．
+  "eslint.validate": ["javascript", "typescript"]
+}

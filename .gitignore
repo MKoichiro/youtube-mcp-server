@@ -1,0 +1,31 @@
+# 依存パッケージとビルド生成物
+node_modules/
+dist/
+coverage/
+.vitest/
+.cache/
+*.tsbuildinfo
+
+# ログと一時ファイル
+logs/
+tmp/
+*.log
+
+# ローカルの秘密情報．例示用ファイルだけはGit管理する
+.env
+.env.*
+!.env.example
+credentials/
+tokens/
+
+# Huskyが自動生成する内部ファイル
+.husky/_/
+
+# OSやエディターの個人設定
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+memo/

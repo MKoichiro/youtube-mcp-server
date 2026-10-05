@@ -1,0 +1,18 @@
+# 依存パッケージと生成物
+node_modules/
+dist/
+coverage/
+.vitest/
+.cache/
+.husky/_/
+
+# npmが管理するため，手動の整形対象から除く
+package-lock.json
+
+# ローカルのデータと秘密情報
+logs/
+tmp/
+credentials/
+tokens/
+.env
+.env.*
