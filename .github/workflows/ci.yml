@@ -28,11 +28,25 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      # mise.tomlをTOMLとして解析し，[tools]内のnodeの値を取り出す．
+      # Ubuntu 24.04に用意されているPython 3.12の標準機能を使う．
+      - name: Read Node.js version
+        id: node_version
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import tomllib
+
+          with open("mise.toml", "rb") as file:
+              config = tomllib.load(file)
+          print(f"version={config['tools']['node']}")
+          PY
+
       # ローカルと同じ，mise.tomlに固定したNode.jsを使う．
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: mise.toml
+          # ファイル自体ではなく，前のステップが読み取ったバージョンを渡す．
+          node-version: ${{ steps.node_version.outputs.version }}
           # npmのダウンロードキャッシュを再利用する．node_modulesの保存ではない．
           cache: npm
 
