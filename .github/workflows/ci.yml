@@ -1,8 +1,8 @@
-# GitHubのActions画面に表示されるワークフロー名．
+# GitHub の Actions 画面に表示されるワークフロー名．
 name: CI
 
-# mainへのpushと，mainに対するPull Requestで検査する．
-# workflow_dispatchにより，Actions画面から手動実行することもできる．
+# main への push と，main に対する Pull Request で検査する．
+# workflow_dispatch により，Actions 画面から手動実行することもできる．
 on:
   push:
     branches: [main]
@@ -16,20 +16,20 @@ permissions:
 
 jobs:
   check:
-    # GitHubが用意するUbuntu環境．自分のWSL上で動くわけではない．
+    # GitHub が用意する Ubuntu 環境．自分の WSL 上で動くわけではない．
     runs-on: ubuntu-24.04
-    # 想定外に終了しない処理を，最大10分で打ち切る．
+    # 想定外に終了しない処理を，最大 10 分で打ち切る．
     timeout-minutes: 10
     env:
-      # CIではコミットしないため，HuskyのGitフックをインストールしない．
+      # CI ではコミットしないため，Husky の Git フックをインストールしない．
       HUSKY: '0'
     steps:
-      # リポジトリのファイルをCI環境へ取り込む．
+      # リポジトリのファイルを CI 環境へ取り込む．
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      # mise.tomlをTOMLとして解析し，[tools]内のnodeの値を取り出す．
-      # Ubuntu 24.04に用意されているPython 3.12の標準機能を使う．
+      # mise.toml を TOML として解析し，[tools] 内の node の値を取り出す．
+      # Ubuntu 24.04 に用意されている Python 3.12 の標準機能を使う．
       - name: Read Node.js version
         id: node_version
         run: |
@@ -41,16 +41,16 @@ jobs:
           print(f"version={config['tools']['node']}")
           PY
 
-      # ローカルと同じ，mise.tomlに固定したNode.jsを使う．
+      # ローカルと同じ，mise.toml に固定した Node.js を使う．
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
           # ファイル自体ではなく，前のステップが読み取ったバージョンを渡す．
           node-version: ${{ steps.node_version.outputs.version }}
-          # npmのダウンロードキャッシュを再利用する．node_modulesの保存ではない．
+          # npm のダウンロードキャッシュを再利用する．node_modules の保存ではない．
           cache: npm
 
-      # package-lock.jsonに記録した依存関係を再現する．
+      # package-lock.json に記録した依存関係を再現する．
       - name: Install dependencies
         run: npm ci
 

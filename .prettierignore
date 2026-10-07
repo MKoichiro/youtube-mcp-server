@@ -6,7 +6,7 @@ coverage/
 .cache/
 .husky/_/
 
-# npmが管理するため，手動の整形対象から除く
+# npm が管理するため，手動の整形対象から除く
 package-lock.json
 
 # ローカルのデータと秘密情報

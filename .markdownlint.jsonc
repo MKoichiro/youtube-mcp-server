@@ -5,7 +5,6 @@
     "code_blocks": false,
     "tables": false,
   },
-
   "MD033": {
     // 許容する HTML タグ
     "allowed_elements": ["details", "summary", "pre", "code"],

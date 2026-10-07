@@ -1,8 +1,8 @@
-# このファイルより上のフォルダーにあるEditorConfigを継承しない．
+# このファイルより上のフォルダーにある EditorConfig を継承しない．
 root = true
 
 [*]
-# テキストはUTF-8，改行はLF，インデントは半角スペース2個に揃える．
+# テキストは UTF-8，改行は LF，インデントは半角スペース 2 個に揃える．
 charset = utf-8
 end_of_line = lf
 indent_style = space
@@ -12,5 +12,5 @@ insert_final_newline = true
 trim_trailing_whitespace = true
 
 [*.md]
-# Markdownでは行末の半角スペース2個に意味があるため，機械的に削除しない．
+# Markdown では行末の半角スペース 2 個に意味があるため，機械的に削除しない．
 trim_trailing_whitespace = false

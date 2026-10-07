@@ -11,21 +11,20 @@ logs/
 tmp/
 *.log
 
-# ローカルの秘密情報．例示用ファイルだけはGit管理する
+# ローカルの秘密情報．例示用ファイルだけは Git 管理する
 .env
 .env.*
 !.env.example
 credentials/
 tokens/
 
-# Huskyが自動生成する内部ファイル
+# Husky が自動生成する内部ファイル
 .husky/_/
 
-# OSやエディターの個人設定
+# OS やエディターの個人設定
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
-memo/

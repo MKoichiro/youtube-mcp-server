@@ -2,18 +2,20 @@
   // 型チェック用設定を継承し，ビルド時に必要な差分だけを指定する．
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    // 基本設定のnoEmitを上書きし，JavaScriptの生成を有効にする．
+    // 基本設定の noEmit を上書きし，JavaScript の生成を有効にする．
     "noEmit": false,
-    // src/index.tsをdist/index.jsへ出力する．
+    // src/index.ts を dist/index.js へ出力する．
     "rootDir": "./src",
     "outDir": "./dist",
-    // 実行時エラーの位置を元のTypeScriptへ対応付けるファイルを生成する．
+    // 実行時エラーの位置を元の TypeScript へ対応付けるファイルを生成する．
     "sourceMap": true,
-    // ソースマップに元のTypeScriptの内容も含める．
+    // ソースマップに元の TypeScript の内容も含める．
     "inlineSources": true,
-    // 型エラーがある状態ではJavaScriptを出力しない．
-    "noEmitOnError": true
+    // 型エラーがある状態では JavaScript を出力しない．
+    "noEmitOnError": true,
   },
+  // 基本設定の対象範囲を上書きし，アプリのソースだけをビルドする．
+  "include": ["src/**/*.ts"],
   // テストは型チェックの対象だが，実行用の成果物には含めない．
-  "exclude": ["node_modules", "dist", "coverage", "src/**/*.test.ts", "src/**/*.spec.ts"]
+  "exclude": ["node_modules", "dist", "coverage", "src/**/*.test.ts", "src/**/*.spec.ts"],
 }

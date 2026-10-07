@@ -1,9 +1,11 @@
 {
-  // リポジトリを開いた人に提案する拡張機能．自動インストールはしない．
-  // WSL接続中のVS Codeで「WSL: Ubuntuにインストール」を選ぶ．
+  // リポジトリを開いた人に提案する拡張機能．自動インストールするわけではない．
   "recommendations": [
     "dbaeumer.vscode-eslint",
     "esbenp.prettier-vscode",
-    "editorconfig.editorconfig"
-  ]
+    "editorconfig.editorconfig",
+    "tamasfe.even-better-toml",
+    "streetsidesoftware.code-spell-checker",
+    "DavidAnson.vscode-markdownlint",
+  ],
 }

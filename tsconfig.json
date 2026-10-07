@@ -1,34 +1,36 @@
 {
-  // src内の実装とテストを対象にする，型チェック用の基本設定．
+  // src 内の実装と test 内のテストを対象にする，型チェック用の基本設定．
   "compilerOptions": {
-    // Node.js 24で利用できる，十分に普及したJavaScript構文を基準にする．
+    // Node.js 24 で利用できる，十分に普及した JavaScript 構文を基準にする．
     "target": "ES2023",
-    // Node.jsのES Modules / CommonJSの読み込み規則に合わせて解析する．
+    // Node.js の ES Modules / CommonJS の読み込み規則に合わせて解析する．
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    // ブラウザーのDOM型を自動では含めず，サーバー向けの型環境にする．
+    // 相対 import の .ts などの拡張子を，ビルド時に .js などへ書き換える．
+    "rewriteRelativeImportExtensions": true,
+    // ブラウザーの DOM 型を自動では含めず，サーバー向けの型環境にする．
     "lib": ["ES2023"],
-    // process，Buffer，Node.jsの標準モジュールなどの型を読み込む．
+    // process，Buffer，Node.js の標準モジュールなどの型を読み込む．
     "types": ["node"],
-    // null・undefinedや，暗黙のanyなどを厳しく検査する．
+    // null・undefined や，暗黙の any などを厳しく検査する．
     "strict": true,
-    // 配列・オブジェクトを添字で参照した結果にundefinedの可能性を含める．
+    // 配列・オブジェクトを添字で参照した結果に undefined の可能性を含める．
     "noUncheckedIndexedAccess": true,
-    // 「プロパティがない」と「値としてundefinedを渡す」を区別する．
+    // 「プロパティがない」と「値として undefined を渡す」を区別する．
     "exactOptionalPropertyTypes": true,
-    // 型だけのimportはimport typeで書く．実行時のimportと区別する．
+    // 型だけの import は import type で書く．実行時の import と区別する．
     "verbatimModuleSyntax": true,
-    // tsxなど，ファイル単位で変換するツールでも扱える書き方に制限する．
+    // tsx など，ファイル単位で変換するツールでも扱える書き方に制限する．
     "isolatedModules": true,
     // ファイル名の大文字・小文字の不一致を検出する．
     "forceConsistentCasingInFileNames": true,
     // 依存ライブラリの型定義内部の検査を省く．自分のコードは検査する．
     "skipLibCheck": true,
-    // 基本設定ではJavaScriptを出力しない．ビルド用設定で上書きする．
-    "noEmit": true
+    // 基本設定では JavaScript を出力しない．ビルド用設定で上書きする．
+    "noEmit": true,
   },
-  // テストもsrc内に*.test.tsとして置くため，この範囲で型チェックできる．
-  "include": ["src/**/*.ts"],
+  // アプリの実装と，分離したテストの両方を型チェックする．
+  "include": ["src/**/*.ts", "test/**/*.ts"],
   // インストールしたパッケージと生成物は，自分のソースとしては取り込まない．
-  "exclude": ["node_modules", "dist", "coverage"]
+  "exclude": ["node_modules", "dist", "coverage"],
 }
