@@ -14,7 +14,7 @@ import tseslint from 'typescript-eslint'
 export default defineConfig(
   // 生成物と Git フックの内部ファイルは検査しない．
   // node_modules と .git は ESLint の既定でも除外される．
-  globalIgnores(['dist/**', 'coverage/**', '.vitest/**', '.husky/**']),
+  globalIgnores(['dist/**', 'docs/api/**', 'coverage/**', '.vitest/**', '.husky/**']),
   {
     // このファイルや Prettier の設定など，JavaScript 形式の設定ファイルが対象．
     files: ['**/*.{js,mjs,cjs}'],

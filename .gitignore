@@ -1,6 +1,7 @@
 # 依存パッケージとビルド生成物
 node_modules/
 dist/
+docs/api/
 coverage/
 .vitest/
 .cache/

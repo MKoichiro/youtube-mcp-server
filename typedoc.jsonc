@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/typedoc/typedoc-config.schema.json",
+  // src 配下の各ファイルを対象に，export された関数や型を文書化する．
+  "entryPoints": ["src"],
+  "entryPointStrategy": "expand",
+  // アプリのソースだけを対象とする，既存のビルド用設定を使う．
+  "tsconfig": "tsconfig.build.json",
+  // HTML ドキュメントの生成専用ディレクトリ．
+  "out": "docs/api",
+}
