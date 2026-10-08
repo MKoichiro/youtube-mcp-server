@@ -1,1 +1,17 @@
-// TODO: 動画情報に関する型定義．
+export type VideoInfo = {
+  videoId: string
+  title: null | string
+  channelId: null | string
+  channelTitle: null | string
+  description: null | string
+  publishedDate: null | Date
+  durationSeconds: null | number
+  thumbnails: null | Thumbnail[]
+  normalizedVideoUrl: string
+}
+
+type Thumbnail = {
+  url: string
+  width: null | number
+  height: null | number
+}
