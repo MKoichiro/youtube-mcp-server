@@ -42,8 +42,6 @@ npm run check は型・lint・整形・テスト・ビルドの全体検査で�
 | npm run check        | 全体検査                                       |
 
 空の段階では起動してもアプリからの出力がないのが正常です．
-テスト未作成のため，一時的に --passWithNoTests を指定しています．
-最初のテストを作ったら，package.json の test を vitest run へ変更してください．
 
 ## コミット
 

@@ -3,5 +3,5 @@
   "version": "0.2",
   "language": "en",
   // プロジェクトで使用する，スペルミスとして扱わない単語．
-  "words": ["mise", "PIPESTATUS", "tsdk", "typecheck", "vitest"],
+  "words": ["mise", "PIPESTATUS", "tsdk", "typecheck", "vitest", "unstubAllGlobals"],
 }
