@@ -18,14 +18,18 @@
     "format": "prettier . --write --ignore-path .prettierignore --ignore-path .git/info/exclude",
     "format:check": "prettier . --check --ignore-path .prettierignore --ignore-path .git/info/exclude",
     "format:diff": "bash -c 'format_ignore=(--ignore-path .prettierignore --ignore-path .git/info/exclude); format_files=$(prettier . --list-different \"${format_ignore[@]}\"); format_status=$?; if (( format_status > 1 )); then exit \"$format_status\"; fi; while IFS= read -r format_file; do [[ -z \"$format_file\" ]] && continue; prettier \"${format_ignore[@]}\" -- \"$format_file\" | diff -u --color=auto --label \"$format_file (before)\" --label \"$format_file (after)\" -- \"$format_file\" -; format_status=(\"${PIPESTATUS[@]}\"); if (( format_status[0] != 0 || format_status[1] > 1 )); then exit 2; fi; done <<< \"$format_files\"'",
-    "test": "vitest run --passWithNoTests",
-    "test:watch": "vitest",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build",
+    "test": "npm run build && vitest run",
+    "test:watch": "vitest test/unit test/integration",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test",
     "prepare": "husky",
-    "docs:build": "typedoc"
+    "docs:build": "typedoc",
+    "inspect": "npm run build && mcp-inspector node --env-file=.env --enable-source-maps dist/index.js",
+    "test:e2e": "npm run build && vitest run test/e2e"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@modelcontextprotocol/client": "2.2.0",
+    "@modelcontextprotocol/inspector": "2.10.1",
     "@types/node": "24.19.0",
     "eslint": "10.11.0",
     "eslint-config-prettier": "10.1.8",
@@ -39,5 +43,9 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.70.1",
     "vitest": "5.0.2"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.3.1",
+    "zod": "4.6.5"
   }
 }
