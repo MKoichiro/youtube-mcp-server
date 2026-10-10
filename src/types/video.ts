@@ -10,7 +10,7 @@ export type VideoInfo = {
   normalizedVideoUrl: string
 }
 
-type Thumbnail = {
+export type Thumbnail = {
   url: string
   width: null | number
   height: null | number
