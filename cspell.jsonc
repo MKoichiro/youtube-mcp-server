@@ -5,6 +5,7 @@
   // プロジェクトで使用する，スペルミスとして扱わない単語．
   "words": [
     "mise",
+    "modelcontextprotocol",
     "PIPESTATUS",
     "PT1Sextra",
     "tsdk",
