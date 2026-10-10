@@ -16,7 +16,7 @@ afterEach(() => {
 })
 
 describe('fetchVideoInfo', () => {
-  it('returns the response JSON unchanged', async () => {
+  it('returns a success result containing the response JSON', async () => {
     const responseBody = {
       items: [{ id: videoId, snippet: { title: 'Test video' } }],
     }
@@ -28,7 +28,7 @@ describe('fetchVideoInfo', () => {
     const result = await fetchVideoInfo(videoId, apiKey)
 
     // 確認：戻り値と呼び出し回数を調べる．
-    expect(result).toEqual(responseBody)
+    expect(result).toEqual({ ok: true, data: responseBody })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
@@ -54,26 +54,41 @@ describe('fetchVideoInfo', () => {
     expect(parts).toEqual(expect.arrayContaining(['snippet', 'contentDetails']))
   })
 
-  it('throws an error for an unsuccessful HTTP response', async () => {
+  it('returns a failure result for an unsuccessful HTTP response', async () => {
     fetchMock.mockResolvedValue(new Response('{}', { status: 403, statusText: 'Forbidden' }))
 
-    await expect(fetchVideoInfo(videoId, apiKey)).rejects.toThrow('403')
+    const result = await fetchVideoInfo(videoId, apiKey)
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.message).toContain('403')
+    }
   })
 
-  it('propagates network errors', async () => {
+  it('returns a failure result for network errors', async () => {
     const error = new TypeError('Network failure')
     fetchMock.mockRejectedValue(error)
 
-    await expect(fetchVideoInfo(videoId, apiKey)).rejects.toBe(error)
+    const result = await fetchVideoInfo(videoId, apiKey)
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.message).toContain('request could not be completed')
+    }
   })
 
-  it('throws when the response body is not valid JSON', async () => {
+  it('returns a failure result when the response body is not valid JSON', async () => {
     fetchMock.mockResolvedValue(new Response('not JSON'))
 
-    await expect(fetchVideoInfo(videoId, apiKey)).rejects.toThrow(SyntaxError)
+    const result = await fetchVideoInfo(videoId, apiKey)
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.message).toContain('read or parsed as JSON')
+    }
   })
 
-  it('sets a 10-second timeout and propagates cancellation', async () => {
+  it('sets a 10-second timeout and returns a failure result on cancellation', async () => {
     const controller = new AbortController()
     const timeoutError = new DOMException('Request timed out', 'TimeoutError')
     const timeoutMock = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal)
@@ -91,11 +106,62 @@ describe('fetchVideoInfo', () => {
     )
 
     const promise = fetchVideoInfo(videoId, apiKey)
-    const assertion = expect(promise).rejects.toBe(timeoutError)
 
     controller.abort(timeoutError)
 
-    await assertion
+    const result = await promise
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.message).toContain('timed out')
+    }
     expect(timeoutMock).toHaveBeenCalledWith(10_000)
+  })
+
+  it('returns a failure result when the response body cannot be decoded', async () => {
+    const response = new Response()
+    vi.spyOn(response, 'json').mockRejectedValue(new TypeError('Unable to decode the body'))
+    fetchMock.mockResolvedValue(response)
+
+    const result = await fetchVideoInfo(videoId, apiKey)
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.message).toContain('read or parsed as JSON')
+    }
+  })
+
+  it('returns a failure result when the timeout occurs while reading the response body', async () => {
+    const controller = new AbortController()
+    const timeoutError = new DOMException('Request timed out', 'TimeoutError')
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal)
+
+    const response = new Response()
+    vi.spyOn(response, 'json').mockImplementation(() => {
+      controller.abort(timeoutError)
+      return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'))
+    })
+    fetchMock.mockResolvedValue(response)
+
+    const result = await fetchVideoInfo(videoId, apiKey)
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.message).toContain('timed out')
+    }
+  })
+
+  it.each([
+    { label: 'Error', reason: new Error('Unexpected failure') },
+    { label: 'a string', reason: 'Unexpected failure' },
+    { label: 'null', reason: null },
+  ])('returns a failure result when fetch rejects with $label', async ({ reason }) => {
+    fetchMock.mockRejectedValue(reason)
+
+    const result = await fetchVideoInfo(videoId, apiKey)
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.message).toContain('request could not be completed')
+    }
   })
 })

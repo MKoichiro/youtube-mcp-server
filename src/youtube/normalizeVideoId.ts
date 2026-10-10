@@ -1,3 +1,4 @@
+// TODO: あとで正規化
 // normalizeVideoId() の返り値の型定義．
 type normalizeVideoIdResult = { ok: true; videoId: string } | { ok: false; message: string }
 
@@ -52,15 +53,21 @@ export const normalizeVideoId = (video: string): normalizeVideoIdResult => {
 
   const url = URL.parse(video)
   if (url === null) {
-    return failure('Input error: Expected a YouTube video URL or an 11-character video ID.')
+    return failure(
+      `Input error: Expected a YouTube video URL or an 11-character video ID. (function: ${normalizeVideoId.name} code: XXX)`,
+    )
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-    return failure('Input error: The URL must use HTTP or HTTPS.')
+    return failure(
+      `Input error: The URL must use HTTP or HTTPS. (function: ${normalizeVideoId.name} code: XXX)`,
+    )
   }
 
   const urlFormat = URL_FORMAT_BY_HOST.get(url.hostname)
   if (urlFormat === undefined) {
-    return failure('Input error: The URL must use a supported YouTube domain.')
+    return failure(
+      `Input error: The URL must use a supported YouTube domain. (function: ${normalizeVideoId.name} code: XXX)`,
+    )
   }
 
   const videoId = ((): string | null => {
@@ -73,10 +80,14 @@ export const normalizeVideoId = (video: string): normalizeVideoIdResult => {
   })()
 
   if (videoId === null) {
-    return failure('Input error: Expected a watch URL with a v parameter or a youtu.be URL.')
+    return failure(
+      `Input error: Expected a watch URL with a v parameter or a youtu.be URL. (function: ${normalizeVideoId.name} code: XXX)`,
+    )
   }
   if (!VIDEO_ID_REGEX.test(videoId)) {
-    return failure('Input error: The video ID must contain exactly 11 letters, digits, "-" or "_".')
+    return failure(
+      `Input error: The video ID must contain exactly 11 letters, digits, "-" or "_". (function: ${normalizeVideoId.name} code: XXX)`,
+    )
   }
 
   return success(videoId)
