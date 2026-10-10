@@ -45,7 +45,7 @@ const main = (): void => {
     () => {
       const server = new McpServer({
         name: 'youtube-mcp-server',
-        version: '0.1.0',
+        version: '0.0.0',
       })
 
       server.registerTool(
