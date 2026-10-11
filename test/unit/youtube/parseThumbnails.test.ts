@@ -14,6 +14,7 @@ const expectFailure = (thumbnailsField: unknown): void => {
 }
 
 describe('parseThumbnails', () => {
+  // 正常：複数のサムネイル候補を渡した場合に，すべて配列へ変換できることを確認する．
   it('converts all thumbnail candidates into an array', () => {
     const thumbnailsField = {
       default: { url, width: 120, height: 90 },
@@ -22,6 +23,7 @@ describe('parseThumbnails', () => {
 
     const result = parseThumbnails(thumbnailsField)
 
+    // 各候補の URL・幅・高さを保持した 2 要素の配列を，成功結果として返す．
     expect(result).toEqual({
       ok: true,
       thumbnails: [
@@ -31,6 +33,7 @@ describe('parseThumbnails', () => {
     })
   })
 
+  // 準正常：入力が undefined・null・空オブジェクトの場合の扱いを確認する．
   it.each([
     { label: 'undefined', input: undefined },
     { label: 'null', input: null },
@@ -38,27 +41,33 @@ describe('parseThumbnails', () => {
   ])('returns an empty array for $label', ({ input }) => {
     const result = parseThumbnails(input)
 
+    // ok が true となり，サムネイルの空配列を返す．
     expect(result).toEqual({ ok: true, thumbnails: [] })
   })
 
+  // 準正常：幅と高さの両方が欠落しているサムネイルを補完できることを確認する．
   it('sets both dimensions to null when they are missing', () => {
     const result = parseThumbnails({ default: { url } })
 
+    // URL を保持し，幅と高さを両方とも null にした成功結果を返す．
     expect(result).toEqual({
       ok: true,
       thumbnails: [{ url, width: null, height: null }],
     })
   })
 
+  // 異常：サムネイル全体に配列・文字列・数値・真偽値を渡した場合の拒否を確認する．
   it.each([
     { label: 'an array', input: [] },
     { label: 'a string', input: 'invalid' },
     { label: 'a number', input: 0 },
     { label: 'a boolean', input: false },
   ])('returns a failure result when the entire input is $label', ({ input }) => {
+    // ok が false となり，空白だけではないエラーメッセージを返す．
     expectFailure(input)
   })
 
+  // 異常：個々のサムネイル候補が undefined や null，配列などの不正な値の場合の拒否を確認する．
   it.each([
     { label: 'undefined', input: undefined },
     { label: 'null', input: null },
@@ -67,13 +76,17 @@ describe('parseThumbnails', () => {
     { label: 'a number', input: 0 },
     { label: 'a boolean', input: false },
   ])('returns a failure result when a candidate is $label', ({ input }) => {
+    // 不正な候補に対して ok が false となり，空白だけではないエラーメッセージを返す．
     expectFailure({ default: input })
   })
 
+  // 異常：候補に URL が存在しない場合の拒否を確認する．
   it('returns a failure result when the URL is missing', () => {
+    // URL の欠落に対して ok が false となり，空白だけではないエラーメッセージを返す．
     expectFailure({ default: { width: 120, height: 90 } })
   })
 
+  // 異常：候補の URL が未定義・null・空文字・文字列以外の場合の拒否を確認する．
   it.each([
     { label: 'undefined', input: undefined },
     { label: 'null', input: null },
@@ -83,21 +96,25 @@ describe('parseThumbnails', () => {
     { label: 'an array', input: [] },
     { label: 'an object', input: {} },
   ])('returns a failure result when the URL is $label', ({ input }) => {
+    // 不正な URL に対して ok が false となり，空白だけではないエラーメッセージを返す．
     expectFailure({ default: { url: input, width: 120, height: 90 } })
   })
 
   describe.each(['width', 'height'])('%s', (dimension) => {
+    // 準正常：幅または高さの片方が欠落している場合に，その項目だけを補完することを確認する．
     it('normalizes a missing value to null', () => {
       const thumbnail = dimension === 'width' ? { url, height: 90 } : { url, width: 120 }
 
       const result = parseThumbnails({ default: thumbnail })
 
+      // URL ともう片方の寸法を保持し，欠落した寸法だけを null にした成功結果を返す．
       expect(result).toEqual({
         ok: true,
         thumbnails: [{ url, width: 120, height: 90, [dimension]: null }],
       })
     })
 
+    // 準正常：幅または高さが undefined または null の場合の正規化を確認する．
     it.each([
       { label: 'undefined', input: undefined },
       { label: 'null', input: null },
@@ -106,23 +123,27 @@ describe('parseThumbnails', () => {
         default: { url, width: 120, height: 90, [dimension]: input },
       })
 
+      // URL ともう片方の寸法を保持し，対象の寸法を null にした成功結果を返す．
       expect(result).toEqual({
         ok: true,
         thumbnails: [{ url, width: 120, height: 90, [dimension]: null }],
       })
     })
 
+    // 準正常：幅または高さが 0 または安全な整数の最大値の場合に，境界値を受け付けることを確認する．
     it.each([0, Number.MAX_SAFE_INTEGER])('preserves the boundary value %s', (value) => {
       const result = parseThumbnails({
         default: { url, width: 120, height: 90, [dimension]: value },
       })
 
+      // 対象の寸法を 0 または Number.MAX_SAFE_INTEGER のまま保持した成功結果を返す．
       expect(result).toEqual({
         ok: true,
         thumbnails: [{ url, width: 120, height: 90, [dimension]: value }],
       })
     })
 
+    // 異常：幅または高さに範囲外の数値や数値文字列などの不正値を渡した場合の拒否を確認する．
     it.each([
       { label: 'a negative number', input: -1 },
       { label: 'a fractional number', input: 0.5 },
@@ -135,11 +156,14 @@ describe('parseThumbnails', () => {
       { label: 'an array', input: [] },
       { label: 'an object', input: {} },
     ])('returns a failure result for $label', ({ input }) => {
+      // 不正な寸法に対して ok が false となり，空白だけではないエラーメッセージを返す．
       expectFailure({ default: { url, width: 120, height: 90, [dimension]: input } })
     })
   })
 
+  // 異常：有効な候補の後に不正な候補がある場合も，全体を失敗として扱うことを確認する．
   it('returns a failure result when an invalid candidate follows a valid candidate', () => {
+    // 有効な候補が先にあっても ok が false となり，空白だけではないエラーメッセージを返す．
     expectFailure({
       default: { url, width: 120, height: 90 },
       high: { url: '', width: 480, height: 360 },

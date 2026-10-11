@@ -34,6 +34,7 @@ const expectFailure = (result: CallToolResult, messagePart: string): void => {
 }
 
 describe('getVideoInfo integration', () => {
+  // 正常：動画 URL と API 応答を使い，動画情報の取得から MCP 応答への変換までを確認する．
   it('converts a YouTube API response into an MCP result for a video URL', async () => {
     // 準備：YouTube API から返る JSON と同じ形のデータを用意する．
     const responseBody = {
@@ -88,6 +89,7 @@ describe('getVideoInfo integration', () => {
     const result = await getVideoInfo(video, dummyApiKey)
 
     // 確認：最終的な MCP の返却値を調べる．
+    // 日時・再生秒数・URL を整えた動画情報を返し，正規化済み ID で API を 1 回呼び出し，エラーログは出さない．
     expect(result).toEqual({
       isError: false,
       structuredContent: expectedOutput,
@@ -117,27 +119,33 @@ describe('getVideoInfo integration', () => {
     ])
   })
 
+  // 異常：不正な動画入力を渡し，API 通信の前に入力エラーとして処理されることを確認する．
   it('returns an input error without fetching for an invalid video', async () => {
     const result = await getVideoInfo('not-a-valid-video', dummyApiKey)
 
+    // Input error: を含む MCP エラーとログが 1 件ずつ生成され，fetch は呼び出されない．
     expectFailure(result, 'Input error:')
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  // 異常：API が HTTP 403 を返す場合に，取得失敗が MCP のエラー応答へ変換されることを確認する．
   it('returns an MCP error for an unsuccessful HTTP response', async () => {
     fetchMock.mockResolvedValue(new Response('{}', { status: 403, statusText: 'Forbidden' }))
 
     const result = await getVideoInfo(video, dummyApiKey)
 
+    // 403 を含む MCP エラーとログが 1 件ずつ生成され，fetch の呼び出しは 1 回になる．
     expectFailure(result, '403')
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
+  // 異常：API 応答の動画一覧が空の場合に，動画を取得できないことが MCP エラーとして返ることを確認する．
   it('returns an MCP error when the API response contains no videos', async () => {
     fetchMock.mockResolvedValue(Response.json({ items: [] }))
 
     const result = await getVideoInfo(video, dummyApiKey)
 
+    // Video unavailable: を含む MCP エラーとログが 1 件ずつ生成され，fetch の呼び出しは 1 回になる．
     expectFailure(result, 'Video unavailable:')
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
