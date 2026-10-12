@@ -5,6 +5,8 @@ import type { VideoInfo } from '../../../src/types/video.ts'
 import { normalizeVideoId } from '../../../src/youtube/normalizeVideoId.ts'
 import { fetchVideoInfo } from '../../../src/youtube/fetchVideoInfo.ts'
 import { parseVideoInfo } from '../../../src/youtube/parseVideoInfo.ts'
+import { YTF } from '../../fixtures/youtube.ts'
+import { YTH } from '../../helpers/youtube.ts'
 
 vi.mock('../../../src/youtube/normalizeVideoId.ts')
 vi.mock('../../../src/youtube/fetchVideoInfo.ts')
@@ -14,11 +16,9 @@ const normalizeVideoIdMock = vi.mocked(normalizeVideoId)
 const fetchVideoInfoMock = vi.mocked(fetchVideoInfo)
 const parseVideoInfoMock = vi.mocked(parseVideoInfo)
 
-const video = 'https://youtu.be/dQw4w9WgXcQ?t=90'
-const videoId = 'dQw4w9WgXcQ'
-const dummyApiKey = 'AIzaSy7kN2pQ9vT4mR6xDummy3TesT4aPI9key0'
+const video = YTH.VIDEO_URL({ format: 'shortened', startAtSeconds: 90 })
 const description = 'A'.repeat(600)
-const responseData = { items: [{ id: videoId }] }
+const responseData = { items: [{ id: YTF.VIDEO_ID.DEFAULT }] }
 
 let videoInfo: VideoInfo
 
@@ -27,21 +27,21 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
 
   videoInfo = {
-    videoId,
+    videoId: YTF.VIDEO_ID.DEFAULT,
     title: 'Test video',
     channelId: 'test-channel-id',
     channelTitle: 'Test channel',
     description,
-    publishedDate: new Date('2026-01-02T03:04:05.000Z'),
+    publishedDate: new Date(YTF.PUBLISHED_AT.DEFAULT),
     durationSeconds: 3723,
     thumbnails: [
       { url: 'https://example.com/high.jpg', width: 480, height: 360 },
       { url: 'https://example.com/maxres.jpg', width: 1280, height: 720 },
     ],
-    normalizedVideoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    normalizedVideoUrl: YTH.VIDEO_URL(),
   }
 
-  normalizeVideoIdMock.mockReturnValue({ ok: true, videoId })
+  normalizeVideoIdMock.mockReturnValue({ ok: true, videoId: YTF.VIDEO_ID.DEFAULT })
   fetchVideoInfoMock.mockResolvedValue({ ok: true, data: responseData })
   parseVideoInfoMock.mockReturnValue({ ok: true, videoInfo })
 })
@@ -63,7 +63,7 @@ describe('getVideoInfo', () => {
   // 正常：取得した動画情報を，日時を変換した MCP の成功結果として返すことを確認する．
   it('returns matching structured and text output with an ISO date', async () => {
     const expectedOutput = {
-      videoId,
+      videoId: YTF.VIDEO_ID.DEFAULT,
       title: 'Test video',
       channelId: 'test-channel-id',
       channelTitle: 'Test channel',
@@ -74,10 +74,10 @@ describe('getVideoInfo', () => {
         { url: 'https://example.com/high.jpg', width: 480, height: 360 },
         { url: 'https://example.com/maxres.jpg', width: 1280, height: 720 },
       ],
-      normalizedVideoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
     }
 
-    const result = await getVideoInfo(video, dummyApiKey)
+    const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
 
     // 日時を ISO 文字列にした同一内容を両形式で返し，各処理は 1 回，エラーログは 0 回となる．
     expect(result).toEqual({
@@ -89,7 +89,7 @@ describe('getVideoInfo', () => {
     expect(normalizeVideoIdMock).toHaveBeenCalledTimes(1)
     expect(normalizeVideoIdMock).toHaveBeenCalledWith(video)
     expect(fetchVideoInfoMock).toHaveBeenCalledTimes(1)
-    expect(fetchVideoInfoMock).toHaveBeenCalledWith(videoId, dummyApiKey)
+    expect(fetchVideoInfoMock).toHaveBeenCalledWith(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
     expect(parseVideoInfoMock).toHaveBeenCalledTimes(1)
     expect(parseVideoInfoMock).toHaveBeenCalledWith(responseData)
     expect(console.error).not.toHaveBeenCalled()
@@ -106,7 +106,7 @@ describe('getVideoInfo', () => {
     })
     const expectedOutput = { ...videoInfo, publishedDate: null }
 
-    const result = await getVideoInfo(video, dummyApiKey)
+    const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
 
     // 両形式の公開日時は null のまま成功結果となり，エラーログは出ない．
     expect(result).toEqual({
@@ -122,7 +122,7 @@ describe('getVideoInfo', () => {
     const message = 'Input error: Invalid video URL or ID.'
     normalizeVideoIdMock.mockReturnValue({ ok: false, message })
 
-    const result = await getVideoInfo(video, dummyApiKey)
+    const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
 
     // 入力エラーを返して同じ文言を 1 回ログに出し，取得・解析は呼ばれない．
     expectFailure(result, message)
@@ -135,7 +135,7 @@ describe('getVideoInfo', () => {
     const message = 'Failed to fetch: The request could not be completed.'
     fetchVideoInfoMock.mockResolvedValue({ ok: false, message })
 
-    const result = await getVideoInfo(video, dummyApiKey)
+    const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
 
     // 取得エラーを返して同じ文言を 1 回ログに出し，解析は呼ばれない．
     expectFailure(result, message)
@@ -147,7 +147,7 @@ describe('getVideoInfo', () => {
     const message = 'Invalid format: Expected an items array.'
     parseVideoInfoMock.mockReturnValue({ ok: false, message })
 
-    const result = await getVideoInfo(video, dummyApiKey)
+    const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
 
     // 解析エラーをテキスト 1 個の失敗結果として返し，同じ文言を 1 回ログに出す．
     expectFailure(result, message)
@@ -156,10 +156,10 @@ describe('getVideoInfo', () => {
   // 異常：入力の正規化中に予期しない例外が発生しても，内部情報を外へ出さないことを確認する．
   it('hides unexpected errors thrown during normalization', async () => {
     normalizeVideoIdMock.mockImplementation(() => {
-      throw new Error(`Private error with API key: ${dummyApiKey}`)
+      throw new Error(`Private error with API key: ${YTF.API_KEY.DUMMY}`)
     })
 
-    const result = await getVideoInfo(video, dummyApiKey)
+    const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
 
     // API キーを含まない共通エラーを返して 1 回ログに出し，取得・解析は呼ばれない．
     expectFailure(
@@ -172,9 +172,11 @@ describe('getVideoInfo', () => {
 
   // 異常：取得処理が予期しない例外で拒否されても，内部情報を外へ出さないことを確認する．
   it('hides unexpected rejections during fetching', async () => {
-    fetchVideoInfoMock.mockRejectedValue(new Error(`Private error with API key: ${dummyApiKey}`))
+    fetchVideoInfoMock.mockRejectedValue(
+      new Error(`Private error with API key: ${YTF.API_KEY.DUMMY}`),
+    )
 
-    const result = await getVideoInfo(video, dummyApiKey)
+    const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
 
     // API キーを含まない共通エラーを返して 1 回ログに出し，解析は呼ばれない．
     expectFailure(

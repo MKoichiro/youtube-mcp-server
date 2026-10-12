@@ -3,15 +3,16 @@ import type { VideoInfo } from '../../../src/types/video.ts'
 import { parseDuration } from '../../../src/youtube/parseDuration.ts'
 import { parseThumbnails } from '../../../src/youtube/parseThumbnails.ts'
 import { parseVideoInfo } from '../../../src/youtube/parseVideoInfo.ts'
-
-const videoId = 'dQw4w9WgXcQ'
+import { YTF } from '../../fixtures/youtube.ts'
+import { YTH } from '../../helpers/youtube.ts'
+import { expectFailureResult } from '../../helpers/resultAssertions.ts'
 
 const createResponse = (item: Record<string, unknown> = {}) => ({
-  items: [{ id: videoId, ...item }],
+  items: [{ id: YTF.VIDEO_ID.DEFAULT, ...item }],
 })
 
 const expectedMinimalVideoInfo: VideoInfo = {
-  videoId,
+  videoId: YTF.VIDEO_ID.DEFAULT,
   title: null,
   channelId: null,
   channelTitle: null,
@@ -19,17 +20,13 @@ const expectedMinimalVideoInfo: VideoInfo = {
   publishedDate: null,
   durationSeconds: null,
   thumbnails: [],
-  normalizedVideoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+  normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
 }
 
 const expectFailure = (data: unknown): void => {
   const result = parseVideoInfo(data)
 
-  expect(result.ok).toBe(false)
-
-  if (!result.ok) {
-    expect(result.message).toMatch(/\S/)
-  }
+  expectFailureResult(result)
 }
 
 describe('parseVideoInfo', () => {
@@ -41,11 +38,8 @@ describe('parseVideoInfo', () => {
         channelId: 'UCabcdefghijklmnopqrstuv',
         channelTitle: 'Test channel',
         description: 'Test description',
-        publishedAt: '2026-01-01T00:00:00Z',
-        thumbnails: {
-          default: { url: 'https://example.com/default.jpg', width: 120, height: 90 },
-          high: { url: 'https://example.com/high.jpg', width: 480, height: 360 },
-        },
+        publishedAt: YTF.PUBLISHED_AT.DEFAULT,
+        thumbnails: YTH.API.THUMBNAILS(),
       },
       contentDetails: { duration: 'PT1H2M3S' },
     })
@@ -56,18 +50,18 @@ describe('parseVideoInfo', () => {
     expect(result).toEqual({
       ok: true,
       videoInfo: {
-        videoId,
+        videoId: YTF.VIDEO_ID.DEFAULT,
         title: 'Test video',
         channelId: 'UCabcdefghijklmnopqrstuv',
         channelTitle: 'Test channel',
         description: 'Test description',
-        publishedDate: new Date('2026-01-01T00:00:00Z'),
+        publishedDate: new Date('2026-01-02T03:04:05.000Z'),
         durationSeconds: 3723,
         thumbnails: [
           { url: 'https://example.com/default.jpg', width: 120, height: 90 },
           { url: 'https://example.com/high.jpg', width: 480, height: 360 },
         ],
-        normalizedVideoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
       },
     })
   })
@@ -158,7 +152,10 @@ describe('parseVideoInfo', () => {
     { label: 'null items', data: { items: null } },
     { label: 'non-array items', data: { items: {} } },
     { label: 'empty items', data: { items: [] } },
-    { label: 'multiple items', data: { items: [{ id: videoId }, { id: videoId }] } },
+    {
+      label: 'multiple items',
+      data: { items: [{ id: YTF.VIDEO_ID.DEFAULT }, { id: YTF.VIDEO_ID.DEFAULT }] },
+    },
     { label: 'null video item', data: { items: [null] } },
     { label: 'array video item', data: { items: [[]] } },
     { label: 'string video item', data: { items: ['invalid'] } },

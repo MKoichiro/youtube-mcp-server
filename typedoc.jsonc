@@ -1,10 +1,10 @@
 {
   "$schema": "./node_modules/typedoc/typedoc-config.schema.json",
-  // src 配下の各ファイルを対象に，export された関数や型を文書化する．
-  "entryPoints": ["src"],
+  // アプリの実装，共通テスト補助，YouTube 用の固定データを文書化する．
+  "entryPoints": ["src", "test/helpers", "test/fixtures/youtube.ts"],
   "entryPointStrategy": "expand",
-  // アプリのソースだけを対象とする，既存のビルド用設定を使う．
-  "tsconfig": "tsconfig.build.json",
+  // src と test の両方を含む型チェック用設定を使う．
+  "tsconfig": "tsconfig.json",
   // HTML ドキュメントの生成専用ディレクトリ．
   "out": "docs/api",
 }

@@ -1,25 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { parseThumbnails } from '../../../src/youtube/parseThumbnails.ts'
+import { expectFailureResult } from '../../helpers/resultAssertions.ts'
+import { YTH } from '../../helpers/youtube.ts'
 
 const url = 'https://example.com/default.jpg'
 
 const expectFailure = (thumbnailsField: unknown): void => {
   const result = parseThumbnails(thumbnailsField)
 
-  expect(result.ok).toBe(false)
-
-  if (!result.ok) {
-    expect(result.message).toMatch(/\S/)
-  }
+  expectFailureResult(result)
 }
 
 describe('parseThumbnails', () => {
   // 正常：複数のサムネイル候補を渡した場合に，すべて配列へ変換できることを確認する．
   it('converts all thumbnail candidates into an array', () => {
-    const thumbnailsField = {
-      default: { url, width: 120, height: 90 },
-      high: { url: 'https://example.com/high.jpg', width: 480, height: 360 },
-    }
+    const thumbnailsField = YTH.API.THUMBNAILS()
 
     const result = parseThumbnails(thumbnailsField)
 
@@ -27,7 +22,7 @@ describe('parseThumbnails', () => {
     expect(result).toEqual({
       ok: true,
       thumbnails: [
-        { url, width: 120, height: 90 },
+        { url: 'https://example.com/default.jpg', width: 120, height: 90 },
         { url: 'https://example.com/high.jpg', width: 480, height: 360 },
       ],
     })

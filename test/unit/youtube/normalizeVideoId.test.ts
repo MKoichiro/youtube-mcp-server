@@ -1,26 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeVideoId } from '../../../src/youtube/normalizeVideoId.ts'
-
-const videoId = 'dQw4w9WgXcQ'
+import { YTF } from '../../fixtures/youtube.ts'
+import { expectFailureResult } from '../../helpers/resultAssertions.ts'
 
 const expectFailure = (video: string): void => {
   const result = normalizeVideoId(video)
 
-  expect(result.ok).toBe(false)
-
-  if (!result.ok) {
-    expect(result.message).toMatch(/\S/)
-  }
+  expectFailureResult(result)
 }
 
 describe('normalizeVideoId', () => {
   // success cases
   // 正常：有効な動画 ID を直接指定し，そのまま受け付けられることを確認する．
   it('returns the video ID for a valid video ID input', () => {
-    const result = normalizeVideoId(videoId)
+    const result = normalizeVideoId(YTF.VIDEO_ID.DEFAULT)
 
     // 成功し，入力した動画 ID がそのまま返ることを確認する．
-    expect(result).toEqual({ ok: true, videoId })
+    expect(result).toEqual({ ok: true, videoId: YTF.VIDEO_ID.DEFAULT })
   })
 
   // 正常：ハイフンやアンダースコアを含む動画 ID が，許可された文字として扱われることを確認する．
@@ -38,10 +34,10 @@ describe('normalizeVideoId', () => {
   it.each(['youtube.com', 'www.youtube.com'])(
     'returns the video ID for a watch URL on %s',
     (hostname) => {
-      const result = normalizeVideoId(`https://${hostname}/watch?v=${videoId}`)
+      const result = normalizeVideoId(`https://${hostname}/watch?v=${YTF.VIDEO_ID.DEFAULT}`)
 
       // 成功し，v パラメーターに指定した動画 ID が返ることを確認する．
-      expect(result).toEqual({ ok: true, videoId })
+      expect(result).toEqual({ ok: true, videoId: YTF.VIDEO_ID.DEFAULT })
     },
   )
 
@@ -49,43 +45,43 @@ describe('normalizeVideoId', () => {
   it.each(['youtu.be', 'www.youtu.be'])(
     'returns the video ID for a shortened URL on %s',
     (hostname) => {
-      const result = normalizeVideoId(`https://${hostname}/${videoId}`)
+      const result = normalizeVideoId(`https://${hostname}/${YTF.VIDEO_ID.DEFAULT}`)
 
       // 成功し，短縮 URL のパスに指定した動画 ID が返ることを確認する．
-      expect(result).toEqual({ ok: true, videoId })
+      expect(result).toEqual({ ok: true, videoId: YTF.VIDEO_ID.DEFAULT })
     },
   )
 
   // 正常：HTTP と HTTPS の URL を指定し，どちらのプロトコルも受け付けることを確認する．
   it.each(['http', 'https'])('accepts the %s protocol', (protocol) => {
-    const result = normalizeVideoId(`${protocol}://youtube.com/watch?v=${videoId}`)
+    const result = normalizeVideoId(`${protocol}://youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`)
 
     // どちらのプロトコルでも成功し，同じ動画 ID が返ることを確認する．
-    expect(result).toEqual({ ok: true, videoId })
+    expect(result).toEqual({ ok: true, videoId: YTF.VIDEO_ID.DEFAULT })
   })
 
   // 準正常：再生時刻を含む URL で，追加クエリやその順序が動画 ID の取得に影響しないことを確認する．
   it.each([
-    `https://youtube.com/watch?v=${videoId}&t=90`,
-    `https://youtube.com/watch?t=90&v=${videoId}`,
-    `https://youtu.be/${videoId}?t=90`,
+    `https://youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}&t=90`,
+    `https://youtube.com/watch?t=90&v=${YTF.VIDEO_ID.DEFAULT}`,
+    `https://youtu.be/${YTF.VIDEO_ID.DEFAULT}?t=90`,
   ])('ignores additional query parameters: %s', (video) => {
     const result = normalizeVideoId(video)
 
     // 成功し，追加クエリを含まない動画 ID だけが返ることを確認する．
-    expect(result).toEqual({ ok: true, videoId })
+    expect(result).toEqual({ ok: true, videoId: YTF.VIDEO_ID.DEFAULT })
   })
 
   // 準正常：URL にフラグメントを付けても，動画 ID の取得に影響しないことを確認する．
-  it.each([`https://youtube.com/watch?v=${videoId}#t=90`, `https://youtu.be/${videoId}#t=90`])(
-    'ignores URL fragments: %s',
-    (video) => {
-      const result = normalizeVideoId(video)
+  it.each([
+    `https://youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}#t=90`,
+    `https://youtu.be/${YTF.VIDEO_ID.DEFAULT}#t=90`,
+  ])('ignores URL fragments: %s', (video) => {
+    const result = normalizeVideoId(video)
 
-      // 成功し，フラグメントを含まない動画 ID だけが返ることを確認する．
-      expect(result).toEqual({ ok: true, videoId })
-    },
-  )
+    // 成功し，フラグメントを含まない動画 ID だけが返ることを確認する．
+    expect(result).toEqual({ ok: true, videoId: YTF.VIDEO_ID.DEFAULT })
+  })
 
   // failure cases
   // 異常：空文字列を指定し，動画を識別できない入力を拒否することを確認する．
@@ -95,14 +91,17 @@ describe('normalizeVideoId', () => {
   })
 
   // 異常：URL として解釈できない文字列を指定し，不正な入力を拒否することを確認する．
-  it.each(['not-a-url', `youtube.com/watch?v=${videoId}`])(
+  it.each(['not-a-url', `youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`])(
     'returns a failure result for an invalid URL: %s',
     // URL の解析に失敗し，空白だけではないエラーメッセージが返ることを確認する．
     expectFailure,
   )
 
   // 異常：HTTP と HTTPS 以外の URL を指定し，未対応のプロトコルを拒否することを確認する．
-  it.each([`ftp://youtu.be/${videoId}`, `ws://youtube.com/watch?v=${videoId}`])(
+  it.each([
+    `ftp://youtu.be/${YTF.VIDEO_ID.DEFAULT}`,
+    `ws://youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
+  ])(
     'returns a failure result for a non-HTTP(S) URL: %s',
     // 未対応のプロトコルで失敗し，空白だけではないエラーメッセージが返ることを確認する．
     expectFailure,
@@ -110,8 +109,8 @@ describe('normalizeVideoId', () => {
 
   // 異常：別サイトや紛らわしいホスト名を指定し，対応外のホストを拒否することを確認する．
   it.each([
-    `https://example.com/watch?v=${videoId}`,
-    `https://youtube.com.example.com/watch?v=${videoId}`,
+    `https://example.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
+    `https://youtube.com.example.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
   ])(
     'returns a failure result for a non-YouTube host: %s',
     // 対応外のホストで失敗し，空白だけではないエラーメッセージが返ることを確認する．
@@ -120,9 +119,9 @@ describe('normalizeVideoId', () => {
 
   // 異常：YouTube の未対応パスを指定し，通常の動画 URL として受け付けないことを確認する．
   it.each([
-    `https://youtube.com/${videoId}`,
-    `https://youtube.com/shorts/${videoId}`,
-    `https://youtube.com/embed/${videoId}`,
+    `https://youtube.com/${YTF.VIDEO_ID.DEFAULT}`,
+    `https://youtube.com/shorts/${YTF.VIDEO_ID.DEFAULT}`,
+    `https://youtube.com/embed/${YTF.VIDEO_ID.DEFAULT}`,
   ])(
     'returns a failure result for an unsupported YouTube URL path: %s',
     // 未対応のパスで失敗し，空白だけではないエラーメッセージが返ることを確認する．
@@ -170,6 +169,6 @@ describe('normalizeVideoId', () => {
   // 異常：短縮 URL の動画 ID の後ろに余分なパスを付け，その URL を拒否することを確認する．
   it('returns a failure result for a shortened URL with extra path segments', () => {
     // 余分なパスを含む入力で失敗し，空白だけではないエラーメッセージが返ることを確認する．
-    expectFailure(`https://youtu.be/${videoId}/extra`)
+    expectFailure(`https://youtu.be/${YTF.VIDEO_ID.DEFAULT}/extra`)
   })
 })

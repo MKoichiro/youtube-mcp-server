@@ -1,25 +1,15 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { Client, type CallToolResult } from '@modelcontextprotocol/client'
+import { Client } from '@modelcontextprotocol/client'
 import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { YTF } from '../fixtures/youtube.ts'
+import { expectMcpErrorContaining } from '../helpers/mcpAssertions.ts'
+import { YTH } from '../helpers/youtube.ts'
 
 const serverPath = fileURLToPath(new URL('../../dist/index.js', import.meta.url))
 const fixtureUrl = new URL('../fixtures/mockYoutubeFetch.ts', import.meta.url).href
 const requestOptions = { timeout: 3_000 }
-
-const expectToolError = (result: CallToolResult, messagePart: string): void => {
-  expect(result.isError).toBe(true)
-  expect(result.structuredContent).toBeUndefined()
-  expect(result.content).toHaveLength(1)
-
-  const content = result.content[0]
-  if (!content || content.type !== 'text') {
-    throw new Error('Expected a text content block.')
-  }
-
-  expect(content.text).toContain(messagePart)
-}
 
 describe('MCP server over stdio', () => {
   let client: Client
@@ -30,7 +20,7 @@ describe('MCP server over stdio', () => {
     transport = new StdioClientTransport({
       command: process.execPath,
       args: ['--import', fixtureUrl, serverPath],
-      env: { YOUTUBE_API_KEY: 'e2e-dummy-key' },
+      env: { YOUTUBE_API_KEY: YTF.API_KEY.DUMMY },
       stderr: 'pipe',
     })
 
@@ -79,21 +69,21 @@ describe('MCP server over stdio', () => {
     const result = await client.callTool(
       {
         name: 'get-video-info',
-        arguments: { video: 'https://youtu.be/dQw4w9WgXcQ?t=90' },
+        arguments: { video: YTH.VIDEO_URL({ format: 'shortened', startAtSeconds: 90 }) },
       },
       requestOptions,
     )
 
     const expected = {
-      videoId: 'dQw4w9WgXcQ',
+      videoId: YTF.VIDEO_ID.DEFAULT,
       title: 'E2E video',
       channelId: 'test-channel-id',
       channelTitle: 'E2E channel',
       description: 'E2E description.',
       publishedDate: '2026-01-02T03:04:05.000Z',
       durationSeconds: 90,
-      thumbnails: [{ url: 'https://example.com/thumbnail.jpg', width: 120, height: 90 }],
-      normalizedVideoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      thumbnails: [{ url: 'https://example.com/default.jpg', width: 120, height: 90 }],
+      normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
     }
 
     // isError が false になり，期待する動画情報が構造化データと同内容の JSON テキストで返る．
@@ -110,7 +100,7 @@ describe('MCP server over stdio', () => {
     )
 
     // Input validation error: を含むエラーテキストが 1 件返り，structuredContent は付かない．
-    expectToolError(result, 'Input validation error:')
+    expectMcpErrorContaining(result, 'Input validation error:')
   }, 10_000)
 
   // 準正常：不正な動画入力の後に有効な動画 ID を送り，同じ接続でリクエスト処理を継続できることを確認する．
@@ -121,27 +111,27 @@ describe('MCP server over stdio', () => {
     )
 
     // 最初は Input error: を含むエラーになり，続く呼び出しは成功して指定した動画 ID の情報が返る．
-    expectToolError(failed, 'Input error:')
+    expectMcpErrorContaining(failed, 'Input error:')
 
     // 同じ接続・同じサーバープロセスを使い続ける．
     const recovered = await client.callTool(
-      { name: 'get-video-info', arguments: { video: 'dQw4w9WgXcQ' } },
+      { name: 'get-video-info', arguments: { video: YTF.VIDEO_ID.DEFAULT } },
       requestOptions,
     )
 
     expect(recovered.isError).toBe(false)
-    expect(recovered.structuredContent).toMatchObject({ videoId: 'dQw4w9WgXcQ' })
+    expect(recovered.structuredContent).toMatchObject({ videoId: YTF.VIDEO_ID.DEFAULT })
   }, 10_000)
 
   // 異常：API が HTTP 403 を返す動画 ID を指定し，取得失敗が MCP クライアントへ伝わることを確認する．
   it('returns a tool error when the YouTube API responds with HTTP 403', async () => {
     const result = await client.callTool(
-      { name: 'get-video-info', arguments: { video: 'aaaaaaaaaaa' } },
+      { name: 'get-video-info', arguments: { video: YTF.VIDEO_ID.HTTP_403 } },
       requestOptions,
     )
 
     // 403 を含むエラーテキストが 1 件返り，structuredContent は付かない．
-    expectToolError(result, '403')
+    expectMcpErrorContaining(result, '403')
   }, 10_000)
 })
 

@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { parseDuration } from '../../../src/youtube/parseDuration.ts'
+import { expectFailureResult } from '../../helpers/resultAssertions.ts'
 
 const expectFailure = (durationIso: string): void => {
   const result = parseDuration(durationIso)
 
-  expect(result.ok).toBe(false)
-
-  if (!result.ok) {
-    expect(result.message).toMatch(/\S/)
-  }
+  expectFailureResult(result)
 }
 
 describe('parseDuration', () => {
