@@ -1,3 +1,6 @@
+import { YTH } from '../helpers/youtube.ts'
+import { YTF } from './youtube.ts'
+
 // --import でサーバーの起動前に読み込み，子プロセス内の fetch を置き換える．
 globalThis.fetch = (input, init) => {
   const request = new Request(input, init)
@@ -7,7 +10,7 @@ globalThis.fetch = (input, init) => {
     request.method !== 'GET' ||
     url.origin !== 'https://www.googleapis.com' ||
     url.pathname !== '/youtube/v3/videos' ||
-    url.searchParams.get('key') !== 'e2e-dummy-key'
+    url.searchParams.get('key') !== YTF.API_KEY.DUMMY
   ) {
     throw new Error('Unexpected request in the E2E fixture.')
   }
@@ -15,11 +18,11 @@ globalThis.fetch = (input, init) => {
   const videoId = url.searchParams.get('id')
 
   // この ID は，このテスト内だけで HTTP エラーのシナリオに割り当てる．
-  if (videoId === 'aaaaaaaaaaa') {
+  if (videoId === YTF.VIDEO_ID.HTTP_403) {
     return Promise.resolve(new Response('{}', { status: 403, statusText: 'Forbidden' }))
   }
 
-  if (videoId !== 'dQw4w9WgXcQ') {
+  if (videoId !== YTF.VIDEO_ID.DEFAULT) {
     throw new Error('Unexpected video ID in the E2E fixture.')
   }
 
@@ -33,13 +36,9 @@ globalThis.fetch = (input, init) => {
             channelId: 'test-channel-id',
             channelTitle: 'E2E channel',
             description: 'E2E description.',
-            publishedAt: '2026-01-02T03:04:05Z',
+            publishedAt: YTF.PUBLISHED_AT.DEFAULT,
             thumbnails: {
-              default: {
-                url: 'https://example.com/thumbnail.jpg',
-                width: 120,
-                height: 90,
-              },
+              default: YTH.API.THUMBNAILS().default,
             },
           },
           contentDetails: {

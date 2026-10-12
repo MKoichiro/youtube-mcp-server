@@ -1,3 +1,5 @@
+import { YC } from './constants.ts'
+
 // TODO: あとで正規化
 // normalizeVideoId() の返り値の型定義．
 type normalizeVideoIdResult = { ok: true; videoId: string } | { ok: false; message: string }
@@ -33,12 +35,6 @@ export const normalizeVideoId = (video: string): normalizeVideoIdResult => {
   const success = (videoId: string): normalizeVideoIdResult => ({ ok: true, videoId })
   const failure = (message: string): normalizeVideoIdResult => ({ ok: false, message })
 
-  // 長さ（11 文字）の根拠：
-  // https://developers.google.com/google-ads/api/docs/account-management/linking-youtube
-  // 許容文字の参考実装（YouTube の公式仕様ではない）：
-  // https://github.com/yt-dlp/yt-dlp/blob/master/yt_dlp/extractor/youtube/_video.py
-  const VIDEO_ID_REGEX = /^[a-zA-Z0-9_-]{11}$/
-
   // ホスト名と video ID の取得方法の対応表．
   const URL_FORMAT_BY_HOST = new Map<string, 'watch' | 'shortened'>([
     ['youtube.com', 'watch'],
@@ -47,7 +43,7 @@ export const normalizeVideoId = (video: string): normalizeVideoIdResult => {
     ['www.youtu.be', 'shortened'],
   ])
 
-  if (VIDEO_ID_REGEX.test(video)) {
+  if (YC.VIDEO_ID_REGEX.test(video)) {
     return success(video)
   }
 
@@ -84,7 +80,7 @@ export const normalizeVideoId = (video: string): normalizeVideoIdResult => {
       `Input error: Expected a watch URL with a v parameter or a youtu.be URL. (function: ${normalizeVideoId.name} code: XXX)`,
     )
   }
-  if (!VIDEO_ID_REGEX.test(videoId)) {
+  if (!YC.VIDEO_ID_REGEX.test(videoId)) {
     return failure(
       `Input error: The video ID must contain exactly 11 letters, digits, "-" or "_". (function: ${normalizeVideoId.name} code: XXX)`,
     )

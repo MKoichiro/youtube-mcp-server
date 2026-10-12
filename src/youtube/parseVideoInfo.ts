@@ -1,4 +1,5 @@
 import type { VideoInfo } from '../types/video.ts'
+import { YC } from './constants.ts'
 import { parseDuration } from './parseDuration.ts'
 import { parseThumbnails } from './parseThumbnails.ts'
 
@@ -9,12 +10,6 @@ const isTypeOfObject = (value: unknown): value is Record<string, unknown> =>
 
 const isNullableString = (value: unknown): value is string | null =>
   value === null || typeof value === 'string'
-
-// 長さ（11 文字）の根拠：
-// https://developers.google.com/google-ads/api/docs/account-management/linking-youtube
-// 許容文字の参考実装（YouTube の公式仕様ではない）：
-// https://github.com/yt-dlp/yt-dlp/blob/master/yt_dlp/extractor/youtube/_video.py
-const VIDEO_ID_REGEX = /^[a-zA-Z0-9_-]{11}$/
 
 /**
  * YouTube Data API の動画一覧レスポンスを検証し，1 件の動画情報へ変換する．
@@ -55,7 +50,7 @@ export const parseVideoInfo = (data: unknown): parseVideoInfoResult => {
   }
 
   const videoId = item.id
-  if (typeof videoId !== 'string' || !VIDEO_ID_REGEX.test(videoId)) {
+  if (typeof videoId !== 'string' || !YC.VIDEO_ID_REGEX.test(videoId)) {
     return failure("Invalid format: Expected 'id' to be an 11-character video ID.")
   }
 
