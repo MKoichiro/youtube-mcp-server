@@ -16,7 +16,7 @@ describe('normalizeVideoId', () => {
     const result = normalizeVideoId(YTF.VIDEO_ID.DEFAULT)
 
     // 成功し，入力した動画 ID がそのまま返ることを確認する．
-    expect(result).toEqual({ ok: true, videoId: YTF.VIDEO_ID.DEFAULT })
+    expect(result).toEqual({ ok: true, data: YTF.VIDEO_ID.DEFAULT })
   })
 
   // 正常：ハイフンやアンダースコアを含む動画 ID が，許可された文字として扱われることを確認する．
@@ -26,7 +26,7 @@ describe('normalizeVideoId', () => {
       const result = normalizeVideoId(video)
 
       // 成功し，記号を含む動画 ID が変更されずに返ることを確認する．
-      expect(result).toEqual({ ok: true, videoId: video })
+      expect(result).toEqual({ ok: true, data: video })
     },
   )
 
@@ -37,7 +37,7 @@ describe('normalizeVideoId', () => {
       const result = normalizeVideoId(`https://${hostname}/watch?v=${YTF.VIDEO_ID.DEFAULT}`)
 
       // 成功し，v パラメーターに指定した動画 ID が返ることを確認する．
-      expect(result).toEqual({ ok: true, videoId: YTF.VIDEO_ID.DEFAULT })
+      expect(result).toEqual({ ok: true, data: YTF.VIDEO_ID.DEFAULT })
     },
   )
 
@@ -48,7 +48,7 @@ describe('normalizeVideoId', () => {
       const result = normalizeVideoId(`https://${hostname}/${YTF.VIDEO_ID.DEFAULT}`)
 
       // 成功し，短縮 URL のパスに指定した動画 ID が返ることを確認する．
-      expect(result).toEqual({ ok: true, videoId: YTF.VIDEO_ID.DEFAULT })
+      expect(result).toEqual({ ok: true, data: YTF.VIDEO_ID.DEFAULT })
     },
   )
 
@@ -57,7 +57,7 @@ describe('normalizeVideoId', () => {
     const result = normalizeVideoId(`${protocol}://youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`)
 
     // どちらのプロトコルでも成功し，同じ動画 ID が返ることを確認する．
-    expect(result).toEqual({ ok: true, videoId: YTF.VIDEO_ID.DEFAULT })
+    expect(result).toEqual({ ok: true, data: YTF.VIDEO_ID.DEFAULT })
   })
 
   // 準正常：再生時刻を含む URL で，追加クエリやその順序が動画 ID の取得に影響しないことを確認する．
@@ -69,7 +69,7 @@ describe('normalizeVideoId', () => {
     const result = normalizeVideoId(video)
 
     // 成功し，追加クエリを含まない動画 ID だけが返ることを確認する．
-    expect(result).toEqual({ ok: true, videoId: YTF.VIDEO_ID.DEFAULT })
+    expect(result).toEqual({ ok: true, data: YTF.VIDEO_ID.DEFAULT })
   })
 
   // 準正常：URL にフラグメントを付けても，動画 ID の取得に影響しないことを確認する．
@@ -80,7 +80,7 @@ describe('normalizeVideoId', () => {
     const result = normalizeVideoId(video)
 
     // 成功し，フラグメントを含まない動画 ID だけが返ることを確認する．
-    expect(result).toEqual({ ok: true, videoId: YTF.VIDEO_ID.DEFAULT })
+    expect(result).toEqual({ ok: true, data: YTF.VIDEO_ID.DEFAULT })
   })
 
   // failure cases
@@ -170,5 +170,29 @@ describe('normalizeVideoId', () => {
   it('returns a failure result for a shortened URL with extra path segments', () => {
     // 余分なパスを含む入力で失敗し，空白だけではないエラーメッセージが返ることを確認する．
     expectFailure(`https://youtu.be/${YTF.VIDEO_ID.DEFAULT}/extra`)
+  })
+})
+
+describe('normalizeVideoId error classification', () => {
+  // 異常：ホスト・URL 形式・動画 ID の不備を区別し，入力自体は公開用の説明に含めない．
+  it.each([
+    ['private input', 'INPUT_INVALID_VIDEO', 2001],
+    ['ftp://youtu.be/abcdefghijk', 'INPUT_UNSUPPORTED_PROTOCOL', 2002],
+    ['https://private.example/watch?v=abcdefghijk', 'INPUT_UNSUPPORTED_HOST', 2003],
+    ['https://youtube.com@private.example/watch?v=abcdefghijk', 'INPUT_UNSUPPORTED_HOST', 2003],
+    ['https://m.youtube.com/watch?v=abcdefghijk', 'INPUT_UNSUPPORTED_HOST', 2003],
+    ['https://youtube.com/shorts/abcdefghijk', 'INPUT_UNSUPPORTED_URL', 2004],
+    ['https://youtube.com/watch?t=30', 'INPUT_UNSUPPORTED_URL', 2004],
+    ['https://youtube.com/watch/?v=abcdefghijk', 'INPUT_UNSUPPORTED_URL', 2004],
+    ['https://youtube.com/watch?v=', 'INPUT_INVALID_VIDEO_ID', 2005],
+    ['https://youtu.be/private-invalid-id', 'INPUT_INVALID_VIDEO_ID', 2005],
+    ['https://youtu.be/abcdefghijk/', 'INPUT_INVALID_VIDEO_ID', 2005],
+  ])('classifies %s without publishing the input', (video, name, code) => {
+    const result = normalizeVideoId(video)
+
+    expect(result).toMatchObject({ ok: false, error: { name, code, level: 'info' } })
+    if (result.ok) throw new Error('Expected an invalid input')
+    expect(result.error.message).not.toContain(video)
+    expect(result.error.params).toEqual({})
   })
 })

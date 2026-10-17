@@ -9,6 +9,10 @@ const expectFailure = (thumbnailsField: unknown): void => {
   const result = parseThumbnails(thumbnailsField)
 
   expectFailureResult(result)
+  expect(result).toMatchObject({
+    ok: false,
+    error: { name: 'THUMBNAILS_INVALID', code: 3007 },
+  })
 }
 
 describe('parseThumbnails', () => {
@@ -21,7 +25,7 @@ describe('parseThumbnails', () => {
     // 各候補の URL・幅・高さを保持した 2 要素の配列を，成功結果として返す．
     expect(result).toEqual({
       ok: true,
-      thumbnails: [
+      data: [
         { url: 'https://example.com/default.jpg', width: 120, height: 90 },
         { url: 'https://example.com/high.jpg', width: 480, height: 360 },
       ],
@@ -37,7 +41,7 @@ describe('parseThumbnails', () => {
     const result = parseThumbnails(input)
 
     // ok が true となり，サムネイルの空配列を返す．
-    expect(result).toEqual({ ok: true, thumbnails: [] })
+    expect(result).toEqual({ ok: true, data: [] })
   })
 
   // 準正常：幅と高さの両方が欠落しているサムネイルを補完できることを確認する．
@@ -47,7 +51,7 @@ describe('parseThumbnails', () => {
     // URL を保持し，幅と高さを両方とも null にした成功結果を返す．
     expect(result).toEqual({
       ok: true,
-      thumbnails: [{ url, width: null, height: null }],
+      data: [{ url, width: null, height: null }],
     })
   })
 
@@ -105,7 +109,7 @@ describe('parseThumbnails', () => {
       // URL ともう片方の寸法を保持し，欠落した寸法だけを null にした成功結果を返す．
       expect(result).toEqual({
         ok: true,
-        thumbnails: [{ url, width: 120, height: 90, [dimension]: null }],
+        data: [{ url, width: 120, height: 90, [dimension]: null }],
       })
     })
 
@@ -121,7 +125,7 @@ describe('parseThumbnails', () => {
       // URL ともう片方の寸法を保持し，対象の寸法を null にした成功結果を返す．
       expect(result).toEqual({
         ok: true,
-        thumbnails: [{ url, width: 120, height: 90, [dimension]: null }],
+        data: [{ url, width: 120, height: 90, [dimension]: null }],
       })
     })
 
@@ -134,7 +138,7 @@ describe('parseThumbnails', () => {
       // 対象の寸法を 0 または Number.MAX_SAFE_INTEGER のまま保持した成功結果を返す．
       expect(result).toEqual({
         ok: true,
-        thumbnails: [{ url, width: 120, height: 90, [dimension]: value }],
+        data: [{ url, width: 120, height: 90, [dimension]: value }],
       })
     })
 
@@ -162,6 +166,87 @@ describe('parseThumbnails', () => {
     expectFailure({
       default: { url, width: 120, height: 90 },
       high: { url: '', width: 480, height: 360 },
+    })
+  })
+})
+
+describe('parseThumbnails error details', () => {
+  // 異常：外部の候補名や値を公開せず，管理されたフィールドの位置だけを返す．
+  it('reports a fixed field path without copying an external candidate name or value', () => {
+    const result = parseThumbnails({
+      'private-candidate-name': { url, width: 'private-width-value' },
+    })
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        name: 'THUMBNAILS_INVALID',
+        code: 3007,
+        params: {
+          path: 'items[0].snippet.thumbnails.<entry>.width',
+          expected: 'a non-negative safe integer or null',
+        },
+      },
+    })
+    if (result.ok) throw new Error('Expected invalid thumbnails')
+    expect(result.error.message).not.toContain('private-candidate-name')
+    expect(result.error.message).not.toContain('private-width-value')
+    expect(JSON.stringify(result.error.params)).not.toContain('private-')
+  })
+})
+
+describe('parseThumbnails validation boundaries', () => {
+  // URL の構文確認は行わず，空ではない文字列をそのまま候補に保持する．
+  it.each(['relative-thumbnail.jpg', 'not a URL', 'ftp://example.com/thumbnail.jpg'])(
+    'preserves a non-empty URL string without validating its syntax: %s',
+    (thumbnailUrl) => {
+      expect(parseThumbnails({ default: { url: thumbnailUrl } })).toEqual({
+        ok: true,
+        data: [{ url: thumbnailUrl, width: null, height: null }],
+      })
+    },
+  )
+
+  // API が未知の候補名・項目を追加しても，列挙順と必要な値を保ち，入力を書き換えない．
+  it('ignores unknown entry fields and preserves candidate order without mutating the input', () => {
+    const thumbnails = {
+      futureSize: { url: 'https://example.com/future.jpg', height: 720, extra: 'ignored' },
+      default: { url, width: 120, height: 90, extra: 'also ignored' },
+    }
+    const original = structuredClone(thumbnails)
+
+    expect(parseThumbnails(thumbnails)).toEqual({
+      ok: true,
+      data: [
+        { url: 'https://example.com/future.jpg', width: null, height: 720 },
+        { url, width: 120, height: 90 },
+      ],
+    })
+    expect(thumbnails).toEqual(original)
+  })
+
+  // 失敗した階層に対応するパスと必要な型を返すため，API 応答の不備を診断できる．
+  it.each([
+    { input: [], path: '', expected: 'an object, null, or undefined' },
+    { input: { default: null }, path: '.<entry>', expected: 'an object' },
+    { input: { default: {} }, path: '.<entry>.url', expected: 'a non-empty string' },
+    {
+      input: { default: { url, width: -1 } },
+      path: '.<entry>.width',
+      expected: 'a non-negative safe integer or null',
+    },
+    {
+      input: { default: { url, height: -1 } },
+      path: '.<entry>.height',
+      expected: 'a non-negative safe integer or null',
+    },
+  ])('reports the invalid thumbnail path $path', ({ input, path, expected }) => {
+    expect(parseThumbnails(input)).toMatchObject({
+      ok: false,
+      error: {
+        name: 'THUMBNAILS_INVALID',
+        params: { path: `items[0].snippet.thumbnails${path}`, expected },
+      },
     })
   })
 })
