@@ -177,7 +177,7 @@ describe('getVideoInfo integration', () => {
 
     const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
 
-    expectFailure(result, '[3006]')
+    expectFailure(result, 'Invalid YouTube API response. [3006]')
     expect(logger.debug).toHaveBeenCalledWith('youtube.request.completed', {
       outcome: 'success',
       durationMs: expect.any(Number) as unknown,
@@ -187,6 +187,53 @@ describe('getVideoInfo integration', () => {
       durationMs: expect.any(Number) as unknown,
       error: expect.objectContaining({ name: 'YOUTUBE_RESPONSE_INVALID' }) as unknown,
     })
+  })
+
+  // 一括検証：別項目と同じ項目の複数の問題を，1 件の完了ログへすべて引き継ぐ．
+  it('logs all validation details while returning one fixed MCP error', async () => {
+    fetchMock.mockResolvedValue(
+      Response.json({
+        items: [
+          {
+            id: YTF.VIDEO_ID.DEFAULT,
+            snippet: {
+              title: ['private-title-value'],
+              thumbnails: { default: { url: 'thumbnail.jpg', width: -0.5 } },
+            },
+            contentDetails: { duration: 'private-duration-value' },
+          },
+        ],
+      }),
+    )
+
+    const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
+
+    expectFailure(result, 'Invalid YouTube API response. [3006]')
+    expect(result).toEqual({
+      isError: true,
+      content: [{ type: 'text', text: 'Invalid YouTube API response. [3006]' }],
+    })
+    expect(logger.error).toHaveBeenCalledOnce()
+    const error = vi.mocked(logger.error).mock.calls[0]?.[1]?.error
+    expect(error).toMatchObject({ name: 'YOUTUBE_RESPONSE_INVALID', code: 3006 })
+
+    // Zod の列挙順には依存せず，各位置と説明が欠けずにログへ渡ることを確認する．
+    // 幅の -0.5 は整数・非負の両条件に違反するため，同じパスの詳細が 2 件ある．
+    expect(error?.params.details).toEqual(
+      expect.arrayContaining([
+        { path: '$.items.0.snippet.title', message: 'Expected a string or null' },
+        { path: '$.items.0.snippet.thumbnails.0.width', message: 'Expected an integer' },
+        { path: '$.items.0.snippet.thumbnails.0.width', message: 'Expected a non-negative value' },
+        {
+          path: '$.items.0.contentDetails.duration',
+          message:
+            'Expected an ISO 8601 duration with non-negative integer days, hours, minutes, or seconds',
+        },
+      ]),
+    )
+    expect(error?.params.details).toHaveLength(4)
+    expect(JSON.stringify(error?.params)).not.toContain('private-title-value')
+    expect(JSON.stringify(error?.params)).not.toContain('private-duration-value')
   })
 
   // 本文失敗：HTTP 200 でも JSON でない本文を成功扱いせず，本文の文字列は応答へ転載しない．

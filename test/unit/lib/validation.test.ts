@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { buildDetails, pathFormatter } from '../../../src/lib/validation.ts'
+
+describe('pathFormatter', () => {
+  it.each([
+    { path: [], parentPath: undefined, expected: '$' },
+    { path: [], parentPath: '$.items', expected: '$.items' },
+    { path: [], parentPath: '', expected: '' },
+    { path: [0, 'width'], parentPath: undefined, expected: '0.width' },
+    { path: [0, 'width'], parentPath: '', expected: '0.width' },
+    { path: ['items', 0, 'snippet'], parentPath: '$', expected: '$.items.0.snippet' },
+    { path: [0, 'width'], parentPath: '$.thumbnails', expected: '$.thumbnails.0.width' },
+  ])('$path と $parentPath を $expected に整形する', ({ path, parentPath, expected }) => {
+    expect(pathFormatter(path, parentPath)).toBe(expected)
+  })
+
+  // 表示用の表記であり，キーを JSONPath としてエスケープする契約ではない．
+  it('キーを文字列化し，入力されたパス配列を変更しない', () => {
+    const field = Symbol('field')
+    const path = Object.freeze(['key.with.dot', field, 0])
+
+    expect(pathFormatter(path, '$')).toBe('$.key.with.dot.Symbol(field).0')
+    expect(path).toEqual(['key.with.dot', field, 0])
+  })
+})
+
+describe('buildDetails', () => {
+  // 実装の整形関数から期待値を作らず，表示契約を固定値で確認する．
+  it('全問題の順序と同じパスの複数問題を保ち，サマリを混ぜない', () => {
+    const error = new z.ZodError([
+      { code: 'custom', path: ['items', 0, 'width'], message: 'Expected an integer' },
+      { code: 'custom', path: ['items', 0, 'width'], message: 'Expected a non-negative value' },
+      { code: 'custom', path: ['items', 1, 'url'], message: 'Expected a non-empty string' },
+    ])
+
+    expect(buildDetails(error, '$')).toEqual([
+      { path: '$.items.0.width', message: 'Expected an integer' },
+      { path: '$.items.0.width', message: 'Expected a non-negative value' },
+      { path: '$.items.1.url', message: 'Expected a non-empty string' },
+    ])
+  })
+
+  it('検証対象全体の問題には親パス，省略時にはルートを設定する', () => {
+    const error = new z.ZodError([{ code: 'custom', path: [], message: 'Expected an object' }])
+
+    expect(buildDetails(error)).toEqual([{ path: '$', message: 'Expected an object' }])
+    expect(buildDetails(error, '$.snippet')).toEqual([
+      { path: '$.snippet', message: 'Expected an object' },
+    ])
+  })
+
+  it('問題がなければ空配列を返す', () => {
+    expect(buildDetails(new z.ZodError([]), '$')).toEqual([])
+  })
+
+  it('返した詳細を変更しても元の問題一覧を変更しない', () => {
+    const error = new z.ZodError([
+      { code: 'custom', path: ['width'], message: 'Expected an integer' },
+    ])
+    const originalIssues = structuredClone(error.issues)
+    const details = buildDetails(error, '$')
+
+    expect(details).toEqual([{ path: '$.width', message: 'Expected an integer' }])
+    Object.assign(details[0]!, { path: 'changed', message: 'changed' })
+
+    expect(error.issues).toEqual(originalIssues)
+    expect(buildDetails(error, '$')).toEqual([{ path: '$.width', message: 'Expected an integer' }])
+  })
+})

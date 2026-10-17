@@ -44,7 +44,7 @@ describe('AppError', () => {
 
   // 作成位置の特定に使う先頭フレームを，AppError の内部実装で隠さない．
   it('captures the construction site without including the AppError constructor', () => {
-    const detectFailure = (): AppError => new AppError('DURATION_INVALID')
+    const detectFailure = (): AppError => new AppError('YOUTUBE_RESPONSE_INVALID')
     const error = detectFailure()
 
     expect(error.stack?.split('\n')[1]).toContain('detectFailure')
@@ -85,10 +85,22 @@ describe('AppError', () => {
 
   // 未指定の補間値を推測せず，名前付き変数を残す formatMessage の契約を保つ．
   it('preserves missing placeholders without inventing parameter values', () => {
-    const error = new AppError('YOUTUBE_RESPONSE_INVALID', { params: { path: 'items' } })
+    const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { retryAfterMs: 500 } })
 
-    expect(error.message).toBe("Invalid YouTube API response at 'items': expected {expected}.")
-    expect(error.params).toEqual({ path: 'items' })
+    expect(error.message).toBe('YouTube API returned HTTP {httpStatus}.')
+    expect(error.params).toEqual({ retryAfterMs: 500 })
+  })
+
+  // 検証の詳細は構造化したまま保持し，公開用の固定メッセージへ埋め込まない．
+  it('retains structured validation details separately from the fixed public message', () => {
+    const params = {
+      details: [{ path: '$.items.0.snippet.title', message: 'Expected a string or null' }],
+    }
+    const error = new AppError('YOUTUBE_RESPONSE_INVALID', { params })
+
+    expect(error.message).toBe('Invalid YouTube API response.')
+    expect(error.params).toBe(params)
+    expect(error.params.details).toBe(params.details)
   })
 
   // 引数の文字列化が失敗した場合は，別の AppError を作らず元の例外を伝える．
@@ -125,9 +137,6 @@ describe('AppError', () => {
     { name: 'YOUTUBE_BODY_ERROR', code: 3004, level: 'warn' },
     { name: 'VIDEO_UNAVAILABLE', code: 3005, level: 'info' },
     { name: 'YOUTUBE_RESPONSE_INVALID', code: 3006, level: 'error' },
-    { name: 'THUMBNAILS_INVALID', code: 3007, level: 'error' },
-    { name: 'DURATION_INVALID', code: 3008, level: 'error' },
-    { name: 'DURATION_OUT_OF_RANGE', code: 3009, level: 'error' },
     { name: 'UNEXPECTED_ERROR', code: 9001, level: 'error' },
     { name: 'MCP_RUNTIME_ERROR', code: 9002, level: 'error' },
   ] satisfies { name: ErrorName; code: number; level: 'info' | 'warn' | 'error' }[])(

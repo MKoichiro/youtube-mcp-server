@@ -3,7 +3,7 @@ import { AppError } from '../../../src/lib/result/appError.ts'
 import { logger } from '../../../src/lib/logger/index.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getVideoInfo } from '../../../src/tools/getVideoInfo.ts'
-import type { VideoInfo } from '../../../src/types/video.ts'
+import type { VideoInfo } from '../../../src/youtube/types.ts'
 import { normalizeVideoId } from '../../../src/youtube/normalizeVideoId.ts'
 import { fetchVideoInfo } from '../../../src/youtube/fetchVideoInfo.ts'
 import { parseVideoInfo } from '../../../src/youtube/parseVideoInfo.ts'
@@ -170,18 +170,14 @@ describe('getVideoInfo', () => {
   // 異常：取得済みデータの解析が失敗した場合に，そのエラーを MCP の返却値へ反映することを確認する．
   it('returns an error when parsing fails', async () => {
     const error = new AppError('YOUTUBE_RESPONSE_INVALID', {
-      params: { path: 'items', expected: 'an array' },
+      params: { details: [{ path: '$.items', message: 'Expected an array' }] },
     })
     parseVideoInfoMock.mockReturnValue({ ok: false, error })
 
     const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
 
-    // 解析エラーをテキスト 1 個の失敗結果として返し，元のエラーを完了ログへ渡す．
-    expectFailure(
-      result,
-      error,
-      "Invalid YouTube API response at 'items': expected an array. [3006]",
-    )
+    // MCP 応答には固定メッセージと番号を返し，詳細を持つ元のエラーは完了ログへ渡す．
+    expectFailure(result, error, 'Invalid YouTube API response. [3006]')
     expect(vi.mocked(logger[error.level]).mock.calls[0]?.[1]?.error).toBe(error)
   })
 
