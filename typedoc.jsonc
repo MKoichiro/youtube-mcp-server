@@ -5,6 +5,21 @@
   "entryPointStrategy": "expand",
   // src と test の両方を含む型チェック用設定を使う．
   "tsconfig": "tsconfig.json",
+  // 既定の言語に，README の環境変数設定例で使う dotenv を加える．
+  "highlightLanguages": [
+    "bash",
+    "console",
+    "css",
+    "html",
+    "javascript",
+    "json",
+    "jsonc",
+    "json5",
+    "yaml",
+    "tsx",
+    "typescript",
+    "dotenv",
+  ],
   // HTML ドキュメントの生成専用ディレクトリ．
   "out": "docs/api",
 }

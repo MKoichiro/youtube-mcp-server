@@ -120,10 +120,185 @@ node --env-file=.env --enable-source-maps dist/index.js
 
 `--env-file` は環境変数をファイルから読み込み，`--enable-source-maps` はエラー位置を元の TypeScript に対応づけます．
 このサーバーは MCP クライアントとの stdio 通信を待つため，単独起動しても対話用の画面やプロンプトは表示しません．
-`stdout` は MCP 通信に，`stderr` はエラーログに使用します．
+`stdout` は MCP 通信に，`stderr` は JSON 形式の構造化ログに使用します．
 
 `npm start` と `npm run dev` は `.env` を自動では読み込みません．
 これらを使う場合は，起動元の環境変数に `YOUTUBE_API_KEY` を設定してください．
+
+## ログとエラー応答
+
+ログは Pino を使い，`stderr` に 1 行 1 件の JSON として出力します．
+`LOG_LEVEL` は前後の空白を除去した `debug`・`info`・`warn`・`error` を受け付け，
+未設定・空・不正な値は `info` とします．
+設定はロガーの初回呼び出し時に読み込み，以後の環境変数の変更は反映しません．
+Tool の実行関数 `getVideoInfo` は，完了時に `tool.completed` を 1 件記録し，失敗の場合も同じログにエラーを含めます．
+成功時は `info`，失敗時はエラーの分類に対応する `info`・`warn`・`error` を使います．
+Tool の開始と YouTube API の開始・完了を確認する場合は，`LOG_LEVEL=debug` を設定します．
+API キーの設定を確認できた場合は `server.starting`，終了処理の開始時には `server.stopping` を `info` で記録します．
+設定不足は `server.startup_failed`，MCP の実行時障害は `mcp.runtime_failed` を `error` で記録します．
+設定した最低レベル未満のログは出力しません．
+
+同じ Tool 呼び出しのログには，同じ `logContextId` と `toolName` が付きます．
+Node.js 標準の `AsyncLocalStorage` で非同期処理に関連付けるため，取得関数や解析関数へログ用の引数を渡す必要はありません．
+並行する呼び出しは別の ID になり，起動・終了など Tool の外のログにはこれらの項目を付けません．
+
+内部実装では，Tool の入口で `withLogContext()` を一度呼びます．
+ログの重大度に応じて，`logger.debug()`・`logger.info()`・`logger.warn()`・`logger.error()` を呼びます．
+重大度は呼び出したメソッドで決まり，通常ログとエラーを同じ形式の引数で記録できます．
+`withLogContext()` は関連付けだけを担当し，開始・完了の記録，所要時間の計測，例外の捕捉は Tool の実行関数が行います．
+ログの `message` には `{name}` 形式の埋め込みを使え，対応する値を `params` へ渡します．
+名前には ASCII 英字または `_` で始まる ASCII 英数字・`_` を使い，対応するキーがない箇所は置き換えずに残します．
+`params` は任意のキーを持つオブジェクトで，埋め込む値は文字列化します．
+整形した説明は JSON の `msg`，使った変数は `variables` に記録します．
+
+```ts
+withLogContext('get-video-info', async () => {
+  logger.debug('tool.started')
+  // 非同期の取得処理内で使う logger にも，同じ要求 ID が付く．
+  logger.info('tool.completed', {
+    message: 'Completed {operation}.',
+    params: { operation: 'get-video-info' },
+    outcome: 'success',
+    durationMs: 245,
+  })
+})
+```
+
+アプリケーションの失敗は，標準の `Error` を継承する `AppError` で表します．
+`src/lib/result/errorConfigs.ts` のカタログへ，種類ごとの番号・重大度・メッセージを定義します．
+例えば `YOUTUBE_HTTP_ERROR` のメッセージは `YouTube API returned HTTP {httpStatus}.` です．
+生成時に `params` を渡すと埋め込みを置き換え，捕捉した元例外があれば `cause` に保持します．
+エラーの種類を追加しても，その種類専用の生成関数を追加する必要はありません．
+
+`errorConfigs` のキーから，名前を値に持つ `errorNames` をモジュール読み込み時に自動生成します．
+例えば `errorNames.YOUTUBE_HTTP_ERROR` の値は文字列 `'YOUTUBE_HTTP_ERROR'` です．
+`errorNames` を `EN` という別名で読み込むと，`failure(EN.YOUTUBE_HTTP_ERROR)` のように指定できます．
+プロパティ参照を使うことで，エディターの定義への移動や名前変更を利用できます．
+直接名前文字列を指定する場合も，定義されたキーを表す `ErrorName` 型で検査されます．
+
+成功・失敗を値として返す処理では，`Result<T>` を使います．
+成功は `success(data)` で作り，呼び出し元は `ok: true` と `data` を受け取ります．
+失敗は `failure(name, { params, cause })` で作り，呼び出し元は `ok: false` と `error` を受け取ります．
+`failure()` が内部で `AppError` を生成するため，取得・解析処理でコンストラクターを重ねて呼ぶ必要はありません．
+`params` と `cause` は必要な場合だけ指定します．
+
+```ts
+import { failure, errorNames as EN } from './src/lib/result/index.ts'
+
+const result = failure(EN.YOUTUBE_HTTP_ERROR, {
+  params: { httpStatus: 403 },
+})
+// result.error.message は 'YouTube API returned HTTP 403.'．
+// この生成だけでは throw せず，ログも記録しない．
+```
+
+下位の処理から受け取った失敗を上位へ返すだけなら，同じ `Result` をそのまま返します．
+エラーを作り直さないため，検出時のスタックと元例外が保持されます．
+Tool の入口では `result.ok` を判定し，失敗時に `logger[result.error.level]()` でカタログの重大度を選びます．
+この入口で詳細ログを一度記録するため，`failure()` や失敗を伝播するだけの処理ではログを重ねません．
+起動失敗や接続障害など `Result` を返さない処理では，`new AppError(name, { cause })` を使って記録します．
+
+```ts
+import { logger } from './src/lib/logger/index.ts'
+import { AppError, errorNames as EN } from './src/lib/result/index.ts'
+
+logger.error('server.startup_failed', { error: new AppError(EN.CONFIG_MISSING_API_KEY) })
+```
+
+`logger` に渡す追加項目の `error` は，`AppError` を受け付けます．
+標準の `Error` などを原因として記録する場合は，対応する分類の `AppError` を生成し，その `cause` に渡します．
+ロガーは `AppError` から `name`・`code`・`message`・`stack` を選び，JSON の `error` に記録します．
+`cause` を指定した場合は，その要約も `error.externalCause` に付けます．
+原因が `Error` なら名前，文字列・数値のコード，次の原因の要約を記録し，
+それ以外なら値そのものではなく `valueType` に `typeof` の結果を記録します．
+`null` は `valueType: 'null'` とし，原因が循環する場合は `circular: true` で打ち切ります．
+原因の `message`・`stack`・その他の追加属性は，失敗分類にかかわらず記録しません．
+元の `AppError` と `cause` は変更せず，メモリー上に保持する情報とログへ出す情報を分けます．
+
+`message` を省略すると，`AppError.message` を再展開せずに `msg` として使います．
+`error` もなければ，イベント名を `params` で展開して `msg` に使います．
+`params` を省略した場合は `AppError.params` を使い，指定した場合はその値だけを使います．
+両者をマージせず，`AppError.params` 自体も変更しません．
+`params` と `error` が両方とも未指定なら `variables` を省略します．
+`AppError` の生成時とログの記録時の両方で `params` を省略した場合，`variables` は `{}` になります．
+
+通常ログと失敗ログの両方で，ログを記録した位置と呼び出し経路を自動取得します．
+エラーを作成した位置と，そのエラーをログへ記録した位置は，別の項目で確認できます．
+生成用の `failure()` と `AppError`，記録用の logger の内部フレームはスタックの先頭から除外します．
+そのため，検出処理や記録を依頼した処理の位置から確認できます．
+
+| 項目                                          | 意味・出力条件                                                                                              |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `event`・`msg`                                | 出来事の識別名と，整形したログの説明                                                                        |
+| `logContextId`・`toolName`                    | Tool 呼び出しごとの UUID と Tool 名．`withLogContext()` の範囲内で付ける                                    |
+| `outcome`・`durationMs`                       | 成否と所要時間（ミリ秒）．Tool/API の完了ログで付ける                                                       |
+| `reason`・`exitCode`                          | 終了理由と終了コード．`server.stopping` で付ける                                                            |
+| `source.file`・`source.line`・`source.column` | `logger` のメソッドを呼んだファイルと，1 始まりの行・列．呼び出し位置を取得できなければ `source` 全体を省略 |
+| `source.function`                             | `logger` のメソッドを呼んだ関数名．関数名が不明なら空文字                                                   |
+| `stack`                                       | `logger` のメソッドを呼んだ時点の呼び出し経路                                                               |
+| `error.name`・`error.code`・`error.message`   | `AppError` の種類名・数値コード・生成済みの公開用メッセージ．`error` 指定時に付ける                         |
+| `error.stack`                                 | `AppError` を作成した時点の呼び出し経路．取得できなければ省略                                               |
+| `error.externalCause`                         | `AppError.cause` の要約．`cause` を指定した場合だけ付ける                                                   |
+| `variables`                                   | ログへ渡した `params`，または省略時に引き継いだ `AppError.params`                                           |
+
+`source.file` は実行環境の絶対パスまたはファイル URL です．
+ソースマップが利用できる場合は，元の TypeScript の位置へ対応付けます．
+ビルド後の起動で `--enable-source-maps` を指定すると，スタック内の位置も TypeScript へ対応付けられます．
+`npm start` と `npm run inspect` の起動コマンドには，このオプションを含めています．
+
+`getVideoInfo` が生成する失敗応答には，`isError: true` と公開用の説明・数値コードを含むテキストを返します．
+スタックや原因例外は含めません．
+例えば HTTP 403 は `YouTube API returned HTTP 403. [3003]` です．
+数値コードは v1.0.0 で確定するまで暫定とします．
+
+`video` の欠落や文字列以外の入力は，`getVideoInfo` の実行前に MCP SDK が拒否します．
+この場合は SDK の入力検証エラーを返し，アプリケーションのエラー番号は付けません．
+
+`params` には公開可能な値だけを渡し，API キー，入力動画 URL，動画情報，API レスポンス本文を入れません．
+YouTube 応答の JSON 構文エラーも，取得処理は元例外を `cause` にそのまま保持します．
+本文断片を含む可能性がある元例外のメッセージは，ロガーが原因の要約を作る際に出力対象から外します．
+ロガーの初期化時に `YOUTUBE_API_KEY` を読み取り，前後の空白を除去した値が空でなければ，
+出力 JSON の文字列値に含まれる完全一致部分を `[Redacted]` に置き換えます．
+プロパティ名，キーのエンコード形，その他の秘密情報は除去しないため，ログへ渡す内容は公開可能な情報に限定します．
+
+出力は非同期とし，未出力バッファの上限は 256 KiB です．
+`EAGAIN`・`EBUSY` による一時的な出力障害は最大 3 回再試行し，未出力データを書き出せたときに回数を戻します．
+容量超過では新しいログを捨て，初期化失敗や回復できない出力障害ではログを停止し，再初期化しません．
+ログの整形や JSON への変換に失敗した場合は，その 1 件だけを捨てます．
+終了要求を受けた時点で，1 秒後に残る処理を打ち切るタイマーを設定します．
+接続の終了処理とそのエラー記録を終えてから，ログの新規受付を止め，受付済みログの出力完了を待ちます．
+この期限はイベントループが動作することを前提とし，CPU 占有などによる遅延を含む厳密な終了時間は保証しません．
+ログの保存成功は Tool の応答条件にしません．
+通常の接続終了は終了コード `0`，設定不足は `1`，SIGINT は `130`，SIGTERM は `143` です．
+既に非ゼロの終了コードが設定されている場合は，その値を優先します．
+
+### 実装の分担
+
+ログを呼ぶ側は `src/lib/logger/index.ts` から `logger` と，必要な場合に `withLogContext` を使います．
+Pino の設定と出力先の状態は `src/lib/logger/core/loggerManager.ts` が管理します．
+エラーの分類・生成と `Result` は `src/lib/result/` に置きます．
+`success`・`failure`・`AppError`・`errorNames` は `src/lib/result/index.ts` から，
+`Result`・`AppErrorOptions`・`ErrorName` などの型は `src/lib/result/types.ts` から読み込みます．
+メッセージの展開には logger と `AppError` の両方から `src/lib/message.ts` の `formatMessage` を使います．
+MCP の入出力スキーマと登録処理は，Tool の実行処理と同じ `src/tools/` に配置します．
+
+| ファイル                                 | 担当                                                                       |
+| ---------------------------------------- | -------------------------------------------------------------------------- |
+| `src/lib/logger/index.ts`                | `logger` とログの関連付け・終了処理の公開 API                              |
+| `src/lib/logger/core/createLoggerFor.ts` | レベルごとのログメソッド，メッセージ・例外・記録位置の組み立て             |
+| `src/lib/logger/core/withLogContext.ts`  | Tool 呼び出しごとの ID の発行と，非同期処理への関連付け                    |
+| `src/lib/logger/core/summarizeCause.ts`  | 原因を名前・コード・値の種類に限定して要約                                 |
+| `src/lib/message.ts`                     | `formatMessage` による名前付き変数の展開と，変数の共通型 `MessageParams`   |
+| `src/lib/logger/core/loggerManager.ts`   | Pino の初期化，環境設定，stderr 出力，API キーのマスク，出力停止・完了待ち |
+| `src/lib/result/errorConfigs.ts`         | エラー分類ごとの番号・推奨ログレベル・メッセージテンプレートと，名前の定数 |
+| `src/lib/result/appError.ts`             | メッセージ・原因・作成時点のスタックを保持する `AppError`                  |
+| `src/lib/result/types.ts`                | `Result<T>` と `AppError` の生成引数の型                                   |
+| `src/lib/result/index.ts`                | 成功・失敗の生成と，`AppError`・`errorNames` の公開                        |
+| `src/tools/registerGetVideoInfo.ts`      | get-video-info の入出力スキーマ，説明，ハンドラーの登録                    |
+| `src/tools/getVideoInfo.ts`              | 動画情報の取得処理，完了ログ，MCP 応答への変換                             |
+| `src/index.ts`                           | API キーの確認，MCP サーバーの起動，障害通知，接続とログの終了処理         |
+
+各 API の引数，戻り値，省略時の動作はソースの TSDoc に記載し，`npm run docs:build` で API ドキュメントを生成できます．
 
 ## テスト
 
@@ -133,14 +308,14 @@ node --env-file=.env --enable-source-maps dist/index.js
 npm test
 ```
 
-| 種類 | 配置                | 確認する範囲                                                        |
-| ---- | ------------------- | ------------------------------------------------------------------- |
-| 単体 | `test/unit/`        | 各関数の正常系・異常系                                              |
-| 結合 | `test/integration/` | Tool の処理から正規化・取得・解析・応答生成までの連携               |
-| E2E  | `test/e2e/`         | 別プロセスのサーバー起動，stdio 接続，Tool の公開・実行，起動エラー |
+| 種類 | 配置                | 確認する範囲                                                                  |
+| ---- | ------------------- | ----------------------------------------------------------------------------- |
+| 単体 | `test/unit/`        | 各関数の正常系・異常系                                                        |
+| 結合 | `test/integration/` | Tool の処理から正規化・取得・解析・応答生成までの連携                         |
+| E2E  | `test/e2e/`         | 別プロセスのサーバー起動，stdio 接続，Tool の公開・実行，起動エラー，終了処理 |
 
 自動テストでは YouTube API の応答をテスト用データへ置き換えます．
-E2E ではビルド済みの `dist/index.js` を起動し，MCP クライアントから実際に通信します．
+E2E ではビルド済みの `dist/index.js` を起動し，MCP クライアントとの通信や，接続終了・シグナル受信時の終了処理を確認します．
 実際の YouTube API との疎通は，Inspector による確認で補います．
 
 E2E だけを実行する場合は `npm run test:e2e`，単体・結合テストを変更監視付きで実行する場合は `npm run test:watch` を使います．

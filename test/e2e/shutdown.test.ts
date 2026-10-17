@@ -1,0 +1,242 @@
+import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const projectRoot = fileURLToPath(new URL('../../', import.meta.url))
+const serverUrl = new URL('../../dist/index.js', import.meta.url)
+type Trigger = 'eof' | 'SIGINT' | 'SIGTERM'
+
+/** 実 SDK と logger を起動し，終了要求後の stderr と終了コードを回収する． */
+const runServer = async (
+  trigger: Trigger,
+  options: {
+    delayedCloseFailure?: boolean
+    keepAlive?: boolean
+    exitCode?: number
+    repeatShutdown?: boolean
+  } = {},
+) => {
+  const bootstrap = `
+    ${options.exitCode === undefined ? '' : `process.exitCode = ${options.exitCode};`}
+    ${options.keepAlive ? 'setInterval(() => {}, 10_000);' : ''}
+    ${
+      options.delayedCloseFailure
+        ? `const { McpServer } = await import('@modelcontextprotocol/server');
+           McpServer.prototype.close = async () => {
+             await new Promise(resolve => {
+               if (${options.repeatShutdown === true}) {
+                 // SIGINT の受信通知が届くまで close を保留し，固定時間による競合を避ける．
+                 const keepAlive = setInterval(() => {}, 10_000);
+                 process.once('SIGINT', () => {
+                   process.send('SIGINT', () => {
+                     clearInterval(keepAlive);
+                     process.disconnect();
+                     resolve();
+                   });
+                 });
+               } else {
+                 setTimeout(resolve, 50);
+               }
+             });
+             throw new Error('Delayed close failure');
+           };`
+        : ''
+    }
+    await import(${JSON.stringify(serverUrl.href)});
+  `
+  const child = spawn(
+    process.execPath,
+    ['--enable-source-maps', '--input-type=module', '--eval', bootstrap],
+    {
+      cwd: projectRoot,
+      stdio: ['pipe', 'pipe', 'pipe', options.repeatShutdown ? 'ipc' : 'ignore'],
+      env: { ...process.env, NODE_OPTIONS: '', LOG_LEVEL: 'info', YOUTUBE_API_KEY: 'test-api-key' },
+    },
+  )
+  const closed = new Promise<void>((resolve) => child.once('close', () => resolve()))
+  // IPC を加えた stdio は型定義上 nullable になるため，pipe を確認した参照を以後使う．
+  const { stdin, stdout: serverStdout, stderr: serverStderr } = child
+  if (stdin === null || serverStdout === null || serverStderr === null) {
+    child.kill('SIGKILL')
+    await closed
+    throw new Error('Expected piped stdin, stdout, and stderr for the test server.')
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let stderr = ''
+  let stdout = ''
+  let stoppedAt: number | undefined
+  let repeatedShutdown = false
+  let repeatedSignalReceived = false
+  let onTimeout: (() => void) | undefined
+  const stop = (): void => {
+    if (stoppedAt !== undefined) return
+    stoppedAt = performance.now()
+    // 起動の待機時間を終了処理へ持ち込まず，停止要求後の上限は別に計測する．
+    clearTimeout(timer)
+    timer = setTimeout(() => onTimeout?.(), 4_000)
+    if (trigger === 'eof') stdin.end()
+    else child.kill(trigger)
+  }
+
+  try {
+    return await new Promise<{
+      code: number | null
+      signal: NodeJS.Signals | null
+      stderr: string
+      stdout: string
+      elapsedMs: number
+      repeatedSignalReceived: boolean
+    }>((resolve, reject) => {
+      onTimeout = () => reject(new Error(`Server did not stop. ${stderr}`))
+      timer = setTimeout(() => reject(new Error(`Server did not start. ${stderr}`)), 15_000)
+      child.once('error', reject)
+      child.on('message', (message: unknown) => {
+        if (message === 'SIGINT') repeatedSignalReceived = true
+      })
+      stdin.once('error', reject)
+      serverStderr.setEncoding('utf8').on('data', (chunk: string) => {
+        stderr += chunk
+        if (options.repeatShutdown && !repeatedShutdown && stderr.includes('server.stopping')) {
+          repeatedShutdown = true
+          child.kill('SIGINT')
+        }
+        if (!stderr.includes('server.starting')) return
+        if (!options.delayedCloseFailure) stop()
+      })
+      serverStdout.setEncoding('utf8').on('data', (chunk: string) => {
+        stdout += chunk
+        // initialize の応答を受けて，close を差し替えた server の生成完了を確認する．
+        if (options.delayedCloseFailure && stdout.includes('\n')) stop()
+      })
+      child.once('close', (code, signal) => {
+        if (stoppedAt === undefined) {
+          reject(new Error(`Server exited before the shutdown request. ${stderr}`))
+          return
+        }
+        resolve({
+          code,
+          signal,
+          stderr,
+          stdout,
+          elapsedMs: performance.now() - stoppedAt,
+          repeatedSignalReceived,
+        })
+      })
+      if (options.delayedCloseFailure) {
+        stdin.write(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'initialize',
+            params: {
+              protocolVersion: '2025-11-25',
+              capabilities: {},
+              clientInfo: { name: 'shutdown-test', version: '1.0.0' },
+            },
+          }) + '\n',
+        )
+      }
+    })
+  } finally {
+    clearTimeout(timer)
+    stdin.destroy()
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+    await closed
+  }
+}
+
+const parseRecords = (output: string): Record<string, unknown>[] =>
+  output
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
+
+describe('server shutdown', { timeout: 20_000 }, () => {
+  // 正常終了：EOF と各シグナルを同じ終了経路へ接続し，最後のログを欠損させない．
+  it.each([
+    { trigger: 'eof', reason: 'connection_closed', code: 0 },
+    { trigger: 'SIGINT', reason: 'sigint', code: 130 },
+    { trigger: 'SIGTERM', reason: 'sigterm', code: 143 },
+  ] as const)('flushes diagnostics and exits after $trigger', async ({ trigger, reason, code }) => {
+    const result = await runServer(trigger)
+    expect(result.code).toBe(code)
+    expect(result.signal).toBeNull()
+    expect(result.stdout).toBe('')
+    expect(result.stderr.endsWith('\n')).toBe(true)
+    expect(parseRecords(result.stderr)).toEqual([
+      expect.objectContaining({ event: 'server.starting' }),
+      expect.objectContaining({ event: 'server.stopping', reason, exitCode: code }),
+    ])
+  })
+
+  // 回帰：SDK が EOF で先に close を開始した場合も，非同期の失敗を logger の終了前に記録する．
+  it.each(['eof', 'SIGTERM'] as const)(
+    'retains a delayed close error after %s',
+    async (trigger) => {
+      const result = await runServer(trigger, { delayedCloseFailure: true })
+      expect(result.code).toBe(trigger === 'eof' ? 0 : 143)
+      expect(result.signal).toBeNull()
+      expect(result.stderr.endsWith('\n')).toBe(true)
+      expect(parseRecords(result.stderr).map((record) => record.event)).toEqual([
+        'server.starting',
+        'server.stopping',
+        'mcp.runtime_failed',
+      ])
+      expect(parseRecords(result.stderr)[2]).toMatchObject({
+        source: {
+          file: expect.stringMatching(/(?:^|\/)src\/index\.ts$/) as unknown,
+          line: expect.any(Number) as unknown,
+          column: expect.any(Number) as unknown,
+        },
+        stack: expect.stringContaining('src/index.ts:') as unknown,
+        error: {
+          name: 'MCP_RUNTIME_ERROR',
+          code: 9002,
+          stack: expect.stringContaining('src/index.ts:') as unknown,
+          externalCause: { name: 'Error' },
+        },
+      })
+      expect(result.stderr).not.toContain('Delayed close failure')
+    },
+  )
+
+  // 終了期限：他の I/O が残っていても，共通の 1 秒期限で終了する．
+  it('enforces the deadline when another active handle remains', async () => {
+    const result = await runServer('eof', { keepAlive: true })
+    expect(result.code).toBe(0)
+    expect(result.signal).toBeNull()
+    expect(result.elapsedMs).toBeGreaterThanOrEqual(900)
+    expect(result.elapsedMs).toBeLessThan(3_000)
+  })
+
+  // 終了コード：通常終了やシグナルの既定値より，既に設定されている異常終了コードを優先する．
+  it.each(['eof', 'SIGTERM'] as const)(
+    'preserves an existing nonzero exit code after %s',
+    async (trigger) => {
+      const result = await runServer(trigger, { exitCode: 23 })
+
+      expect(result.code).toBe(23)
+      expect(result.signal).toBeNull()
+      expect(parseRecords(result.stderr)[1]).toMatchObject({
+        event: 'server.stopping',
+        reason: trigger === 'eof' ? 'connection_closed' : 'sigterm',
+        exitCode: 23,
+      })
+    },
+  )
+
+  // 重複通知：EOF の後始末を SIGINT の受信まで保留し，受信確認後も最初の終了理由とコードを保つ．
+  it('keeps the first shutdown reason when a later signal arrives', async () => {
+    const result = await runServer('eof', { delayedCloseFailure: true, repeatShutdown: true })
+    const stopping = parseRecords(result.stderr).filter(
+      (record) => record.event === 'server.stopping',
+    )
+
+    expect(result.code).toBe(0)
+    expect(result.signal).toBeNull()
+    expect(result.repeatedSignalReceived).toBe(true)
+    expect(stopping).toEqual([
+      expect.objectContaining({ reason: 'connection_closed', exitCode: 0 }),
+    ])
+  })
+})

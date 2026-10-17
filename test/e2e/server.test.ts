@@ -1,8 +1,10 @@
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/client'
 import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { SERVER_INFO } from '../../src/serverInfo.ts'
 import { YTF } from '../fixtures/youtube.ts'
 import { expectMcpErrorContaining } from '../helpers/mcpAssertions.ts'
 import { YTH } from '../helpers/youtube.ts'
@@ -11,30 +13,39 @@ const serverPath = fileURLToPath(new URL('../../dist/index.js', import.meta.url)
 const fixtureUrl = new URL('../fixtures/mockYoutubeFetch.ts', import.meta.url).href
 const requestOptions = { timeout: 3_000 }
 
+/** 改行まで出力された JSON ログを読み，未完の末尾は次の確認へ回す． */
+const parseRecords = (output: string): Record<string, unknown>[] =>
+  output
+    .split('\n')
+    .slice(0, -1)
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
+
 describe('MCP server over stdio', () => {
   let client: Client
   let transport: StdioClientTransport
+  let stderr: string
 
   beforeEach(async () => {
     client = new Client({ name: 'youtube-mcp-e2e', version: '1.0.0' })
     transport = new StdioClientTransport({
       command: process.execPath,
-      args: ['--import', fixtureUrl, serverPath],
-      env: { YOUTUBE_API_KEY: YTF.API_KEY.DUMMY },
+      args: ['--enable-source-maps', '--import', fixtureUrl, serverPath],
+      // 前後の空白を除去してから API キーを登録・送信する起動時の契約も確認する．
+      env: { YOUTUBE_API_KEY: ` \t${YTF.API_KEY.DUMMY}\n `, LOG_LEVEL: 'info' },
       stderr: 'pipe',
     })
 
-    let stderr = ''
+    stderr = ''
     transport.stderr?.on('data', (chunk: Buffer) => {
       stderr += chunk.toString()
     })
 
     try {
-      await client.connect(transport, { timeout: 5_000 })
+      await client.connect(transport, { timeout: 15_000 })
     } catch (error) {
       throw new Error(`Failed to connect to the test server.\n${stderr}`, { cause: error })
     }
-  }, 10_000)
+  }, 20_000)
 
   afterEach(async () => {
     try {
@@ -47,7 +58,16 @@ describe('MCP server over stdio', () => {
   // 正常：stdio 接続したサーバーから，get-video-info と入出力スキーマが公開されることを確認する．
   it('publishes get-video-info with its input and output schemas', async () => {
     // サーバー名が一致し，video を必須文字列とする入力スキーマとオブジェクト型の出力スキーマが取得できる．
-    expect(client.getServerVersion()).toMatchObject({ name: 'youtube-mcp-server' })
+    const packageInfo = JSON.parse(
+      readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+    ) as { name: string; version: string }
+    expect(SERVER_INFO).toEqual({ name: packageInfo.name, version: packageInfo.version })
+    expect(client.getServerVersion()).toMatchObject(SERVER_INFO)
+    await expect.poll(() => parseRecords(stderr)).toHaveLength(1)
+    expect(parseRecords(stderr)[0]).toMatchObject({
+      name: SERVER_INFO.name,
+      serverVersion: SERVER_INFO.version,
+    })
 
     const result = await client.listTools(undefined, requestOptions)
     const tool = result.tools.find((entry) => entry.name === 'get-video-info')
@@ -90,6 +110,27 @@ describe('MCP server over stdio', () => {
     expect(result.isError).toBe(false)
     expect(result.structuredContent).toEqual(expected)
     expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(expected) }])
+
+    // info では Tool の結果だけを記録し，API の途中経過や取得内容は含めない．
+    await expect.poll(() => parseRecords(stderr)).toHaveLength(2)
+    expect(parseRecords(stderr).map((record) => record.event)).toEqual([
+      'server.starting',
+      'tool.completed',
+    ])
+    expect(parseRecords(stderr)[1]).toMatchObject({
+      outcome: 'success',
+      logContextId: expect.any(String) as unknown,
+      toolName: 'get-video-info',
+      durationMs: expect.any(Number) as unknown,
+      source: {
+        file: expect.stringMatching(/(?:^|\/)src\/tools\/getVideoInfo\.ts$/) as unknown,
+        line: expect.any(Number) as unknown,
+        column: expect.any(Number) as unknown,
+      },
+      stack: expect.stringContaining('src/tools/getVideoInfo.ts:') as unknown,
+    })
+    expect(stderr).not.toContain(YTF.API_KEY.DUMMY)
+    expect(stderr).not.toContain('E2E description.')
   }, 10_000)
 
   // 異常：video に数値を渡し，登録された入力スキーマによって文字列以外が拒否されることを確認する．
@@ -110,8 +151,8 @@ describe('MCP server over stdio', () => {
       requestOptions,
     )
 
-    // 最初は Input error: を含むエラーになり，続く呼び出しは成功して指定した動画 ID の情報が返る．
-    expectMcpErrorContaining(failed, 'Input error:')
+    // 最初は入力エラーの番号を返し，続く呼び出しは成功して指定した動画 ID の情報が返る．
+    expectMcpErrorContaining(failed, '[2001]')
 
     // 同じ接続・同じサーバープロセスを使い続ける．
     const recovered = await client.callTool(
@@ -132,23 +173,102 @@ describe('MCP server over stdio', () => {
 
     // 403 を含むエラーテキストが 1 件返り，structuredContent は付かない．
     expectMcpErrorContaining(result, '403')
-  }, 10_000)
+    await expect.poll(() => parseRecords(stderr)).toHaveLength(2)
+    expect(parseRecords(stderr)[1]).toMatchObject({
+      event: 'tool.completed',
+      outcome: 'failure',
+      variables: { httpStatus: 403 },
+      error: { name: 'YOUTUBE_HTTP_ERROR', code: 3003, stack: expect.any(String) as unknown },
+    })
+    expect(stderr).not.toContain(YTF.API_KEY.DUMMY)
+  }, 20_000)
 })
 
-describe('MCP server startup', () => {
-  // 異常：API キーを渡さずにサーバーを起動し，必須環境変数の不足で終了することを確認する．
-  it('exits with an error when YOUTUBE_API_KEY is missing', () => {
-    const result = spawnSync(process.execPath, [serverPath], {
-      // API キーを含まない，SDK の既定の環境変数だけを渡す．
-      env: getDefaultEnvironment(),
-      encoding: 'utf8',
-      timeout: 5_000,
-    })
+describe('MCP server startup', { timeout: 20_000 }, () => {
+  // 設定不足：未設定・空文字・空白だけのキーは，いずれも API を呼ばず終了コード 1 で停止する．
+  it.each([
+    { label: 'missing', apiKey: undefined },
+    { label: 'empty', apiKey: '' },
+    { label: 'whitespace-only', apiKey: ' \t\n ' },
+  ])(
+    'exits with an error when YOUTUBE_API_KEY is $label',
+    ({ apiKey }) => {
+      const result = spawnSync(process.execPath, ['--enable-source-maps', serverPath], {
+        // 親プロセスの API キーが設定不足のケースへ混入しないよう，環境を組み立てる．
+        env: {
+          ...getDefaultEnvironment(),
+          LOG_LEVEL: 'info',
+          ...(apiKey === undefined ? {} : { YOUTUBE_API_KEY: apiKey }),
+        },
+        encoding: 'utf8',
+        timeout: 15_000,
+      })
 
-    // プロセス起動自体は成功し，終了コード 1 と API キー不足の標準エラー出力だけが返る．
-    expect(result.error).toBeUndefined()
-    expect(result.status).toBe(1)
-    expect(result.stdout).toBe('')
-    expect(result.stderr).toContain('YOUTUBE_API_KEY is required.')
-  }, 10_000)
+      // プロセス起動自体は成功し，終了コード 1 と API キー不足の標準エラー出力だけが返る．
+      expect(result.error).toBeUndefined()
+      expect(result.status).toBe(1)
+      expect(result.stdout).toBe('')
+      expect(parseRecords(result.stderr)).toEqual([
+        expect.objectContaining({
+          event: 'server.startup_failed',
+          source: expect.objectContaining({
+            file: expect.stringMatching(/(?:^|\/)src\/index\.ts$/) as unknown,
+          }) as unknown,
+          error: expect.objectContaining({
+            name: 'CONFIG_MISSING_API_KEY',
+            code: 1001,
+            stack: expect.stringContaining('src/index.ts:') as unknown,
+          }) as unknown,
+        }),
+        expect.objectContaining({ event: 'server.stopping', exitCode: 1 }),
+      ])
+    },
+    20_000,
+  )
+})
+
+describe('MCP diagnostic context', () => {
+  // 並行要求：debug の API ログも，同じ Tool 呼び出しの ID だけを引き継ぐ．
+  it('correlates API and tool events separately for concurrent requests', async () => {
+    const client = new Client({ name: 'youtube-mcp-context-test', version: '1.0.0' })
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: ['--enable-source-maps', '--import', fixtureUrl, serverPath],
+      env: { YOUTUBE_API_KEY: YTF.API_KEY.DUMMY, LOG_LEVEL: 'debug' },
+      stderr: 'pipe',
+    })
+    let stderr = ''
+    transport.stderr?.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString()
+    })
+    try {
+      await client.connect(transport, { timeout: 15_000 })
+      const results = await Promise.all(
+        [1, 2].map(() =>
+          client.callTool(
+            { name: 'get-video-info', arguments: { video: YTF.VIDEO_ID.DEFAULT } },
+            requestOptions,
+          ),
+        ),
+      )
+      expect(results.every((result) => result.isError === false)).toBe(true)
+      await expect.poll(() => parseRecords(stderr)).toHaveLength(9)
+      const records = parseRecords(stderr).filter((record) => record.logContextId != null)
+      const ids = new Set(records.map((record) => record.logContextId))
+      expect(ids.size).toBe(2)
+      for (const id of ids) {
+        const operation = records.filter((record) => record.logContextId === id)
+        expect(operation.map((record) => record.event)).toEqual([
+          'tool.started',
+          'youtube.request.started',
+          'youtube.request.completed',
+          'tool.completed',
+        ])
+        expect(operation.every((record) => record.toolName === 'get-video-info')).toBe(true)
+      }
+    } finally {
+      await client.close()
+      await transport.close()
+    }
+  }, 20_000)
 })

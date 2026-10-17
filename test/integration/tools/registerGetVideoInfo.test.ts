@@ -1,0 +1,167 @@
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
+import { McpServer } from '@modelcontextprotocol/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getVideoInfo } from '../../../src/tools/getVideoInfo.ts'
+import { registerGetVideoInfo } from '../../../src/tools/registerGetVideoInfo.ts'
+import { SERVER_INFO } from '../../../src/serverInfo.ts'
+import { YTF } from '../../fixtures/youtube.ts'
+import { expectMcpErrorContaining } from '../../helpers/mcpAssertions.ts'
+
+// 取得処理だけを置き換え，登録したスキーマの検証と MCP 要求・応答は実 SDK で確認する．
+vi.mock('../../../src/tools/getVideoInfo.ts')
+const getVideoInfoMock = vi.mocked(getVideoInfo)
+const output = {
+  videoId: YTF.VIDEO_ID.DEFAULT,
+  title: null,
+  channelId: null,
+  channelTitle: null,
+  description: null,
+  publishedDate: null,
+  durationSeconds: null,
+  thumbnails: [],
+  normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
+}
+
+let client: Client
+let server: McpServer
+
+beforeEach(async () => {
+  getVideoInfoMock.mockReset()
+  getVideoInfoMock.mockResolvedValue({
+    isError: false,
+    structuredContent: output,
+    content: [{ type: 'text', text: JSON.stringify(output) }],
+  })
+  client = new Client({ name: 'tool-registration-test', version: '1.0.0' })
+  server = new McpServer(SERVER_INFO)
+  registerGetVideoInfo(server, YTF.API_KEY.DUMMY)
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)])
+})
+
+afterEach(async () => {
+  await Promise.all([client.close(), server.close()])
+})
+
+describe('registerGetVideoInfo', () => {
+  // 登録だけでは取得しない．入力には video だけを公開し，サーバー設定の API キーを要求しない．
+  it('publishes a read-only tool with required input and output fields', async () => {
+    const { tools } = await client.listTools()
+
+    expect(tools).toHaveLength(1)
+    expect(tools[0]).toMatchObject({
+      name: 'get-video-info',
+      title: 'Get YouTube video information',
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        type: 'object',
+        required: ['video'],
+        properties: { video: { type: 'string' } },
+      },
+      outputSchema: {
+        type: 'object',
+        required: Object.keys(output),
+      },
+    })
+    expect(Object.keys(tools[0]?.inputSchema.properties ?? {})).toEqual(['video'])
+    expect(JSON.stringify(tools)).not.toContain(YTF.API_KEY.DUMMY)
+    expect(getVideoInfoMock).not.toHaveBeenCalled()
+  })
+
+  // 正常：クライアントの video と，登録時に保持した API キーを分けて実行関数へ渡す．
+  it('passes the video and server API key to the handler', async () => {
+    const result = await client.callTool({
+      name: 'get-video-info',
+      arguments: { video: YTF.VIDEO_ID.DEFAULT, apiKey: 'client-supplied-key' },
+    })
+
+    expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
+      YTF.VIDEO_ID.DEFAULT,
+      YTF.API_KEY.DUMMY,
+    )
+    expect(result).toMatchObject({
+      isError: false,
+      structuredContent: output,
+      content: [{ type: 'text', text: JSON.stringify(output) }],
+    })
+  })
+
+  // 入力型：欠落・数値・null は文字列の契約に反するため，取得処理へ届く前に拒否する．
+  it.each([
+    { label: 'missing video', arguments: {} },
+    { label: 'numeric video', arguments: { video: 123 } },
+    { label: 'null video', arguments: { video: null } },
+  ])('rejects $label before calling the handler', async ({ arguments: args }) => {
+    const result = await client.callTool({ name: 'get-video-info', arguments: args })
+
+    expectMcpErrorContaining(result, 'Input validation error:')
+    expect(getVideoInfoMock).not.toHaveBeenCalled()
+  })
+
+  // 入力値：空文字は文字列型の検証を通し，URL・ID の妥当性は getVideoInfo に委ねる．
+  it('delegates an empty string to the handler for video validation', async () => {
+    const failure = { isError: true, content: [{ type: 'text' as const, text: 'Invalid video' }] }
+    getVideoInfoMock.mockResolvedValue(failure)
+
+    const result = await client.callTool({ name: 'get-video-info', arguments: { video: '' } })
+
+    expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith('', YTF.API_KEY.DUMMY)
+    expectMcpErrorContaining(result, 'Invalid video')
+  })
+
+  // 出力型：null を許す項目もキーは必須であり，整数・非負という制約を SDK に伝える．
+  it.each([
+    { label: 'missing fields', value: { videoId: YTF.VIDEO_ID.DEFAULT } },
+    { label: 'negative duration', value: { ...output, durationSeconds: -1 } },
+    { label: 'fractional duration', value: { ...output, durationSeconds: 1.5 } },
+    {
+      label: 'negative thumbnail width',
+      value: {
+        ...output,
+        thumbnails: [{ url: 'https://example.com/image.jpg', width: -1, height: 0 }],
+      },
+    },
+    {
+      label: 'fractional thumbnail height',
+      value: {
+        ...output,
+        thumbnails: [{ url: 'https://example.com/image.jpg', width: 0, height: 1.5 }],
+      },
+    },
+  ])('rejects successful output with $label', async ({ value }) => {
+    getVideoInfoMock.mockResolvedValue({
+      isError: false,
+      structuredContent: value,
+      content: [{ type: 'text', text: JSON.stringify(value) }],
+    })
+
+    const result = await client.callTool({
+      name: 'get-video-info',
+      arguments: { video: YTF.VIDEO_ID.DEFAULT },
+    })
+
+    expectMcpErrorContaining(result, 'Output validation error:')
+  })
+
+  // 境界値：0 秒・0 ピクセルと取得不能な null は，負数と区別して成功応答として許可する．
+  it('accepts zero dimensions and nullable output fields', async () => {
+    const value = {
+      ...output,
+      durationSeconds: 0,
+      thumbnails: [{ url: 'https://example.com/image.jpg', width: 0, height: null }],
+    }
+    getVideoInfoMock.mockResolvedValue({
+      isError: false,
+      structuredContent: value,
+      content: [{ type: 'text', text: JSON.stringify(value) }],
+    })
+
+    const result = await client.callTool({
+      name: 'get-video-info',
+      arguments: { video: YTF.VIDEO_ID.DEFAULT },
+    })
+
+    expect(result.isError).toBe(false)
+    expect(result.structuredContent).toEqual(value)
+  })
+})

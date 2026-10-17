@@ -1,81 +1,152 @@
 import { McpServer } from '@modelcontextprotocol/server'
-import { serveStdio } from '@modelcontextprotocol/server/stdio'
-import { z } from 'zod'
-import { getVideoInfo } from './tools/getVideoInfo.ts'
-
-// MCP クライアントへ返す structuredContent の形式．
-const videoInfoOutputSchema = z.object({
-  videoId: z.string(),
-  title: z.string().nullable(),
-  channelId: z.string().nullable(),
-  channelTitle: z.string().nullable(),
-  description: z.string().nullable(),
-  publishedDate: z.string().nullable().describe('Publication date in ISO 8601 format.'),
-  durationSeconds: z.number().int().nonnegative().nullable().describe('Duration in seconds.'),
-  thumbnails: z
-    .array(
-      z.object({
-        url: z.string(),
-        width: z.number().int().nonnegative().nullable(),
-        height: z.number().int().nonnegative().nullable(),
-      }),
-    )
-    .nullable(),
-  normalizedVideoUrl: z.string(),
-})
+import { serveStdio, StdioServerTransport } from '@modelcontextprotocol/server/stdio'
+import { registerGetVideoInfo } from './tools/registerGetVideoInfo.ts'
+import { logger, shutdownLogging, abortLogging, EXIT_CODES } from './lib/logger/index.ts'
+import { SERVER_INFO } from './serverInfo.ts'
+import { AppError } from './lib/result/index.ts'
 
 /**
- * API キーを確認し，get-video-info を公開する stdio サーバーを起動する．
+ * API キーを確認し，`get-video-info` を公開する stdio サーバーを起動する．
  *
  * @remarks
- * API キーが未設定または空白のみの場合は，終了コードを 1 にして起動を中止する．
- * stdout は MCP 通信用とし，エラーログは stderr へ出力する．
+ * `YOUTUBE_API_KEY` を trim して読み込み，未設定または空文字なら起動を中止する．
+ * 設定不足の既定終了コードは 1 とし，既存の非ゼロ終了コードがあれば保持する．
+ * `stdout` は MCP 通信用とし，ログは `stderr` へ出力する．
+ * `serveStdio` に渡す関数でサーバーを生成し，{@link registerGetVideoInfo} で Tool を登録する．
+ *
+ * 接続終了・SIGINT・SIGTERM を受けると，接続の後始末を待ってからログ出力を終了する．
+ * 終了要求の受け付け時に，1 秒後の強制終了を予約する．
+ * このタイマーだけではプロセスを実行中に保たない．
+ *
+ * @returns 接続の開始後，または設定エラーによる終了処理の開始後に戻る．
+ * 接続の完了やプロセスの終了は待たない．
  */
 const main = (): void => {
+  let handle: ReturnType<typeof serveStdio> | null = null
+  let stopping = false
+  const pendingCloses = new Set<Promise<void>>()
+  const handledErrors = new WeakSet<Error>()
+
+  /**
+   * SDK と接続の終了処理から届いた障害を，`MCP_RUNTIME_ERROR` として記録する．
+   *
+   * @remarks
+   * transport と server の両方に同じ `Error` が通知されても，参照が同一なら一度だけ記録する．
+   * `Error` 以外の値は重複を判定せず，通知のたびに記録する．
+   * 元の値は `AppError.cause` に保持し，ログに出す範囲の選択は logger に委譲する．
+   * 受け取った値の再送出や接続の終了は行わない．
+   *
+   * @param cause - SDK の通知または接続終了の失敗として受け取った値．
+   * @returns ログの記録を依頼した後に戻る．記録済みの `Error` なら何も依頼せずに戻る．
+   */
+  const reportError = (cause: unknown): void => {
+    // transport と server の両方へ通知された同一例外をまとめる．
+    if (cause instanceof Error) {
+      if (handledErrors.has(cause)) {
+        return
+      }
+      handledErrors.add(cause)
+    }
+    logger.error('mcp.runtime_failed', { error: new AppError('MCP_RUNTIME_ERROR', { cause }) })
+  }
+
+  /**
+   * 最初の終了要求を受け付け，接続とログの終了を一つの期限内で進める．
+   *
+   * @remarks
+   * 繰り返し呼ばれても最初の理由を保持し，既存の非ゼロ終了コードも上書きしない．
+   * `EXIT_CODES[reason]` を既定値として `process.exitCode` を設定する．
+   * 接続終了と，SDK が EOF で開始済みの `close` を待ってから，受付済みログの出力を待つ．
+   * 接続の終了に失敗した場合も，障害を記録してログの終了処理へ進む．
+   * 1 秒後に強制終了するタイマーを設定するが，タイマーだけではプロセスを実行中に保たない．
+   *
+   * @param reason - 設定不足，接続終了，または受信したシグナルに対応する終了理由．
+   * @returns 終了処理の開始後に戻る．非同期の後始末やプロセスの終了は待たない．
+   */
+  const stop = (reason: keyof typeof EXIT_CODES): void => {
+    if (stopping) {
+      return
+    }
+    stopping = true
+
+    const exitCode = Number(process.exitCode) || EXIT_CODES[reason]
+    process.exitCode = exitCode
+    setTimeout(() => {
+      abortLogging()
+      process.exit(exitCode)
+    }, 1_000).unref()
+    logger.info('server.stopping', { reason, exitCode })
+
+    void (async () => {
+      try {
+        await handle?.close()
+        // EOF では SDK が先に close を開始するため，その処理も待つ．
+        await Promise.all(pendingCloses)
+      } catch (cause) {
+        reportError(cause)
+      } finally {
+        await shutdownLogging()
+      }
+    })()
+  }
+
+  // API キーの取得と検証
   const apiKey = process.env.YOUTUBE_API_KEY?.trim()
   if (!apiKey) {
-    console.error(
-      `Invalid configuration: YOUTUBE_API_KEY is required. (function: ${main.name} code: XXX)`,
-    )
-    process.exitCode = 1
+    logger.error('server.startup_failed', { error: new AppError('CONFIG_MISSING_API_KEY') })
+    stop('configuration_error')
     return
   }
 
-  serveStdio(
-    () => {
-      const server = new McpServer({
-        name: 'youtube-mcp-server',
-        version: '0.0.0',
-      })
+  // シグナルハンドラの登録
+  process.on('SIGINT', () => stop('sigint'))
+  process.on('SIGTERM', () => stop('sigterm'))
 
-      server.registerTool(
-        'get-video-info',
-        {
-          title: 'Get YouTube video information',
-          description: 'Get metadata for a public YouTube video from a video URL or video ID.',
-          inputSchema: z.object({
-            video: z
-              .string()
-              .describe('A YouTube watch URL, youtu.be URL, or 11-character video ID.'),
-          }),
-          outputSchema: videoInfoOutputSchema,
-          annotations: {
-            readOnlyHint: true,
-          },
-        },
-        ({ video }) => getVideoInfo(video, apiKey),
-      )
+  // サーバーの起動処理
+  const transport = new StdioServerTransport()
+  logger.info('server.starting')
+  handle = serveStdio(
+    () => {
+      const server = new McpServer(SERVER_INFO)
+      server.server.onerror = reportError
+      const close = server.close.bind(server)
+      let closing: Promise<void> | undefined
+
+      /**
+       * サーバーの終了処理を一度だけ開始し，その完了を起動処理から追跡できるようにする．
+       *
+       * @remarks
+       * SDK が先に終了を開始した場合も `pendingCloses` に保持し，完了後に取り除く．
+       * 再度呼ばれた場合は，最初に作った Promise を返す．
+       *
+       * @returns 元の `close` の完了を待つ Promise．拒否された場合は `reportError` で記録して解決する．
+       */
+      server.close = () => {
+        if (closing === undefined) {
+          const pending = close().catch(reportError)
+          closing = pending
+          pendingCloses.add(pending)
+          void pending.then(() => pendingCloses.delete(pending))
+        }
+        return closing
+      }
+
+      registerGetVideoInfo(server, apiKey)
 
       return server
     },
-    {
-      onerror: () => {
-        console.error(
-          `MCP error: Failed to process the MCP connection. (function: ${main.name} code: XXX)`,
-        )
-      },
-    },
+    { transport, onerror: reportError },
   )
+  const onclose = transport.onclose
+
+  /** 既存の `onclose` があれば呼び出し，その成否にかかわらずプロセスの終了処理を開始する． */
+  transport.onclose = () => {
+    try {
+      onclose?.call(transport)
+    } finally {
+      stop('connection_closed')
+    }
+  }
 }
 
 main()

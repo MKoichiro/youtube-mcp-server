@@ -1,81 +1,79 @@
-// TODO: あとで正規化
-// fetchVideoInfo() の返り値の型定義．
-type fetchVideoInfoResult = { ok: true; data: unknown } | { ok: false; message: string }
+import { logger } from '../lib/logger/index.ts'
+import { failure, success, errorNames as EN } from '../lib/result/index.ts'
+import type { Result } from '../lib/result/types.ts'
+
+/** API 通信と本文読み取りに共通で使うタイムアウト時間（ミリ秒）． */
+const REQUEST_TIMEOUT_MS = 10_000
 
 /**
- * YouTube Data API から動画情報を取得する．
+ * YouTube Data API から動画情報を取得し，JSON として読み取った値を返す．
  *
  * @remarks
- * 正規化済みの動画 ID を受け取り，通信と本文の取得に 10 秒のタイムアウトを設定する．
- * 応答の JSON は解析するが，構造の検証や値の変換は行わない．
- * HTTP エラー，通信失敗，本文の読み取り・JSON 解析失敗は失敗結果として返す．
- * ログ出力は呼び出し元が担当する．
+ * `snippet` と `contentDetails` を要求し，通信と本文読み取りに共通の 10 秒タイムアウトを設定する．
+ * 成功した HTTP 応答の JSON をそのまま返し，構造検証と値の変換は `parseVideoInfo` に委ねる．
+ * HTTP 異常時は本文を読まず，ステータスを失敗結果の `params.httpStatus` に保持する．
+ * 通信・本文読み取り・JSON 解析の失敗は分類した `AppError` に原因を保持し，
+ * それ以外の捕捉した例外は `UNEXPECTED_ERROR` として返す．
  *
- * @param videoId - 正規化済みの YouTube 動画 ID．
- * @param apiKey - YouTube Data API の API キー．
- * @returns 成功時は `{ ok: true, data }`，失敗時は `{ ok: false, message }` で解決する Promise．
- * 成功時の `data` は，JSON 解析済み・構造未検証の値．
+ * 開始と完了を `debug` で記録し，完了時には成否と経過時間を付ける．
+ * `withLogContext` のスコープ内では，`logger` が `logContextId` と `toolName` を付ける．
+ * この関数は API キー・URL・応答本文・原因例外をログ項目に渡さず，詳細ログは Tool 境界に委ねる．
  *
- * @example
- * ```ts
- * const result = await fetchVideoInfo('dQw4w9WgXcQ', 'YOUR_API_KEY')
- * if (result.ok) {
- *   console.log(result.data)
- * } else {
- *   console.error(result.message)
- * }
- * ```
+ * @param videoId - 正規化済みの YouTube 動画 ID．この関数では形式を再検証しない．
+ * @param apiKey - 設定確認済みの YouTube Data API キー．この関数では空文字などの検証を行わない．
+ * @returns 成功時は `data` に構造未検証の JSON 値，失敗時は `error` に `AppError` を持つ
+ * `Result` で解決する `Promise`．
  */
-export const fetchVideoInfo = async (
-  videoId: string,
-  apiKey: string,
-): Promise<fetchVideoInfoResult> => {
-  const success = (data: unknown): fetchVideoInfoResult => ({ ok: true, data })
-  const failure = (message: string): fetchVideoInfoResult => ({ ok: false, message })
+export const fetchVideoInfo = async (videoId: string, apiKey: string): Promise<Result<unknown>> => {
+  const startedAt = performance.now()
+  logger.debug('youtube.request.started')
 
-  const url = new URL('https://www.googleapis.com/youtube/v3/videos')
-  url.searchParams.set('id', videoId)
-  url.searchParams.set('key', apiKey)
-  url.searchParams.set('part', 'snippet,contentDetails')
+  /**
+   * 取得の成否と開始からの経過時間を `debug` で記録し，同じ結果を返す．
+   *
+   * @param result - 取得処理が生成した成功または失敗の結果．
+   * @returns 引数で受け取った結果そのもの．エラーを作り直さず，本文や元例外も記録しない．
+   */
+  const complete = (result: Result<unknown>): Result<unknown> => {
+    logger.debug('youtube.request.completed', {
+      outcome: result.ok ? 'success' : 'failure',
+      durationMs: performance.now() - startedAt,
+    })
+    return result
+  }
 
-  const signal = AbortSignal.timeout(10_000)
-  const timeoutMessage = 'Failed to fetch: The request timed out after 10 seconds.'
-
-  let response: Response
   try {
-    response = await fetch(url.toString(), { signal })
-  } catch {
-    if (signal.aborted) {
-      return failure(
-        `Fetch Timeout: ${timeoutMessage} (function: ${fetchVideoInfo.name} code: XXX)`,
-      )
-    } else {
-      return failure(
-        `Failed to fetch: The request could not be completed. (function: ${fetchVideoInfo.name} code: XXX)`,
+    const url = new URL('https://www.googleapis.com/youtube/v3/videos')
+    url.searchParams.set('id', videoId)
+    url.searchParams.set('key', apiKey)
+    url.searchParams.set('part', 'snippet,contentDetails')
+    const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+
+    let response: Response
+    try {
+      response = await fetch(url.toString(), { signal })
+    } catch (cause) {
+      return complete(
+        signal.aborted
+          ? failure(EN.YOUTUBE_TIMEOUT, { params: { timeoutMs: REQUEST_TIMEOUT_MS }, cause })
+          : failure(EN.YOUTUBE_NETWORK_ERROR, { cause }),
       )
     }
-  }
 
-  if (!response.ok) {
-    return failure(
-      `Failed to fetch: ${response.statusText} ${response.status}. (function: ${fetchVideoInfo.name} code: XXX)`,
-    )
-  }
+    if (!response.ok)
+      return complete(failure(EN.YOUTUBE_HTTP_ERROR, { params: { httpStatus: response.status } }))
 
-  let data: unknown
-  try {
-    data = await response.json()
-  } catch {
-    if (signal.aborted) {
-      return failure(
-        `Fetch Timeout: ${timeoutMessage} (function: ${fetchVideoInfo.name} code: XXX)`,
-      )
-    } else {
-      return failure(
-        `Failed to fetch: The response body could not be read or parsed as JSON. (function: ${fetchVideoInfo.name} code: XXX)`,
+    try {
+      const data: unknown = await response.json()
+      return complete(success(data))
+    } catch (cause) {
+      return complete(
+        signal.aborted
+          ? failure(EN.YOUTUBE_TIMEOUT, { params: { timeoutMs: REQUEST_TIMEOUT_MS }, cause })
+          : failure(EN.YOUTUBE_BODY_ERROR, { cause }),
       )
     }
+  } catch (cause) {
+    return complete(failure(EN.UNEXPECTED_ERROR, { cause }))
   }
-
-  return success(data)
 }

@@ -29,7 +29,7 @@ describe('parseDuration', () => {
     const result = parseDuration(durationIso)
 
     // 成功し，各入力に対応する期待した総秒数が返ることを確認する．
-    expect(result).toEqual({ ok: true, duration })
+    expect(result).toEqual({ ok: true, data: duration })
   })
 
   // 準正常：安全な整数の上限に一致する動画時間を指定し，上限値を受け付けることを確認する．
@@ -39,7 +39,7 @@ describe('parseDuration', () => {
       const result = parseDuration(durationIso)
 
       // 成功し，総秒数が Number.MAX_SAFE_INTEGER と一致することを確認する．
-      expect(result).toEqual({ ok: true, duration: Number.MAX_SAFE_INTEGER })
+      expect(result).toEqual({ ok: true, data: Number.MAX_SAFE_INTEGER })
     },
   )
 
@@ -70,4 +70,19 @@ describe('parseDuration', () => {
     // 上限を超えた総秒数で失敗し，空白だけではないエラーメッセージが返ることを確認する．
     expectFailure,
   )
+})
+
+describe('parseDuration error classification', () => {
+  // 形式不正と総秒数の範囲超過を区別し，入力値を公開用の説明へ転載しない．
+  it.each([
+    ['private duration value', 'DURATION_INVALID', 3008],
+    ['PT9007199254740992S', 'DURATION_OUT_OF_RANGE', 3009],
+  ])('classifies %s without publishing the input', (duration, name, code) => {
+    const result = parseDuration(duration)
+
+    expect(result).toMatchObject({ ok: false, error: { name, code } })
+    if (result.ok) throw new Error('Expected an invalid duration')
+    expect(result.error.message).not.toContain(duration)
+    expect(result.error.params).toEqual({})
+  })
 })
