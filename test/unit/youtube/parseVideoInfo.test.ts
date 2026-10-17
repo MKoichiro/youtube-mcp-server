@@ -1,7 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { VideoInfo } from '../../../src/types/video.ts'
-import * as durationParser from '../../../src/youtube/parseDuration.ts'
-import * as thumbnailsParser from '../../../src/youtube/parseThumbnails.ts'
+import { describe, expect, it } from 'vitest'
+import type { VideoInfo } from '../../../src/youtube/types.ts'
 import { parseVideoInfo } from '../../../src/youtube/parseVideoInfo.ts'
 import { YTF } from '../../fixtures/youtube.ts'
 import { YTH } from '../../helpers/youtube.ts'
@@ -23,15 +21,21 @@ const expectedMinimalVideoInfo: VideoInfo = {
   normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
 }
 
-const expectFailure = (data: unknown): void => {
+// 検証失敗は，問題の項目にかかわらず同じアプリケーションエラーへ変換する．
+// 詳細を調べるテストにも使えるよう，失敗を確認してから Error を返す．
+const expectFailure = (data: unknown) => {
   const result = parseVideoInfo(data)
 
   expectFailureResult(result)
-}
+  if (result.ok) throw new Error('Expected an invalid response')
+  expect(result.error).toMatchObject({
+    name: 'YOUTUBE_RESPONSE_INVALID',
+    code: 3006,
+    message: 'Invalid YouTube API response.',
+  })
 
-afterEach(() => {
-  vi.restoreAllMocks()
-})
+  return result.error
+}
 
 describe('parseVideoInfo', () => {
   // 正常：すべての項目を含むレスポンスから，動画情報を正しく変換できることを確認する．
@@ -155,7 +159,6 @@ describe('parseVideoInfo', () => {
     { label: 'missing items', data: {} },
     { label: 'null items', data: { items: null } },
     { label: 'non-array items', data: { items: {} } },
-    { label: 'empty items', data: { items: [] } },
     {
       label: 'multiple items',
       data: { items: [{ id: YTF.VIDEO_ID.DEFAULT }, { id: YTF.VIDEO_ID.DEFAULT }] },
@@ -232,61 +235,66 @@ describe('parseVideoInfo', () => {
     expectFailure(createResponse({ contentDetails: { duration: value } }))
   })
 
-  // 異常：再生時間の解析に失敗した場合に，その失敗結果を呼び出し元へ返すことを確認する．
-  it.each(['', 'PT'])('propagates a duration parsing failure: %j', (duration) => {
-    const durationResult = durationParser.parseDuration(duration)
-    vi.spyOn(durationParser, 'parseDuration').mockReturnValueOnce(durationResult)
-    const result = parseVideoInfo(createResponse({ contentDetails: { duration } }))
+  // 異常：期間の形式不正も，動画情報全体の検証失敗として位置と説明を返す．
+  it.each(['', 'PT'])('reports an invalid duration format: %j', (duration) => {
+    const error = expectFailure(createResponse({ contentDetails: { duration } }))
 
-    // 元の Error とそのスタックを作り直さず，同一の失敗結果として返す．
-    expect(durationResult.ok).toBe(false)
-    expect(result).toBe(durationResult)
+    expect(error.params).toEqual({
+      details: [
+        {
+          path: '$.items.0.contentDetails.duration',
+          message:
+            'Expected an ISO 8601 duration with non-negative integer days, hours, minutes, or seconds',
+        },
+      ],
+    })
   })
 
-  // 異常：サムネイル URL が空文字の場合に，サムネイルの解析失敗が引き継がれることを確認する．
-  it('propagates a thumbnail parsing failure', () => {
-    const thumbnails = { default: { url: '' } }
-    const thumbnailsResult = thumbnailsParser.parseThumbnails(thumbnails)
-    vi.spyOn(thumbnailsParser, 'parseThumbnails').mockReturnValueOnce(thumbnailsResult)
-    const result = parseVideoInfo(createResponse({ snippet: { thumbnails } }))
+  // 異常：サムネイル候補名を配列位置へ変換した後も，元のフィールドからの位置を保持する．
+  it('reports an empty thumbnail URL as an invalid response', () => {
+    const error = expectFailure(
+      createResponse({ snippet: { thumbnails: { default: { url: '' } } } }),
+    )
 
-    // 元の Error とそのスタックを作り直さず，同一の失敗結果として返す．
-    expect(thumbnailsResult.ok).toBe(false)
-    expect(result).toBe(thumbnailsResult)
+    expect(error.params).toEqual({
+      details: [
+        {
+          path: '$.items.0.snippet.thumbnails.0.url',
+          message: 'Expected a non-empty string',
+        },
+      ],
+    })
   })
 })
 
 describe('parseVideoInfo error classification', () => {
-  // 動画が取得できない空配列と，API 応答自体の構造不正を別の分類にする．
+  // 動画が取得できない空配列は，応答全体の検証失敗とは区別する．
   it('distinguishes an unavailable video from an invalid response', () => {
     expect(parseVideoInfo({ items: [] })).toMatchObject({
       ok: false,
-      error: { name: 'VIDEO_UNAVAILABLE', code: 3005 },
-    })
-    expect(parseVideoInfo({ items: null })).toMatchObject({
-      ok: false,
       error: {
-        name: 'YOUTUBE_RESPONSE_INVALID',
-        code: 3006,
-        params: { path: 'items', expected: 'an array' },
+        name: 'VIDEO_UNAVAILABLE',
+        code: 3005,
+        message: 'The YouTube API returned no information for the requested video.',
+        params: {},
       },
+    })
+
+    expect(expectFailure({ items: null }).params).toEqual({
+      details: [{ path: '$.items', message: 'Expected an array' }],
     })
   })
 
-  // 外部応答の値は公開文へ転載せず，不正な項目の固定パスと期待形式だけを返す．
+  // 外部応答の値を転記せず，不正な項目のパスと固定の説明だけを保持する．
   it('reports the invalid field without copying private response data', () => {
-    const result = parseVideoInfo(createResponse({ snippet: { title: ['private-title-value'] } }))
+    const error = expectFailure(createResponse({ snippet: { title: ['private-title-value'] } }))
 
-    expect(result).toMatchObject({
-      ok: false,
-      error: {
-        name: 'YOUTUBE_RESPONSE_INVALID',
-        params: { path: 'items[0].snippet.title', expected: 'a string or null' },
-      },
+    expect(error.params).toEqual({
+      details: [{ path: '$.items.0.snippet.title', message: 'Expected a string or null' }],
     })
-    if (result.ok) throw new Error('Expected an invalid response')
-    expect(result.error.message).not.toContain('private-title-value')
-    expect(JSON.stringify(result.error.params)).not.toContain('private-title-value')
+    expect(error.message).not.toContain('private-title-value')
+    expect(JSON.stringify(error.params)).not.toContain('private-title-value')
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
   })
 })
 
@@ -334,73 +342,208 @@ describe('parseVideoInfo response boundaries', () => {
     })
   })
 
-  // 構造・項目・値の不備を区別できる位置と期待形式を返す．
+  // 日時は ISO の日時表記だけに限定せず，Date が受理する文字列を変換する．
+  it('accepts a date-only publication string', () => {
+    expect(parseVideoInfo(createResponse({ snippet: { publishedAt: '2026-01-02' } }))).toEqual({
+      ok: true,
+      data: {
+        ...expectedMinimalVideoInfo,
+        publishedDate: new Date('2026-01-02T00:00:00.000Z'),
+      },
+    })
+  })
+
+  // Date を生成できる値でも，入力が文字列でなければ自動変換しない．
+  it('rejects a Date object in the publication field', () => {
+    const error = expectFailure(
+      createResponse({ snippet: { publishedAt: new Date('2026-01-02T00:00:00.000Z') } }),
+    )
+
+    expect(error.params).toEqual({
+      details: [{ path: '$.items.0.snippet.publishedAt', message: 'Expected a string or null' }],
+    })
+  })
+
+  // 構造・項目・値の不備を区別できる位置と説明を返す．
+  // 配列位置もドットで表し，実装のパス整形関数から期待値を生成しない．
   it.each([
-    { data: null, path: '$', expected: 'an object' },
+    { data: null, path: '$', message: 'Expected a response object' },
     {
       data: { items: [{ id: YTF.VIDEO_ID.DEFAULT }, { id: YTF.VIDEO_ID.DEFAULT }] },
-      path: 'items',
-      expected: 'exactly one video',
+      path: '$.items',
+      message: 'Expected at most one video',
     },
-    { data: { items: [null] }, path: 'items[0]', expected: 'an object' },
+    { data: { items: [null] }, path: '$.items.0', message: 'Expected a video object' },
     {
       data: createResponse({ id: 'too-short' }),
-      path: 'items[0].id',
-      expected: 'an 11-character video ID',
+      path: '$.items.0.id',
+      message: 'Expected an 11-character video ID',
     },
     {
       data: createResponse({ snippet: [] }),
-      path: 'items[0].snippet',
-      expected: 'an object or null',
+      path: '$.items.0.snippet',
+      message: 'Expected a snippet object or null',
     },
     {
       data: createResponse({ snippet: { publishedAt: 'invalid-date' } }),
-      path: 'items[0].snippet.publishedAt',
-      expected: 'a valid date string',
+      path: '$.items.0.snippet.publishedAt',
+      message: 'Expected a valid date string',
     },
     {
       data: createResponse({ contentDetails: [] }),
-      path: 'items[0].contentDetails',
-      expected: 'an object or null',
+      path: '$.items.0.contentDetails',
+      message: 'Expected a contentDetails object or null',
     },
     {
       data: createResponse({ contentDetails: { duration: 123 } }),
-      path: 'items[0].contentDetails.duration',
-      expected: 'a string or null',
+      path: '$.items.0.contentDetails.duration',
+      message: 'Expected a string or null',
     },
-  ])('reports an invalid response at $path', ({ data, path, expected }) => {
-    expect(parseVideoInfo(data)).toMatchObject({
-      ok: false,
-      error: { name: 'YOUTUBE_RESPONSE_INVALID', code: 3006, params: { path, expected } },
-    })
+  ])('reports an invalid response at $path', ({ data, path, message }) => {
+    expect(expectFailure(data).params).toEqual({ details: [{ path, message }] })
   })
 
   // テキスト項目ごとに正しいパスを返し，別項目のエラーとして誤診断しない．
   it.each(['title', 'channelId', 'channelTitle', 'description', 'publishedAt'])(
     'reports the exact path for an invalid snippet.%s value',
     (field) => {
-      expect(parseVideoInfo(createResponse({ snippet: { [field]: [] } }))).toMatchObject({
-        ok: false,
-        error: {
-          name: 'YOUTUBE_RESPONSE_INVALID',
-          params: { path: `items[0].snippet.${field}`, expected: 'a string or null' },
-        },
+      const error = expectFailure(createResponse({ snippet: { [field]: [] } }))
+
+      expect(error.params).toEqual({
+        details: [{ path: `$.items.0.snippet.${field}`, message: 'Expected a string or null' }],
       })
     },
   )
 
-  // 総秒数の範囲超過も下位の解析で分類した同一 Result のまま伝える．
-  it('propagates an out-of-range duration result without recreating its error', () => {
-    const duration = 'PT9007199254740992S'
-    const durationResult = durationParser.parseDuration(duration)
-    vi.spyOn(durationParser, 'parseDuration').mockReturnValueOnce(durationResult)
+  // 換算後の範囲超過も，形式不正と同じ分類の中で個別の説明を持つ．
+  // 有限な範囲超過と Infinity の両方について，形式不正と取り違えないことを確認する．
+  it.each(['PT9007199254740992S', 'PT' + '9'.repeat(400) + 'S'])(
+    'reports an out-of-range duration as an invalid response: %s',
+    (duration) => {
+      const error = expectFailure(createResponse({ contentDetails: { duration } }))
 
-    const result = parseVideoInfo(createResponse({ contentDetails: { duration } }))
+      expect(error.params).toEqual({
+        details: [
+          {
+            path: '$.items.0.contentDetails.duration',
+            message: 'Expected total seconds to be a safe integer',
+          },
+        ],
+      })
+    },
+  )
 
-    expect(result).toBe(durationResult)
-    expect(result).toMatchObject({
-      ok: false,
-      error: { name: 'DURATION_OUT_OF_RANGE', code: 3009 },
+  // 数字が巨大でも，形式に合わなければ換算後の範囲検証へは進まない．
+  it('reports only the format problem for an invalid duration containing a large number', () => {
+    const duration = 'PT' + '9'.repeat(400) + 'Sextra'
+    const error = expectFailure(createResponse({ contentDetails: { duration } }))
+
+    expect(error.params).toEqual({
+      details: [
+        {
+          path: '$.items.0.contentDetails.duration',
+          message:
+            'Expected an ISO 8601 duration with non-negative integer days, hours, minutes, or seconds',
+        },
+      ],
     })
+  })
+})
+
+describe('parseVideoInfo multiple validation problems', () => {
+  // 一つの項目で失敗しても，検証できる別の項目の問題を同じ詳細一覧へ集める．
+  // 列挙順に依存せず，問題の位置と説明，件数を確認する．
+  it('reports problems across the video ID, snippet, thumbnails, and duration', () => {
+    const error = expectFailure(
+      createResponse({
+        id: 123,
+        snippet: {
+          title: false,
+          publishedAt: 'invalid-date',
+          thumbnails: { default: { url: '', width: -0.5 } },
+        },
+        contentDetails: { duration: 'PT' },
+      }),
+    )
+
+    expect(error.params.details).toEqual(
+      expect.arrayContaining([
+        { path: '$.items.0.id', message: 'Expected an 11-character video ID' },
+        { path: '$.items.0.snippet.title', message: 'Expected a string or null' },
+        { path: '$.items.0.snippet.publishedAt', message: 'Expected a valid date string' },
+        { path: '$.items.0.snippet.thumbnails.0.url', message: 'Expected a non-empty string' },
+        // 同じパスでも，整数と非負という独立した条件の問題を両方保持する．
+        { path: '$.items.0.snippet.thumbnails.0.width', message: 'Expected an integer' },
+        { path: '$.items.0.snippet.thumbnails.0.width', message: 'Expected a non-negative value' },
+        {
+          path: '$.items.0.contentDetails.duration',
+          message:
+            'Expected an ISO 8601 duration with non-negative integer days, hours, minutes, or seconds',
+        },
+      ]),
+    )
+    expect(error.params.details).toHaveLength(7)
+  })
+
+  // 親の型が不正なら内部の項目は調べられないが，独立した別の親は検証できる．
+  it('reports an invalid parent and an independent sibling field without inventing child issues', () => {
+    const error = expectFailure(
+      createResponse({ snippet: 123, contentDetails: { duration: false } }),
+    )
+
+    expect(error.params.details).toEqual(
+      expect.arrayContaining([
+        { path: '$.items.0.snippet', message: 'Expected a snippet object or null' },
+        { path: '$.items.0.contentDetails.duration', message: 'Expected a string or null' },
+      ]),
+    )
+    expect(error.params.details).toHaveLength(2)
+  })
+
+  // 件数超過と動画要素の不正が同居していても，どちらか一方へ情報を絞らない．
+  it('reports both excessive item count and invalid video data', () => {
+    const error = expectFailure({ items: [{ id: 123 }, { id: YTF.VIDEO_ID.DEFAULT }] })
+
+    expect(error.params.details).toEqual(
+      expect.arrayContaining([
+        { path: '$.items', message: 'Expected at most one video' },
+        { path: '$.items.0.id', message: 'Expected an 11-character video ID' },
+      ]),
+    )
+    expect(error.params.details).toHaveLength(2)
+  })
+})
+
+describe('parseVideoInfo unexpected exceptions', () => {
+  // getter 自体の失敗は，入力の型・値の不正とは区別する．
+  // 応答の入口と，ネストした変換対象の両方で，同じ例外を呼び出し元へ伝える．
+  it('propagates property access errors without replacing them with validation failures', () => {
+    const cause = new Error('Unexpected property access failure')
+    const inputs: unknown[] = [
+      {
+        get items() {
+          throw cause
+        },
+      },
+      createResponse({
+        contentDetails: {
+          get duration() {
+            throw cause
+          },
+        },
+      }),
+    ]
+
+    for (const data of inputs) {
+      let caught: unknown
+      try {
+        parseVideoInfo(data)
+      } catch (error) {
+        caught = error
+      }
+
+      // メッセージの一致だけではなく，元例外と同一の参照であることを確認する．
+      expect(caught).toBe(cause)
+    }
   })
 })

@@ -68,23 +68,8 @@ export const errorConfigs = {
   YOUTUBE_RESPONSE_INVALID: {
     code: 3006,
     level: 'error',
-    message: "Invalid YouTube API response at '{path}': expected {expected}.",
-  },
-  THUMBNAILS_INVALID: {
-    code: 3007,
-    level: 'error',
-    message: "Invalid thumbnail data at '{path}': expected {expected}.",
-  },
-  DURATION_INVALID: {
-    code: 3008,
-    level: 'error',
-    message:
-      'Unsupported video duration format. Expected an ISO 8601 duration with non-negative integer days, hours, minutes, or seconds.',
-  },
-  DURATION_OUT_OF_RANGE: {
-    code: 3009,
-    level: 'error',
-    message: 'The video duration in seconds exceeds the maximum safe integer.',
+    // 個別のパスと説明は params.details に保持し，公開メッセージは固定する．
+    message: 'Invalid YouTube API response.',
   },
   UNEXPECTED_ERROR: {
     code: 9001,

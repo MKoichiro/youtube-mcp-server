@@ -112,35 +112,61 @@ describe('logger', () => {
   it('does not expand an application error message twice and reuses its parameters for overrides', async () => {
     const { logger } = await import('../../../src/lib/logger/index.ts')
     const { AppError } = await import('../../../src/lib/result/appError.ts')
-    const error = new AppError('YOUTUBE_RESPONSE_INVALID', {
-      params: { path: '{replacement}', expected: 'object' },
+    const error = new AppError('YOUTUBE_HTTP_ERROR', {
+      params: { httpStatus: '{replacement}', retryAfterMs: 500 },
     })
     logger.error('response.failed', { error, params: { replacement: 'must-not-be-substituted' } })
     expect(mocks.error.mock.calls[0]?.[1]).toBe(error.message)
     expect(mocks.error.mock.calls[0]?.[1]).toContain('{replacement}')
-    logger.error('response.failed', { error, message: 'Invalid {path}; expected {expected}.' })
-    expect(mocks.error.mock.calls[1]?.[1]).toBe('Invalid {replacement}; expected object.')
+    logger.error('response.failed', {
+      error,
+      message: 'HTTP {httpStatus}; retry after {retryAfterMs} ms.',
+    })
+    expect(mocks.error.mock.calls[1]?.[1]).toBe('HTTP {replacement}; retry after 500 ms.')
   })
 
   // 変数の一部または空オブジェクトを明示し，エラーの変数とマージせず元の値も保持することを確認する．
   it('明示した params でエラーの変数全体を置き換え，元のエラーを変更しない', async () => {
     const { logger } = await import('../../../src/lib/logger/index.ts')
     const { AppError } = await import('../../../src/lib/result/appError.ts')
-    const params = { path: 'items', expected: 'array' }
-    const error = new AppError('YOUTUBE_RESPONSE_INVALID', { params })
+    const params = { httpStatus: 403, retryAfterMs: 500 }
+    const error = new AppError('YOUTUBE_HTTP_ERROR', { params })
     const message = error.message
     logger.error('response.failed', {
       error,
-      message: '{path}: {expected}',
-      params: { path: 'override' },
+      message: '{httpStatus}: {retryAfterMs}',
+      params: { httpStatus: 'override' },
     })
-    expect(mocks.error.mock.calls[0]?.[0]).toHaveProperty('variables', { path: 'override' })
-    expect(mocks.error.mock.calls[0]?.[1]).toBe('override: {expected}')
-    logger.error('response.failed', { error, message: '{path}', params: {} })
+    expect(mocks.error.mock.calls[0]?.[0]).toHaveProperty('variables', { httpStatus: 'override' })
+    expect(mocks.error.mock.calls[0]?.[1]).toBe('override: {retryAfterMs}')
+    logger.error('response.failed', { error, message: '{httpStatus}', params: {} })
     expect(mocks.error.mock.calls[1]?.[0]).toHaveProperty('variables', {})
-    expect(mocks.error.mock.calls[1]?.[1]).toBe('{path}')
+    expect(mocks.error.mock.calls[1]?.[1]).toBe('{httpStatus}')
     expect(error.params).toBe(params)
     expect(error.message).toBe(message)
+  })
+
+  // 個別の検証詳細は配列のまま記録し，ログのメッセージには固定の公開文を使う．
+  it('logs structured validation details separately from the fixed error message', async () => {
+    const { logger } = await import('../../../src/lib/logger/index.ts')
+    const { AppError } = await import('../../../src/lib/result/appError.ts')
+    const params = {
+      details: [
+        { path: '$.items.0.snippet.title', message: 'Expected a string or null' },
+        {
+          path: '$.items.0.snippet.thumbnails.0.width',
+          message: 'Expected a non-negative value',
+        },
+      ],
+    }
+    const error = new AppError('YOUTUBE_RESPONSE_INVALID', { params })
+
+    logger.error('response.failed', { error })
+
+    expect(mocks.error).toHaveBeenCalledOnce()
+    expect(mocks.error.mock.calls[0]?.[0]).toHaveProperty('variables', params)
+    expect(mocks.error.mock.calls[0]?.[1]).toBe('Invalid YouTube API response.')
+    expect(error.params).toBe(params)
   })
 
   // event に変数がある場合と message が空文字の場合を使い，識別子と表示用メッセージの区別を確認する．
