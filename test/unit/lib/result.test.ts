@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AppError } from '../../../src/lib/result/appError.ts'
-import { failure, success } from '../../../src/lib/result/index.ts'
+import { AppError, failure, success } from '../../../src/result/index.ts'
 
 describe('success', () => {
   // falsy な値も有効な成功値であり，欠損扱いへ変換したり error を加えたりしない．

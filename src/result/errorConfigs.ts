@@ -1,12 +1,27 @@
+import type { ErrorDefinition } from '../../lib/result/createAppError.ts'
+import type { LogLevel } from '../logging/config.ts'
+
 /**
  * 失敗分類ごとの公開用エラー番号，推奨ログレベル，メッセージテンプレート．
  *
  * @remarks
- * `AppError` が `code`，`level`，公開用の `message` を決める際に参照する．
+ * AppError が code，level，公開用の message を決める際に参照する．
  * 新しい分類はこの一覧へ追加し，種類ごとの生成関数は作らない．
- * テンプレートの名前付き変数には `AppError` の `params` を使う．
- * `level` は記録時に選べる推奨値であり，この定義自体はログを出力しない．
+ * テンプレートの名前付き変数には AppError の params を使う．
+ * level は記録時に選べる推奨値であり，この定義自体はログを出力しない．
  * 数値コードは v1.0.0 で確定するまで暫定とする．
+ *
+ * 各分類に書く level は，その失敗をどの重大度で記録するかという選択である．
+ * サポートするレベルの一覧を，ここで再定義するわけではない．
+ *
+ * 末尾の satisfies で，全分類の level が LogLevel に含まれることを検査する．
+ * LOG_LEVELS から利用中のレベルを削除すると，該当する定義が型エラーになる．
+ *
+ * as const を併用するため，名前・番号・レベル・メッセージの具体的な型も保持できる．
+ * ErrorName と ErrorConfig は，引き続きこの定義から導出する．
+ *
+ * LogLevel は型だけの import なので，このファイルの読み込みによって
+ * ロガーの生成や出力先の初期化が行われることはない．
  */
 export const errorConfigs = {
   CONFIG_MISSING_API_KEY: {
@@ -81,7 +96,7 @@ export const errorConfigs = {
     level: 'error',
     message: 'An MCP runtime error occurred.',
   },
-} as const
+} as const satisfies Record<string, ErrorDefinition<LogLevel>>
 
 /**
  * new AppError('YOUTUBE_TIMEOUT') ではなく，

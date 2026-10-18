@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { logger } from '../../../src/lib/logger/index.ts'
+import { logger } from '../../../src/logging/index.ts'
 import { fetchVideoInfo } from '../../../src/youtube/fetchVideoInfo.ts'
 import { YTF } from '../../fixtures/youtube.ts'
 
 // ログ出力だけを置き換え，fetchVideoInfo 自体の通信処理と失敗分類を検証する．
-vi.mock('../../../src/lib/logger/index.ts', () => ({ logger: { debug: vi.fn() } }))
+vi.mock('../../../src/logging/index.ts', () => ({ logger: { debug: vi.fn() } }))
 
 const fetchMock = vi.fn<typeof fetch>()
 

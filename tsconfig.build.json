@@ -4,8 +4,8 @@
   "compilerOptions": {
     // 基本設定の noEmit を上書きし，JavaScript の生成を有効にする．
     "noEmit": false,
-    // src/index.ts を dist/index.js へ出力する．
-    "rootDir": "./src",
+    // lib と src の構造を保って出力し，起動ファイルは dist/src/index.js とする．
+    "rootDir": ".",
     "outDir": "./dist",
     // 実行時エラーの位置を元の TypeScript へ対応付けるファイルを生成する．
     "sourceMap": true,
@@ -14,8 +14,16 @@
     // 型エラーがある状態では JavaScript を出力しない．
     "noEmitOnError": true,
   },
-  // 基本設定の対象範囲を上書きし，アプリのソースだけをビルドする．
-  "include": ["src/**/*.ts"],
+  // 基本設定の対象範囲を上書きし，基盤とアプリのソースをビルドする．
+  "include": ["lib/**/*.ts", "src/**/*.ts"],
   // テストは型チェックの対象だが，実行用の成果物には含めない．
-  "exclude": ["node_modules", "dist", "coverage", "src/**/*.test.ts", "src/**/*.spec.ts"],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "coverage",
+    "lib/**/*.test.ts",
+    "lib/**/*.spec.ts",
+    "src/**/*.test.ts",
+    "src/**/*.spec.ts",
+  ],
 }

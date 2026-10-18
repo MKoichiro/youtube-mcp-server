@@ -46,8 +46,8 @@ afterEach(() => {
 describe('logger', () => {
   // 追加の入力項目を渡し，診断用の許可された情報だけが記録され，元原因を変更しないことを確認する．
   it('selects known fields and preserves application error messages at the selected level', async () => {
-    const { logger } = await import('../../../src/lib/logger/index.ts')
-    const { AppError } = await import('../../../src/lib/result/appError.ts')
+    const { logger } = await import('../../../src/logging/index.ts')
+    const { AppError } = await import('../../../src/result/index.ts')
     const cause = new TypeError('The upstream service rejected the request.')
     const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { httpStatus: 403 }, cause })
     const fields = { error, outcome: 'failure' as const, durationMs: 12, secret: 'private input' }
@@ -76,8 +76,8 @@ describe('logger', () => {
 
   // 推奨レベルの異なる AppError を渡し，明示したログレベルが優先されることを確認する．
   it('records AppError at the explicitly selected level', async () => {
-    const { logger } = await import('../../../src/lib/logger/index.ts')
-    const { AppError } = await import('../../../src/lib/result/appError.ts')
+    const { logger } = await import('../../../src/logging/index.ts')
+    const { AppError } = await import('../../../src/result/index.ts')
     const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { httpStatus: 403 } })
     logger.info('operation.failed', { error })
     expect(mocks.info).toHaveBeenCalledWith(
@@ -94,14 +94,14 @@ describe('logger', () => {
 
   // 通常ログと失敗ログの両方で，明示したテンプレートの変数を展開できることを確認する．
   it('formats named parameters in a normal message and an explicit error message', async () => {
-    const { logger } = await import('../../../src/lib/logger/index.ts')
+    const { logger } = await import('../../../src/logging/index.ts')
     logger.info('operation.completed', {
       message: 'Processed {count} items for {name}.',
       params: { count: 2, name: 'demo' },
     })
     expect(mocks.info.mock.calls[0]?.[1]).toBe('Processed 2 items for demo.')
     logger.error('operation.failed', {
-      error: new (await import('../../../src/lib/result/appError.ts')).AppError('UNEXPECTED_ERROR'),
+      error: new (await import('../../../src/result/index.ts')).AppError('UNEXPECTED_ERROR'),
       message: 'Request {requestId} failed.',
       params: { requestId: 42 },
     })
@@ -110,8 +110,8 @@ describe('logger', () => {
 
   // 波括弧を含む値を使い，生成済みメッセージの二重展開を防ぎつつ変数の補完を確認する．
   it('does not expand an application error message twice and reuses its parameters for overrides', async () => {
-    const { logger } = await import('../../../src/lib/logger/index.ts')
-    const { AppError } = await import('../../../src/lib/result/appError.ts')
+    const { logger } = await import('../../../src/logging/index.ts')
+    const { AppError } = await import('../../../src/result/index.ts')
     const error = new AppError('YOUTUBE_HTTP_ERROR', {
       params: { httpStatus: '{replacement}', retryAfterMs: 500 },
     })
@@ -127,8 +127,8 @@ describe('logger', () => {
 
   // 変数の一部または空オブジェクトを明示し，エラーの変数とマージせず元の値も保持することを確認する．
   it('明示した params でエラーの変数全体を置き換え，元のエラーを変更しない', async () => {
-    const { logger } = await import('../../../src/lib/logger/index.ts')
-    const { AppError } = await import('../../../src/lib/result/appError.ts')
+    const { logger } = await import('../../../src/logging/index.ts')
+    const { AppError } = await import('../../../src/result/index.ts')
     const params = { httpStatus: 403, retryAfterMs: 500 }
     const error = new AppError('YOUTUBE_HTTP_ERROR', { params })
     const message = error.message
@@ -148,8 +148,8 @@ describe('logger', () => {
 
   // 個別の検証詳細は配列のまま記録し，ログのメッセージには固定の公開文を使う．
   it('logs structured validation details separately from the fixed error message', async () => {
-    const { logger } = await import('../../../src/lib/logger/index.ts')
-    const { AppError } = await import('../../../src/lib/result/appError.ts')
+    const { logger } = await import('../../../src/logging/index.ts')
+    const { AppError } = await import('../../../src/result/index.ts')
     const params = {
       details: [
         { path: '$.items.0.snippet.title', message: 'Expected a string or null' },
@@ -171,7 +171,7 @@ describe('logger', () => {
 
   // event に変数がある場合と message が空文字の場合を使い，識別子と表示用メッセージの区別を確認する．
   it('明示メッセージがなければ event を展開し，event 自体は識別子として保つ', async () => {
-    const { logger } = await import('../../../src/lib/logger/index.ts')
+    const { logger } = await import('../../../src/logging/index.ts')
     logger.info('Processed {count} items.', { params: { count: 2 } })
     expect(mocks.info).toHaveBeenCalledWith(
       expect.objectContaining({ event: 'Processed {count} items.', variables: { count: 2 } }),
@@ -190,14 +190,14 @@ describe('logger', () => {
     { label: '正の無限大を省略する', durationMs: Infinity, expected: undefined },
     { label: '負の無限大を省略する', durationMs: -Infinity, expected: undefined },
   ])('所要時間: $label', async ({ durationMs, expected }) => {
-    const { logger } = await import('../../../src/lib/logger/index.ts')
+    const { logger } = await import('../../../src/logging/index.ts')
     logger.info('operation.completed', { durationMs })
     expect(mocks.info.mock.calls[0]?.[0]).toHaveProperty('durationMs', expected)
   })
 
   // 通常ログでも利用側の位置を追跡できるよう，source と stack がテスト内の呼び出しを指すことを確認する．
   it('captures the logging callsite for normal records', async () => {
-    const { logger } = await import('../../../src/lib/logger/index.ts')
+    const { logger } = await import('../../../src/logging/index.ts')
     logger.info('normal.record')
     const record = mocks.info.mock.calls[0]?.[0] as Record<string, unknown>
     expect(record.source).toMatchObject({
@@ -210,7 +210,7 @@ describe('logger', () => {
 
   // 無効なレベルでは getter とスタック取得を実行せず，不要な処理や副作用が起きないことを確認する．
   it('skips stack capture and message formatting for disabled levels', async () => {
-    const { logger } = await import('../../../src/lib/logger/index.ts')
+    const { logger } = await import('../../../src/logging/index.ts')
     mocks.isLevelEnabled.mockReturnValue(false)
     const capture = vi.spyOn(Error, 'captureStackTrace')
     const readParameter = vi.fn(() => 'unused')
@@ -224,7 +224,7 @@ describe('logger', () => {
 
   // 二つの非同期処理を意図的に交差させ，異なる要求の ID と Tool 名が混ざらないことを確認する．
   it('keeps interleaved asynchronous operations isolated and restores the outer scope', async () => {
-    const { logger, withLogContext } = await import('../../../src/lib/logger/index.ts')
+    const { logger, withLogContext } = await import('../../../src/logging/index.ts')
     let releaseFirst: (() => void) | undefined
     const gate = new Promise<void>((resolve) => {
       releaseFirst = resolve
@@ -266,7 +266,7 @@ describe('logger', () => {
 
   // 内側で例外を投げ，外側のコンテキストが復元されて処理外には残らないことを確認する．
   it('ネストした処理と同期例外の後で外側のコンテキストを復元する', async () => {
-    const { logger, withLogContext } = await import('../../../src/lib/logger/index.ts')
+    const { logger, withLogContext } = await import('../../../src/logging/index.ts')
     const error = new Error('callback failed')
     const value = withLogContext('outer', () => {
       logger.info('outer.before')
@@ -290,7 +290,7 @@ describe('logger', () => {
 
   // 拒否された Promise を返し，ラッパーが Promise の同一性や拒否理由を変えないことを確認する．
   it('コールバックの Promise と拒否理由をそのまま返す', async () => {
-    const { withLogContext } = await import('../../../src/lib/logger/index.ts')
+    const { withLogContext } = await import('../../../src/logging/index.ts')
     const reason = new Error('callback rejected')
     const promise = Promise.reject(reason)
     const returned = withLogContext('tool', () => promise)
@@ -301,7 +301,7 @@ describe('logger', () => {
 
   // メッセージ変数の getter が例外を投げても，その一件だけを捨てて後続の処理を継続できることを確認する．
   it('変数の読み取りが失敗しても後続ログを受け付ける', async () => {
-    const { logger } = await import('../../../src/lib/logger/index.ts')
+    const { logger } = await import('../../../src/logging/index.ts')
     const params = Object.defineProperty({}, 'value', {
       get() {
         throw new Error('Cannot read parameter')
@@ -336,7 +336,7 @@ describe('logger', () => {
     [undefined, 'info'],
   ])('reads the configured level %j once', async (value, expected) => {
     vi.stubEnv('LOG_LEVEL', value)
-    const { logger } = await import('../../../src/lib/logger/index.ts')
+    const { logger } = await import('../../../src/logging/index.ts')
     logger.info('first')
     vi.stubEnv('LOG_LEVEL', 'error')
     logger.info('second')
@@ -351,7 +351,7 @@ describe('logger', () => {
     mocks.info.mockImplementationOnce(() => {
       throw new Error('Cannot serialize')
     })
-    const { logger } = await import('../../../src/lib/logger/index.ts')
+    const { logger } = await import('../../../src/logging/index.ts')
     expect(() => logger.info('invalid')).not.toThrow()
     logger.info('valid')
     expect(mocks.info).toHaveBeenCalledTimes(2)
@@ -363,7 +363,7 @@ describe('logger', () => {
     mocks.destination.mockImplementation(() => {
       throw new Error('Cannot initialize')
     })
-    const { logger, shutdownLogging } = await import('../../../src/lib/logger/index.ts')
+    const { logger, shutdownLogging } = await import('../../../src/logging/index.ts')
     expect(() => logger.info('first')).not.toThrow()
     logger.info('second')
     await shutdownLogging()
@@ -372,7 +372,7 @@ describe('logger', () => {
 
   // 再試行上限・drain 後の復帰・出力障害を順に再現し，元の destroy で確実に受付を止めることを確認する．
   it('bounds retries and disables output after an error even if Pino replaced destroy', async () => {
-    const { logger, shutdownLogging } = await import('../../../src/lib/logger/index.ts')
+    const { logger, shutdownLogging } = await import('../../../src/logging/index.ts')
     logger.info('first')
     const options = mocks.destination.mock.calls[0]?.[0] as { retryEAGAIN: () => boolean }
     expect([options.retryEAGAIN(), options.retryEAGAIN(), options.retryEAGAIN()]).toEqual([
@@ -398,7 +398,7 @@ describe('logger', () => {
 describe('logging shutdown', () => {
   // finish を遅らせ，終了要求が新規記録を停止しつつ未出力ログの完了を待つことを確認する．
   it('stops accepting records and waits for finish', async () => {
-    const { logger, shutdownLogging } = await import('../../../src/lib/logger/index.ts')
+    const { logger, shutdownLogging } = await import('../../../src/logging/index.ts')
     logger.info('before')
     const pending = shutdownLogging()
     expect(shutdownLogging()).toBe(pending)
@@ -418,8 +418,7 @@ describe('logging shutdown', () => {
 
   // 破棄処理自体が失敗しても，終了待ちが残らず重複破棄もしないことを確認する．
   it('settles a pending shutdown even if destroying the destination throws', async () => {
-    const { logger, shutdownLogging, abortLogging } =
-      await import('../../../src/lib/logger/index.ts')
+    const { logger, shutdownLogging, abortLogging } = await import('../../../src/logging/index.ts')
     logger.info('before')
     destination.destroy.mockImplementation(() => {
       throw new Error('Cannot destroy')
@@ -433,7 +432,7 @@ describe('logging shutdown', () => {
 
   // end の例外を再現し，受付と出力先を停止して終了待ちを解消することを確認する．
   it('end が同期例外を投げた場合も出力先を破棄して終了する', async () => {
-    const { logger, shutdownLogging } = await import('../../../src/lib/logger/index.ts')
+    const { logger, shutdownLogging } = await import('../../../src/logging/index.ts')
     logger.info('before')
     destination.end.mockImplementation(() => {
       throw new Error('Cannot end')
@@ -446,7 +445,7 @@ describe('logging shutdown', () => {
 
   // finish の代わりに close を通知し，出力先が閉じた場合にも終了待ちを解消することを確認する．
   it('finish を受け取らなくても close で終了待ちを解消する', async () => {
-    const { logger, shutdownLogging } = await import('../../../src/lib/logger/index.ts')
+    const { logger, shutdownLogging } = await import('../../../src/logging/index.ts')
     logger.info('before')
     const pending = shutdownLogging()
     destination.emit('close')
@@ -457,8 +456,7 @@ describe('logging shutdown', () => {
 
   // 初回ログより前に中断し，終了後の呼び出しから出力先が新規生成されないことを確認する．
   it('未初期化で中断しても出力先を作らず，後から再開しない', async () => {
-    const { logger, abortLogging, shutdownLogging } =
-      await import('../../../src/lib/logger/index.ts')
+    const { logger, abortLogging, shutdownLogging } = await import('../../../src/logging/index.ts')
     abortLogging()
     abortLogging()
     logger.info('late')
@@ -468,7 +466,7 @@ describe('logging shutdown', () => {
 
   // 初回ログより前に正常終了し，終了後のログから初期化されないことを確認する．
   it('never initializes after shutdown', async () => {
-    const { logger, shutdownLogging } = await import('../../../src/lib/logger/index.ts')
+    const { logger, shutdownLogging } = await import('../../../src/logging/index.ts')
     await shutdownLogging()
     logger.info('late')
     expect(mocks.destination).not.toHaveBeenCalled()

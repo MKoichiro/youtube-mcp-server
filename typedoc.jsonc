@@ -1,9 +1,9 @@
 {
   "$schema": "./node_modules/typedoc/typedoc-config.schema.json",
-  // アプリの実装，共通テスト補助，YouTube 用の固定データを文書化する．
-  "entryPoints": ["src", "test/helpers", "test/fixtures/youtube.ts"],
+  // 基盤・アプリの実装，共通テスト補助，YouTube 用の固定データを文書化する．
+  "entryPoints": ["lib", "src", "test/helpers", "test/fixtures/youtube.ts"],
   "entryPointStrategy": "expand",
-  // src と test の両方を含む型チェック用設定を使う．
+  // lib・src・test を含む型チェック用設定を使う．
   "tsconfig": "tsconfig.json",
   // 既定の言語に，README の環境変数設定例で使う dotenv を加える．
   "highlightLanguages": [

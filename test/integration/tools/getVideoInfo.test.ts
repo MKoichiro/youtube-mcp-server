@@ -1,5 +1,5 @@
 import type { CallToolResult } from '@modelcontextprotocol/server'
-import { logger } from '../../../src/lib/logger/index.ts'
+import { logger } from '../../../src/logging/index.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getVideoInfo } from '../../../src/tools/getVideoInfo.ts'
 import { YTF } from '../../fixtures/youtube.ts'
@@ -7,8 +7,8 @@ import { expectMcpErrorContaining } from '../../helpers/mcpAssertions.ts'
 import { YTH } from '../../helpers/youtube.ts'
 
 // 記録先だけを置き換え，ログ文脈と YouTube の各処理は実物のまま接続する．
-vi.mock('../../../src/lib/logger/index.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../src/lib/logger/index.ts')>()),
+vi.mock('../../../src/logging/index.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../src/logging/index.ts')>()),
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
 

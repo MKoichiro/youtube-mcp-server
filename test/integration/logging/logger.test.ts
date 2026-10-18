@@ -2,8 +2,8 @@ import { spawn } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 import { SERVER_INFO } from '../../../src/serverInfo.ts'
 
-const loggerUrl = new URL('../../../src/lib/logger/index.ts', import.meta.url).href
-const errorsUrl = new URL('../../../src/lib/result/appError.ts', import.meta.url).href
+const loggerUrl = new URL('../../../src/logging/index.ts', import.meta.url).href
+const errorsUrl = new URL('../../../src/result/index.ts', import.meta.url).href
 const prelude = `
 import { logger, withLogContext, shutdownLogging, abortLogging } from ${JSON.stringify(loggerUrl)}
 import { AppError } from ${JSON.stringify(errorsUrl)}

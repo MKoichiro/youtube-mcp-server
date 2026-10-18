@@ -1,6 +1,6 @@
 import type { CallToolResult } from '@modelcontextprotocol/server'
-import { AppError } from '../../../src/lib/result/appError.ts'
-import { logger } from '../../../src/lib/logger/index.ts'
+import { AppError } from '../../../src/result/index.ts'
+import { logger } from '../../../src/logging/index.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getVideoInfo } from '../../../src/tools/getVideoInfo.ts'
 import type { VideoInfo } from '../../../src/youtube/types.ts'
@@ -11,8 +11,8 @@ import { YTF } from '../../fixtures/youtube.ts'
 import { YTH } from '../../helpers/youtube.ts'
 
 // ログの記録先だけを mock にし，withLogContext による非同期スコープは実物を使う．
-vi.mock('../../../src/lib/logger/index.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../src/lib/logger/index.ts')>()),
+vi.mock('../../../src/logging/index.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../src/logging/index.ts')>()),
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
 
