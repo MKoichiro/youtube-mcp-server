@@ -54,7 +54,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # 型・lint・整形・テスト・ビルドを順番に検査する．
+      # 型・lint・整形・綴り・ビルド・全テスト・API ドキュメントを検査する．
       # 自動修正はせず，問題があれば失敗として報告する．
       - name: Check project
         run: npm run check

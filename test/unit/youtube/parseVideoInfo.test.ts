@@ -468,6 +468,7 @@ describe('parseVideoInfo response boundaries', () => {
 
   // 数字が巨大でも，形式に合わなければ換算後の範囲検証へは進まない．
   it(caseTitle(cases.largeMalformedDuration), () => {
+    // cspell:disable-next-line
     const duration = 'PT' + '9'.repeat(400) + 'Sextra'
     const error = expectFailure(createResponse({ contentDetails: { duration } }))
 
