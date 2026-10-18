@@ -115,7 +115,7 @@ npm run inspect
 
 ```bash
 npm run build
-node --env-file=.env --enable-source-maps dist/index.js
+node --env-file=.env --enable-source-maps dist/src/index.js
 ```
 
 `--env-file` は環境変数をファイルから読み込み，`--enable-source-maps` はエラー位置を元の TypeScript に対応づけます．
@@ -165,7 +165,7 @@ withLogContext('get-video-info', async () => {
 ```
 
 アプリケーションの失敗は，標準の `Error` を継承する `AppError` で表します．
-`src/lib/result/errorConfigs.ts` のカタログへ，種類ごとの番号・重大度・メッセージを定義します．
+`src/result/errorConfigs.ts` のカタログへ，種類ごとの番号・重大度・メッセージを定義します．
 例えば `YOUTUBE_HTTP_ERROR` のメッセージは `YouTube API returned HTTP {httpStatus}.` です．
 生成時に `params` を渡すと埋め込みを置き換え，捕捉した元例外があれば `cause` に保持します．
 エラーの種類を追加しても，その種類専用の生成関数を追加する必要はありません．
@@ -183,7 +183,7 @@ withLogContext('get-video-info', async () => {
 `params` と `cause` は必要な場合だけ指定します．
 
 ```ts
-import { failure, errorNames as EN } from './src/lib/result/index.ts'
+import { failure, errorNames as EN } from './src/result/index.ts'
 
 const result = failure(EN.YOUTUBE_HTTP_ERROR, {
   params: { httpStatus: 403 },
@@ -199,8 +199,8 @@ Tool の入口では `result.ok` を判定し，失敗時に `logger[result.erro
 起動失敗や接続障害など `Result` を返さない処理では，`new AppError(name, { cause })` を使って記録します．
 
 ```ts
-import { logger } from './src/lib/logger/index.ts'
-import { AppError, errorNames as EN } from './src/lib/result/index.ts'
+import { logger } from './src/logging/index.ts'
+import { AppError, errorNames as EN } from './src/result/index.ts'
 
 logger.error('server.startup_failed', { error: new AppError(EN.CONFIG_MISSING_API_KEY) })
 ```
@@ -274,30 +274,45 @@ YouTube 応答の JSON 構文エラーも，取得処理は元例外を `cause` 
 
 ### 実装の分担
 
-ログを呼ぶ側は `src/lib/logger/index.ts` から `logger` と，必要な場合に `withLogContext` を使います．
-Pino の設定と出力先の状態は `src/lib/logger/core/loggerManager.ts` が管理します．
-エラーの分類・生成と `Result` は `src/lib/result/` に置きます．
-`success`・`failure`・`AppError`・`errorNames` は `src/lib/result/index.ts` から，
-`Result`・`AppErrorOptions`・`ErrorName` などの型は `src/lib/result/types.ts` から読み込みます．
-メッセージの展開には logger と `AppError` の両方から `src/lib/message.ts` の `formatMessage` を使います．
-MCP の入出力スキーマと登録処理は，Tool の実行処理と同じ `src/tools/` に配置します．
+再利用する基盤をルート直下の `lib/`，アプリ固有の定義・処理を `src/` に置きます．
+`src/` が `lib/` を利用し，`lib/` は `src/` を import しません．
+基盤は設定・定義を引数で受け取るため，YouTube のエラー名や環境変数名を持ちません．
+一つの npm パッケージとして管理し，別パッケージへの分割や import エイリアスは必要としません．
 
-| ファイル                                 | 担当                                                                       |
-| ---------------------------------------- | -------------------------------------------------------------------------- |
-| `src/lib/logger/index.ts`                | `logger` とログの関連付け・終了処理の公開 API                              |
-| `src/lib/logger/core/createLoggerFor.ts` | レベルごとのログメソッド，メッセージ・例外・記録位置の組み立て             |
-| `src/lib/logger/core/withLogContext.ts`  | Tool 呼び出しごとの ID の発行と，非同期処理への関連付け                    |
-| `src/lib/logger/core/summarizeCause.ts`  | 原因を名前・コード・値の種類に限定して要約                                 |
-| `src/lib/message.ts`                     | `formatMessage` による名前付き変数の展開と，変数の共通型 `MessageParams`   |
-| `src/lib/logger/core/loggerManager.ts`   | Pino の初期化，環境設定，stderr 出力，API キーのマスク，出力停止・完了待ち |
-| `src/lib/result/errorConfigs.ts`         | エラー分類ごとの番号・推奨ログレベル・メッセージテンプレートと，名前の定数 |
-| `src/lib/result/appError.ts`             | メッセージ・原因・作成時点のスタックを保持する `AppError`                  |
-| `src/lib/result/types.ts`                | `Result<T>` と `AppError` の生成引数の型                                   |
-| `src/lib/result/index.ts`                | 成功・失敗の生成と，`AppError`・`errorNames` の公開                        |
-| `src/tools/registerGetVideoInfo.ts`      | get-video-info の入出力スキーマ，説明，ハンドラーの登録                    |
-| `src/tools/getVideoInfo.ts`              | 動画情報の取得処理，完了ログ，MCP 応答への変換                             |
-| `src/index.ts`                           | API キーの確認，MCP サーバーの起動，障害通知，接続とログの終了処理         |
+ログを呼ぶ処理は `src/logging/index.ts` の `logger` と `withLogContext` を使います．
+`createLogging` にレベル一覧・設定取得関数・項目の変換関数を渡し，アプリで共有するロガーを一度生成します．
+Pino と出力先の生成は初回のログ呼び出しまで遅延し，終了状態は生成したロガーごとに独立します．
 
+エラーの分類は `src/result/errorConfigs.ts` に置き，`createAppError(errorConfigs)` でアプリのクラスを一度生成します．
+アプリは `src/result/index.ts` から `success`・`failure`・`AppError`・`errorNames` と関連型を読み込みます．
+基盤の `Result<T, E>` は失敗の型を選べますが，アプリには `E` を `AppError` に固定した `Result<T>` を公開します．
+基盤の `failure(error)` は既存の値を包み，アプリの `failure(name, options)` は分類名からエラーを生成して包みます．
+
+設定は担当する機能の近くへ置きます．
+ログの環境設定は `src/logging/config.ts`，終了コードは利用する `src/index.ts` の非公開定数とします．
+`src/validation.ts` は，Zod の問題一覧をアプリの表示用パスと詳細の形式へ接続する処理です．
+
+| ファイル                            | 担当                                                               |
+| ----------------------------------- | ------------------------------------------------------------------ |
+| `lib/message.ts`                    | 名前付き変数の展開と，共通型 `MessageParams`                       |
+| `lib/result/index.ts`               | 汎用の `Result<T, E>` と，既存の成功値・失敗値を包む関数           |
+| `lib/result/createAppError.ts`      | エラー定義を受け，本文・原因・生成位置を保持するクラスを生成       |
+| `lib/logger/index.ts`・`types.ts`   | ログレベル一覧からのメソッド生成，型，呼び出し位置・スタックの取得 |
+| `lib/logger/loggerManager.ts`       | Pino と stderr の初期化，指定値のマスク，出力停止・完了待ち        |
+| `lib/logger/summarizeCause.ts`      | 原因を名前・コード・値の種類に限定して要約                         |
+| `src/logging/config.ts`             | レベル一覧，Zod による環境設定の検証，サーバー情報と出力設定       |
+| `src/logging/index.ts`              | アプリの共有ロガー，Tool の非同期コンテキスト，出力項目の選別      |
+| `src/result/errorConfigs.ts`        | エラー分類ごとの番号・推奨ログレベル・テンプレートと名前の定数     |
+| `src/result/index.ts`               | アプリ用の `AppError`・`Result<T>` と生成関数の公開                |
+| `src/validation.ts`                 | Zod の問題を，表示用のパスと説明の一覧へ変換                       |
+| `src/serverInfo.ts`                 | MCP とログが共有するサーバー名とバージョン                         |
+| `src/tools/registerGetVideoInfo.ts` | get-video-info の入出力スキーマ，説明，ハンドラーの登録            |
+| `src/tools/getVideoInfo.ts`         | 動画情報の取得処理，完了ログ，MCP 応答への変換                     |
+| `src/index.ts`                      | API キーの確認，起動，障害通知，終了コード，接続とログの終了期限   |
+
+`tsconfig.build.json` の `rootDir` は `.` とし，`lib/` と `src/` をともにビルドします．
+出力先は `dist/lib/` と `dist/src/` で，起動ファイルは `dist/src/index.js` です．
+型検査・ESLint・TypeDoc も，両方のソースディレクトリを対象とします．
 各 API の引数，戻り値，省略時の動作はソースの TSDoc に記載し，`npm run docs:build` で API ドキュメントを生成できます．
 
 ## テスト
@@ -315,7 +330,7 @@ npm test
 | E2E  | `test/e2e/`         | 別プロセスのサーバー起動，stdio 接続，Tool の公開・実行，起動エラー，終了処理 |
 
 自動テストでは YouTube API の応答をテスト用データへ置き換えます．
-E2E ではビルド済みの `dist/index.js` を起動し，MCP クライアントとの通信や，接続終了・シグナル受信時の終了処理を確認します．
+E2E ではビルド済みの `dist/src/index.js` を起動し，MCP クライアントとの通信や，接続終了・シグナル受信時の終了処理を確認します．
 実際の YouTube API との疎通は，Inspector による確認で補います．
 
 E2E だけを実行する場合は `npm run test:e2e`，単体・結合テストを変更監視付きで実行する場合は `npm run test:watch` を使います．
@@ -337,7 +352,7 @@ E2E だけを実行する場合は `npm run test:e2e`，単体・結合テスト
 | `npm run test:watch`   | 単体・結合テストを変更監視付きで実行             |
 | `npm run clean`        | `dist` を削除                                    |
 | `npm run build`        | 古い `dist` を削除し，実行用 JavaScript を生成   |
-| `npm start`            | `dist/index.js` を実行                           |
+| `npm start`            | `dist/src/index.js` を実行                       |
 | `npm run inspect`      | ビルド後，MCP Inspector を起動                   |
 | `npm run check`        | 型・lint・整形の確認，ビルド，全テストを実行     |
 | `npm run docs:build`   | TypeDoc で API ドキュメントを生成・更新          |

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AppError, type ErrorName } from '../../../src/lib/result/appError.ts'
+import { AppError, type ErrorName } from '../../../src/result/index.ts'
 
 describe('AppError', () => {
   // 元例外の参照と診断情報を維持し，公開メッセージには機密情報を流さない．

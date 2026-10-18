@@ -9,7 +9,7 @@ import { YTF } from '../fixtures/youtube.ts'
 import { expectMcpErrorContaining } from '../helpers/mcpAssertions.ts'
 import { YTH } from '../helpers/youtube.ts'
 
-const serverPath = fileURLToPath(new URL('../../dist/index.js', import.meta.url))
+const serverPath = fileURLToPath(new URL('../../dist/src/index.js', import.meta.url))
 const fixtureUrl = new URL('../fixtures/mockYoutubeFetch.ts', import.meta.url).href
 const requestOptions = { timeout: 3_000 }
 

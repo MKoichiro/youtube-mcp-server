@@ -25,8 +25,8 @@ export default defineConfig(
     },
   },
   {
-    // アプリの実装とテストなど，TypeScript ファイルが対象．
-    files: ['src/**/*.ts', 'test/**/*.ts'],
+    // 基盤・アプリ・テストの TypeScript ファイルが対象．
+    files: ['lib/**/*.ts', 'src/**/*.ts', 'test/**/*.ts'],
     extends: [
       js.configs.recommended,
       // 型情報を利用し，処理されていない Promise なども検出する推奨ルール．

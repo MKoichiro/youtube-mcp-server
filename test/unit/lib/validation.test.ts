@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { buildDetails, pathFormatter } from '../../../src/lib/validation.ts'
+import { buildDetails, pathFormatter } from '../../../src/validation.ts'
 
 describe('pathFormatter', () => {
   it.each([

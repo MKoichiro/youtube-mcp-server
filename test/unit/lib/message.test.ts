@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMessage } from '../../../src/lib/message.ts'
+import { formatMessage } from '../../../lib/message.ts'
 
 describe('formatMessage', () => {
   // 同じ名前を複数回使い，すべての出現を展開しながら未指定の変数を残すことを確認する．

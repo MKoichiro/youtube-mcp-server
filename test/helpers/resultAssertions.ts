@@ -1,5 +1,5 @@
 import { expect } from 'vitest'
-import type { Result } from '../../src/lib/result/types.ts'
+import type { Result } from '../../src/result/index.ts'
 
 /**
  * 失敗結果が空でない説明と安全な整数のエラーコードを持つことを検証する．

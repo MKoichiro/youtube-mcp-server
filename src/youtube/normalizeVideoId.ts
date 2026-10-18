@@ -1,5 +1,5 @@
-import { failure, success, errorNames as EN } from '../lib/result/index.ts'
-import type { Result } from '../lib/result/types.ts'
+import { failure, success, errorNames as EN } from '../result/index.ts'
+import type { Result } from '../result/index.ts'
 import { YC } from './constants.ts'
 
 /**

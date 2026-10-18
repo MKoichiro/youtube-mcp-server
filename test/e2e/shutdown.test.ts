@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 const projectRoot = fileURLToPath(new URL('../../', import.meta.url))
-const serverUrl = new URL('../../dist/index.js', import.meta.url)
+const serverUrl = new URL('../../dist/src/index.js', import.meta.url)
 type Trigger = 'eof' | 'SIGINT' | 'SIGTERM'
 
 /** 実 SDK と logger を起動し，終了要求後の stderr と終了コードを回収する． */

@@ -1,6 +1,6 @@
-import { logger } from '../lib/logger/index.ts'
-import { failure, success, errorNames as EN } from '../lib/result/index.ts'
-import type { Result } from '../lib/result/types.ts'
+import { logger } from '../logging/index.ts'
+import { failure, success, errorNames as EN } from '../result/index.ts'
+import type { Result } from '../result/index.ts'
 
 /** API 通信と本文読み取りに共通で使うタイムアウト時間（ミリ秒）． */
 const REQUEST_TIMEOUT_MS = 10_000
