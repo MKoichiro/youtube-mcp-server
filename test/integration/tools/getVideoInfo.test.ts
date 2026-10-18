@@ -1,10 +1,15 @@
+import { integrationCases } from '../../cases/integration.ts'
+import { caseTitle } from '../../cases/helpers.ts'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { logger } from '../../../src/logging/index.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getVideoInfo } from '../../../src/tools/getVideoInfo.ts'
+import type { ErrorName, MessageParams } from '../../../src/result/index.ts'
 import { YTF } from '../../fixtures/youtube.ts'
 import { expectMcpErrorContaining } from '../../helpers/mcpAssertions.ts'
 import { YTH } from '../../helpers/youtube.ts'
+
+const cases = integrationCases.getVideoInfo.cases
 
 // 記録先だけを置き換え，ログ文脈と YouTube の各処理は実物のまま接続する．
 vi.mock('../../../src/logging/index.ts', async (importOriginal) => ({
@@ -26,7 +31,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const expectFailure = (result: CallToolResult, messagePart: string): void => {
+// 公開応答と完了ログは，それぞれ独立した期待値で検証する．
+// ログの分類・番号・必要な診断変数も確認し，空の error オブジェクトでは成功させない．
+const expectFailure = (
+  result: CallToolResult,
+  messagePart: string,
+  expectedError: { name: ErrorName; code: number; params?: MessageParams },
+): void => {
   expectMcpErrorContaining(result, messagePart)
   const completions = Object.values(logger)
     .flatMap((method) => vi.mocked(method).mock.calls)
@@ -34,13 +45,13 @@ const expectFailure = (result: CallToolResult, messagePart: string): void => {
   expect(completions).toHaveLength(1)
   expect(completions[0]?.[1]).toMatchObject({
     outcome: 'failure',
-    error: expect.any(Object) as unknown,
+    error: expectedError,
   })
 }
 
 describe('getVideoInfo integration', () => {
   // 正常：動画 URL と API 応答を使い，動画情報の取得から MCP 応答への変換までを確認する．
-  it('converts a YouTube API response into an MCP result for a video URL', async () => {
+  it(caseTitle(cases.successfulResponse), async () => {
     // 準備：YouTube API から返る JSON と同じ形のデータを用意する．
     const responseBody = {
       items: [
@@ -117,38 +128,42 @@ describe('getVideoInfo integration', () => {
   })
 
   // 異常：不正な動画入力を渡し，API 通信の前に入力エラーとして処理されることを確認する．
-  it('returns an input error without fetching for an invalid video', async () => {
+  it(caseTitle(cases.invalidVideo), async () => {
     const result = await getVideoInfo('not-a-valid-video', YTF.API_KEY.DUMMY)
 
     // 入力不正の番号を含む MCP エラーとログが 1 件ずつ生成され，fetch は呼び出されない．
-    expectFailure(result, '[2001]')
+    expectFailure(result, '[2001]', { name: 'INPUT_INVALID_VIDEO', code: 2001 })
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
   // 異常：API が HTTP 403 を返す場合に，取得失敗が MCP のエラー応答へ変換されることを確認する．
-  it('returns an MCP error for an unsuccessful HTTP response', async () => {
+  it(caseTitle(cases.httpFailure), async () => {
     fetchMock.mockResolvedValue(new Response('{}', { status: 403, statusText: 'Forbidden' }))
 
     const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
 
     // 403 を含む MCP エラーとログが 1 件ずつ生成され，fetch の呼び出しは 1 回になる．
-    expectFailure(result, '403')
+    expectFailure(result, '403', {
+      name: 'YOUTUBE_HTTP_ERROR',
+      code: 3003,
+      params: { httpStatus: 403 },
+    })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   // 異常：API 応答の動画一覧が空の場合に，動画を取得できないことが MCP エラーとして返ることを確認する．
-  it('returns an MCP error when the API response contains no videos', async () => {
+  it(caseTitle(cases.noVideos), async () => {
     fetchMock.mockResolvedValue(Response.json({ items: [] }))
 
     const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
 
     // 動画なしの番号を含む MCP エラーとログが 1 件ずつ生成され，fetch の呼び出しは 1 回になる．
-    expectFailure(result, '[3005]')
+    expectFailure(result, '[3005]', { name: 'VIDEO_UNAVAILABLE', code: 3005 })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   // 欠損：API が必須 ID だけを返す場合も，省略せず null と空配列へ揃えた出力を返す．
-  it('returns all output fields when optional metadata is absent', async () => {
+  it(caseTitle(cases.absentMetadata), async () => {
     fetchMock.mockResolvedValue(Response.json({ items: [{ id: YTF.VIDEO_ID.DEFAULT }] }))
 
     const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
@@ -172,12 +187,15 @@ describe('getVideoInfo integration', () => {
   })
 
   // 解析失敗：通信と JSON の読み取りが成功しても，動画情報の不正で Tool 全体は失敗する．
-  it('distinguishes a successful API request from a failed response validation', async () => {
+  it(caseTitle(cases.invalidResponse), async () => {
     fetchMock.mockResolvedValue(Response.json({ items: [{ id: 123 }] }))
 
     const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
 
-    expectFailure(result, 'Invalid YouTube API response. [3006]')
+    expectFailure(result, 'Invalid YouTube API response. [3006]', {
+      name: 'YOUTUBE_RESPONSE_INVALID',
+      code: 3006,
+    })
     expect(logger.debug).toHaveBeenCalledWith('youtube.request.completed', {
       outcome: 'success',
       durationMs: expect.any(Number) as unknown,
@@ -190,7 +208,7 @@ describe('getVideoInfo integration', () => {
   })
 
   // 一括検証：別項目と同じ項目の複数の問題を，1 件の完了ログへすべて引き継ぐ．
-  it('logs all validation details while returning one fixed MCP error', async () => {
+  it(caseTitle(cases.allValidationDetails), async () => {
     fetchMock.mockResolvedValue(
       Response.json({
         items: [
@@ -208,7 +226,10 @@ describe('getVideoInfo integration', () => {
 
     const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
 
-    expectFailure(result, 'Invalid YouTube API response. [3006]')
+    expectFailure(result, 'Invalid YouTube API response. [3006]', {
+      name: 'YOUTUBE_RESPONSE_INVALID',
+      code: 3006,
+    })
     expect(result).toEqual({
       isError: true,
       content: [{ type: 'text', text: 'Invalid YouTube API response. [3006]' }],
@@ -237,12 +258,12 @@ describe('getVideoInfo integration', () => {
   })
 
   // 本文失敗：HTTP 200 でも JSON でない本文を成功扱いせず，本文の文字列は応答へ転載しない．
-  it('returns a body error without exposing an invalid JSON response', async () => {
+  it(caseTitle(cases.invalidJsonBody), async () => {
     fetchMock.mockResolvedValue(new Response('private-response-body', { status: 200 }))
 
     const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
 
-    expectFailure(result, '[3004]')
+    expectFailure(result, '[3004]', { name: 'YOUTUBE_BODY_ERROR', code: 3004 })
     expect(JSON.stringify(result)).not.toContain('private-response-body')
     expect(logger.debug).toHaveBeenCalledWith('youtube.request.completed', {
       outcome: 'failure',
@@ -251,13 +272,13 @@ describe('getVideoInfo integration', () => {
   })
 
   // 通信失敗：fetch の原因例外はログへ渡し，MCP 応答には公開用の分類だけを含める．
-  it('returns a network error without exposing the external failure', async () => {
+  it(caseTitle(cases.networkFailure), async () => {
     const cause = new TypeError(`Private failure: ${YTF.API_KEY.DUMMY}`)
     fetchMock.mockRejectedValue(cause)
 
     const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
 
-    expectFailure(result, '[3002]')
+    expectFailure(result, '[3002]', { name: 'YOUTUBE_NETWORK_ERROR', code: 3002 })
     expect(JSON.stringify(result)).not.toContain(YTF.API_KEY.DUMMY)
     expect(vi.mocked(logger.warn).mock.calls[0]?.[1]?.error?.cause).toBe(cause)
   })

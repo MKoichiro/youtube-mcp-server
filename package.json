@@ -20,6 +20,7 @@
     "format:diff": "bash -c 'format_ignore=(--ignore-path .prettierignore --ignore-path .git/info/exclude); format_files=$(prettier . --list-different \"${format_ignore[@]}\"); format_status=$?; if (( format_status > 1 )); then exit \"$format_status\"; fi; while IFS= read -r format_file; do [[ -z \"$format_file\" ]] && continue; prettier \"${format_ignore[@]}\" -- \"$format_file\" | diff -u --color=auto --label \"$format_file (before)\" --label \"$format_file (after)\" -- \"$format_file\" -; format_status=(\"${PIPESTATUS[@]}\"); if (( format_status[0] != 0 || format_status[1] > 1 )); then exit 2; fi; done <<< \"$format_files\"'",
     "test": "npm run build && vitest run",
     "test:watch": "vitest test/unit test/integration",
+    "test:cases:export": "tsx scripts/export-test-cases.ts",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test",
     "prepare": "husky",
     "docs:build": "typedoc",

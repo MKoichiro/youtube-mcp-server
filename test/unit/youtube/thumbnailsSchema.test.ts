@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { thumbnailsSchema } from '../../../src/youtube/schemas.ts'
 import { YTH } from '../../helpers/youtube.ts'
+import { unitCases } from '../../cases/unit.ts'
+import { caseRows, caseTitle } from '../../cases/helpers.ts'
+
+const cases = unitCases.thumbnailsSchema.cases
 
 const url = 'https://example.com/default.jpg'
 
@@ -22,7 +26,7 @@ const expectFailure = (thumbnailsField: unknown) => {
 
 describe('thumbnailsSchema', () => {
   // 正常：複数のサムネイル候補を渡した場合に，すべて配列へ変換できることを確認する．
-  it('converts all thumbnail candidates into an array', () => {
+  it(caseTitle(cases.allCandidates), () => {
     const thumbnailsField = YTH.API.THUMBNAILS()
 
     const result = thumbnailsSchema.safeParse(thumbnailsField)
@@ -38,11 +42,13 @@ describe('thumbnailsSchema', () => {
   })
 
   // 準正常：入力が undefined・null・空オブジェクトの場合の扱いを確認する．
-  it.each([
-    { label: 'undefined', input: undefined },
-    { label: 'null', input: null },
-    { label: 'an empty object', input: {} },
-  ])('returns an empty array for $label', ({ input }) => {
+  it.each(
+    caseRows(cases.absentCandidates, {
+      undefined: { input: undefined },
+      null: { input: null },
+      emptyObject: { input: {} },
+    }),
+  )('$name', ({ data: { input } }) => {
     const result = thumbnailsSchema.safeParse(input)
 
     // success が true となり，サムネイルの空配列を返す．
@@ -50,7 +56,7 @@ describe('thumbnailsSchema', () => {
   })
 
   // 準正常：幅と高さの両方が欠落しているサムネイルを補完できることを確認する．
-  it('sets both dimensions to null when they are missing', () => {
+  it(caseTitle(cases.missingDimensions), () => {
     const result = thumbnailsSchema.safeParse({ default: { url } })
 
     // URL を保持し，幅と高さを両方とも null にした成功結果を返す．
@@ -61,52 +67,58 @@ describe('thumbnailsSchema', () => {
   })
 
   // 異常：サムネイル全体に配列・文字列・数値・真偽値を渡した場合の拒否を確認する．
-  it.each([
-    { label: 'an array', input: [] },
-    { label: 'a string', input: 'invalid' },
-    { label: 'a number', input: 0 },
-    { label: 'a boolean', input: false },
-  ])('returns a failure result when the entire input is $label', ({ input }) => {
+  it.each(
+    caseRows(cases.invalidCollection, {
+      array: { input: [] },
+      string: { input: 'invalid' },
+      number: { input: 0 },
+      boolean: { input: false },
+    }),
+  )('$name', ({ data: { input } }) => {
     // success が false となり，空白だけではないエラーメッセージを返す．
     expectFailure(input)
   })
 
   // 異常：個々のサムネイル候補が undefined や null，配列などの不正な値の場合の拒否を確認する．
-  it.each([
-    { label: 'undefined', input: undefined },
-    { label: 'null', input: null },
-    { label: 'an array', input: [] },
-    { label: 'a string', input: 'invalid' },
-    { label: 'a number', input: 0 },
-    { label: 'a boolean', input: false },
-  ])('returns a failure result when a candidate is $label', ({ input }) => {
+  it.each(
+    caseRows(cases.invalidCandidate, {
+      undefined: { input: undefined },
+      null: { input: null },
+      array: { input: [] },
+      string: { input: 'invalid' },
+      number: { input: 0 },
+      boolean: { input: false },
+    }),
+  )('$name', ({ data: { input } }) => {
     // 不正な候補に対して success が false となり，空白だけではないエラーメッセージを返す．
     expectFailure({ default: input })
   })
 
   // 異常：候補に URL が存在しない場合の拒否を確認する．
-  it('returns a failure result when the URL is missing', () => {
+  it(caseTitle(cases.missingUrl), () => {
     // URL の欠落に対して success が false となり，空白だけではないエラーメッセージを返す．
     expectFailure({ default: { width: 120, height: 90 } })
   })
 
   // 異常：候補の URL が未定義・null・空文字・文字列以外の場合の拒否を確認する．
-  it.each([
-    { label: 'undefined', input: undefined },
-    { label: 'null', input: null },
-    { label: 'an empty string', input: '' },
-    { label: 'a number', input: 123 },
-    { label: 'a boolean', input: true },
-    { label: 'an array', input: [] },
-    { label: 'an object', input: {} },
-  ])('returns a failure result when the URL is $label', ({ input }) => {
+  it.each(
+    caseRows(cases.invalidUrl, {
+      undefined: { input: undefined },
+      null: { input: null },
+      empty: { input: '' },
+      number: { input: 123 },
+      boolean: { input: true },
+      array: { input: [] },
+      object: { input: {} },
+    }),
+  )('$name', ({ data: { input } }) => {
     // 不正な URL に対して success が false となり，空白だけではないエラーメッセージを返す．
     expectFailure({ default: { url: input, width: 120, height: 90 } })
   })
 
-  describe.each(['width', 'height'])('%s', (dimension) => {
+  describe.each(['width', 'height'] as const)('%s', (dimension) => {
     // 準正常：幅または高さの片方が欠落している場合に，その項目だけを補完することを確認する．
-    it('normalizes a missing value to null', () => {
+    it(caseTitle(cases.dimensionFields[dimension].missing), () => {
       const thumbnail = dimension === 'width' ? { url, height: 90 } : { url, width: 120 }
 
       const result = thumbnailsSchema.safeParse({ default: thumbnail })
@@ -119,10 +131,12 @@ describe('thumbnailsSchema', () => {
     })
 
     // 準正常：幅または高さが undefined または null の場合の正規化を確認する．
-    it.each([
-      { label: 'undefined', input: undefined },
-      { label: 'null', input: null },
-    ])('normalizes $label to null', ({ input }) => {
+    it.each(
+      caseRows(cases.dimensionFields[dimension].nullish, {
+        undefined: { input: undefined },
+        null: { input: null },
+      }),
+    )('$name', ({ data: { input } }) => {
       const result = thumbnailsSchema.safeParse({
         default: { url, width: 120, height: 90, [dimension]: input },
       })
@@ -135,7 +149,12 @@ describe('thumbnailsSchema', () => {
     })
 
     // 準正常：幅または高さが 0 または安全な整数の最大値の場合に，境界値を受け付けることを確認する．
-    it.each([0, Number.MAX_SAFE_INTEGER])('preserves the boundary value %s', (value) => {
+    it.each(
+      caseRows(cases.dimensionFields[dimension].boundary, {
+        zero: 0,
+        maximum: Number.MAX_SAFE_INTEGER,
+      }),
+    )('$name', ({ data: value }) => {
       const result = thumbnailsSchema.safeParse({
         default: { url, width: 120, height: 90, [dimension]: value },
       })
@@ -148,25 +167,27 @@ describe('thumbnailsSchema', () => {
     })
 
     // 異常：幅または高さに範囲外の数値や数値文字列などの不正値を渡した場合の拒否を確認する．
-    it.each([
-      { label: 'a negative number', input: -1 },
-      { label: 'a fractional number', input: 0.5 },
-      { label: 'NaN', input: NaN },
-      { label: 'positive infinity', input: Infinity },
-      { label: 'negative infinity', input: -Infinity },
-      { label: 'an unsafe integer', input: Number.MAX_SAFE_INTEGER + 1 },
-      { label: 'a numeric string', input: '120' },
-      { label: 'a boolean', input: true },
-      { label: 'an array', input: [] },
-      { label: 'an object', input: {} },
-    ])('returns a failure result for $label', ({ input }) => {
+    it.each(
+      caseRows(cases.dimensionFields[dimension].invalid, {
+        negative: { input: -1 },
+        fraction: { input: 0.5 },
+        nan: { input: NaN },
+        positiveInfinity: { input: Infinity },
+        negativeInfinity: { input: -Infinity },
+        unsafe: { input: Number.MAX_SAFE_INTEGER + 1 },
+        numericString: { input: '120' },
+        boolean: { input: true },
+        array: { input: [] },
+        object: { input: {} },
+      }),
+    )('$name', ({ data: { input } }) => {
       // 不正な寸法に対して success が false となり，空白だけではないエラーメッセージを返す．
       expectFailure({ default: { url, width: 120, height: 90, [dimension]: input } })
     })
   })
 
   // 異常：有効な候補の後に不正な候補がある場合も，全体を失敗として扱うことを確認する．
-  it('returns a failure result when an invalid candidate follows a valid candidate', () => {
+  it(caseTitle(cases.invalidFollowingCandidate), () => {
     // 有効な候補が先にあっても success が false となり，空白だけではないエラーメッセージを返す．
     expectFailure({
       default: { url, width: 120, height: 90 },
@@ -178,62 +199,55 @@ describe('thumbnailsSchema', () => {
 describe('thumbnailsSchema error details', () => {
   // 期待するパスと説明はテスト側で定義する．
   // 製品のスキーマから生成せず，この部品スキーマを起点とする相対パスを検証する．
-  it.each([
-    {
-      label: 'the entire input',
-      input: [],
-      path: [],
-      message: 'Expected an object',
-    },
-    {
-      label: 'a candidate',
-      input: { default: null },
-      path: [0],
-      message: 'Expected a thumbnail object',
-    },
-    {
-      label: 'a missing URL',
-      input: { default: {} },
-      path: [0, 'url'],
-      message: 'Expected a string',
-    },
-    {
-      label: 'an empty URL',
-      input: { default: { url: '' } },
-      path: [0, 'url'],
-      message: 'Expected a non-empty string',
-    },
-    {
-      label: 'a numeric string as width',
-      input: { default: { url, width: '120' } },
-      path: [0, 'width'],
-      message: 'Expected a finite number',
-    },
-    {
-      label: 'a fractional width',
-      input: { default: { url, width: 0.5 } },
-      path: [0, 'width'],
-      message: 'Expected an integer',
-    },
-    {
-      label: 'an unsafe integer as width',
-      input: { default: { url, width: Number.MAX_SAFE_INTEGER + 1 } },
-      path: [0, 'width'],
-      message: 'Expected a value within the safe integer range',
-    },
-    {
-      label: 'a negative width',
-      input: { default: { url, width: -1 } },
-      path: [0, 'width'],
-      message: 'Expected a non-negative value',
-    },
-    {
-      label: 'a negative height',
-      input: { default: { url, height: -1 } },
-      path: [0, 'height'],
-      message: 'Expected a non-negative value',
-    },
-  ])('reports the explanation and location for $label', ({ input, path, message }) => {
+  it.each(
+    caseRows(cases.errorDetails, {
+      collection: {
+        input: [],
+        path: [],
+        message: 'Expected an object',
+      },
+      candidate: {
+        input: { default: null },
+        path: [0],
+        message: 'Expected a thumbnail object',
+      },
+      missingUrl: {
+        input: { default: {} },
+        path: [0, 'url'],
+        message: 'Expected a string',
+      },
+      emptyUrl: {
+        input: { default: { url: '' } },
+        path: [0, 'url'],
+        message: 'Expected a non-empty string',
+      },
+      numericWidth: {
+        input: { default: { url, width: '120' } },
+        path: [0, 'width'],
+        message: 'Expected a finite number',
+      },
+      fractionalWidth: {
+        input: { default: { url, width: 0.5 } },
+        path: [0, 'width'],
+        message: 'Expected an integer',
+      },
+      unsafeWidth: {
+        input: { default: { url, width: Number.MAX_SAFE_INTEGER + 1 } },
+        path: [0, 'width'],
+        message: 'Expected a value within the safe integer range',
+      },
+      negativeWidth: {
+        input: { default: { url, width: -1 } },
+        path: [0, 'width'],
+        message: 'Expected a non-negative value',
+      },
+      negativeHeight: {
+        input: { default: { url, height: -1 } },
+        path: [0, 'height'],
+        message: 'Expected a non-negative value',
+      },
+    }),
+  )('$name', ({ data: { input, path, message } }) => {
     const details = expectFailure(input)
 
     // 一覧全体の不正は []，候補や項目の不正は候補番号を先頭に持つパスになる．
@@ -241,7 +255,7 @@ describe('thumbnailsSchema error details', () => {
   })
 
   // 候補名を配列番号へ置き換え，不正な入力値を説明へ埋め込まないことを確認する．
-  it('reports an indexed field path without copying an external candidate name or value', () => {
+  it(caseTitle(cases.privateCandidateData), () => {
     const details = expectFailure({
       'private-candidate-name': { url, width: 'private-width-value' },
     })
@@ -256,7 +270,7 @@ describe('thumbnailsSchema error details', () => {
   })
 
   // 複数の候補・項目が不正でも，最初の問題だけでなく全件を保持する．
-  it('reports all invalid fields across multiple candidates', () => {
+  it(caseTitle(cases.multipleInvalidFields), () => {
     const details = expectFailure({
       default: { url, width: -1, height: -1 },
       high: { url: '' },
@@ -286,7 +300,7 @@ describe('thumbnailsSchema error details', () => {
 
   // 負の小数は「整数でない」と「負数である」の両方に該当する．
   // 同じパスだからといって，片方の説明が失われないことを確認する．
-  it('preserves multiple explanations for the same field', () => {
+  it(caseTitle(cases.sameFieldIssues), () => {
     const details = expectFailure({
       default: { url, width: -0.5 },
     })
@@ -310,18 +324,22 @@ describe('thumbnailsSchema error details', () => {
 describe('thumbnailsSchema validation boundaries', () => {
   // URL の構文確認や trim は行わず，空ではない文字列をそのまま保持する．
   // 空白だけの文字列も，長さが 1 以上なら受理する．
-  it.each(['relative-thumbnail.jpg', 'not a URL', 'ftp://example.com/thumbnail.jpg', '   '])(
-    'preserves a non-empty URL string without validating its syntax: %s',
-    (thumbnailUrl) => {
-      expect(thumbnailsSchema.safeParse({ default: { url: thumbnailUrl } })).toEqual({
-        success: true,
-        data: [{ url: thumbnailUrl, width: null, height: null }],
-      })
-    },
-  )
+  it.each(
+    caseRows(cases.urlSyntaxBoundary, {
+      relative: 'relative-thumbnail.jpg',
+      plainText: 'not a URL',
+      ftp: 'ftp://example.com/thumbnail.jpg',
+      whitespace: '   ',
+    }),
+  )('$name', ({ data: thumbnailUrl }) => {
+    expect(thumbnailsSchema.safeParse({ default: { url: thumbnailUrl } })).toEqual({
+      success: true,
+      data: [{ url: thumbnailUrl, width: null, height: null }],
+    })
+  })
 
   // API が未知の候補名・項目を追加しても，列挙順と必要な値を保ち，入力を書き換えない．
-  it('ignores unknown entry fields and preserves candidate order without mutating the input', () => {
+  it(caseTitle(cases.unknownFieldsAndOrder), () => {
     const thumbnails = {
       futureSize: { url: 'https://example.com/future.jpg', height: 720, extra: 'ignored' },
       default: { url, width: 120, height: 90, extra: 'also ignored' },
@@ -340,7 +358,7 @@ describe('thumbnailsSchema validation boundaries', () => {
 
   // JSON の "__proto__" は列挙可能な自分自身のプロパティになる．
   // 候補名だけを理由に読み飛ばさず，通常の候補と同様に保持する．
-  it('preserves a thumbnail candidate named __proto__ in a JSON object', () => {
+  it(caseTitle(cases.protoCandidate), () => {
     const thumbnails: unknown = JSON.parse('{"__proto__":{"url":"https://example.com/proto.jpg"}}')
 
     expect(thumbnailsSchema.safeParse(thumbnails)).toEqual({
@@ -356,7 +374,7 @@ describe('thumbnailsSchema validation boundaries', () => {
   })
 
   // 特殊な候補名でも，中身の検証を省略して成功にしてしまわないことを確認する．
-  it('rejects an invalid candidate named __proto__ in a JSON object', () => {
+  it(caseTitle(cases.invalidProtoCandidate), () => {
     const thumbnails: unknown = JSON.parse('{"__proto__":{"url":""}}')
     const details = expectFailure(thumbnails)
 
@@ -369,7 +387,7 @@ describe('thumbnailsSchema validation boundaries', () => {
   })
 
   // プロパティ取得中の例外は，通常の検証失敗に変換せず呼び出し元へ伝える．
-  it('propagates the original exception from candidate and field getters', () => {
+  it(caseTitle(cases.getterExceptions), () => {
     const cause = new Error('Property access failed')
     const thumbnailsFields = [
       {

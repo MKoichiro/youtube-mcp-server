@@ -1,22 +1,36 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { buildDetails, pathFormatter } from '../../../src/validation.ts'
+import { unitCases } from '../../cases/unit.ts'
+import { caseRows, caseTitle } from '../../cases/helpers.ts'
+
+const cases = unitCases.validation.cases
 
 describe('pathFormatter', () => {
-  it.each([
-    { path: [], parentPath: undefined, expected: '$' },
-    { path: [], parentPath: '$.items', expected: '$.items' },
-    { path: [], parentPath: '', expected: '' },
-    { path: [0, 'width'], parentPath: undefined, expected: '0.width' },
-    { path: [0, 'width'], parentPath: '', expected: '0.width' },
-    { path: ['items', 0, 'snippet'], parentPath: '$', expected: '$.items.0.snippet' },
-    { path: [0, 'width'], parentPath: '$.thumbnails', expected: '$.thumbnails.0.width' },
-  ])('$path と $parentPath を $expected に整形する', ({ path, parentPath, expected }) => {
+  it.each(
+    caseRows(cases.pathFormatting, {
+      rootWithoutParent: { path: [], parentPath: undefined, expected: '$' },
+      rootWithParent: { path: [], parentPath: '$.items', expected: '$.items' },
+      rootWithEmptyParent: { path: [], parentPath: '', expected: '' },
+      relativeWithoutParent: { path: [0, 'width'], parentPath: undefined, expected: '0.width' },
+      relativeWithEmptyParent: { path: [0, 'width'], parentPath: '', expected: '0.width' },
+      nestedFromRoot: {
+        path: ['items', 0, 'snippet'],
+        parentPath: '$',
+        expected: '$.items.0.snippet',
+      },
+      relativeWithParent: {
+        path: [0, 'width'],
+        parentPath: '$.thumbnails',
+        expected: '$.thumbnails.0.width',
+      },
+    }),
+  )('$name', ({ data: { path, parentPath, expected } }) => {
     expect(pathFormatter(path, parentPath)).toBe(expected)
   })
 
   // 表示用の表記であり，キーを JSONPath としてエスケープする契約ではない．
-  it('キーを文字列化し，入力されたパス配列を変更しない', () => {
+  it(caseTitle(cases.pathImmutability), () => {
     const field = Symbol('field')
     const path = Object.freeze(['key.with.dot', field, 0])
 
@@ -27,7 +41,7 @@ describe('pathFormatter', () => {
 
 describe('buildDetails', () => {
   // 実装の整形関数から期待値を作らず，表示契約を固定値で確認する．
-  it('全問題の順序と同じパスの複数問題を保ち，サマリを混ぜない', () => {
+  it(caseTitle(cases.orderedDetails), () => {
     const error = new z.ZodError([
       { code: 'custom', path: ['items', 0, 'width'], message: 'Expected an integer' },
       { code: 'custom', path: ['items', 0, 'width'], message: 'Expected a non-negative value' },
@@ -41,7 +55,7 @@ describe('buildDetails', () => {
     ])
   })
 
-  it('検証対象全体の問題には親パス，省略時にはルートを設定する', () => {
+  it(caseTitle(cases.rootDetails), () => {
     const error = new z.ZodError([{ code: 'custom', path: [], message: 'Expected an object' }])
 
     expect(buildDetails(error)).toEqual([{ path: '$', message: 'Expected an object' }])
@@ -50,11 +64,11 @@ describe('buildDetails', () => {
     ])
   })
 
-  it('問題がなければ空配列を返す', () => {
+  it(caseTitle(cases.emptyDetails), () => {
     expect(buildDetails(new z.ZodError([]), '$')).toEqual([])
   })
 
-  it('返した詳細を変更しても元の問題一覧を変更しない', () => {
+  it(caseTitle(cases.detailsImmutability), () => {
     const error = new z.ZodError([
       { code: 'custom', path: ['width'], message: 'Expected an integer' },
     ])

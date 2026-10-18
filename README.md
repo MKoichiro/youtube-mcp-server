@@ -336,26 +336,81 @@ E2E ではビルド済みの `dist/src/index.js` を起動し，MCP クライア
 E2E だけを実行する場合は `npm run test:e2e`，単体・結合テストを変更監視付きで実行する場合は `npm run test:watch` を使います．
 `npm test` と `npm run test:e2e` は，テスト前にサーバーをビルドします．
 
+### ケースの説明定義
+
+ケース名・条件・期待する振る舞いの説明は，分類別のファイルへ集約しています．
+入力値・比較に使う期待値・mock・検証処理は，各 `*.test.ts` に置きます．
+
+| 分類 | 説明定義                                               |
+| ---- | ------------------------------------------------------ |
+| 単体 | [test/cases/unit.ts](test/cases/unit.ts)               |
+| 結合 | [test/cases/integration.ts](test/cases/integration.ts) |
+| E2E  | [test/cases/e2e.ts](test/cases/e2e.ts)                 |
+
+各定義は固定の `id`，英語の `title`・`condition`・`expectedResult` を持ちます．
+`expectedResult` は期待する振る舞いの説明文であり，`expect` へ渡す実行用の期待値とは別です．
+通常のテストは `caseTitle` で定義を参照し，実行結果にも固定 ID を表示します．
+
+`it.each` の共通説明は検証項目へ，パターン固有の説明は `patterns` へ記載します．
+`caseRows` は定義とテスト内の実行データを同じキーで結び付け，パターンの欠落・余分なキーを検出します．
+表示順や説明文を変える場合もキーを維持すると，ケースの ID は変わりません．
+追加例は [message.test.ts](test/unit/lib/message.test.ts) を参照してください．
+[vitest.config.mjs](vitest.config.mjs) では，`it.each` へ渡す名前の省略を無効にし，実行結果へ固定 ID と名称を完全に残します．
+
+全分類の入口は [test/cases/index.ts](test/cases/index.ts) です．
+[helpers.ts](test/cases/helpers.ts) の `listCases` は，テストを起動せず，パターンごとの説明一覧を返します．
+説明文と実際の検証内容の意味が一致することは，テスト変更時に併せてレビューします．
+
+### ケース一覧の生成
+
+リポジトリのルートで次を実行すると，説明定義から英語の Markdown 表と CSV を生成します．
+テストや MCP サーバーは起動しません．
+
+```bash
+npm run test:cases:export
+```
+
+出力先はリポジトリ内の `.cache/test-cases/en/` です．
+このコマンドに引数やオプションはありません．
+
+| 分類 | Markdown         | CSV               |
+| ---- | ---------------- | ----------------- |
+| 単体 | `unit.md`        | `unit.csv`        |
+| 結合 | `integration.md` | `integration.csv` |
+| E2E  | `e2e.md`         | `e2e.csv`         |
+
+両形式は `ID`・`Name`・`Condition`・`Expected result`・`Test file` の同じ 5 列を持ちます．
+通常ケースは 1 行，複数パターンはパターンごとに 1 行となり，説明定義の順序を保持します．
+`Expected result` は期待する振る舞いの説明であり，実行したテストの合否ではありません．
+
+生成処理は必要なディレクトリを作成し，同名の 6 ファイルを上書きします．
+同じ出力先にあるほかのファイルは削除しません．
+生成物は Git と Prettier の対象外です．
+手編集せず，`test/cases/` の説明定義を修正して再生成してください．
+日時を含めないため，同じ定義からは同じ内容を生成します．
+日本語への翻訳はこのコマンドには含みません．
+
 ## 開発コマンド
 
-| コマンド               | 用途                                             |
-| ---------------------- | ------------------------------------------------ |
-| `npm run dev`          | TypeScript を変更監視付きで実行．終了は `Ctrl+C` |
-| `npm run typecheck`    | JavaScript を生成せず型チェック                  |
-| `npm run lint`         | ESLint の検査                                    |
-| `npm run lint:fix`     | ESLint で自動修正できる問題を修正                |
-| `npm run format`       | Prettier で整形                                  |
-| `npm run format:check` | 整形済みか確認                                   |
-| `npm run format:diff`  | 整形した場合の差分を，ファイルを変更せず表示     |
-| `npm test`             | ビルド後，単体・結合・E2E テストを実行           |
-| `npm run test:e2e`     | ビルド後，E2E テストのみ実行                     |
-| `npm run test:watch`   | 単体・結合テストを変更監視付きで実行             |
-| `npm run clean`        | `dist` を削除                                    |
-| `npm run build`        | 古い `dist` を削除し，実行用 JavaScript を生成   |
-| `npm start`            | `dist/src/index.js` を実行                       |
-| `npm run inspect`      | ビルド後，MCP Inspector を起動                   |
-| `npm run check`        | 型・lint・整形の確認，ビルド，全テストを実行     |
-| `npm run docs:build`   | TypeDoc で API ドキュメントを生成・更新          |
+| コマンド                    | 用途                                             |
+| --------------------------- | ------------------------------------------------ |
+| `npm run dev`               | TypeScript を変更監視付きで実行．終了は `Ctrl+C` |
+| `npm run typecheck`         | JavaScript を生成せず型チェック                  |
+| `npm run lint`              | ESLint の検査                                    |
+| `npm run lint:fix`          | ESLint で自動修正できる問題を修正                |
+| `npm run format`            | Prettier で整形                                  |
+| `npm run format:check`      | 整形済みか確認                                   |
+| `npm run format:diff`       | 整形した場合の差分を，ファイルを変更せず表示     |
+| `npm test`                  | ビルド後，単体・結合・E2E テストを実行           |
+| `npm run test:e2e`          | ビルド後，E2E テストのみ実行                     |
+| `npm run test:watch`        | 単体・結合テストを変更監視付きで実行             |
+| `npm run test:cases:export` | ケースの説明一覧を Markdown・CSV で生成          |
+| `npm run clean`             | `dist` を削除                                    |
+| `npm run build`             | 古い `dist` を削除し，実行用 JavaScript を生成   |
+| `npm start`                 | `dist/src/index.js` を実行                       |
+| `npm run inspect`           | ビルド後，MCP Inspector を起動                   |
+| `npm run check`             | 型・lint・整形の確認，ビルド，全テストを実行     |
+| `npm run docs:build`        | TypeDoc で API ドキュメントを生成・更新          |
 
 `npm run docs:build` の生成先は `docs/api/` です．
 生成後，`docs/api/index.html` をブラウザーで開いて確認できます．

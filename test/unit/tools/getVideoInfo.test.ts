@@ -9,6 +9,10 @@ import { fetchVideoInfo } from '../../../src/youtube/fetchVideoInfo.ts'
 import { parseVideoInfo } from '../../../src/youtube/parseVideoInfo.ts'
 import { YTF } from '../../fixtures/youtube.ts'
 import { YTH } from '../../helpers/youtube.ts'
+import { unitCases } from '../../cases/unit.ts'
+import { caseTitle } from '../../cases/helpers.ts'
+
+const cases = unitCases.getVideoInfo.cases
 
 // ログの記録先だけを mock にし，withLogContext による非同期スコープは実物を使う．
 vi.mock('../../../src/logging/index.ts', async (importOriginal) => ({
@@ -78,7 +82,7 @@ const expectFailure = (result: CallToolResult, error: AppError, expectedText: st
 
 describe('getVideoInfo', () => {
   // 正常：取得した動画情報を，日時を変換した MCP の成功結果として返すことを確認する．
-  it('returns matching structured and text output with an ISO date', async () => {
+  it(caseTitle(cases.successfulOutput), async () => {
     const expectedOutput = {
       videoId: YTF.VIDEO_ID.DEFAULT,
       title: 'Test video',
@@ -119,7 +123,7 @@ describe('getVideoInfo', () => {
   })
 
   // 準正常：公開日時が欠損している場合に，null を維持して出力できることを確認する．
-  it('preserves a null publication date', async () => {
+  it(caseTitle(cases.nullPublicationDate), async () => {
     parseVideoInfoMock.mockReturnValue({
       ok: true,
       data: { ...videoInfo, publishedDate: null },
@@ -141,7 +145,7 @@ describe('getVideoInfo', () => {
   })
 
   // 異常：入力の正規化が失敗した場合に，後続の取得・解析を実行しないことを確認する．
-  it('returns an error without fetching or parsing when normalization fails', async () => {
+  it(caseTitle(cases.normalizationFailure), async () => {
     const error = new AppError('INPUT_INVALID_VIDEO')
     normalizeVideoIdMock.mockReturnValue({ ok: false, error })
 
@@ -155,7 +159,7 @@ describe('getVideoInfo', () => {
   })
 
   // 異常：動画情報の取得が失敗した場合に，後続の解析を実行しないことを確認する．
-  it('returns an error without parsing when fetching fails', async () => {
+  it(caseTitle(cases.fetchFailure), async () => {
     const error = new AppError('YOUTUBE_NETWORK_ERROR')
     fetchVideoInfoMock.mockResolvedValue({ ok: false, error })
 
@@ -168,7 +172,7 @@ describe('getVideoInfo', () => {
   })
 
   // 異常：取得済みデータの解析が失敗した場合に，そのエラーを MCP の返却値へ反映することを確認する．
-  it('returns an error when parsing fails', async () => {
+  it(caseTitle(cases.parseFailure), async () => {
     const error = new AppError('YOUTUBE_RESPONSE_INVALID', {
       params: { details: [{ path: '$.items', message: 'Expected an array' }] },
     })
@@ -182,7 +186,7 @@ describe('getVideoInfo', () => {
   })
 
   // 異常：入力の正規化中に予期しない例外が発生しても，内部情報を外へ出さないことを確認する．
-  it('hides unexpected errors thrown during normalization', async () => {
+  it(caseTitle(cases.normalizationException), async () => {
     const cause = new Error(`Private error with API key: ${YTF.API_KEY.DUMMY}`)
     normalizeVideoIdMock.mockImplementation(() => {
       throw cause
@@ -198,7 +202,7 @@ describe('getVideoInfo', () => {
   })
 
   // 異常：取得処理が予期しない例外で拒否されても，内部情報を外へ出さないことを確認する．
-  it('hides unexpected rejections during fetching', async () => {
+  it(caseTitle(cases.fetchRejection), async () => {
     const cause = new Error(`Private error with API key: ${YTF.API_KEY.DUMMY}`)
     fetchVideoInfoMock.mockRejectedValue(cause)
 
@@ -211,7 +215,7 @@ describe('getVideoInfo', () => {
   })
 
   // 異常：解析処理の想定外の例外も公開応答へ漏らさず，元原因を診断用に保持する．
-  it('hides unexpected errors thrown during parsing', async () => {
+  it(caseTitle(cases.parseException), async () => {
     const cause = new Error('Private parser details')
     parseVideoInfoMock.mockImplementation(() => {
       throw cause
@@ -225,7 +229,7 @@ describe('getVideoInfo', () => {
   })
 
   // 異常：Date の出力変換にも失敗境界を適用し，成功ログを先に出してしまわない．
-  it('reports a failure if publication date serialization throws', async () => {
+  it(caseTitle(cases.dateSerializationFailure), async () => {
     videoInfo.publishedDate = new Date(Number.NaN)
 
     const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
@@ -236,7 +240,7 @@ describe('getVideoInfo', () => {
   })
 
   // 異常：JSON テキスト生成までが成功の条件であり，直列化不能なら失敗を一度だけ返す．
-  it('reports a failure if output JSON serialization throws', async () => {
+  it(caseTitle(cases.jsonSerializationFailure), async () => {
     const cause = new Error('Private serialization details')
     Object.defineProperty(videoInfo.thumbnails, 'toJSON', {
       value: () => {
@@ -252,7 +256,7 @@ describe('getVideoInfo', () => {
   })
 
   // 計測：Tool 全体の開始・完了を一回ずつ記録し，入力や API キーをログ引数へ追加しない．
-  it('logs one start and one completion with the elapsed duration', async () => {
+  it(caseTitle(cases.timingAndLifecycle), async () => {
     vi.spyOn(performance, 'now').mockReturnValueOnce(100).mockReturnValueOnce(125)
 
     await getVideoInfo(video, YTF.API_KEY.DUMMY)
