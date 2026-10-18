@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { failure, type Result } from '../../../lib/result/index.ts'
+import { unitCases } from '../../cases/unit.ts'
+import { caseTitle } from '../../cases/helpers.ts'
+
+const cases = unitCases.genericResult.cases
 
 describe('generic Result', () => {
   // 基盤の failure はエラーを生成せず，Error 以外の失敗表現もそのまま包む．
-  it('preserves an application-defined failure value', () => {
+  it(caseTitle(cases.applicationFailureValue), () => {
     const error = { reason: 'capacity', retryAfterMs: 500 }
     const result: Result<never, typeof error> = failure(error)
 
@@ -12,7 +16,7 @@ describe('generic Result', () => {
   })
 
   // アプリ側の failure と異なり，すでに存在するエラーの生成位置を書き換えない．
-  it('retains an existing error and its original stack', () => {
+  it(caseTitle(cases.existingError), () => {
     const error = new TypeError('Invalid payload')
     const stack = error.stack
     const result = failure(error)

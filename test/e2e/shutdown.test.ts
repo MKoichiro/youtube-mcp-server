@@ -1,6 +1,10 @@
+import { e2eCases } from '../cases/e2e.ts'
+import { caseRows, caseTitle } from '../cases/helpers.ts'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+
+const cases = e2eCases.shutdown.cases
 
 const projectRoot = fileURLToPath(new URL('../../', import.meta.url))
 const serverUrl = new URL('../../dist/src/index.js', import.meta.url)
@@ -153,11 +157,13 @@ const parseRecords = (output: string): Record<string, unknown>[] =>
 
 describe('server shutdown', { timeout: 20_000 }, () => {
   // 正常終了：EOF と各シグナルを同じ終了経路へ接続し，最後のログを欠損させない．
-  it.each([
-    { trigger: 'eof', reason: 'connection_closed', code: 0 },
-    { trigger: 'SIGINT', reason: 'sigint', code: 130 },
-    { trigger: 'SIGTERM', reason: 'sigterm', code: 143 },
-  ] as const)('flushes diagnostics and exits after $trigger', async ({ trigger, reason, code }) => {
+  it.each(
+    caseRows(cases.normalShutdown, {
+      eof: { trigger: 'eof', reason: 'connection_closed', code: 0 },
+      sigint: { trigger: 'SIGINT', reason: 'sigint', code: 130 },
+      sigterm: { trigger: 'SIGTERM', reason: 'sigterm', code: 143 },
+    } as const),
+  )('$name', async ({ data: { trigger, reason, code } }) => {
     const result = await runServer(trigger)
     expect(result.code).toBe(code)
     expect(result.signal).toBeNull()
@@ -170,38 +176,40 @@ describe('server shutdown', { timeout: 20_000 }, () => {
   })
 
   // 回帰：SDK が EOF で先に close を開始した場合も，非同期の失敗を logger の終了前に記録する．
-  it.each(['eof', 'SIGTERM'] as const)(
-    'retains a delayed close error after %s',
-    async (trigger) => {
-      const result = await runServer(trigger, { delayedCloseFailure: true })
-      expect(result.code).toBe(trigger === 'eof' ? 0 : 143)
-      expect(result.signal).toBeNull()
-      expect(result.stderr.endsWith('\n')).toBe(true)
-      expect(parseRecords(result.stderr).map((record) => record.event)).toEqual([
-        'server.starting',
-        'server.stopping',
-        'mcp.runtime_failed',
-      ])
-      expect(parseRecords(result.stderr)[2]).toMatchObject({
-        source: {
-          file: expect.stringMatching(/(?:^|\/)src\/index\.ts$/) as unknown,
-          line: expect.any(Number) as unknown,
-          column: expect.any(Number) as unknown,
-        },
+  it.each(
+    caseRows(cases.delayedCloseFailure, {
+      eof: 'eof',
+      sigterm: 'SIGTERM',
+    } as const),
+  )('$name', async ({ data: trigger }) => {
+    const result = await runServer(trigger, { delayedCloseFailure: true })
+    expect(result.code).toBe(trigger === 'eof' ? 0 : 143)
+    expect(result.signal).toBeNull()
+    expect(result.stderr.endsWith('\n')).toBe(true)
+    expect(parseRecords(result.stderr).map((record) => record.event)).toEqual([
+      'server.starting',
+      'server.stopping',
+      'mcp.runtime_failed',
+    ])
+    expect(parseRecords(result.stderr)[2]).toMatchObject({
+      source: {
+        file: expect.stringMatching(/(?:^|\/)src\/index\.ts$/) as unknown,
+        line: expect.any(Number) as unknown,
+        column: expect.any(Number) as unknown,
+      },
+      stack: expect.stringContaining('src/index.ts:') as unknown,
+      error: {
+        name: 'MCP_RUNTIME_ERROR',
+        code: 9002,
         stack: expect.stringContaining('src/index.ts:') as unknown,
-        error: {
-          name: 'MCP_RUNTIME_ERROR',
-          code: 9002,
-          stack: expect.stringContaining('src/index.ts:') as unknown,
-          externalCause: { name: 'Error' },
-        },
-      })
-      expect(result.stderr).not.toContain('Delayed close failure')
-    },
-  )
+        externalCause: { name: 'Error' },
+      },
+    })
+    expect(result.stderr).not.toContain('Delayed close failure')
+  })
 
   // 終了期限：他の I/O が残っていても，共通の 1 秒期限で終了する．
-  it('enforces the deadline when another active handle remains', async () => {
+  it(caseTitle(cases.shutdownDeadline), async () => {
     const result = await runServer('eof', { keepAlive: true })
     expect(result.code).toBe(0)
     expect(result.signal).toBeNull()
@@ -210,23 +218,25 @@ describe('server shutdown', { timeout: 20_000 }, () => {
   })
 
   // 終了コード：通常終了やシグナルの既定値より，既に設定されている異常終了コードを優先する．
-  it.each(['eof', 'SIGTERM'] as const)(
-    'preserves an existing nonzero exit code after %s',
-    async (trigger) => {
-      const result = await runServer(trigger, { exitCode: 23 })
+  it.each(
+    caseRows(cases.existingExitCode, {
+      eof: 'eof',
+      sigterm: 'SIGTERM',
+    } as const),
+  )('$name', async ({ data: trigger }) => {
+    const result = await runServer(trigger, { exitCode: 23 })
 
-      expect(result.code).toBe(23)
-      expect(result.signal).toBeNull()
-      expect(parseRecords(result.stderr)[1]).toMatchObject({
-        event: 'server.stopping',
-        reason: trigger === 'eof' ? 'connection_closed' : 'sigterm',
-        exitCode: 23,
-      })
-    },
-  )
+    expect(result.code).toBe(23)
+    expect(result.signal).toBeNull()
+    expect(parseRecords(result.stderr)[1]).toMatchObject({
+      event: 'server.stopping',
+      reason: trigger === 'eof' ? 'connection_closed' : 'sigterm',
+      exitCode: 23,
+    })
+  })
 
   // 重複通知：EOF の後始末を SIGINT の受信まで保留し，受信確認後も最初の終了理由とコードを保つ．
-  it('keeps the first shutdown reason when a later signal arrives', async () => {
+  it(caseTitle(cases.firstShutdownReason), async () => {
     const result = await runServer('eof', { delayedCloseFailure: true, repeatShutdown: true })
     const stopping = parseRecords(result.stderr).filter(
       (record) => record.event === 'server.stopping',

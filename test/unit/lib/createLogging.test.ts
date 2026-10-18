@@ -1,6 +1,10 @@
 import { EventEmitter } from 'node:events'
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { createLogging, type LoggingOptions } from '../../../lib/logger/index.ts'
+import { unitCases } from '../../cases/unit.ts'
+import { caseRows, caseTitle } from '../../cases/helpers.ts'
+
+const cases = unitCases.createLogging.cases
 
 class Destination extends EventEmitter {
   end = vi.fn<() => void>()
@@ -45,7 +49,7 @@ beforeEach(() => {
 
 describe('createLogging', () => {
   // 初回ログの直前まで設定取得を遅らせ，その後は同じ設定と出力先を使用する．
-  it('reads injected settings lazily once and delegates record formatting', () => {
+  it(caseTitle(cases.lazyConfiguration), () => {
     const destination = new Destination()
     const pinoLogger = createPinoLogger()
     mocks.destination.mockReturnValue(destination)
@@ -88,7 +92,7 @@ describe('createLogging', () => {
 
   // アプリが現在公開していない trace を含め，渡した一覧だけが公開メソッドと型に反映される．
   // 変換関数が予約項目を返しても，イベント名と利用箇所は基盤が取得したものを使う．
-  it('supports a different level set and protects the original event and callsite', () => {
+  it(caseTitle(cases.customLevelsAndCallsite), () => {
     const destination = new Destination()
     const pinoLogger = createPinoLogger()
     mocks.destination.mockReturnValue(destination)
@@ -138,51 +142,54 @@ describe('createLogging', () => {
   })
 
   // 正常終了・明示的中断・出力障害を別々に再現し，停止状態が別インスタンスへ波及しないことを確認する．
-  it.each(['shutdown', 'abort', 'error'] as const)(
-    'keeps the other logger active after one logger stops by %s',
-    async (stop) => {
-      const firstDestination = new Destination()
-      const secondDestination = new Destination()
-      const firstPinoLogger = createPinoLogger()
-      const secondPinoLogger = createPinoLogger()
-      mocks.destination.mockReturnValueOnce(firstDestination).mockReturnValueOnce(secondDestination)
-      mocks.pino.mockReturnValueOnce(firstPinoLogger).mockReturnValueOnce(secondPinoLogger)
-      const first = createLogging(createConfig('first'))
-      const second = createLogging(createConfig('second'))
-      first.logger.info('first.before')
-      second.logger.info('second.before')
+  it.each(
+    caseRows(cases.instanceIsolation, {
+      shutdown: 'shutdown',
+      abort: 'abort',
+      error: 'error',
+    } as const),
+  )('$name', async ({ data: stop }) => {
+    const firstDestination = new Destination()
+    const secondDestination = new Destination()
+    const firstPinoLogger = createPinoLogger()
+    const secondPinoLogger = createPinoLogger()
+    mocks.destination.mockReturnValueOnce(firstDestination).mockReturnValueOnce(secondDestination)
+    mocks.pino.mockReturnValueOnce(firstPinoLogger).mockReturnValueOnce(secondPinoLogger)
+    const first = createLogging(createConfig('first'))
+    const second = createLogging(createConfig('second'))
+    first.logger.info('first.before')
+    second.logger.info('second.before')
 
-      let pending: Promise<void> | undefined
-      if (stop === 'shutdown') {
-        pending = first.shutdownLogging()
-        expect(first.shutdownLogging()).toBe(pending)
-        expect(firstDestination.end).toHaveBeenCalledOnce()
-      } else if (stop === 'abort') {
-        first.abortLogging()
-      } else {
-        firstDestination.emit('error', new Error('Destination failed'))
-      }
+    let pending: Promise<void> | undefined
+    if (stop === 'shutdown') {
+      pending = first.shutdownLogging()
+      expect(first.shutdownLogging()).toBe(pending)
+      expect(firstDestination.end).toHaveBeenCalledOnce()
+    } else if (stop === 'abort') {
+      first.abortLogging()
+    } else {
+      firstDestination.emit('error', new Error('Destination failed'))
+    }
 
-      first.logger.info('first.after')
-      second.logger.info('second.after')
-      expect(firstPinoLogger.info).toHaveBeenCalledOnce()
-      expect(secondPinoLogger.info).toHaveBeenCalledTimes(2)
-      expect(secondDestination.end).not.toHaveBeenCalled()
-      expect(secondDestination.destroy).not.toHaveBeenCalled()
-      expect(mocks.destination).toHaveBeenCalledTimes(2)
+    first.logger.info('first.after')
+    second.logger.info('second.after')
+    expect(firstPinoLogger.info).toHaveBeenCalledOnce()
+    expect(secondPinoLogger.info).toHaveBeenCalledTimes(2)
+    expect(secondDestination.end).not.toHaveBeenCalled()
+    expect(secondDestination.destroy).not.toHaveBeenCalled()
+    expect(mocks.destination).toHaveBeenCalledTimes(2)
 
-      // 正常終了の場合は，片方の終了待ちが残っていても他方が記録を続けられる．
-      firstDestination.emit('finish')
-      await pending
-      second.logger.info('second.after-first-finished')
-      expect(secondPinoLogger.info).toHaveBeenCalledTimes(3)
-      second.abortLogging()
-      await Promise.all([first.shutdownLogging(), second.shutdownLogging()])
-    },
-  )
+    // 正常終了の場合は，片方の終了待ちが残っていても他方が記録を続けられる．
+    firstDestination.emit('finish')
+    await pending
+    second.logger.info('second.after-first-finished')
+    expect(secondPinoLogger.info).toHaveBeenCalledTimes(3)
+    second.abortLogging()
+    await Promise.all([first.shutdownLogging(), second.shutdownLogging()])
+  })
 
   // 設定取得の失敗は初期化失敗として扱い，再取得や別ロガーの停止を引き起こさない．
-  it('contains a settings failure within its own logger', async () => {
+  it(caseTitle(cases.configurationFailure), async () => {
     const brokenConfig = createConfig('broken')
     brokenConfig.readOptions.mockImplementation(() => {
       throw new Error('Cannot load settings')

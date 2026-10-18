@@ -1,6 +1,10 @@
+import { integrationCases } from '../../cases/integration.ts'
+import { caseRows, caseTitle } from '../../cases/helpers.ts'
 import { spawn } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 import { SERVER_INFO } from '../../../src/serverInfo.ts'
+
+const cases = integrationCases.logging.cases
 
 const loggerUrl = new URL('../../../src/logging/index.ts', import.meta.url).href
 const errorsUrl = new URL('../../../src/result/index.ts', import.meta.url).href
@@ -53,7 +57,7 @@ const parseRecords = (output: string): unknown[] =>
 
 describe('Pino output', () => {
   // 実際の子プロセスで出力先・レベル・サーバー情報を調べ，MCP 用の stdout を汚さないことを確認する．
-  it('writes complete JSON to stderr, filters levels, and omits context outside an operation', async () => {
+  it(caseTitle(cases.jsonOutput), async () => {
     const result = await runChild(`
       logger.debug('hidden')
       await withLogContext('get-video-info', async () => {
@@ -87,7 +91,7 @@ describe('Pino output', () => {
   })
 
   // 例外の生成とログ発行を別関数に置き，二種類の位置を保ちつつ外部原因の本文を非公開にすることを確認する．
-  it('records normal callsites and application error stacks while summarizing external causes', async () => {
+  it(caseTitle(cases.callsitesAndCauses), async () => {
     const result = await runChild(`
       function normalOrigin() {
         logger.info('normal.completed', { message: 'Processed {count} items.', params: { count: 3 } })
@@ -149,7 +153,7 @@ describe('Pino output', () => {
   })
 
   // 四つのメソッドを実際に呼び，エラーの推奨レベルが出力レベルを上書きしないことを確認する．
-  it('uses each explicit method level independently of the supplied error', async () => {
+  it(caseTitle(cases.explicitMethodLevels), async () => {
     const result = await runChild(`
       process.env.LOG_LEVEL = 'debug'
       const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { httpStatus: 403 } })
@@ -170,7 +174,7 @@ describe('Pino output', () => {
   })
 
   // AppError を実際に JSON 化し，公開メッセージ・変数・原因の要約を契約した場所へ記録することを確認する．
-  it('serializes application errors at the selected severity with their formatted message', async () => {
+  it(caseTitle(cases.applicationErrorSerialization), async () => {
     const result = await runChild(`
       const cause = Object.assign(new Error('private vendor denial'), { code: 'VENDOR_DENIED' })
       const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { httpStatus: 403 }, cause })
@@ -206,7 +210,7 @@ describe('Pino output', () => {
   })
 
   // 想定内外の失敗に同じ循環原因を渡し，分類にかかわらず秘密情報を除外し処理を完了することを確認する．
-  it('予期しない失敗でも外部原因の本文・stack・追加属性を漏らさず，循環を打ち切る', async () => {
+  it(caseTitle(cases.circularExternalCauses), async () => {
     const result = await runChild(`
       const cause = Object.assign(new Error('private external message'), {
         code: 'VENDOR_FAILED',
@@ -234,7 +238,7 @@ describe('Pino output', () => {
   })
 
   // 引用符とバックスラッシュを含むキーを使い，JSON を壊さず値を伏せ，元の例外は変更しないことを確認する．
-  it('masks the configured API key in messages, variables, application error stacks, and cause codes', async () => {
+  it(caseTitle(cases.apiKeyMasking), async () => {
     // JSON のエスケープを要する文字を含め，伏字化後も一行の JSON として読めることを確認する．
     const secret = 'LOGGER_"KEY\\123456'
     const result = await runChild(`
@@ -270,7 +274,7 @@ describe('Pino output', () => {
   })
 
   // 子プロセスの stderr 読み取りを止め，キュー上限を守りながら stdout の別処理が進むことを確認する．
-  it('bounds a stalled stderr queue without blocking other work', async () => {
+  it(caseTitle(cases.boundedStderrQueue), async () => {
     const result = await runChild(
       `
       for (let index = 0; index < 2000; index += 1) logger.info('日'.repeat(1000) + index)
@@ -288,7 +292,7 @@ describe('Pino output', () => {
   })
 
   // ログの終了直後に stderr へ直接書き込み，ロガーが共有ファイル記述子を閉じないことを確認する．
-  it('leaves stderr open after logger shutdown', async () => {
+  it(caseTitle(cases.sharedStderrLifetime), async () => {
     const result = await runChild(`
       logger.info('before')
       await shutdownLogging()
@@ -301,15 +305,19 @@ describe('Pino output', () => {
   })
 
   // 実際の非同期書き込みを失敗させ，回復可能な回数と停止すべき障害の境界を確認する．
-  it.each([
-    { label: '再試行で回復する', code: 'EAGAIN', failures: 3, retained: true },
-    { label: '再試行で回復する', code: 'EBUSY', failures: 3, retained: true },
-    { label: '上限超過で出力を停止する', code: 'EAGAIN', failures: 4, retained: false },
-    { label: '再試行せず出力を停止する', code: 'EPIPE', failures: 1, retained: false },
-  ])(
-    'handles $failures $code failures during shutdown: $label',
-    async ({ code, failures, retained }) => {
-      const result = await runChild(`
+  it.each(
+    caseRows(cases.shutdownWriteFailures, {
+      eagainRecovered: { code: 'EAGAIN', failures: 3, retained: true },
+      ebusyRecovered: { code: 'EBUSY', failures: 3, retained: true },
+      retryLimitExceeded: {
+        code: 'EAGAIN',
+        failures: 4,
+        retained: false,
+      },
+      epipeStopped: { code: 'EPIPE', failures: 1, retained: false },
+    }),
+  )('$name', async ({ data: { code, failures, retained } }) => {
+    const result = await runChild(`
       const fs = (await import('node:fs')).default
       const originalWrite = fs.write
       let failures = ${failures}
@@ -326,13 +334,12 @@ describe('Pino output', () => {
       logger.info('late')
       abortLogging()
     `)
-      expect(result.code).toBe(0)
-      expect(result.stdout).toBe('')
-      if (retained) {
-        expect(parseRecords(result.stderr)).toEqual([expect.objectContaining({ event: 'pending' })])
-      } else {
-        expect(result.stderr).toBe('')
-      }
-    },
-  )
+    expect(result.code).toBe(0)
+    expect(result.stdout).toBe('')
+    if (retained) {
+      expect(parseRecords(result.stderr)).toEqual([expect.objectContaining({ event: 'pending' })])
+    } else {
+      expect(result.stderr).toBe('')
+    }
+  })
 })

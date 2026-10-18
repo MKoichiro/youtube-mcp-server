@@ -1,3 +1,5 @@
+import { integrationCases } from '../../cases/integration.ts'
+import { caseRows, caseTitle } from '../../cases/helpers.ts'
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
 import { McpServer } from '@modelcontextprotocol/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +8,8 @@ import { registerGetVideoInfo } from '../../../src/tools/registerGetVideoInfo.ts
 import { SERVER_INFO } from '../../../src/serverInfo.ts'
 import { YTF } from '../../fixtures/youtube.ts'
 import { expectMcpErrorContaining } from '../../helpers/mcpAssertions.ts'
+
+const cases = integrationCases.registerGetVideoInfo.cases
 
 // 取得処理だけを置き換え，登録したスキーマの検証と MCP 要求・応答は実 SDK で確認する．
 vi.mock('../../../src/tools/getVideoInfo.ts')
@@ -45,7 +49,7 @@ afterEach(async () => {
 
 describe('registerGetVideoInfo', () => {
   // 登録だけでは取得しない．入力には video だけを公開し，サーバー設定の API キーを要求しない．
-  it('publishes a read-only tool with required input and output fields', async () => {
+  it(caseTitle(cases.toolDefinition), async () => {
     const { tools } = await client.listTools()
 
     expect(tools).toHaveLength(1)
@@ -69,7 +73,7 @@ describe('registerGetVideoInfo', () => {
   })
 
   // 正常：クライアントの video と，登録時に保持した API キーを分けて実行関数へ渡す．
-  it('passes the video and server API key to the handler', async () => {
+  it(caseTitle(cases.serverApiKey), async () => {
     const result = await client.callTool({
       name: 'get-video-info',
       arguments: { video: YTF.VIDEO_ID.DEFAULT, apiKey: 'client-supplied-key' },
@@ -87,11 +91,13 @@ describe('registerGetVideoInfo', () => {
   })
 
   // 入力型：欠落・数値・null は文字列の契約に反するため，取得処理へ届く前に拒否する．
-  it.each([
-    { label: 'missing video', arguments: {} },
-    { label: 'numeric video', arguments: { video: 123 } },
-    { label: 'null video', arguments: { video: null } },
-  ])('rejects $label before calling the handler', async ({ arguments: args }) => {
+  it.each(
+    caseRows(cases.invalidInputType, {
+      missingVideo: { arguments: {} },
+      numericVideo: { arguments: { video: 123 } },
+      nullVideo: { arguments: { video: null } },
+    }),
+  )('$name', async ({ data: { arguments: args } }) => {
     const result = await client.callTool({ name: 'get-video-info', arguments: args })
 
     expectMcpErrorContaining(result, 'Input validation error:')
@@ -99,7 +105,7 @@ describe('registerGetVideoInfo', () => {
   })
 
   // 入力値：空文字は文字列型の検証を通し，URL・ID の妥当性は getVideoInfo に委ねる．
-  it('delegates an empty string to the handler for video validation', async () => {
+  it(caseTitle(cases.emptyVideo), async () => {
     const failure = { isError: true, content: [{ type: 'text' as const, text: 'Invalid video' }] }
     getVideoInfoMock.mockResolvedValue(failure)
 
@@ -110,25 +116,25 @@ describe('registerGetVideoInfo', () => {
   })
 
   // 出力型：null を許す項目もキーは必須であり，整数・非負という制約を SDK に伝える．
-  it.each([
-    { label: 'missing fields', value: { videoId: YTF.VIDEO_ID.DEFAULT } },
-    { label: 'negative duration', value: { ...output, durationSeconds: -1 } },
-    { label: 'fractional duration', value: { ...output, durationSeconds: 1.5 } },
-    {
-      label: 'negative thumbnail width',
-      value: {
-        ...output,
-        thumbnails: [{ url: 'https://example.com/image.jpg', width: -1, height: 0 }],
+  it.each(
+    caseRows(cases.invalidOutput, {
+      missingFields: { value: { videoId: YTF.VIDEO_ID.DEFAULT } },
+      negativeDuration: { value: { ...output, durationSeconds: -1 } },
+      fractionalDuration: { value: { ...output, durationSeconds: 1.5 } },
+      negativeThumbnailWidth: {
+        value: {
+          ...output,
+          thumbnails: [{ url: 'https://example.com/image.jpg', width: -1, height: 0 }],
+        },
       },
-    },
-    {
-      label: 'fractional thumbnail height',
-      value: {
-        ...output,
-        thumbnails: [{ url: 'https://example.com/image.jpg', width: 0, height: 1.5 }],
+      fractionalThumbnailHeight: {
+        value: {
+          ...output,
+          thumbnails: [{ url: 'https://example.com/image.jpg', width: 0, height: 1.5 }],
+        },
       },
-    },
-  ])('rejects successful output with $label', async ({ value }) => {
+    }),
+  )('$name', async ({ data: { value } }) => {
     getVideoInfoMock.mockResolvedValue({
       isError: false,
       structuredContent: value,
@@ -144,7 +150,7 @@ describe('registerGetVideoInfo', () => {
   })
 
   // 境界値：0 秒・0 ピクセルと取得不能な null は，負数と区別して成功応答として許可する．
-  it('accepts zero dimensions and nullable output fields', async () => {
+  it(caseTitle(cases.zeroAndNullableOutput), async () => {
     const value = {
       ...output,
       durationSeconds: 0,
