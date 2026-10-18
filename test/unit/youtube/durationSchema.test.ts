@@ -99,6 +99,8 @@ describe('durationSchema', () => {
       missingPeriodPrefix: '1H',
       reversedUnits: 'PT1M1H',
       repeatedUnits: 'PT1S1S',
+      // 末尾に余分な文字を含む意図的な不正入力．
+      // cspell:disable-next-line
       trailingText: 'PT1Sextra',
     }),
   )('$name', ({ data: durationIso }) => {
@@ -176,6 +178,7 @@ describe('durationSchema error details', () => {
       malformedLargeNumber: {
         // 巨大な数字を含んでも，形式が不正なら換算と範囲検証へ進まない．
         // 問題が 1 件であることも expectFailure で確認し，余分な範囲エラーを防ぐ．
+        // cspell:disable-next-line
         duration: 'PT' + '9'.repeat(400) + 'Sextra',
         message: invalidFormatMessage,
       },

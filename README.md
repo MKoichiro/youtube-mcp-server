@@ -71,7 +71,7 @@ npm run check
 
 `mise trust` はこのプロジェクトの設定を信頼済みにし，`mise install` は指定バージョンのツールを入れます．
 `npm ci` は `package-lock.json` どおりに依存を入れ，Git フックも準備します．
-`npm run check` は型・lint・整形を確認した後，ビルドと全テストを実行します．
+`npm run check` は型・lint・整形・綴りを確認し，ビルド，全テスト，API ドキュメントの生成・検証を実行します．
 自動テストは実際の YouTube API を呼ばないため，この段階では API キーや `.env` は不要です．
 
 ## API キーの設定
@@ -392,33 +392,52 @@ npm run test:cases:export
 
 ## 開発コマンド
 
-| コマンド                    | 用途                                             |
-| --------------------------- | ------------------------------------------------ |
-| `npm run dev`               | TypeScript を変更監視付きで実行．終了は `Ctrl+C` |
-| `npm run typecheck`         | JavaScript を生成せず型チェック                  |
-| `npm run lint`              | ESLint の検査                                    |
-| `npm run lint:fix`          | ESLint で自動修正できる問題を修正                |
-| `npm run format`            | Prettier で整形                                  |
-| `npm run format:check`      | 整形済みか確認                                   |
-| `npm run format:diff`       | 整形した場合の差分を，ファイルを変更せず表示     |
-| `npm test`                  | ビルド後，単体・結合・E2E テストを実行           |
-| `npm run test:e2e`          | ビルド後，E2E テストのみ実行                     |
-| `npm run test:watch`        | 単体・結合テストを変更監視付きで実行             |
-| `npm run test:cases:export` | ケースの説明一覧を Markdown・CSV で生成          |
-| `npm run clean`             | `dist` を削除                                    |
-| `npm run build`             | 古い `dist` を削除し，実行用 JavaScript を生成   |
-| `npm start`                 | `dist/src/index.js` を実行                       |
-| `npm run inspect`           | ビルド後，MCP Inspector を起動                   |
-| `npm run check`             | 型・lint・整形の確認，ビルド，全テストを実行     |
-| `npm run docs:build`        | TypeDoc で API ドキュメントを生成・更新          |
+| コマンド                    | 用途                                                           |
+| --------------------------- | -------------------------------------------------------------- |
+| `npm run dev`               | TypeScript を変更監視付きで実行．終了は `Ctrl+C`               |
+| `npm run typecheck`         | JavaScript を生成せず型チェック                                |
+| `npm run lint`              | ESLint の検査                                                  |
+| `npm run lint:fix`          | ESLint で自動修正できる問題を修正                              |
+| `npm run format`            | Prettier で整形                                                |
+| `npm run format:check`      | 整形済みか確認                                                 |
+| `npm run format:diff`       | 整形した場合の差分を，ファイルを変更せず表示                   |
+| `npm run spellcheck`        | 共有設定に基づいて綴りを検査                                   |
+| `npm test`                  | ビルド後，単体・結合・E2E テストを実行                         |
+| `npm run test:e2e`          | ビルド後，E2E テストのみ実行                                   |
+| `npm run test:watch`        | 単体・結合テストを変更監視付きで実行                           |
+| `npm run test:cases:export` | ケースの説明一覧を Markdown・CSV で生成                        |
+| `npm run clean`             | `dist` を削除                                                  |
+| `npm run build`             | 古い `dist` を削除し，実行用 JavaScript を生成                 |
+| `npm start`                 | `dist/src/index.js` を実行                                     |
+| `npm run inspect`           | ビルド後，MCP Inspector を起動                                 |
+| `npm run check`             | 型・lint・整形・綴り・ビルド・全テスト・API ドキュメントを検査 |
+| `npm run docs:build`        | TypeDoc で API ドキュメントを生成・検証                        |
 
 `npm run docs:build` の生成先は `docs/api/` です．
 生成後，`docs/api/index.html` をブラウザーで開いて確認できます．
 生成物は Git の管理対象外です．
+TypeDoc の警告も失敗として扱います．
+
+## 綴り検査
+
+CSpell の共有設定は `cspell.jsonc` です．
+`lib/`・`src/`・`test/`・`scripts/`，README，手書き文書，共有設定を検査します．
+依存パッケージ，生成物，キャッシュ，ローカル専用資料は対象外です．
+
+`npm run spellcheck` は共有設定を明示して実行し，個人用の追加設定を自動探索しません．
+CSpell は英単語や識別子の綴りを検査するためのもので，日本語の文章校正は行いません．
+
+指摘された誤字は修正してください．
+正当な製品名・技術用語を許可する場合は，`cspell.jsonc` の `words` へ追加します．
+テストで意図的に使用する不正な文字列は，共通辞書へ登録せず，
+理由をコメントに記し，必要な入力行だけを検査対象から外します．
 
 ## コミットと CI
 
-コミット直前に，ステージ済みのコードへ ESLint と Prettier を実行します．
-README などの Markdown や設定ファイルには，Prettier を実行します．
+コミット直前に，ステージ済みのコードへ ESLint，Prettier，CSpell の順で処理を実行します．
+Markdown・JSON・YAML などには Prettier と CSpell を実行します．
+TOML と Git フックには CSpell を実行します．
+CSpell の検査範囲と除外規則は，全体検査と同じ共有設定で決まります．
+
 `main` への push と `main` 向け Pull Request では，GitHub Actions が `npm ci` と `npm run check` を実行します．
-コードを変更した場合は，コミット前にも `npm run check` で全体を確認してください．
+コミット前フックは変更ファイルを対象とするため，コミット前にも `npm run check` で全体を確認してください．

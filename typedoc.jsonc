@@ -5,6 +5,10 @@
   "entryPointStrategy": "expand",
   // lib・src・test を含む型チェック用設定を使う．
   "tsconfig": "tsconfig.json",
+  // HTML 生成中も含め，警告を失敗として扱う．
+  "treatWarningsAsErrors": true,
+  // factory 内部のクラスだけを例外にする．メンバーの文書化を追加する設定ではない．
+  "intentionallyNotExported": ["youtube-mcp-server/lib/result/createAppError.ts:AppError"],
   // 既定の言語に，README の環境変数設定例で使う dotenv を加える．
   "highlightLanguages": [
     "bash",
