@@ -45,7 +45,7 @@ beforeEach(() => {
     channelId: 'test-channel-id',
     channelTitle: 'Test channel',
     description,
-    publishedDate: new Date(YTF.PUBLISHED_AT.DEFAULT),
+    publishedDate: '2026-01-02T03:04:05.000Z',
     durationSeconds: 3723,
     thumbnails: [
       { url: 'https://example.com/high.jpg', width: 480, height: 360 },
@@ -81,7 +81,7 @@ const expectFailure = (result: CallToolResult, error: AppError, expectedText: st
 }
 
 describe('getVideoInfo', () => {
-  // 正常：取得した動画情報を，日時を変換した MCP の成功結果として返すことを確認する．
+  // 正常：解析済みの動画情報を MCP の成功結果として返すことを確認する．
   it(caseTitle(cases.successfulOutput), async () => {
     const expectedOutput = {
       videoId: YTF.VIDEO_ID.DEFAULT,
@@ -100,7 +100,7 @@ describe('getVideoInfo', () => {
 
     const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
 
-    // 日時を ISO 文字列にした同一内容を両形式で返し，各処理は 1 回，成功の完了ログが記録される．
+    // 解析済みの同一内容を両形式で返し，各処理と成功の完了ログを 1 回ずつ確認する．
     expect(result).toEqual({
       isError: false,
       structuredContent: expectedOutput,
@@ -113,13 +113,13 @@ describe('getVideoInfo', () => {
     expect(fetchVideoInfoMock).toHaveBeenCalledWith(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
     expect(parseVideoInfoMock).toHaveBeenCalledTimes(1)
     expect(parseVideoInfoMock).toHaveBeenCalledWith(responseData)
-    expect(logger.info).toHaveBeenLastCalledWith('tool.completed', {
+    expect(logger.info).toHaveBeenCalledExactlyOnceWith('tool.completed', {
       outcome: 'success',
       durationMs: expect.any(Number) as unknown,
     })
 
-    // 出力のための変換で，元の動画情報を書き換えていないことを確認する．
-    expect(videoInfo.publishedDate).toEqual(new Date('2026-01-02T03:04:05.000Z'))
+    // 応答の生成で，解析済みの動画情報を書き換えていないことを確認する．
+    expect(videoInfo).toEqual(expectedOutput)
   })
 
   // 準正常：公開日時が欠損している場合に，null を維持して出力できることを確認する．
@@ -138,7 +138,7 @@ describe('getVideoInfo', () => {
       structuredContent: expectedOutput,
       content: [{ type: 'text', text: JSON.stringify(expectedOutput) }],
     })
-    expect(logger.info).toHaveBeenLastCalledWith('tool.completed', {
+    expect(logger.info).toHaveBeenCalledExactlyOnceWith('tool.completed', {
       outcome: 'success',
       durationMs: expect.any(Number) as unknown,
     })
@@ -225,17 +225,6 @@ describe('getVideoInfo', () => {
 
     expectFailure(result, new AppError('UNEXPECTED_ERROR'), unexpectedErrorText)
     expect(vi.mocked(logger.error).mock.calls[0]?.[1]?.error?.cause).toBe(cause)
-    expect(logger.info).not.toHaveBeenCalled()
-  })
-
-  // 異常：Date の出力変換にも失敗境界を適用し，成功ログを先に出してしまわない．
-  it(caseTitle(cases.dateSerializationFailure), async () => {
-    videoInfo.publishedDate = new Date(Number.NaN)
-
-    const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
-
-    expectFailure(result, new AppError('UNEXPECTED_ERROR'), unexpectedErrorText)
-    expect(vi.mocked(logger.error).mock.calls[0]?.[1]?.error?.cause).toBeInstanceOf(RangeError)
     expect(logger.info).not.toHaveBeenCalled()
   })
 
