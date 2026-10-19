@@ -1,0 +1,86 @@
+# 依存パッケージ一覧
+
+この文書は，依存を追加・更新するときに，各パッケージの役割と本プロジェクトでの利用箇所を確認するための資料です．
+対象は `package.json` の `dependencies` と `devDependencies` に記載された直接依存です．
+他のパッケージを通じて間接的に導入されるだけのパッケージは，この一覧には含めません．
+
+## 一覧の見方
+
+実行時依存はサーバーの動作に，開発時依存はビルド・検査・テスト・文書生成などに使用します．
+表では，パッケージ一般の役割と，本プロジェクトでの具体的な利用箇所・目的を分けています．
+ファイルパスはリポジトリのルートからの相対パスです．
+
+指定バージョンは `package.json`，インストール時に再現する依存関係は `package-lock.json` を参照してください．
+番号を二重管理しないため，この表にはバージョンを転載しません．
+
+関連コマンド欄の名前は，`package.json` の `scripts` に対応します．
+例えば `typecheck` は `npm run typecheck`，`test` は `npm test` を意味します．
+「コミット前」は Git のコミット前フックで実行される処理です．
+
+## 実行時依存
+
+`package.json` の `dependencies` に対応します．
+関連コマンドは，サーバーを起動して各機能を利用する経路を示しています．
+
+| パッケージ                     | 一般的な役割                                                         | 本プロジェクトでの利用箇所・目的                                                                                                                                              | 関連コマンド   |
+| ------------------------------ | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `@modelcontextprotocol/server` | MCP サーバーの構築とプロトコル処理                                   | `src/index.ts` のサーバー生成・stdio 接続，`src/tools/registerGetVideoInfo.ts` の Tool 登録と入出力検証，`src/tools/getVideoInfo.ts` の応答型                                 | `start`，`dev` |
+| `pino`                         | JSON 形式の構造化ログの出力                                          | `lib/logger/loggerManager.ts` で，設定されたログを `stderr` へ非同期出力する．出力先と終了処理も同モジュールで管理する                                                        | `start`，`dev` |
+| `zod`                          | データの形式・検証規則の定義，検証・変換，型の導出                   | `src/youtube/schemas.ts` の API 応答の検証・変換，`src/youtube/types.ts` の型導出，`src/tools/registerGetVideoInfo.ts` の入出力定義，`src/logging/config.ts` のログ設定の検証 | `start`，`dev` |
+| `zod-validation-error`         | Zod の検証エラーから読みやすい説明と詳細を扱うためのエラー形式を生成 | `src/validation.ts` で `fromZodError` の `details` を取り出し，各問題の位置と説明を `{ path, message }[]` へ変換する．集約された `message` は使用しない                       | `start`，`dev` |
+
+YouTube Data API への通信には Node.js 標準の `fetch` を使います．
+`.env` の読み込みには Node.js の `--env-file` を使うため，どちらも専用の npm パッケージは導入していません．
+
+## 開発時依存
+
+`package.json` の `devDependencies` に対応します．
+
+### TypeScript の実行・ビルドと MCP の確認
+
+| パッケージ                        | 一般的な役割                                    | 本プロジェクトでの利用箇所・目的                                                                                                                             | 関連コマンド                     |
+| --------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
+| `typescript`                      | TypeScript の型検査と JavaScript へのコンパイル | `tsconfig.json` による型検査と，`tsconfig.build.json` による `dist/` への JavaScript・ソースマップの生成                                                     | `typecheck`，`build`             |
+| `@types/node`                     | Node.js が提供する機能の TypeScript 型定義      | `tsconfig.json` の `types: ["node"]` で，標準モジュール，`process`，`Buffer` などの型を読み込む                                                              | `typecheck`，`build`             |
+| `tsx`                             | TypeScript ファイルの実行と変更監視             | `src/index.ts` の開発時の起動と，`scripts/export-test-cases.ts` によるテストケース説明の書き出し．型検査は別途 `typescript` で行う                           | `dev`，`test:cases:export`       |
+| `@modelcontextprotocol/client`    | MCP サーバーへ接続するクライアントの構築        | `test/integration/tools/registerGetVideoInfo.test.ts` のメモリ内接続と，`test/e2e/server.test.ts` の別プロセスへの stdio 接続で，Tool の公開・実行を検証する | `test`，`test:watch`，`test:e2e` |
+| `@modelcontextprotocol/inspector` | MCP サーバーの対話的な動作確認                  | `package.json` の `inspect` から `mcp-inspector` を起動し，ブラウザーで Tool 定義と呼び出し結果を確認する                                                    | `inspect`                        |
+
+### ソースコードとコメントの検査
+
+各パッケージを `eslint.config.mjs` で組み合わせています．
+
+| パッケージ               | 一般的な役割                                           | 本プロジェクトでの利用箇所・目的                                                                             | 関連コマンド                   |
+| ------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ------------------------------ |
+| `eslint`                 | コードを実行せずに問題を検査し，対応する問題を自動修正 | JavaScript 形式の設定と，`lib/`・`src/`・`test/`・`scripts/` の TypeScript を検査する                        | `lint`，`lint:fix`，コミット前 |
+| `@eslint/js`             | ESLint 公式の JavaScript 用ルール・設定                | `js.configs.recommended` を JavaScript・TypeScript の共通の検査規則として使用する                            | `lint`，`lint:fix`，コミット前 |
+| `typescript-eslint`      | ESLint への TypeScript 解析・検査機能の提供            | `recommendedTypeChecked` と `projectService` により，型情報を使って未処理の Promise などを検査する           | `lint`，`lint:fix`，コミット前 |
+| `globals`                | 実行環境ごとのグローバル変数名の一覧                   | `globals.node` により，Node.js の `process` などを ESLint が未定義変数と判定しないようにする                 | `lint`，`lint:fix`，コミット前 |
+| `eslint-plugin-tsdoc`    | TSDoc 形式の文書コメントの構文検査                     | `tsdoc/syntax` により，TypeScript の文書コメントを検査する．コメントの意味や説明の十分さはレビューで確認する | `lint`，`lint:fix`，コミット前 |
+| `eslint-config-prettier` | Prettier と競合する ESLint の規則を無効化              | ESLint 設定の最後に適用し，整形に関する規則の競合を避ける．このパッケージ自体は整形を実行しない              | `lint`，`lint:fix`，コミット前 |
+
+### 整形・フック・テスト・文書生成
+
+| パッケージ    | 一般的な役割                                                  | 本プロジェクトでの利用箇所・目的                                                                                            | 関連コマンド                                        |
+| ------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `prettier`    | ソースコード・設定・文書の自動整形                            | `prettier.config.mjs` と `.prettierignore` に従い，整形・整形済みかの検査・整形差分の表示を行う                             | `format`，`format:check`，`format:diff`，コミット前 |
+| `husky`       | Git フックの設定                                              | `prepare` でフックを有効化し，コミット時に `.husky/pre-commit` を実行できるようにする                                       | `prepare`，コミット前                               |
+| `lint-staged` | ステージ済みファイルを対象にしたコマンド実行                  | `.husky/pre-commit` から呼び出し，`lint-staged.config.mjs` に従って，ファイル種別ごとに ESLint・Prettier・CSpell を実行する | コミット前                                          |
+| `vitest`      | テスト実行，期待値との比較，処理の置き換え                    | `vitest.config.mjs` で探索対象を `test/**/*.test.ts` に限定し，単体・結合・E2E テストを実行する                             | `test`，`test:watch`，`test:e2e`                    |
+| `typedoc`     | TypeScript の型・文書コメントと Markdown から HTML 文書を生成 | `typedoc.jsonc` に従い，基盤・アプリ・テスト補助の API とこの依存一覧を `docs/api/` へ出力する                              | `docs:build`                                        |
+| `cspell`      | 英単語や識別子の綴りの検査                                    | `cspell.jsonc` の共有辞書と対象・除外規則で検査する．日本語の文章校正は行わない                                             | `spellcheck`，コミット前                            |
+
+`npm ci` は通常，インストール後に `prepare` を実行して Git フックを設定します．
+CI では `HUSKY=0` を指定し，フックを設定せずに `npm run check` を実行します．
+全体チェックは，型検査，ESLint，整形確認，綴り検査，テスト，文書生成の順に実行します．
+`test` はテスト実行前のビルドも含みます．
+
+## 依存を変更するとき
+
+1. `package.json` と `package-lock.json` を更新し，追加・削除・用途変更に合わせてこの一覧を更新します．
+2. バージョンだけを更新する場合も，利用方法や設定の変更がないかを確認します．
+3. 利用箇所・関連コマンドが，ソース・設定・`package.json` と一致することを確認します．
+4. `npm run check` を実行し，検査と文書生成が成功することを確認します．
+
+この一覧は `docs/dependencies.md` を編集して管理します．
+`docs/api/` は生成専用なので，生成された HTML を直接編集しません．
