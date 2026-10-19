@@ -30,5 +30,8 @@
   "files.associations": {
     // sh として解釈／実行されるのでシンタックスハイライトがあたるように．
     ".husky/pre-commit": "shellscript",
+    // 文書に添付されたソースのコピーは，閲覧用テキストとして扱う．
+    "**/docs/api/media/**/*.ts": "plaintext",
+    "**/docs/api/media/**/*.mjs": "plaintext",
   },
 }

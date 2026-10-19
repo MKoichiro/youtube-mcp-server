@@ -19,7 +19,7 @@ const videoInfoInputSchema = z.object({
  *
  * @remarks
  * 各キーを必須とし，取得不能な値を表す `null` は項目ごとに許可する．
- * 日時の出力用の整形は `getVideoInfo` が担当し，`publishedDate` を ISO 8601 文字列へ変換する．
+ * `parseVideoInfo` が返す時点で，`publishedDate` は UTC の ISO 8601 文字列へ変換済みとなる．
  * `publishedDate` が `null` の場合は，`null` のまま返す．
  * 欠損値を `null` や空配列へ揃える処理は `parseVideoInfo` が担当する．
  * `thumbnails` はスキーマ上 `null` も許可するが，解析処理は候補がなければ空配列を返す．

@@ -857,11 +857,11 @@ const unitLibCases = {
     cases: {
       successfulOutput: {
         id: 'unit.getVideoInfo.successfulOutput',
-        title: 'returns matching structured and text output with an ISO date',
+        title: 'returns matching structured and text output with a normalized publication date',
         condition:
-          'Normalization, fetching, and parsing succeed with complete video information and a Date publication value.',
+          'Normalization, fetching, and parsing succeed with complete video information and a UTC ISO 8601 publication string.',
         expectedResult:
-          'Structured and JSON text outputs match with an ISO date; each stage runs once, success is logged, and the original Date remains unchanged.',
+          'Structured and JSON text outputs match; each stage runs once, success is logged once, and the parsed video information remains unchanged.',
       },
       nullPublicationDate: {
         id: 'unit.getVideoInfo.nullPublicationDate',
@@ -911,13 +911,6 @@ const unitLibCases = {
         condition: 'Parsing throws an Error containing private parser details.',
         expectedResult:
           'A fixed UNEXPECTED_ERROR response is returned, the original cause is logged, and no success log is emitted.',
-      },
-      dateSerializationFailure: {
-        id: 'unit.getVideoInfo.dateSerializationFailure',
-        title: 'reports a failure if publication date serialization throws',
-        condition: 'The parsed publication date is an invalid Date.',
-        expectedResult:
-          'A fixed UNEXPECTED_ERROR response is returned; the logged error retains a RangeError cause, and no success log is emitted.',
       },
       jsonSerializationFailure: {
         id: 'unit.getVideoInfo.jsonSerializationFailure',
@@ -1836,7 +1829,7 @@ const unitYoutubeCases = {
         title: 'converts a complete response into video information',
         condition: 'The response contains every supported video field.',
         expectedResult:
-          'Returns all text, two thumbnails, the normalized URL, the publication Date, and 3723 duration seconds.',
+          'Returns all text, two thumbnails, the normalized URL, a UTC ISO 8601 publication string, and 3723 duration seconds.',
       },
       optionalObjects: {
         id: 'unit.parseVideoInfo.optionalObjects',
@@ -2268,15 +2261,15 @@ const unitYoutubeCases = {
       },
       publicationOffset: {
         id: 'unit.parseVideoInfo.publicationOffset',
-        title: 'converts a publication timestamp with an offset into the correct instant',
+        title: 'normalizes a publication timestamp with an offset to a UTC ISO 8601 string',
         condition: 'publishedAt contains a +09:00 timezone offset.',
-        expectedResult: 'Returns the Date representing 2026-01-02T03:04:05.000Z.',
+        expectedResult: 'Returns the UTC ISO 8601 publication string 2026-01-02T03:04:05.000Z.',
       },
       publicationDateOnly: {
         id: 'unit.parseVideoInfo.publicationDateOnly',
         title: 'accepts a date-only publication string',
         condition: 'publishedAt contains only the date 2026-01-02.',
-        expectedResult: 'Returns the Date representing 2026-01-02T00:00:00.000Z.',
+        expectedResult: 'Returns the UTC ISO 8601 publication string 2026-01-02T00:00:00.000Z.',
       },
       publicationDateObject: {
         id: 'unit.parseVideoInfo.publicationDateObject',

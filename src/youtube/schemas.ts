@@ -5,17 +5,20 @@ import { YC } from './constants.ts'
 const nullableTextSchema = z.string({ error: 'Expected a string or null' }).nullish()
 
 /**
- * 公開日時の文字列を，有効な Date に変換する．
+ * 公開日時の文字列を検証し，UTC の ISO 8601 文字列へ変換する．
  *
  * @remarks
  * 数値や Date オブジェクトは受理せず，文字列だけを new Date に渡す．
- * ISO 形式だけには限定しない．Invalid Date は後続の z.date で拒否する．
- * nullish は変換全体の外側に置き，null・undefined を日時へ変換しない．
+ * 入力形式は ISO 8601 だけに限定せず，new Date が解釈できる文字列を受理する．
+ * null・undefined は変換せず保持し，動画情報の組み立て時に null へそろえる．
  */
 const publishedAtSchema = z
   .string({ error: 'Expected a string or null' })
+  // Date オブジェクトに変換して有効性を検証する．
   .transform((value) => new Date(value))
   .pipe(z.date({ error: 'Expected a valid date string' }))
+  // 有効性を確認した Date オブジェクトを ISO 8601 文字列に変換する．
+  .transform((value) => value.toISOString())
   .nullish()
 
 /**
@@ -185,7 +188,7 @@ export const youtubeVideoItemSchema = z
     channelTitle: item.snippet?.channelTitle ?? null,
     /** 短縮していない説明文．取得できない場合は null． */
     description: item.snippet?.description ?? null,
-    /** 公開日時を表す有効な Date．取得できない場合は null． */
+    /** 公開日時を表す UTC の ISO 8601 文字列．取得できない場合は null． */
     publishedDate: item.snippet?.publishedAt ?? null,
     // duration は部品スキーマで既に数値へ変換されている．
     // ?? を使い，空文字列のテキストと 0 秒を欠損扱いにしない．

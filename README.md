@@ -335,6 +335,8 @@ E2E ではビルド済みの `dist/src/index.js` を起動し，MCP クライア
 
 E2E だけを実行する場合は `npm run test:e2e`，単体・結合テストを変更監視付きで実行する場合は `npm run test:watch` を使います．
 `npm test` と `npm run test:e2e` は，テスト前にサーバーをビルドします．
+`vitest.config.mjs` の `include` で，実行対象を `test/**/*.test.ts` に限定しています．
+TypeDoc が `docs/api/` へコピーしたテストファイルは，実行対象に含めません．
 
 ### ケースの説明定義
 

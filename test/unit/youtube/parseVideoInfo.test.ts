@@ -58,7 +58,7 @@ describe('parseVideoInfo', () => {
 
     const result = parseVideoInfo(data)
 
-    // 日付は Date，再生時間は 3723 秒となり，テキスト・サムネイル・正規化 URL がそろった成功結果を返す．
+    // 公開日時は UTC の ISO 8601 文字列，再生時間は 3723 秒となり，全項目がそろった成功結果を返す．
     expect(result).toEqual({
       ok: true,
       data: {
@@ -67,7 +67,7 @@ describe('parseVideoInfo', () => {
         channelId: 'UCabcdefghijklmnopqrstuv',
         channelTitle: 'Test channel',
         description: 'Test description',
-        publishedDate: new Date('2026-01-02T03:04:05.000Z'),
+        publishedDate: '2026-01-02T03:04:05.000Z',
         durationSeconds: 3723,
         thumbnails: [
           { url: 'https://example.com/default.jpg', width: 120, height: 90 },
@@ -351,7 +351,7 @@ describe('parseVideoInfo response boundaries', () => {
     expect(data).toEqual(original)
   })
 
-  // 公開日時の時差を保持して解釈し，同じ瞬間を表す Date に変換する．
+  // 公開日時の時差を解釈し，同じ瞬間を表す UTC の ISO 8601 文字列へ変換する．
   it(caseTitle(cases.publicationOffset), () => {
     const result = parseVideoInfo(
       createResponse({ snippet: { publishedAt: '2026-01-02T12:04:05+09:00' } }),
@@ -361,18 +361,18 @@ describe('parseVideoInfo response boundaries', () => {
       ok: true,
       data: {
         ...expectedMinimalVideoInfo,
-        publishedDate: new Date('2026-01-02T03:04:05.000Z'),
+        publishedDate: '2026-01-02T03:04:05.000Z',
       },
     })
   })
 
-  // 日時は ISO の日時表記だけに限定せず，Date が受理する文字列を変換する．
+  // 日付だけの文字列も受理し，UTC の ISO 8601 文字列へ変換する．
   it(caseTitle(cases.publicationDateOnly), () => {
     expect(parseVideoInfo(createResponse({ snippet: { publishedAt: '2026-01-02' } }))).toEqual({
       ok: true,
       data: {
         ...expectedMinimalVideoInfo,
-        publishedDate: new Date('2026-01-02T00:00:00.000Z'),
+        publishedDate: '2026-01-02T00:00:00.000Z',
       },
     })
   })
