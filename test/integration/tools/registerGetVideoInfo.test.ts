@@ -72,7 +72,7 @@ describe('registerGetVideoInfo', () => {
     expect(getVideoInfoMock).not.toHaveBeenCalled()
   })
 
-  // 正常：クライアントの video と，登録時に保持した API キーを分けて実行関数へ渡す．
+  // クライアントの video，サーバーの API キー，SDK の signal を実行関数へ渡す．
   it(caseTitle(cases.serverApiKey), async () => {
     const result = await client.callTool({
       name: 'get-video-info',
@@ -82,6 +82,7 @@ describe('registerGetVideoInfo', () => {
     expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
       YTF.VIDEO_ID.DEFAULT,
       YTF.API_KEY.DUMMY,
+      expect.any(AbortSignal) as unknown,
     )
     expect(result).toMatchObject({
       isError: false,
@@ -111,7 +112,11 @@ describe('registerGetVideoInfo', () => {
 
     const result = await client.callTool({ name: 'get-video-info', arguments: { video: '' } })
 
-    expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith('', YTF.API_KEY.DUMMY)
+    expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
+      '',
+      YTF.API_KEY.DUMMY,
+      expect.any(AbortSignal) as unknown,
+    )
     expectMcpErrorContaining(result, 'Invalid video')
   })
 

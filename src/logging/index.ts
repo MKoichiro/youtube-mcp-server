@@ -7,8 +7,14 @@ import { LOG_LEVELS, readLoggingOptions } from './config.ts'
 
 /** このアプリが一件のログへ渡す項目． */
 export type LogFields = {
-  /** 処理の成否．error の有無からは補完しない． */
-  readonly outcome?: 'success' | 'failure'
+  /**
+   * 処理の完了状態．error の有無からは補完しない．
+   *
+   * @remarks
+   * cancelled は，要求の中止を確認して処理を終了したことを表す．
+   * 中止理由や AppError を記録することは必須としない．
+   */
+  readonly outcome?: 'success' | 'failure' | 'cancelled'
 
   /** 所要時間のミリ秒数．有限な負数は 0 にし，非有限値は記録しない． */
   readonly durationMs?: number
