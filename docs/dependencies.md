@@ -22,12 +22,11 @@
 `package.json` の `dependencies` に対応します．
 関連コマンドは，サーバーを起動して各機能を利用する経路を示しています．
 
-| パッケージ                     | 一般的な役割                                                         | 本プロジェクトでの利用箇所・目的                                                                                                                                              | 関連コマンド   |
-| ------------------------------ | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `@modelcontextprotocol/server` | MCP サーバーの構築とプロトコル処理                                   | `src/index.ts` のサーバー生成・stdio 接続，`src/tools/registerGetVideoInfo.ts` の Tool 登録と入出力検証，`src/tools/getVideoInfo.ts` の応答型                                 | `start`，`dev` |
-| `pino`                         | JSON 形式の構造化ログの出力                                          | `lib/logger/loggerManager.ts` で，設定されたログを `stderr` へ非同期出力する．出力先と終了処理も同モジュールで管理する                                                        | `start`，`dev` |
-| `zod`                          | データの形式・検証規則の定義，検証・変換，型の導出                   | `src/youtube/schemas.ts` の API 応答の検証・変換，`src/youtube/types.ts` の型導出，`src/tools/registerGetVideoInfo.ts` の入出力定義，`src/logging/config.ts` のログ設定の検証 | `start`，`dev` |
-| `zod-validation-error`         | Zod の検証エラーから読みやすい説明と詳細を扱うためのエラー形式を生成 | `src/validation.ts` で `fromZodError` の `details` を取り出し，各問題の位置と説明を `{ path, message }[]` へ変換する．集約された `message` は使用しない                       | `start`，`dev` |
+| パッケージ                     | 一般的な役割                                       | 本プロジェクトでの利用箇所・目的                                                                                                                                                                                      | 関連コマンド   |
+| ------------------------------ | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `@modelcontextprotocol/server` | MCP サーバーの構築とプロトコル処理                 | `src/index.ts` のサーバー生成・stdio 接続，`src/tools/registerGetVideoInfo.ts` の Tool 登録と入出力検証，`src/tools/getVideoInfo.ts` の応答型                                                                         | `start`，`dev` |
+| `pino`                         | JSON 形式の構造化ログの出力                        | `lib/logger/loggerManager.ts` で，設定されたログを `stderr` へ非同期出力する．出力先と終了処理も同モジュールで管理する                                                                                                | `start`，`dev` |
+| `zod`                          | データの形式・検証規則の定義，検証・変換，型の導出 | `src/youtube/schemas.ts` の API 応答の検証・変換，`src/youtube/types.ts` の型導出，`src/tools/registerGetVideoInfo.ts` の入出力定義，`src/logging/config.ts` のログ設定の検証，`src/validation.ts` の検証エラーの整形 | `start`，`dev` |
 
 YouTube Data API への通信には Node.js 標準の `fetch` を使います．
 `.env` の読み込みには Node.js の `--env-file` を使うため，どちらも専用の npm パッケージは導入していません．

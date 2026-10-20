@@ -22,7 +22,8 @@
     "test": "npm run build && vitest run",
     "test:watch": "vitest test/unit test/integration",
     "test:cases:export": "tsx scripts/export-test-cases.ts",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm run spellcheck && npm run test && npm run docs:build",
+    "test:cases:check": "tsx scripts/check-test-cases.ts",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run spellcheck && npm run test && npm run test:cases:check && npm run docs:build",
     "prepare": "husky",
     "docs:build": "typedoc",
     "inspect": "npm run build && mcp-inspector node --env-file=.env --enable-source-maps dist/src/index.js",
@@ -50,7 +51,6 @@
   "dependencies": {
     "@modelcontextprotocol/server": "2.3.1",
     "pino": "10.4.0",
-    "zod": "4.6.5",
-    "zod-validation-error": "5.0.0"
+    "zod": "4.6.5"
   }
 }
