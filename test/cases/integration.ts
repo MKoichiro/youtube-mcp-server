@@ -3,6 +3,28 @@ import type { CaseCatalog } from './types.ts'
 // 結合テストの説明を集約する．入力値・期待値・mock・検証処理は各テストファイルへ置く．
 // patterns の名前はケース ID の末尾になるため，配列の位置や表示名とは独立して保つ．
 export const integrationCases = {
+  getVideoInfoCancellation: {
+    testFile: 'test/integration/tools/getVideoInfoCancellation.test.ts',
+    cases: {
+      propagation: {
+        id: 'integration.getVideoInfoCancellation.propagation',
+        title: 'propagates MCP cancellation through the tool to fetch',
+        condition: 'A real MCP client starts a tool call whose YouTube fetch remains pending.',
+        expectedResult:
+          'Aborts the fetch signal, rejects the client call, and logs one cancelled API completion and one cancelled tool completion.',
+        patterns: {
+          clientAbort: {
+            label: 'client cancellation',
+            condition: 'The client aborts the signal passed to callTool.',
+          },
+          connectionClose: {
+            label: 'connection closure',
+            condition: 'The client closes its connection.',
+          },
+        },
+      },
+    },
+  },
   caseCheck: {
     testFile: 'test/integration/cases/check.test.ts',
     cases: {
@@ -249,11 +271,11 @@ export const integrationCases = {
       },
       serverApiKey: {
         id: 'integration.registerGetVideoInfo.serverApiKey',
-        title: 'passes the video and server API key to the handler',
+        title: 'passes the video, server API key, and request signal to the handler',
         condition:
           'The client calls the registered tool with a valid video and a client-supplied apiKey property.',
         expectedResult:
-          'The handler receives the video and server-configured API key exactly once, and its successful structured content and JSON text are returned.',
+          'The handler receives the video, server-configured API key, and SDK request signal exactly once, and its successful structured content and JSON text are returned.',
       },
       invalidInputType: {
         id: 'integration.registerGetVideoInfo.invalidInputType',

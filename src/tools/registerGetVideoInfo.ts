@@ -51,9 +51,12 @@ const videoInfoOutputSchema = z.object({
  *
  * @remarks
  * `server` ごとに一度呼ぶ．Tool の説明と `readOnlyHint` を公開し，
- * 実行要求を受けると入力の `video` とサーバー側の `apiKey` を {@link getVideoInfo} へ渡す．
+ * 実行要求を受けると入力の `video`，サーバー側の `apiKey`，
+ * SDK が要求ごとに提供する `ctx.mcpReq.signal` を {@link getVideoInfo} へ渡す．
  * 文字列以外の入力は SDK のスキーマ検証で拒否し，動画形式の検証と取得は `getVideoInfo` に委譲する．
  * Tool 実行の応答は `getVideoInfo` が生成し，成功時は構造化データとテキスト，失敗時はエラーテキストを返す．
+ * 要求のキャンセルや接続切断では，SDK が signal を中止する．
+ * アプリは中止を伝播させ，キャンセル済み要求への応答を送信しない処理は SDK に委ねる．
  * 登録時には YouTube API を呼ばず，transport の接続やサーバーの起動・終了も行わない．
  *
  * @param server - Tool を登録する `McpServer` のインスタンス．
@@ -74,6 +77,6 @@ export const registerGetVideoInfo = (server: McpServer, apiKey: string): void =>
         readOnlyHint: true,
       },
     },
-    ({ video }) => getVideoInfo(video, apiKey),
+    ({ video }, ctx) => getVideoInfo(video, apiKey, ctx.mcpReq.signal),
   )
 }

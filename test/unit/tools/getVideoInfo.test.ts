@@ -110,7 +110,11 @@ describe('getVideoInfo', () => {
     expect(normalizeVideoIdMock).toHaveBeenCalledTimes(1)
     expect(normalizeVideoIdMock).toHaveBeenCalledWith(video)
     expect(fetchVideoInfoMock).toHaveBeenCalledTimes(1)
-    expect(fetchVideoInfoMock).toHaveBeenCalledWith(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    expect(fetchVideoInfoMock).toHaveBeenCalledWith(
+      YTF.VIDEO_ID.DEFAULT,
+      YTF.API_KEY.DUMMY,
+      undefined,
+    )
     expect(parseVideoInfoMock).toHaveBeenCalledTimes(1)
     expect(parseVideoInfoMock).toHaveBeenCalledWith(responseData)
     expect(logger.info).toHaveBeenCalledExactlyOnceWith('tool.completed', {
