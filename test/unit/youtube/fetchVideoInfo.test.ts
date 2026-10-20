@@ -72,7 +72,7 @@ describe('fetchVideoInfo', () => {
     expect(options?.signal).toBeInstanceOf(AbortSignal)
   })
 
-  // 異常：HTTP 非成功時は本文を読まず，ステータスだけを失敗結果に残す．
+  // 異常：HTTP 非成功時は本文を解析せずキャンセルし，ステータスだけを失敗結果に残す．
   it.each(
     caseRows(cases.httpFailure, {
       badRequest: 400,
@@ -87,6 +87,8 @@ describe('fetchVideoInfo', () => {
       status,
       statusText: 'private-status-text',
     })
+    if (response.body === null) throw new Error('Expected a response body')
+    const cancelSpy = vi.spyOn(response.body, 'cancel')
     const jsonSpy = vi.spyOn(response, 'json')
     const textSpy = vi.spyOn(response, 'text')
     fetchMock.mockResolvedValue(response)
@@ -99,11 +101,53 @@ describe('fetchVideoInfo', () => {
     })
     expect(jsonSpy).not.toHaveBeenCalled()
     expect(textSpy).not.toHaveBeenCalled()
-    expect(response.bodyUsed).toBe(false)
+    expect(cancelSpy).toHaveBeenCalledExactlyOnceWith()
     expect(fetchMock).toHaveBeenCalledTimes(1)
     if (result.ok) throw new Error('Expected an HTTP failure')
     expect(result.error.cause).toBeUndefined()
     expect(result.error.message).not.toContain('private-')
+  })
+
+  // 境界：本文がない HTTP 応答でも，取得済みのステータスで失敗を返す．
+  it(caseTitle(cases.httpFailureWithoutBody), async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 503 }))
+
+    const result = await fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { name: 'YOUTUBE_HTTP_ERROR', code: 3003, params: { httpStatus: 503 } },
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    if (result.ok) throw new Error('Expected an HTTP failure')
+    expect(result.error).not.toHaveProperty('cause')
+  })
+
+  // 回帰：実ストリームの後始末が拒否されても，HTTP 分類を保ち，完了を一度だけ記録する．
+  it(caseTitle(cases.httpFailureCancellationRejected), async () => {
+    const cleanupError = new Error('private-cleanup-error')
+    const cancel = vi.fn(() => Promise.reject(cleanupError))
+    const response = new Response(new ReadableStream<Uint8Array>({ cancel }), { status: 503 })
+    fetchMock.mockResolvedValue(response)
+
+    const result = await fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(result).toMatchObject({
+      ok: false,
+      error: { name: 'YOUTUBE_HTTP_ERROR', code: 3003, params: { httpStatus: 503 } },
+    })
+    if (result.ok) throw new Error('Expected an HTTP failure')
+    expect(result.error.params).toEqual({ httpStatus: 503 })
+    expect(result.error).not.toHaveProperty('cause')
+    expect(result.error.message).not.toContain('private-cleanup-error')
+    expect(vi.mocked(logger.debug).mock.calls).toEqual([
+      ['youtube.request.started'],
+      [
+        'youtube.request.completed',
+        { outcome: 'failure', durationMs: expect.any(Number) as unknown },
+      ],
+    ])
   })
 
   // 異常：通信が TypeError で失敗した場合に，例外を失敗結果へ変換することを確認する．

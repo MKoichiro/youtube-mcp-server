@@ -363,6 +363,29 @@ TypeDoc が `docs/api/` へコピーしたテストファイルは，実行対�
 [helpers.ts](test/cases/helpers.ts) の `listCases` は，テストを起動せず，パターンごとの説明一覧を返します．
 説明文と実際の検証内容の意味が一致することは，テスト変更時に併せてレビューします．
 
+### ケース定義と登録済みテストの照合
+
+説明定義の ID と，Vitest に登録されたテストの ID・ファイル配置を照合します．
+ケース全体の登録漏れに加え，`it.each` の各パターンも既存の固定 ID で確認します．
+
+```bash
+npm run test:cases:check
+```
+
+引数やオプションはなく，単体・結合・E2E の全分類を対象とします．
+ID のないテスト，未定義・未登録の ID，重複，定義と異なるファイル配置があると，問題を表示して終了コード 1 で終了します．
+収集中のエラーや登録件数 0 件も失敗とし，一致した場合は件数を表示して終了コード 0 で終了します．
+
+Vitest は import・`setupFiles` で指定したファイル・`describe` などの登録処理を評価します．
+`it` の検証用の関数や，`beforeAll`・`beforeEach` などに登録した前後処理の関数は実行しません．
+`skip`・`todo` は登録済みとして照合し，実行対象を限定する `.only` はエラーにします．
+テスト名の先頭にある `[固定 ID]` は，このリポジトリの規約です．
+[check-test-cases.ts](scripts/check-test-cases.ts) が登録一覧を取得し，
+[check.ts](scripts/test-cases/check.ts) の `checkCaseRegistrations` が定義との対応を検査します．
+
+この照合は `npm run check` に含まれ，ローカルと CI の両方で実行されます．
+検証処理の成否は `npm test` で確認し，説明文と検証内容の意味の一致はレビューで確認します．
+
 ### ケース一覧の生成
 
 リポジトリのルートで次を実行すると，説明定義から英語の Markdown 表と CSV を生成します．
@@ -397,26 +420,27 @@ npm run test:cases:export
 依存パッケージの役割と利用箇所は，[依存パッケージ一覧](docs/dependencies.md) を参照してください．
 依存の追加・削除・用途変更時には，一覧も更新してください．
 
-| コマンド                    | 用途                                                           |
-| --------------------------- | -------------------------------------------------------------- |
-| `npm run dev`               | TypeScript を変更監視付きで実行．終了は `Ctrl+C`               |
-| `npm run typecheck`         | JavaScript を生成せず型チェック                                |
-| `npm run lint`              | ESLint の検査                                                  |
-| `npm run lint:fix`          | ESLint で自動修正できる問題を修正                              |
-| `npm run format`            | Prettier で整形                                                |
-| `npm run format:check`      | 整形済みか確認                                                 |
-| `npm run format:diff`       | 整形した場合の差分を，ファイルを変更せず表示                   |
-| `npm run spellcheck`        | 共有設定に基づいて綴りを検査                                   |
-| `npm test`                  | ビルド後，単体・結合・E2E テストを実行                         |
-| `npm run test:e2e`          | ビルド後，E2E テストのみ実行                                   |
-| `npm run test:watch`        | 単体・結合テストを変更監視付きで実行                           |
-| `npm run test:cases:export` | ケースの説明一覧を Markdown・CSV で生成                        |
-| `npm run clean`             | `dist` を削除                                                  |
-| `npm run build`             | 古い `dist` を削除し，実行用 JavaScript を生成                 |
-| `npm start`                 | `dist/src/index.js` を実行                                     |
-| `npm run inspect`           | ビルド後，MCP Inspector を起動                                 |
-| `npm run check`             | 型・lint・整形・綴り・ビルド・全テスト・API ドキュメントを検査 |
-| `npm run docs:build`        | TypeDoc で API ドキュメントを生成・検証                        |
+| コマンド                    | 用途                                                                       |
+| --------------------------- | -------------------------------------------------------------------------- |
+| `npm run dev`               | TypeScript を変更監視付きで実行．終了は `Ctrl+C`                           |
+| `npm run typecheck`         | JavaScript を生成せず型チェック                                            |
+| `npm run lint`              | ESLint の検査                                                              |
+| `npm run lint:fix`          | ESLint で自動修正できる問題を修正                                          |
+| `npm run format`            | Prettier で整形                                                            |
+| `npm run format:check`      | 整形済みか確認                                                             |
+| `npm run format:diff`       | 整形した場合の差分を，ファイルを変更せず表示                               |
+| `npm run spellcheck`        | 共有設定に基づいて綴りを検査                                               |
+| `npm test`                  | ビルド後，単体・結合・E2E テストを実行                                     |
+| `npm run test:e2e`          | ビルド後，E2E テストのみ実行                                               |
+| `npm run test:watch`        | 単体・結合テストを変更監視付きで実行                                       |
+| `npm run test:cases:check`  | ケース定義と登録済みテストの ID・ファイル配置を照合                        |
+| `npm run test:cases:export` | ケースの説明一覧を Markdown・CSV で生成                                    |
+| `npm run clean`             | `dist` を削除                                                              |
+| `npm run build`             | 古い `dist` を削除し，実行用 JavaScript を生成                             |
+| `npm start`                 | `dist/src/index.js` を実行                                                 |
+| `npm run inspect`           | ビルド後，MCP Inspector を起動                                             |
+| `npm run check`             | 型・lint・整形・綴り・ビルド・全テスト・ケース照合・API ドキュメントを検査 |
+| `npm run docs:build`        | TypeDoc で API ドキュメントを生成・検証                                    |
 
 `npm run docs:build` の生成先は `docs/api/` です．
 生成後，`docs/api/index.html` をブラウザーで開いて確認できます．

@@ -11,7 +11,8 @@ const REQUEST_TIMEOUT_MS = 10_000
  * @remarks
  * `snippet` と `contentDetails` を要求し，通信と本文読み取りに共通の 10 秒タイムアウトを設定する．
  * 成功した HTTP 応答の JSON をそのまま返し，構造検証と値の変換は `parseVideoInfo` に委ねる．
- * HTTP 異常時は本文を読まず，ステータスを失敗結果の `params.httpStatus` に保持する．
+ * HTTP 異常時は本文を解析せずキャンセルし，ステータスを失敗結果の `params.httpStatus` に保持する．
+ * 本文のキャンセルに失敗した場合も HTTP 分類を維持し，後始末の例外は `cause` に付けない．
  * 通信・本文読み取り・JSON 解析の失敗は分類した `AppError` に原因を保持し，
  * それ以外の捕捉した例外は `UNEXPECTED_ERROR` として返す．
  *
@@ -60,8 +61,15 @@ export const fetchVideoInfo = async (videoId: string, apiKey: string): Promise<R
       )
     }
 
-    if (!response.ok)
+    if (!response.ok) {
+      // ステータスとヘッダが先に届く．失敗なら body は不要なのでストリーミングを停止．
+      try {
+        await response.body?.cancel()
+      } catch {
+        // status は取れているので body のキャンセルに失敗しても無視する．
+      }
       return complete(failure(EN.YOUTUBE_HTTP_ERROR, { params: { httpStatus: response.status } }))
+    }
 
     try {
       const data: unknown = await response.json()

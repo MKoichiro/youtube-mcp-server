@@ -1,4 +1,4 @@
-import { fromZodError, type ZodError } from 'zod-validation-error'
+import type { ZodError } from 'zod'
 
 /**
  * 検証エラーの位置を，表示用のパス文字列へ変換する．
@@ -47,15 +47,15 @@ export const pathFormatter = (path: readonly PropertyKey[], parentPath?: string)
  * Zod の検証エラーから，表示用のパスと個別の説明を持つ詳細一覧を作る．
  *
  * @remarks
- * fromZodError で得た details の全要素を，元の順序で変換する．
+ * ZodError の issues の全要素を，元の順序で変換する．
  * 同じパスに複数の問題がある場合も，それぞれを別の要素として保持する．
  *
- * 説明には各 issue.message を使い，validationError.message のサマリは使わない．
- * そのため，サマリ用の接頭辞・パス表示などを設定する独自ラッパーは不要である．
+ * 各 issue.path を表示用に整形し，issue.message はそのまま使う．
+ * 複数の問題をまとめた要約メッセージは生成しない．
  * 入力の検証エラーは変更せず，新しい配列と各要素のオブジェクトを生成する．
  *
  * この関数は YouTube 固有のパスやエラー分類を持たない．
- * parseVideoInfo が，検証した段階に対応する親パスを指定する．
+ * parseVideoInfo は，API 応答全体を表す親パスとして $ を指定する．
  *
  * @param error - safeParse の失敗結果が持つ Zod の検証エラー．
  * @param parentPath - 各問題の表示用パスへ付ける，共通の親パス．
@@ -65,9 +65,7 @@ export const buildDetails = (
   error: ZodError,
   parentPath?: string,
 ): { path: string; message: string }[] => {
-  const validationError = fromZodError(error)
-
-  return validationError.details.map(({ path, message }) => ({
+  return error.issues.map(({ path, message }) => ({
     path: pathFormatter(path, parentPath),
     message,
   }))
