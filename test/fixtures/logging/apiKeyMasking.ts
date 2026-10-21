@@ -1,0 +1,21 @@
+import { logger, shutdownLogging } from '../../../src/logging/index.ts'
+import { AppError } from '../../../src/result/index.ts'
+
+const secret = process.argv[2]
+if (secret === undefined) {
+  throw new Error('Expected an API key for the masking scenario.')
+}
+process.env.YOUTUBE_API_KEY = '  ' + secret + '  '
+const cause = Object.assign(new Error('private ' + secret), { code: secret })
+const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { httpStatus: 403 }, cause })
+// 秘密値を含む本文とスタックを，伏字化の検証用データとして明示的に設定する．
+error.message = 'Failed with ' + secret + '.'
+Error.captureStackTrace(error)
+const originalMessage = error.message
+logger.error('request.failed', {
+  error,
+  message: 'Failed with {credential}.',
+  params: { credential: secret, nested: { key: secret } },
+})
+await shutdownLogging()
+if (error.message !== originalMessage || cause.code !== secret) throw new Error('Error mutated')
