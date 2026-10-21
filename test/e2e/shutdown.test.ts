@@ -8,6 +8,7 @@ const cases = shutdownSuite.cases
 
 const projectRoot = fileURLToPath(new URL('../../', import.meta.url))
 const serverUrl = new URL('../../dist/src/index.js', import.meta.url)
+const fixtureUrl = new URL('../fixtures/shutdownBootstrap.ts', import.meta.url).href
 type Trigger = 'eof' | 'SIGINT' | 'SIGTERM'
 
 /** 実 SDK と logger を起動し，終了要求後の stderr と終了コードを回収する． */
@@ -20,41 +21,23 @@ const runServer = async (
     repeatShutdown?: boolean
   } = {},
 ) => {
-  const bootstrap = `
-    ${options.exitCode === undefined ? '' : `process.exitCode = ${options.exitCode};`}
-    ${options.keepAlive ? 'setInterval(() => {}, 10_000);' : ''}
-    ${
-      options.delayedCloseFailure
-        ? `const { McpServer } = await import('@modelcontextprotocol/server');
-           McpServer.prototype.close = async () => {
-             await new Promise(resolve => {
-               if (${options.repeatShutdown === true}) {
-                 // SIGINT の受信通知が届くまで close を保留し，固定時間による競合を避ける．
-                 const keepAlive = setInterval(() => {}, 10_000);
-                 process.once('SIGINT', () => {
-                   process.send('SIGINT', () => {
-                     clearInterval(keepAlive);
-                     process.disconnect();
-                     resolve();
-                   });
-                 });
-               } else {
-                 setTimeout(resolve, 50);
-               }
-             });
-             throw new Error('Delayed close failure');
-           };`
-        : ''
-    }
-    await import(${JSON.stringify(serverUrl.href)});
-  `
   const child = spawn(
     process.execPath,
-    ['--enable-source-maps', '--input-type=module', '--eval', bootstrap],
+    ['--enable-source-maps', '--import', fixtureUrl, fileURLToPath(serverUrl)],
     {
       cwd: projectRoot,
       stdio: ['pipe', 'pipe', 'pipe', options.repeatShutdown ? 'ipc' : 'ignore'],
-      env: { ...process.env, NODE_OPTIONS: '', LOG_LEVEL: 'info', YOUTUBE_API_KEY: 'test-api-key' },
+      env: {
+        ...process.env,
+        NODE_OPTIONS: '',
+        LOG_LEVEL: 'info',
+        YOUTUBE_API_KEY: 'test-api-key',
+        // 親環境の試験条件を引き継がず，各ケースの指定で必ず上書きする．
+        SHUTDOWN_TEST_EXIT_CODE: options.exitCode?.toString() ?? '',
+        SHUTDOWN_TEST_KEEP_ALIVE: options.keepAlive ? '1' : '0',
+        SHUTDOWN_TEST_DELAYED_CLOSE_FAILURE: options.delayedCloseFailure ? '1' : '0',
+        SHUTDOWN_TEST_REPEAT_SHUTDOWN: options.repeatShutdown ? '1' : '0',
+      },
     },
   )
   const closed = new Promise<void>((resolve) => child.once('close', () => resolve()))
