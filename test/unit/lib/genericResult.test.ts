@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { failure, type Result } from '../../../lib/result/index.ts'
-import { unitCases } from '../../cases/unit.ts'
+import { genericResultSuite } from '../../cases/unit/lib/genericResult.ts'
 import { caseTitle } from '../../cases/helpers.ts'
 
-const cases = unitCases.genericResult.cases
+const cases = genericResultSuite.cases
 
 describe('generic Result', () => {
   // 基盤の failure はエラーを生成せず，Error 以外の失敗表現もそのまま包む．

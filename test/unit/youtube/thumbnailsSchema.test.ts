@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { thumbnailsSchema } from '../../../src/youtube/schemas.ts'
 import { YTH } from '../../helpers/youtube.ts'
-import { unitCases } from '../../cases/unit.ts'
+import { thumbnailsSchemaSuite } from '../../cases/unit/youtube/thumbnailsSchema.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 
-const cases = unitCases.thumbnailsSchema.cases
+const cases = thumbnailsSchemaSuite.cases
 
 const url = 'https://example.com/default.jpg'
 

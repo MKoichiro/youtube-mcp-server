@@ -4,10 +4,10 @@ import { parseVideoInfo } from '../../../src/youtube/parseVideoInfo.ts'
 import { YTF } from '../../fixtures/youtube.ts'
 import { YTH } from '../../helpers/youtube.ts'
 import { expectFailureResult } from '../../helpers/resultAssertions.ts'
-import { unitCases } from '../../cases/unit.ts'
+import { parseVideoInfoSuite } from '../../cases/unit/youtube/parseVideoInfo.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 
-const cases = unitCases.parseVideoInfo.cases
+const cases = parseVideoInfoSuite.cases
 
 const createResponse = (item: Record<string, unknown> = {}) => ({
   items: [{ id: YTF.VIDEO_ID.DEFAULT, ...item }],

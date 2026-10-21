@@ -1,10 +1,10 @@
-import { e2eCases } from '../cases/e2e.ts'
+import { shutdownSuite } from '../cases/e2e/shutdown.ts'
 import { caseRows, caseTitle } from '../cases/helpers.ts'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-const cases = e2eCases.shutdown.cases
+const cases = shutdownSuite.cases
 
 const projectRoot = fileURLToPath(new URL('../../', import.meta.url))
 const serverUrl = new URL('../../dist/src/index.js', import.meta.url)

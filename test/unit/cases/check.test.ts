@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { checkCaseRegistrations } from '../../../scripts/test-cases/check.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
-import { unitCases } from '../../cases/unit.ts'
+import { caseCheckSuite } from '../../cases/unit/cases/check.ts'
 
-const cases = unitCases.caseCheck.cases
+const cases = caseCheckSuite.cases
 const testFile = 'test/example.test.ts'
 const definition = { id: 'example.first', testFile }
 const registration = { name: '[example.first] first case', testFile }

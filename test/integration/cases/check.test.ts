@@ -5,9 +5,9 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
-import { integrationCases } from '../../cases/integration.ts'
+import { caseCheckSuite } from '../../cases/integration/cases/check.ts'
 
-const cases = integrationCases.caseCheck.cases
+const cases = caseCheckSuite.cases
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 
 // 実際のスクリプトを小さな別プロジェクトで起動する．

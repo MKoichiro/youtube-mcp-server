@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { durationSchema } from '../../../src/youtube/schemas.ts'
-import { unitCases } from '../../cases/unit.ts'
+import { durationSchemaSuite } from '../../cases/unit/youtube/durationSchema.ts'
 import { caseRows } from '../../cases/helpers.ts'
 
-const cases = unitCases.durationSchema.cases
+const cases = durationSchemaSuite.cases
 
 // 期待する説明は製品のスキーマから取得せず，受理条件に対応する値をテスト側へ明記する．
 const invalidFormatMessage =

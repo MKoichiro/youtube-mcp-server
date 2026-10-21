@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { normalizeVideoId } from '../../../src/youtube/normalizeVideoId.ts'
 import { YTF } from '../../fixtures/youtube.ts'
 import { expectFailureResult } from '../../helpers/resultAssertions.ts'
-import { unitCases } from '../../cases/unit.ts'
+import { normalizeVideoIdSuite } from '../../cases/unit/youtube/normalizeVideoId.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 
-const cases = unitCases.normalizeVideoId.cases
+const cases = normalizeVideoIdSuite.cases
 
 const expectFailure = (video: string): void => {
   const result = normalizeVideoId(video)

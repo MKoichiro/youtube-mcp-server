@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { logger } from '../../../src/logging/index.ts'
 import { fetchVideoInfo } from '../../../src/youtube/fetchVideoInfo.ts'
-import { unitCases } from '../../cases/unit.ts'
+import { fetchVideoInfoCancellationSuite } from '../../cases/unit/youtube/fetchVideoInfoCancellation.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 import { YTF } from '../../fixtures/youtube.ts'
 
-const cases = unitCases.fetchVideoInfoCancellation.cases
+const cases = fetchVideoInfoCancellationSuite.cases
 
 vi.mock('../../../src/logging/index.ts', () => ({
   logger: { debug: vi.fn() },

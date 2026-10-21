@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { caseRows, caseTitle, listCases } from '../../cases/helpers.ts'
 import { testCases } from '../../cases/index.ts'
 import type { CaseCatalog, CaseGroup } from '../../cases/types.ts'
-import { unitCases } from '../../cases/unit.ts'
+import { caseCatalogSuite } from '../../cases/unit/cases/catalog.ts'
 
-const cases = unitCases.caseCatalog.cases
+const cases = caseCatalogSuite.cases
 
 // 実際の定義を流用せず，対応付けと説明の展開を確認するための小さな入力を用意する．
 const group = {

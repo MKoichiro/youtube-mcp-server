@@ -1,4 +1,4 @@
-import { e2eCases } from '../cases/e2e.ts'
+import { serverSuite } from '../cases/e2e/server.ts'
 import { caseRows, caseTitle } from '../cases/helpers.ts'
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -11,7 +11,7 @@ import { YTF } from '../fixtures/youtube.ts'
 import { expectMcpErrorContaining } from '../helpers/mcpAssertions.ts'
 import { YTH } from '../helpers/youtube.ts'
 
-const cases = e2eCases.server.cases
+const cases = serverSuite.cases
 
 const serverPath = fileURLToPath(new URL('../../dist/src/index.js', import.meta.url))
 const fixtureUrl = new URL('../fixtures/mockYoutubeFetch.ts', import.meta.url).href

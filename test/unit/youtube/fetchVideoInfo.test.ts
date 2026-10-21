@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { logger } from '../../../src/logging/index.ts'
 import { fetchVideoInfo } from '../../../src/youtube/fetchVideoInfo.ts'
 import { YTF } from '../../fixtures/youtube.ts'
-import { unitCases } from '../../cases/unit.ts'
+import { fetchVideoInfoSuite } from '../../cases/unit/youtube/fetchVideoInfo.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 
-const cases = unitCases.fetchVideoInfo.cases
+const cases = fetchVideoInfoSuite.cases
 
 // ログ出力だけを置き換え，fetchVideoInfo 自体の通信処理と失敗分類を検証する．
 vi.mock('../../../src/logging/index.ts', () => ({ logger: { debug: vi.fn() } }))

@@ -1,0 +1,604 @@
+import type { CaseSuite } from '../../types.ts'
+
+/** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
+export const parseVideoInfoSuite = {
+  testFile: 'test/unit/youtube/parseVideoInfo.test.ts',
+  cases: {
+    completeResponse: {
+      id: 'unit.parseVideoInfo.completeResponse',
+      title: 'converts a complete response into video information',
+      condition: 'The response contains every supported video field.',
+      expectedResult:
+        'Returns all text, two thumbnails, the normalized URL, a UTC ISO 8601 publication string, and 3723 duration seconds.',
+    },
+    optionalObjects: {
+      id: 'unit.parseVideoInfo.optionalObjects',
+      title: 'normalizes absent or empty optional objects',
+      condition: 'snippet and contentDetails are absent or empty.',
+      expectedResult:
+        'Returns minimal video information with the video ID, normalized URL, null optional fields, and no thumbnails.',
+      patterns: {
+        missing: {
+          label: 'missing objects',
+          condition: 'Neither snippet nor contentDetails is present.',
+        },
+        undefined: {
+          label: 'undefined objects',
+          condition: 'Both properties are explicitly undefined.',
+        },
+        null: {
+          label: 'null objects',
+          condition: 'Both properties are null.',
+        },
+        empty: {
+          label: 'empty objects',
+          condition: 'Both properties are empty objects.',
+        },
+      },
+    },
+    optionalFields: {
+      id: 'unit.parseVideoInfo.optionalFields',
+      title: 'normalizes nullish optional fields',
+      condition: 'All optional snippet fields and the duration are nullish.',
+      expectedResult:
+        'Returns the same minimal video information with null fields and an empty thumbnail array.',
+      patterns: {
+        undefined: {
+          label: 'undefined',
+          condition: 'Each optional field is undefined.',
+        },
+        null: {
+          label: 'null',
+          condition: 'Each optional field is null.',
+        },
+      },
+    },
+    emptyTextAndZero: {
+      id: 'unit.parseVideoInfo.emptyTextAndZero',
+      title: 'preserves empty text fields and a zero duration',
+      condition: 'The text fields are empty strings and the duration is zero seconds.',
+      expectedResult:
+        'Keeps the text fields as empty strings and durationSeconds as 0 in a successful result.',
+    },
+    allowedIdPunctuation: {
+      id: 'unit.parseVideoInfo.allowedIdPunctuation',
+      title: 'accepts video IDs containing a hyphen and an underscore',
+      condition: 'The response ID contains a hyphen and underscore.',
+      expectedResult: 'Preserves the ID and creates its corresponding normalized watch URL.',
+    },
+    invalidResponseStructure: {
+      id: 'unit.parseVideoInfo.invalidResponseStructure',
+      title: 'rejects invalid response structures',
+      condition:
+        'The response structure, items collection, video item, or required video ID is invalid.',
+      expectedResult: 'Returns YOUTUBE_RESPONSE_INVALID (3006) with a non-empty message.',
+      patterns: {
+        undefinedResponse: {
+          label: 'undefined response',
+          condition: 'The response is undefined.',
+        },
+        nullResponse: {
+          label: 'null response',
+          condition: 'The response is null.',
+        },
+        arrayResponse: {
+          label: 'array response',
+          condition: 'The response is an array.',
+        },
+        stringResponse: {
+          label: 'string response',
+          condition: 'The response is a string.',
+        },
+        numberResponse: {
+          label: 'number response',
+          condition: 'The response is a number.',
+        },
+        booleanResponse: {
+          label: 'boolean response',
+          condition: 'The response is a boolean.',
+        },
+        missingItems: {
+          label: 'missing items',
+          condition: 'The response has no items property.',
+        },
+        nullItems: {
+          label: 'null items',
+          condition: 'The items property is null.',
+        },
+        nonArrayItems: {
+          label: 'non-array items',
+          condition: 'The items property is an object rather than an array.',
+        },
+        multipleItems: {
+          label: 'multiple items',
+          condition: 'The items array contains two videos.',
+        },
+        nullVideo: {
+          label: 'null video item',
+          condition: 'The first video item is null.',
+        },
+        arrayVideo: {
+          label: 'array video item',
+          condition: 'The first video item is an array.',
+        },
+        stringVideo: {
+          label: 'string video item',
+          condition: 'The first video item is a string.',
+        },
+        missingVideoId: {
+          label: 'missing video ID',
+          condition: 'The first video item has no id property.',
+        },
+      },
+    },
+    invalidVideoId: {
+      id: 'unit.parseVideoInfo.invalidVideoId',
+      title: 'rejects invalid video IDs',
+      condition: 'The video ID has an invalid type, length, or character.',
+      expectedResult: 'Returns YOUTUBE_RESPONSE_INVALID (3006) with a non-empty message.',
+      patterns: {
+        undefined: {
+          label: 'undefined',
+          condition: 'The video ID is undefined.',
+        },
+        null: {
+          label: 'null',
+          condition: 'The video ID is null.',
+        },
+        number: {
+          label: 'a number',
+          condition: 'The video ID is a number.',
+        },
+        empty: {
+          label: 'an empty string',
+          condition: 'The video ID is an empty string.',
+        },
+        short: {
+          label: 'a short ID',
+          condition: 'The video ID has 10 characters.',
+        },
+        long: {
+          label: 'a long ID',
+          condition: 'The video ID has 12 characters.',
+        },
+        invalidCharacter: {
+          label: 'an invalid character',
+          condition: 'The video ID contains an exclamation mark.',
+        },
+      },
+    },
+    optionalObjectsByField: {
+      snippet: {
+        invalidObject: {
+          id: 'unit.parseVideoInfo.optionalObjectsByField.snippet.invalidObject',
+          title: 'rejects invalid optional object types',
+          condition: 'For snippet, an optional object is a non-nullish value with an invalid type.',
+          expectedResult: 'Returns YOUTUBE_RESPONSE_INVALID (3006) with a non-empty message.',
+          patterns: {
+            array: {
+              label: 'an array',
+              condition: 'The supplied field value is an array.',
+            },
+            string: {
+              label: 'a string',
+              condition: 'The supplied field value is a string.',
+            },
+            number: {
+              label: 'a number',
+              condition: 'The supplied field value is a number.',
+            },
+            boolean: {
+              label: 'a boolean',
+              condition: 'The supplied field value is a boolean.',
+            },
+          },
+        },
+      },
+      contentDetails: {
+        invalidObject: {
+          id: 'unit.parseVideoInfo.optionalObjectsByField.contentDetails.invalidObject',
+          title: 'rejects invalid optional object types',
+          condition:
+            'For contentDetails, an optional object is a non-nullish value with an invalid type.',
+          expectedResult: 'Returns YOUTUBE_RESPONSE_INVALID (3006) with a non-empty message.',
+          patterns: {
+            array: {
+              label: 'an array',
+              condition: 'The supplied field value is an array.',
+            },
+            string: {
+              label: 'a string',
+              condition: 'The supplied field value is a string.',
+            },
+            number: {
+              label: 'a number',
+              condition: 'The supplied field value is a number.',
+            },
+            boolean: {
+              label: 'a boolean',
+              condition: 'The supplied field value is a boolean.',
+            },
+          },
+        },
+      },
+    },
+    snippetFields: {
+      title: {
+        invalidText: {
+          id: 'unit.parseVideoInfo.snippetFields.title.invalidText',
+          title: 'rejects non-string snippet fields',
+          condition: 'For title, a snippet text field has a non-nullish non-string value.',
+          expectedResult: 'Returns YOUTUBE_RESPONSE_INVALID (3006) with a non-empty message.',
+          patterns: {
+            number: {
+              label: 'a number',
+              condition: 'The supplied field value is a number.',
+            },
+            boolean: {
+              label: 'a boolean',
+              condition: 'The supplied field value is a boolean.',
+            },
+            array: {
+              label: 'an array',
+              condition: 'The supplied field value is an array.',
+            },
+            object: {
+              label: 'an object',
+              condition: 'The supplied field value is an object.',
+            },
+          },
+        },
+      },
+      channelId: {
+        invalidText: {
+          id: 'unit.parseVideoInfo.snippetFields.channelId.invalidText',
+          title: 'rejects non-string snippet fields',
+          condition: 'For channelId, a snippet text field has a non-nullish non-string value.',
+          expectedResult: 'Returns YOUTUBE_RESPONSE_INVALID (3006) with a non-empty message.',
+          patterns: {
+            number: {
+              label: 'a number',
+              condition: 'The supplied field value is a number.',
+            },
+            boolean: {
+              label: 'a boolean',
+              condition: 'The supplied field value is a boolean.',
+            },
+            array: {
+              label: 'an array',
+              condition: 'The supplied field value is an array.',
+            },
+            object: {
+              label: 'an object',
+              condition: 'The supplied field value is an object.',
+            },
+          },
+        },
+      },
+      channelTitle: {
+        invalidText: {
+          id: 'unit.parseVideoInfo.snippetFields.channelTitle.invalidText',
+          title: 'rejects non-string snippet fields',
+          condition: 'For channelTitle, a snippet text field has a non-nullish non-string value.',
+          expectedResult: 'Returns YOUTUBE_RESPONSE_INVALID (3006) with a non-empty message.',
+          patterns: {
+            number: {
+              label: 'a number',
+              condition: 'The supplied field value is a number.',
+            },
+            boolean: {
+              label: 'a boolean',
+              condition: 'The supplied field value is a boolean.',
+            },
+            array: {
+              label: 'an array',
+              condition: 'The supplied field value is an array.',
+            },
+            object: {
+              label: 'an object',
+              condition: 'The supplied field value is an object.',
+            },
+          },
+        },
+      },
+      description: {
+        invalidText: {
+          id: 'unit.parseVideoInfo.snippetFields.description.invalidText',
+          title: 'rejects non-string snippet fields',
+          condition: 'For description, a snippet text field has a non-nullish non-string value.',
+          expectedResult: 'Returns YOUTUBE_RESPONSE_INVALID (3006) with a non-empty message.',
+          patterns: {
+            number: {
+              label: 'a number',
+              condition: 'The supplied field value is a number.',
+            },
+            boolean: {
+              label: 'a boolean',
+              condition: 'The supplied field value is a boolean.',
+            },
+            array: {
+              label: 'an array',
+              condition: 'The supplied field value is an array.',
+            },
+            object: {
+              label: 'an object',
+              condition: 'The supplied field value is an object.',
+            },
+          },
+        },
+      },
+      publishedAt: {
+        invalidText: {
+          id: 'unit.parseVideoInfo.snippetFields.publishedAt.invalidText',
+          title: 'rejects non-string snippet fields',
+          condition: 'For publishedAt, a snippet text field has a non-nullish non-string value.',
+          expectedResult: 'Returns YOUTUBE_RESPONSE_INVALID (3006) with a non-empty message.',
+          patterns: {
+            number: {
+              label: 'a number',
+              condition: 'The supplied field value is a number.',
+            },
+            boolean: {
+              label: 'a boolean',
+              condition: 'The supplied field value is a boolean.',
+            },
+            array: {
+              label: 'an array',
+              condition: 'The supplied field value is an array.',
+            },
+            object: {
+              label: 'an object',
+              condition: 'The supplied field value is an object.',
+            },
+          },
+        },
+      },
+    },
+    invalidPublicationDate: {
+      id: 'unit.parseVideoInfo.invalidPublicationDate',
+      title: 'rejects invalid publication date strings',
+      condition: 'publishedAt is a string that cannot be converted to a valid date.',
+      expectedResult: 'Returns YOUTUBE_RESPONSE_INVALID (3006) with a non-empty message.',
+      patterns: {
+        empty: {
+          label: 'an empty string',
+          condition: 'publishedAt is an empty string.',
+        },
+        invalid: {
+          label: 'an unparseable date',
+          condition: 'publishedAt contains text that Date cannot parse.',
+        },
+      },
+    },
+    invalidDurationType: {
+      id: 'unit.parseVideoInfo.invalidDurationType',
+      title: 'rejects invalid duration types',
+      condition: 'The duration has a non-nullish non-string value.',
+      expectedResult: 'Returns YOUTUBE_RESPONSE_INVALID (3006) with a non-empty message.',
+      patterns: {
+        number: {
+          label: 'a number',
+          condition: 'The duration is a number.',
+        },
+        boolean: {
+          label: 'a boolean',
+          condition: 'The duration is a boolean.',
+        },
+        array: {
+          label: 'an array',
+          condition: 'The duration is an array.',
+        },
+        object: {
+          label: 'an object',
+          condition: 'The duration is an object.',
+        },
+      },
+    },
+    invalidDurationFormat: {
+      id: 'unit.parseVideoInfo.invalidDurationFormat',
+      title: 'reports invalid duration formats',
+      condition: 'The duration string does not match the supported format.',
+      expectedResult: 'Returns a duration-format issue at $.items.0.contentDetails.duration.',
+      patterns: {
+        empty: {
+          label: 'an empty string',
+          condition: 'The duration is an empty string.',
+        },
+        timePrefixOnly: {
+          label: 'only the period and time prefixes',
+          condition: 'The duration contains only PT.',
+        },
+      },
+    },
+    emptyThumbnailUrl: {
+      id: 'unit.parseVideoInfo.emptyThumbnailUrl',
+      title: 'reports an empty thumbnail URL as an invalid response',
+      condition: 'The first thumbnail candidate contains an empty URL.',
+      expectedResult: 'Returns one non-empty-string issue at $.items.0.snippet.thumbnails.0.url.',
+    },
+    unavailableVideo: {
+      id: 'unit.parseVideoInfo.unavailableVideo',
+      title: 'distinguishes an unavailable video from an invalid response',
+      condition: 'An empty items array is compared with a null items value.',
+      expectedResult:
+        'The empty array produces VIDEO_UNAVAILABLE (3005) with empty params; null items produces YOUTUBE_RESPONSE_INVALID with an array issue at $.items.',
+    },
+    privateResponseData: {
+      id: 'unit.parseVideoInfo.privateResponseData',
+      title: 'reports the invalid field without copying private response data',
+      condition: 'The title is an array containing private response text.',
+      expectedResult:
+        'Returns a string-or-null issue at $.items.0.snippet.title, excludes private text from message and params, and has no own cause.',
+    },
+    unknownFields: {
+      id: 'unit.parseVideoInfo.unknownFields',
+      title: 'ignores unknown response fields without mutating the original response',
+      condition:
+        'Unknown fields appear at response, item, snippet, thumbnail, and contentDetails levels.',
+      expectedResult:
+        'Returns only supported values, normalizes absent fields, converts the duration to 120 seconds, and leaves the input unchanged.',
+    },
+    publicationOffset: {
+      id: 'unit.parseVideoInfo.publicationOffset',
+      title: 'normalizes a publication timestamp with an offset to a UTC ISO 8601 string',
+      condition: 'publishedAt contains a +09:00 timezone offset.',
+      expectedResult: 'Returns the UTC ISO 8601 publication string 2026-01-02T03:04:05.000Z.',
+    },
+    publicationDateOnly: {
+      id: 'unit.parseVideoInfo.publicationDateOnly',
+      title: 'accepts a date-only publication string',
+      condition: 'publishedAt contains only the date 2026-01-02.',
+      expectedResult: 'Returns the UTC ISO 8601 publication string 2026-01-02T00:00:00.000Z.',
+    },
+    publicationDateObject: {
+      id: 'unit.parseVideoInfo.publicationDateObject',
+      title: 'rejects a Date object in the publication field',
+      condition: 'publishedAt is a Date object instead of a string.',
+      expectedResult:
+        'Returns YOUTUBE_RESPONSE_INVALID with a string-or-null issue at $.items.0.snippet.publishedAt.',
+    },
+    errorPath: {
+      id: 'unit.parseVideoInfo.errorPath',
+      title: 'reports precise paths for invalid response fields',
+      condition: 'The response has a single structural or field validation problem.',
+      expectedResult: 'Returns exactly the expected path and explanation in error.params.details.',
+      patterns: {
+        response: {
+          label: 'the response root',
+          condition: 'The entire response is null.',
+          expectedResult: 'Returns exactly one issue at $: Expected a response object.',
+        },
+        itemCount: {
+          label: 'the items collection',
+          condition: 'The items array contains two valid videos.',
+          expectedResult: 'Returns exactly one issue at $.items: Expected at most one video.',
+        },
+        videoItem: {
+          label: 'the first video item',
+          condition: 'The first video item is null.',
+          expectedResult: 'Returns exactly one issue at $.items.0: Expected a video object.',
+        },
+        videoId: {
+          label: 'the video ID',
+          condition: 'The video ID is too short.',
+          expectedResult:
+            'Returns exactly one issue at $.items.0.id: Expected an 11-character video ID.',
+        },
+        snippet: {
+          label: 'the snippet object',
+          condition: 'snippet is an array.',
+          expectedResult:
+            'Returns exactly one issue at $.items.0.snippet: Expected a snippet object or null.',
+        },
+        publishedAt: {
+          label: 'the publication date',
+          condition: 'publishedAt is an invalid date string.',
+          expectedResult:
+            'Returns exactly one issue at $.items.0.snippet.publishedAt: Expected a valid date string.',
+        },
+        contentDetails: {
+          label: 'the contentDetails object',
+          condition: 'contentDetails is an array.',
+          expectedResult:
+            'Returns exactly one issue at $.items.0.contentDetails: Expected a contentDetails object or null.',
+        },
+        duration: {
+          label: 'the duration field',
+          condition: 'duration is a number.',
+          expectedResult:
+            'Returns exactly one issue at $.items.0.contentDetails.duration: Expected a string or null.',
+        },
+      },
+    },
+    snippetErrorPath: {
+      id: 'unit.parseVideoInfo.snippetErrorPath',
+      title: 'reports precise paths for invalid snippet fields',
+      condition: 'A snippet text field contains a non-string value.',
+      expectedResult: 'Returns a string-or-null issue at the exact snippet field path.',
+      patterns: {
+        title: {
+          label: 'title',
+          condition: 'snippet.title is an array.',
+          expectedResult:
+            'Returns one issue at $.items.0.snippet.title: Expected a string or null.',
+        },
+        channelId: {
+          label: 'channelId',
+          condition: 'snippet.channelId is an array.',
+          expectedResult:
+            'Returns one issue at $.items.0.snippet.channelId: Expected a string or null.',
+        },
+        channelTitle: {
+          label: 'channelTitle',
+          condition: 'snippet.channelTitle is an array.',
+          expectedResult:
+            'Returns one issue at $.items.0.snippet.channelTitle: Expected a string or null.',
+        },
+        description: {
+          label: 'description',
+          condition: 'snippet.description is an array.',
+          expectedResult:
+            'Returns one issue at $.items.0.snippet.description: Expected a string or null.',
+        },
+        publishedAt: {
+          label: 'publishedAt',
+          condition: 'snippet.publishedAt is an array.',
+          expectedResult:
+            'Returns one issue at $.items.0.snippet.publishedAt: Expected a string or null.',
+        },
+      },
+    },
+    durationRange: {
+      id: 'unit.parseVideoInfo.durationRange',
+      title: 'reports out-of-range durations as invalid responses',
+      condition: 'The duration syntax is valid but its total seconds exceed the safe range.',
+      expectedResult: 'Returns one safe-integer issue at $.items.0.contentDetails.duration.',
+      patterns: {
+        aboveSafeLimit: {
+          label: 'just above the safe integer limit',
+          condition: 'The seconds total is one above Number.MAX_SAFE_INTEGER.',
+        },
+        infinity: {
+          label: 'seconds converted to Infinity',
+          condition: 'A 400-digit seconds component converts to Infinity.',
+        },
+      },
+    },
+    largeMalformedDuration: {
+      id: 'unit.parseVideoInfo.largeMalformedDuration',
+      title: 'reports only the format problem for an invalid duration containing a large number',
+      condition: 'A very large duration number has invalid trailing syntax.',
+      expectedResult:
+        'Returns only the duration-format issue at $.items.0.contentDetails.duration.',
+    },
+    multipleProblems: {
+      id: 'unit.parseVideoInfo.multipleProblems',
+      title: 'reports problems across the video ID, snippet, thumbnails, and duration',
+      condition:
+        'The response has simultaneous ID, title, date, thumbnail URL, thumbnail width, and duration problems.',
+      expectedResult:
+        'Collects all seven expected issues, including two explanations for the width, regardless of issue order.',
+    },
+    parentAndSibling: {
+      id: 'unit.parseVideoInfo.parentAndSibling',
+      title:
+        'reports an invalid parent and an independent sibling field without inventing child issues',
+      condition:
+        'snippet has an invalid parent type and contentDetails.duration has an invalid field type.',
+      expectedResult:
+        'Returns exactly two issues for snippet and duration without adding snippet child issues.',
+    },
+    itemCountAndData: {
+      id: 'unit.parseVideoInfo.itemCountAndData',
+      title: 'reports both excessive item count and invalid video data',
+      condition: 'The response contains two items and the first item has an invalid ID.',
+      expectedResult: 'Reports both the items-count issue and the first video-ID issue.',
+    },
+    getterExceptions: {
+      id: 'unit.parseVideoInfo.getterExceptions',
+      title: 'propagates property access errors without replacing them with validation failures',
+      condition: 'Reading the top-level items property or a nested duration getter throws.',
+      expectedResult: 'Propagates the exact original exception reference for both access points.',
+    },
+  },
+} as const satisfies CaseSuite

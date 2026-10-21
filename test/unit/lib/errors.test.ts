@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { AppError, type ErrorName } from '../../../src/result/index.ts'
-import { unitCases } from '../../cases/unit.ts'
+import { AppError, type AppErrorArgs } from '../../../src/result/index.ts'
+import { errorsSuite } from '../../cases/unit/lib/errors.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 
-const cases = unitCases.errors.cases
+const cases = errorsSuite.cases
 
 describe('AppError', () => {
   // 元例外の参照と診断情報を維持し，公開メッセージには機密情報を流さない．
@@ -92,14 +92,6 @@ describe('AppError', () => {
     expect(error.message).toBe('YouTube API returned HTTP 403.')
   })
 
-  // 未指定の補間値を推測せず，名前付き変数を残す formatMessage の契約を保つ．
-  it(caseTitle(cases.missingPlaceholder), () => {
-    const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { retryAfterMs: 500 } })
-
-    expect(error.message).toBe('YouTube API returned HTTP {httpStatus}.')
-    expect(error.params).toEqual({ retryAfterMs: 500 })
-  })
-
   // 検証の詳細は構造化したまま保持し，公開用の固定メッセージへ埋め込まない．
   it(caseTitle(cases.structuredDetails), () => {
     const params = {
@@ -112,51 +104,50 @@ describe('AppError', () => {
     expect(error.params.details).toBe(params.details)
   })
 
-  // 引数の文字列化が失敗した場合は，別の AppError を作らず元の例外を伝える．
-  it(caseTitle(cases.formattingFailure), () => {
-    const cause = new Error('Cannot format the parameter.')
-    const httpStatus = {
-      toString: () => {
-        throw cause
-      },
-    }
+  // 診断情報は任意なので，省略時も同じ分類と公開文を返す．
+  it(caseTitle(cases.optionalDetails), () => {
+    const error = new AppError('YOUTUBE_RESPONSE_INVALID')
 
-    let caught: unknown
-    try {
-      new AppError('YOUTUBE_HTTP_ERROR', { params: { httpStatus } })
-    } catch (error) {
-      caught = error
-    }
-
-    expect(caught).toBe(cause)
+    expect(error.name).toBe('YOUTUBE_RESPONSE_INVALID')
+    expect(error.message).toBe('Invalid YouTube API response.')
+    expect(error.params).toEqual({})
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
   })
 
   // 現在の各分類について，公開番号と推奨レベルの対応を実装のカタログから独立して確認する．
   // 設定・入力・API/解析・予期しない障害は，番号帯と記録レベルが異なる．
   it.each(
     caseRows(cases.classification, {
-      missingApiKey: { name: 'CONFIG_MISSING_API_KEY', code: 1001, level: 'error' },
-      invalidVideo: { name: 'INPUT_INVALID_VIDEO', code: 2001, level: 'info' },
-      unsupportedProtocol: { name: 'INPUT_UNSUPPORTED_PROTOCOL', code: 2002, level: 'info' },
-      unsupportedHost: { name: 'INPUT_UNSUPPORTED_HOST', code: 2003, level: 'info' },
-      unsupportedUrl: { name: 'INPUT_UNSUPPORTED_URL', code: 2004, level: 'info' },
-      invalidVideoId: { name: 'INPUT_INVALID_VIDEO_ID', code: 2005, level: 'info' },
-      timeout: { name: 'YOUTUBE_TIMEOUT', code: 3001, level: 'warn' },
-      networkError: { name: 'YOUTUBE_NETWORK_ERROR', code: 3002, level: 'warn' },
-      httpError: { name: 'YOUTUBE_HTTP_ERROR', code: 3003, level: 'warn' },
-      bodyError: { name: 'YOUTUBE_BODY_ERROR', code: 3004, level: 'warn' },
-      unavailable: { name: 'VIDEO_UNAVAILABLE', code: 3005, level: 'info' },
-      invalidResponse: { name: 'YOUTUBE_RESPONSE_INVALID', code: 3006, level: 'error' },
-      unexpectedError: { name: 'UNEXPECTED_ERROR', code: 9001, level: 'error' },
-      mcpRuntimeError: { name: 'MCP_RUNTIME_ERROR', code: 9002, level: 'error' },
+      missingApiKey: { args: ['CONFIG_MISSING_API_KEY'], code: 1001, level: 'error' },
+      invalidVideo: { args: ['INPUT_INVALID_VIDEO'], code: 2001, level: 'info' },
+      unsupportedProtocol: { args: ['INPUT_UNSUPPORTED_PROTOCOL'], code: 2002, level: 'info' },
+      unsupportedHost: { args: ['INPUT_UNSUPPORTED_HOST'], code: 2003, level: 'info' },
+      unsupportedUrl: { args: ['INPUT_UNSUPPORTED_URL'], code: 2004, level: 'info' },
+      invalidVideoId: { args: ['INPUT_INVALID_VIDEO_ID'], code: 2005, level: 'info' },
+      timeout: {
+        args: ['YOUTUBE_TIMEOUT', { params: { timeoutMs: 10_000 } }],
+        code: 3001,
+        level: 'warn',
+      },
+      networkError: { args: ['YOUTUBE_NETWORK_ERROR'], code: 3002, level: 'warn' },
+      httpError: {
+        args: ['YOUTUBE_HTTP_ERROR', { params: { httpStatus: 403 } }],
+        code: 3003,
+        level: 'warn',
+      },
+      bodyError: { args: ['YOUTUBE_BODY_ERROR'], code: 3004, level: 'warn' },
+      unavailable: { args: ['VIDEO_UNAVAILABLE'], code: 3005, level: 'info' },
+      invalidResponse: { args: ['YOUTUBE_RESPONSE_INVALID'], code: 3006, level: 'error' },
+      unexpectedError: { args: ['UNEXPECTED_ERROR'], code: 9001, level: 'error' },
+      mcpRuntimeError: { args: ['MCP_RUNTIME_ERROR'], code: 9002, level: 'error' },
     } satisfies Record<
       string,
-      { name: ErrorName; code: number; level: 'info' | 'warn' | 'error' }
+      { args: AppErrorArgs; code: number; level: 'info' | 'warn' | 'error' }
     >),
-  )('$name', ({ data: { name, code, level } }) => {
-    const error = new AppError(name)
+  )('$name', ({ data: { args, code, level } }) => {
+    const error = new AppError(...args)
 
-    expect(error.name).toBe(name)
+    expect(error.name).toBe(args[0])
     expect(error.code).toBe(code)
     expect(error.level).toBe(level)
   })

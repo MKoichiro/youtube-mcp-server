@@ -9,10 +9,10 @@ import { fetchVideoInfo } from '../../../src/youtube/fetchVideoInfo.ts'
 import { parseVideoInfo } from '../../../src/youtube/parseVideoInfo.ts'
 import { YTF } from '../../fixtures/youtube.ts'
 import { YTH } from '../../helpers/youtube.ts'
-import { unitCases } from '../../cases/unit.ts'
+import { getVideoInfoSuite } from '../../cases/unit/tools/getVideoInfo.ts'
 import { caseTitle } from '../../cases/helpers.ts'
 
-const cases = unitCases.getVideoInfo.cases
+const cases = getVideoInfoSuite.cases
 
 // ログの記録先だけを mock にし，withLogContext による非同期スコープは実物を使う．
 vi.mock('../../../src/logging/index.ts', async (importOriginal) => ({
