@@ -1,6 +1,7 @@
 import type { CaseCatalog } from './types.ts'
 import { messageSuite } from './unit/lib/message.ts'
 import { summarizeCauseSuite } from './unit/lib/summarizeCause.ts'
+import { redactLogLineSuite } from './unit/lib/redactLogLine.ts'
 import { validationSuite } from './unit/lib/validation.ts'
 import { createAppErrorSuite } from './unit/lib/createAppError.ts'
 import { genericResultSuite } from './unit/lib/genericResult.ts'
@@ -26,6 +27,7 @@ import { caseCheckSuite } from './unit/cases/check.ts'
 export const unitCases = {
   message: messageSuite,
   summarizeCause: summarizeCauseSuite,
+  redactLogLine: redactLogLineSuite,
   validation: validationSuite,
   createAppError: createAppErrorSuite,
   genericResult: genericResultSuite,
