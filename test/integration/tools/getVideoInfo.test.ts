@@ -1,4 +1,4 @@
-import { integrationCases } from '../../cases/integration.ts'
+import { getVideoInfoSuite } from '../../cases/integration/tools/getVideoInfo.ts'
 import { caseTitle } from '../../cases/helpers.ts'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { logger } from '../../../src/logging/index.ts'
@@ -9,7 +9,7 @@ import { YTF } from '../../fixtures/youtube.ts'
 import { expectMcpErrorContaining } from '../../helpers/mcpAssertions.ts'
 import { YTH } from '../../helpers/youtube.ts'
 
-const cases = integrationCases.getVideoInfo.cases
+const cases = getVideoInfoSuite.cases
 
 // 記録先だけを置き換え，ログ文脈と YouTube の各処理は実物のまま接続する．
 vi.mock('../../../src/logging/index.ts', async (importOriginal) => ({

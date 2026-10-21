@@ -2,6 +2,51 @@ import type { ErrorDefinition } from '../../lib/result/createAppError.ts'
 import type { LogLevel } from '../logging/config.ts'
 
 /**
+ * エラー分類ごとの補足値．
+ *
+ * @remarks
+ * オブジェクト型だけなら params は必須．
+ * undefined とのユニオンなら params 全体を省略できる．
+ * undefined だけなら params は受け取らない．
+ *
+ * この型は生成時の引数検査に使う．実行時の検証は行わない．
+ */
+export type ErrorParams = {
+  CONFIG_MISSING_API_KEY: undefined
+  INPUT_INVALID_VIDEO: undefined
+  INPUT_UNSUPPORTED_PROTOCOL: undefined
+  INPUT_UNSUPPORTED_HOST: undefined
+  INPUT_UNSUPPORTED_URL: undefined
+  INPUT_INVALID_VIDEO_ID: undefined
+
+  YOUTUBE_TIMEOUT: {
+    readonly timeoutMs: number
+  }
+
+  YOUTUBE_NETWORK_ERROR: undefined
+
+  YOUTUBE_HTTP_ERROR: {
+    readonly httpStatus: number
+  }
+
+  YOUTUBE_BODY_ERROR: undefined
+  VIDEO_UNAVAILABLE: undefined
+
+  // params 全体は省略可能．渡す場合は details を必要とする．
+  YOUTUBE_RESPONSE_INVALID:
+    | {
+        readonly details: readonly {
+          readonly path: string
+          readonly message: string
+        }[]
+      }
+    | undefined
+
+  UNEXPECTED_ERROR: undefined
+  MCP_RUNTIME_ERROR: undefined
+}
+
+/**
  * 失敗分類ごとの公開用エラー番号，推奨ログレベル，メッセージテンプレート．
  *
  * @remarks
@@ -14,7 +59,8 @@ import type { LogLevel } from '../logging/config.ts'
  * 各分類に書く level は，その失敗をどの重大度で記録するかという選択である．
  * サポートするレベルの一覧を，ここで再定義するわけではない．
  *
- * 末尾の satisfies で，全分類の level が LogLevel に含まれることを検査する．
+ * 末尾の satisfies で，ErrorParams と分類名が一致し，
+ * 全分類の level が LogLevel に含まれることを検査する．
  * LOG_LEVELS から利用中のレベルを削除すると，該当する定義が型エラーになる．
  *
  * as const を併用するため，名前・番号・レベル・メッセージの具体的な型も保持できる．
@@ -96,12 +142,10 @@ export const errorConfigs = {
     level: 'error',
     message: 'An MCP runtime error occurred.',
   },
-} as const satisfies Record<string, ErrorDefinition<LogLevel>>
+} as const satisfies Record<keyof ErrorParams, ErrorDefinition<LogLevel>>
 
 /**
- * new AppError('YOUTUBE_TIMEOUT') ではなく，
- * new AppError(errorNames.YOUTUBE_TIMEOUT) でアクセスできるようにするための定数オブジェクト．
- * 定義移動・名前変更を支援する定数．
+ * 定義移動・名前変更を支援する，分類名の定数オブジェクト．
  */
 export const errorNames = Object.fromEntries(
   Object.keys(errorConfigs).map((name) => [name, name]),

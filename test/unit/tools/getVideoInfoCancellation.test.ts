@@ -4,11 +4,11 @@ import { getVideoInfo } from '../../../src/tools/getVideoInfo.ts'
 import { normalizeVideoId } from '../../../src/youtube/normalizeVideoId.ts'
 import { fetchVideoInfo } from '../../../src/youtube/fetchVideoInfo.ts'
 import { parseVideoInfo } from '../../../src/youtube/parseVideoInfo.ts'
-import { unitCases } from '../../cases/unit.ts'
+import { getVideoInfoCancellationSuite } from '../../cases/unit/tools/getVideoInfoCancellation.ts'
 import { caseTitle } from '../../cases/helpers.ts'
 import { YTF } from '../../fixtures/youtube.ts'
 
-const cases = unitCases.getVideoInfoCancellation.cases
+const cases = getVideoInfoCancellationSuite.cases
 
 // ログ文脈は実物を使い，記録先だけを置き換える．
 vi.mock('../../../src/logging/index.ts', async (importOriginal) => ({

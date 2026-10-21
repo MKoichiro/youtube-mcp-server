@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { AppError, failure, success } from '../../../src/result/index.ts'
-import { unitCases } from '../../cases/unit.ts'
+import {
+  AppError,
+  failure,
+  success,
+  type AppErrorArgs,
+  type MessageParams,
+} from '../../../src/result/index.ts'
+import { resultSuite } from '../../cases/unit/lib/result.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 
-const cases = unitCases.result.cases
+const cases = resultSuite.cases
 
 describe('success', () => {
   // falsy な値も有効な成功値であり，欠損扱いへ変換したり error を加えたりしない．
@@ -61,6 +67,56 @@ describe('failure', () => {
     expect(result.error.params).toEqual({})
     expect(result.error.cause).toBeUndefined()
     expect(Object.hasOwn(result.error, 'cause')).toBe(false)
+  })
+
+  // 任意の診断情報は，直接の AppError 生成と同じ条件で受け取り，参照を維持する．
+  const cause = new Error('original validation failure')
+  const params = {
+    details: [{ path: '$.items.0.snippet.title', message: 'Expected a string or null' }],
+  }
+  it.each(
+    caseRows(cases.optionalFailureDetails, {
+      omittedOptions: {
+        args: ['YOUTUBE_RESPONSE_INVALID'],
+        expectedParams: undefined,
+        expectedCause: undefined,
+      },
+      undefinedOptions: {
+        args: ['YOUTUBE_RESPONSE_INVALID', undefined],
+        expectedParams: undefined,
+        expectedCause: undefined,
+      },
+      causeOnly: {
+        args: ['YOUTUBE_RESPONSE_INVALID', { cause }],
+        expectedParams: undefined,
+        expectedCause: cause,
+      },
+      withDetails: {
+        args: ['YOUTUBE_RESPONSE_INVALID', { params, cause }],
+        expectedParams: params,
+        expectedCause: cause,
+      },
+    } satisfies Record<
+      string,
+      {
+        args: AppErrorArgs
+        expectedParams: MessageParams | undefined
+        expectedCause: Error | undefined
+      }
+    >),
+  )('$name', ({ data: { args, expectedParams, expectedCause } }) => {
+    const result = failure(...args)
+
+    expect(result.error).toBeInstanceOf(AppError)
+    expect(result.error.name).toBe('YOUTUBE_RESPONSE_INVALID')
+    expect(result.error.message).toBe('Invalid YouTube API response.')
+    if (expectedParams === undefined) {
+      expect(result.error.params).toEqual({})
+    } else {
+      expect(result.error.params).toBe(expectedParams)
+    }
+    expect(result.error.cause).toBe(expectedCause)
+    expect(Object.hasOwn(result.error, 'cause')).toBe(expectedCause !== undefined)
   })
 
   // JavaScript は Error 以外も投げられるため，null・undefined・任意のオブジェクトも変換しない．

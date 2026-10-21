@@ -1,10 +1,10 @@
-import { integrationCases } from '../../cases/integration.ts'
+import { loggingSuite } from '../../cases/integration/logging/logger.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 import { spawn } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 import { SERVER_INFO } from '../../../src/serverInfo.ts'
 
-const cases = integrationCases.logging.cases
+const cases = loggingSuite.cases
 
 const loggerUrl = new URL('../../../src/logging/index.ts', import.meta.url).href
 const errorsUrl = new URL('../../../src/result/index.ts', import.meta.url).href
@@ -245,7 +245,10 @@ describe('Pino output', () => {
       const secret = ${JSON.stringify(secret)}
       process.env.YOUTUBE_API_KEY = '  ' + secret + '  '
       const cause = Object.assign(new Error('private ' + secret), { code: secret })
-      const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { httpStatus: secret }, cause })
+      const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { httpStatus: 403 }, cause })
+      // 秘密値を含む本文とスタックを，伏字化の検証用データとして明示的に設定する．
+      error.message = 'Failed with ' + secret + '.'
+      Error.captureStackTrace(error)
       const originalMessage = error.message
       logger.error('request.failed', {
         error,
@@ -265,8 +268,8 @@ describe('Pino output', () => {
         msg: 'Failed with [Redacted].',
         variables: { credential: '[Redacted]', nested: { key: '[Redacted]' } },
         error: expect.objectContaining({
-          message: 'YouTube API returned HTTP [Redacted].',
-          stack: expect.stringContaining('YouTube API returned HTTP [Redacted].') as unknown,
+          message: 'Failed with [Redacted].',
+          stack: expect.stringContaining('Failed with [Redacted].') as unknown,
           externalCause: { name: 'Error', code: '[Redacted]' },
         }) as unknown,
       }),

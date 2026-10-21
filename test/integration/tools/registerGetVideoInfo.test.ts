@@ -1,4 +1,4 @@
-import { integrationCases } from '../../cases/integration.ts'
+import { registerGetVideoInfoSuite } from '../../cases/integration/tools/registerGetVideoInfo.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
 import { McpServer } from '@modelcontextprotocol/server'
@@ -9,7 +9,7 @@ import { SERVER_INFO } from '../../../src/serverInfo.ts'
 import { YTF } from '../../fixtures/youtube.ts'
 import { expectMcpErrorContaining } from '../../helpers/mcpAssertions.ts'
 
-const cases = integrationCases.registerGetVideoInfo.cases
+const cases = registerGetVideoInfoSuite.cases
 
 // 取得処理だけを置き換え，登録したスキーマの検証と MCP 要求・応答は実 SDK で確認する．
 vi.mock('../../../src/tools/getVideoInfo.ts')

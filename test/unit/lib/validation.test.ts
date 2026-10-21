@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { buildDetails, pathFormatter } from '../../../src/validation.ts'
-import { unitCases } from '../../cases/unit.ts'
+import { validationSuite } from '../../cases/unit/lib/validation.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 
-const cases = unitCases.validation.cases
+const cases = validationSuite.cases
 
 describe('pathFormatter', () => {
   it.each(

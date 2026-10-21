@@ -1,9 +1,9 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { createAppError } from '../../../lib/result/createAppError.ts'
-import { unitCases } from '../../cases/unit.ts'
+import { createAppErrorSuite } from '../../cases/unit/lib/createAppError.ts'
 import { caseTitle } from '../../cases/helpers.ts'
 
-const cases = unitCases.createAppError.cases
+const cases = createAppErrorSuite.cases
 
 // YouTube の分類や Pino のレベルを使わず，定義だけで別用途のクラスを生成できることを確認する．
 const StorageError = createAppError({
@@ -50,5 +50,33 @@ describe('createAppError', () => {
     >()
     expectTypeOf<ConstructorParameters<typeof DeliveryError>[0]>().toEqualTypeOf<'REQUEST_FAILED'>()
     expectTypeOf<InstanceType<typeof DeliveryError>['level']>().toEqualTypeOf<'retry'>()
+  })
+
+  // 基盤は項目の必須性を決めず，未指定の名前付き変数を残す．
+  it(caseTitle(cases.missingPlaceholder), () => {
+    const params = { retryAfterMs: 500 }
+    const error = new StorageError('REQUEST_FAILED', { params })
+
+    expect(error.message).toBe('Cannot read {resource}.')
+    expect(error.params).toBe(params)
+  })
+
+  // アプリ固有の項目型とは独立して，文字列化で発生した例外をそのまま伝える．
+  it(caseTitle(cases.formattingFailure), () => {
+    const cause = new Error('Cannot format the parameter.')
+    const resource = {
+      toString: () => {
+        throw cause
+      },
+    }
+
+    let caught: unknown
+    try {
+      new StorageError('REQUEST_FAILED', { params: { resource } })
+    } catch (error) {
+      caught = error
+    }
+
+    expect(caught).toBe(cause)
   })
 })

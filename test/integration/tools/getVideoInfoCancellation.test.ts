@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { logger } from '../../../src/logging/index.ts'
 import { registerGetVideoInfo } from '../../../src/tools/registerGetVideoInfo.ts'
 import { SERVER_INFO } from '../../../src/serverInfo.ts'
-import { integrationCases } from '../../cases/integration.ts'
+import { getVideoInfoCancellationSuite } from '../../cases/integration/tools/getVideoInfoCancellation.ts'
 import { caseRows } from '../../cases/helpers.ts'
 import { YTF } from '../../fixtures/youtube.ts'
 
-const cases = integrationCases.getVideoInfoCancellation.cases
+const cases = getVideoInfoCancellationSuite.cases
 
 vi.mock('../../../src/logging/index.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../src/logging/index.ts')>()),

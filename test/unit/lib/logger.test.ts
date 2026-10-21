@@ -1,9 +1,9 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { unitCases } from '../../cases/unit.ts'
+import { loggerSuite } from '../../cases/unit/lib/logger.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 
-const cases = unitCases.logger.cases
+const cases = loggerSuite.cases
 
 class Destination extends EventEmitter {
   end = vi.fn<() => void>()
@@ -116,9 +116,10 @@ describe('logger', () => {
   it(caseTitle(cases.singleExpansion), async () => {
     const { logger } = await import('../../../src/logging/index.ts')
     const { AppError } = await import('../../../src/result/index.ts')
-    const error = new AppError('YOUTUBE_HTTP_ERROR', {
-      params: { httpStatus: '{replacement}', retryAfterMs: 500 },
-    })
+    const params = { httpStatus: 403, retryAfterMs: '{replacement}' }
+    const error = new AppError('YOUTUBE_HTTP_ERROR', { params })
+    // ここではエラーの生成規則ではなく，ロガーへ渡した本文の再展開を検証する．
+    error.message = 'Failed with {replacement}.'
     logger.error('response.failed', { error, params: { replacement: 'must-not-be-substituted' } })
     expect(mocks.error.mock.calls[0]?.[1]).toBe(error.message)
     expect(mocks.error.mock.calls[0]?.[1]).toContain('{replacement}')
@@ -126,7 +127,7 @@ describe('logger', () => {
       error,
       message: 'HTTP {httpStatus}; retry after {retryAfterMs} ms.',
     })
-    expect(mocks.error.mock.calls[1]?.[1]).toBe('HTTP {replacement}; retry after 500 ms.')
+    expect(mocks.error.mock.calls[1]?.[1]).toBe('HTTP 403; retry after {replacement} ms.')
   })
 
   // 変数の一部または空オブジェクトを明示し，エラーの変数とマージせず元の値も保持することを確認する．

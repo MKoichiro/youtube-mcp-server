@@ -340,27 +340,40 @@ TypeDoc が `docs/api/` へコピーしたテストファイルは，実行対�
 
 ### ケースの説明定義
 
-ケース名・条件・期待する振る舞いの説明は，分類別のファイルへ集約しています．
+ケース名・条件・期待する振る舞いの説明は，1 テストファイルに対応する定義を 1 ファイルにまとめます．
 入力値・比較に使う期待値・mock・検証処理は，各 `*.test.ts` に置きます．
+説明定義は `test/cases/` 以下でテスト本体の配置に合わせます．
+例えば `test/unit/lib/message.test.ts` の説明は，
+[test/cases/unit/lib/message.ts](test/cases/unit/lib/message.ts) に置きます．
 
-| 分類 | 説明定義                                               |
-| ---- | ------------------------------------------------------ |
-| 単体 | [test/cases/unit.ts](test/cases/unit.ts)               |
-| 結合 | [test/cases/integration.ts](test/cases/integration.ts) |
-| E2E  | [test/cases/e2e.ts](test/cases/e2e.ts)                 |
+| 分類 | 個別の説明定義            | 分類全体の集約入口                                     |
+| ---- | ------------------------- | ------------------------------------------------------ |
+| 単体 | `test/cases/unit/`        | [test/cases/unit.ts](test/cases/unit.ts)               |
+| 結合 | `test/cases/integration/` | [test/cases/integration.ts](test/cases/integration.ts) |
+| E2E  | `test/cases/e2e/`         | [test/cases/e2e.ts](test/cases/e2e.ts)                 |
 
-各定義は固定の `id`，英語の `title`・`condition`・`expectedResult` を持ちます．
+個別ファイルは `testFile` と `cases` を持つ `CaseSuite` を公開します．
+`testFile` は対応するテスト本体のパスであり，説明定義のパスではありません．
+`as const satisfies CaseSuite` で形式を確認し，ケース名やパターン名の具体的な型を保持します．
+説明定義が読み込むのは共通型だけで，Vitest・テスト本体・製品コードは読み込みません．
+
+各ケースは固定の `id`，英語の `title`・`condition`・`expectedResult` を持ちます．
 `expectedResult` は期待する振る舞いの説明文であり，`expect` へ渡す実行用の期待値とは別です．
-通常のテストは `caseTitle` で定義を参照し，実行結果にも固定 ID を表示します．
+通常のテストは対応する個別定義を直接 import し，`caseTitle` で定義を参照します．
+実行結果にも固定 ID を表示します．
 
 `it.each` の共通説明は検証項目へ，パターン固有の説明は `patterns` へ記載します．
 `caseRows` は定義とテスト内の実行データを同じキーで結び付け，パターンの欠落・余分なキーを検出します．
 表示順や説明文を変える場合もキーを維持すると，ケースの ID は変わりません．
-追加例は [message.test.ts](test/unit/lib/message.test.ts) を参照してください．
+追加例は [message.test.ts](test/unit/lib/message.test.ts) と，対応する個別定義を参照してください．
 [vitest.config.mjs](vitest.config.mjs) では，`it.each` へ渡す名前の省略を無効にし，実行結果へ固定 ID と名称を完全に残します．
 
+分類別の集約入口は個別定義を明示的に import し，オブジェクトの記載順で一覧の順序を定めます．
+新しいテストファイルを追加するときは，対応する個別定義を作り，所属分類の集約入口にも登録します．
 全分類の入口は [test/cases/index.ts](test/cases/index.ts) です．
 [helpers.ts](test/cases/helpers.ts) の `listCases` は，テストを起動せず，パターンごとの説明一覧を返します．
+一覧生成・照合・翻訳と，全件を検査する `catalog.test.ts`・`export.test.ts` は，この集約入口を使用します．
+この 2 テストも自分自身の説明は個別定義から読み，検査対象の全件データを `testCases` から読みます．
 説明文と実際の検証内容の意味が一致することは，テスト変更時に併せてレビューします．
 
 ### ケース定義と登録済みテストの照合

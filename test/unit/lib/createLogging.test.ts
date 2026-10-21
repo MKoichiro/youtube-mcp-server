@@ -1,10 +1,10 @@
 import { EventEmitter } from 'node:events'
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { createLogging, type LoggingOptions } from '../../../lib/logger/index.ts'
-import { unitCases } from '../../cases/unit.ts'
+import { createLoggingSuite } from '../../cases/unit/lib/createLogging.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 
-const cases = unitCases.createLogging.cases
+const cases = createLoggingSuite.cases
 
 class Destination extends EventEmitter {
   end = vi.fn<() => void>()

@@ -3,9 +3,9 @@ import { renderCaseTables } from '../../../scripts/test-cases/render.ts'
 import { caseTitle, listCases } from '../../cases/helpers.ts'
 import { testCases } from '../../cases/index.ts'
 import type { ListedCase } from '../../cases/types.ts'
-import { unitCases } from '../../cases/unit.ts'
+import { caseExportSuite } from '../../cases/unit/cases/export.ts'
 
-const cases = unitCases.caseExport.cases
+const cases = caseExportSuite.cases
 const columns = ['ID', 'Name', 'Condition', 'Expected result', 'Test file']
 const csvHeader = '"ID","Name","Condition","Expected result","Test file"\r\n'
 

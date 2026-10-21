@@ -1,0 +1,127 @@
+import { describe, expectTypeOf, it } from 'vitest'
+import type {
+  AppError,
+  AppErrorArgs,
+  AppErrorOptions,
+  ErrorName,
+  failure,
+} from '../../../src/result/index.ts'
+import { errorParamsSuite } from '../../cases/unit/result/errorParams.ts'
+import { caseTitle } from '../../cases/helpers.ts'
+
+const cases = errorParamsSuite.cases
+
+type ConstructorArgs = ConstructorParameters<typeof AppError>
+type FailureArgs = Parameters<typeof failure>
+
+// expectTypeOf の検証は npm run typecheck が行う．
+// Vitest だけでは型の正誤を判定しないため，npm run check で両方を確認する．
+describe('Application error parameter types', () => {
+  it(caseTitle(cases.requiredParameters), () => {
+    type ValidArgs =
+      | ['YOUTUBE_HTTP_ERROR', { params: { httpStatus: number } }]
+      | ['YOUTUBE_TIMEOUT', { params: { timeoutMs: number }; cause: unknown }]
+
+    type InvalidArgs =
+      | ['YOUTUBE_HTTP_ERROR']
+      | ['YOUTUBE_HTTP_ERROR', undefined]
+      | ['YOUTUBE_HTTP_ERROR', { cause: unknown }]
+      | ['YOUTUBE_HTTP_ERROR', { params: { status: number } }]
+      | ['YOUTUBE_HTTP_ERROR', { params: { httpStatus: string } }]
+      | ['YOUTUBE_TIMEOUT']
+      | ['YOUTUBE_TIMEOUT', { params: Record<string, never> }]
+      | ['YOUTUBE_TIMEOUT', { params: { timeoutMs: string } }]
+
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+
+    // invalid のいずれか一つでも受理されると，Extract の結果が never ではなくなる．
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+  })
+
+  it(caseTitle(cases.optionalParameters), () => {
+    type ValidArgs =
+      | ['YOUTUBE_RESPONSE_INVALID']
+      | ['YOUTUBE_RESPONSE_INVALID', undefined]
+      | ['YOUTUBE_RESPONSE_INVALID', Record<string, never>]
+      | ['YOUTUBE_RESPONSE_INVALID', { cause: unknown }]
+      | [
+          'YOUTUBE_RESPONSE_INVALID',
+          {
+            params: {
+              readonly details: readonly {
+                readonly path: string
+                readonly message: string
+              }[]
+            }
+          },
+        ]
+
+    type InvalidArgs =
+      | ['YOUTUBE_RESPONSE_INVALID', { params: undefined }]
+      | ['YOUTUBE_RESPONSE_INVALID', { params: null }]
+      | ['YOUTUBE_RESPONSE_INVALID', { params: Record<string, never> }]
+      | ['YOUTUBE_RESPONSE_INVALID', { params: { details: string } }]
+      | ['YOUTUBE_RESPONSE_INVALID', { params: { details: { message: string }[] } }]
+      | ['YOUTUBE_RESPONSE_INVALID', { params: { details: { path: string }[] } }]
+      | ['YOUTUBE_RESPONSE_INVALID', { params: { details: { path: number; message: string }[] } }]
+
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+  })
+
+  it(caseTitle(cases.noParameters), () => {
+    type ValidArgs =
+      | ['INPUT_INVALID_VIDEO']
+      | ['INPUT_INVALID_VIDEO', undefined]
+      | ['YOUTUBE_NETWORK_ERROR', { cause: unknown }]
+      | ['UNEXPECTED_ERROR', { cause: undefined }]
+
+    type InvalidArgs =
+      | ['INPUT_INVALID_VIDEO', { params: Record<string, never> }]
+      | ['INPUT_INVALID_VIDEO', { params: undefined }]
+      | ['YOUTUBE_NETWORK_ERROR', { params: { httpStatus: number } }]
+      | ['UNEXPECTED_ERROR', { params: { details: string } }]
+
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+  })
+
+  it(caseTitle(cases.classificationPairs), () => {
+    type InvalidArgs =
+      | ['UNKNOWN_ERROR']
+      | ['YOUTUBE_HTTP_ERROR', { params: { timeoutMs: number } }]
+      | ['YOUTUBE_TIMEOUT', { params: { httpStatus: number } }]
+      | ['YOUTUBE_HTTP_ERROR' | 'YOUTUBE_TIMEOUT', { params: { httpStatus: number } }]
+      | ['YOUTUBE_HTTP_ERROR' | 'YOUTUBE_RESPONSE_INVALID']
+      | [ErrorName]
+
+    // 分類名がまだ絞られていない変数にも，別分類の補足値を組み合わせられない．
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+  })
+
+  it(caseTitle(cases.optionsTypes), () => {
+    expectTypeOf<ConstructorArgs>().toEqualTypeOf<AppErrorArgs>()
+    expectTypeOf<FailureArgs>().toEqualTypeOf<AppErrorArgs>()
+
+    expectTypeOf<AppErrorOptions<'YOUTUBE_HTTP_ERROR'>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params: { readonly httpStatus: number } }
+    >()
+    expectTypeOf<AppErrorOptions<'YOUTUBE_RESPONSE_INVALID'>>().toEqualTypeOf<
+      { readonly cause?: unknown } & {
+        readonly params?: {
+          readonly details: readonly { readonly path: string; readonly message: string }[]
+        }
+      }
+    >()
+    expectTypeOf<AppErrorOptions<'INPUT_INVALID_VIDEO'>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params?: never }
+    >()
+  })
+})

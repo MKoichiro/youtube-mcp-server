@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { formatMessage } from '../../../lib/message.ts'
-import { unitCases } from '../../cases/unit.ts'
+import { messageSuite } from '../../cases/unit/lib/message.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 
-const cases = unitCases.message.cases
+const cases = messageSuite.cases
 
 describe('formatMessage', () => {
   // 同じ名前を複数回使い，すべての出現を展開しながら未指定の変数を残すことを確認する．

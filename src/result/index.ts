@@ -1,31 +1,62 @@
 import { failure as createFailure, type Result as GenericResult } from '../../lib/result/index.ts'
-import { createAppError, type AppErrorOptions } from '../../lib/result/createAppError.ts'
-import { errorConfigs, type ErrorName } from './errorConfigs.ts'
+import { createAppError } from '../../lib/result/createAppError.ts'
+import { errorConfigs, type ErrorName, type ErrorParams } from './errorConfigs.ts'
 
 export { success } from '../../lib/result/index.ts'
 export { errorNames } from './errorConfigs.ts'
-export type { ErrorName } from './errorConfigs.ts'
-export type { AppErrorOptions } from '../../lib/result/createAppError.ts'
+export type { ErrorName, ErrorParams } from './errorConfigs.ts'
 export type { MessageParams } from '../../lib/message.ts'
+
+/**
+ * 指定した分類に対応する，エラー生成時のオプション．
+ *
+ * @remarks
+ * ErrorParams に undefined を含む分類では params を省略できる．
+ * undefined だけの分類では Exclude の結果が never となり，
+ * params 自体を指定できなくなる．
+ */
+export type AppErrorOptions<Name extends ErrorName = ErrorName> = {
+  [Key in Name]: {
+    readonly cause?: unknown
+  } & (undefined extends ErrorParams[Key]
+    ? { readonly params?: Exclude<ErrorParams[Key], undefined> }
+    : { readonly params: ErrorParams[Key] })
+}[Name]
+
+/**
+ * 分類名と，その分類に対応するオプションの組．
+ *
+ * @remarks
+ * 分類ごとに引数の組を作り，そのいずれかを受け付ける型にする．
+ * params が必須の分類では，第 2 引数の options も必須になる．
+ * 任意の options には，省略と同じ意味の undefined も指定できる．
+ *
+ * 名前の型とオプションの型を別々に列挙すると，
+ * 別の分類の params を組み合わせられるため，引数全体を組として扱う．
+ */
+export type AppErrorArgs = {
+  [Name in ErrorName]: undefined extends ErrorParams[Name]
+    ? [name: Name, options?: AppErrorOptions<Name> | undefined]
+    : [name: Name, options: AppErrorOptions<Name>]
+}[ErrorName]
+
+// 実行時のクラスは一度だけ生成する．この変数は外へ公開しない．
+const AppErrorClass = createAppError(errorConfigs)
+
+/** このアプリのエラーインスタンスの型． */
+export type AppError = InstanceType<typeof AppErrorClass>
 
 /**
  * このアプリで共有するエラークラス．
  *
  * @remarks
- * モジュールの読み込み時に一度だけ生成する．
- * 各処理はこのクラスを import するため，instanceof AppError も一貫して使える．
- */
-export const AppError = createAppError(errorConfigs)
-
-/**
- * このアプリのエラーインスタンスの型．
+ * 実行時のクラスを変更せず，公開するコンストラクターの引数を限定する．
+ * 型アサーションは使わず，この型で許可した引数を
+ * AppErrorClass が受け取れることも TypeScript に検査させる．
  *
- * @remarks
- * const AppError は実行時のクラス，type AppError はそのインスタンスの型を表す．
- * TypeScript では値と型を同じ名前で公開できるため，
- * new AppError(...) と error: AppError の両方を従来どおり記述できる．
+ * 各処理はこの値を import するため，instanceof AppError も一貫して使える．
  */
-export type AppError = InstanceType<typeof AppError>
+export const AppError: new (...args: AppErrorArgs) => AppError = AppErrorClass
 
 /** 失敗時にこのアプリの AppError を持つ結果． */
 export type Result<T> = GenericResult<T, AppError>
@@ -37,19 +68,18 @@ export type Result<T> = GenericResult<T, AppError>
  * 基盤側の failure は既存のエラーを包むだけだが，
  * アプリ側では失敗名から生成する形を公開する．
  *
+ * AppError と同じ引数型を使い，分類と params の対応を検査する．
  * stack は failure を呼んだ場所から始める．
  * エラーのコンストラクターと，この補助関数自身のフレームは除く．
  *
- * @param name - このアプリで定義した失敗名．
- * @param options - メッセージの変数と元の原因．
+ * @param args - 失敗名と，その分類に対応するオプション．
  * @returns 新しい AppError を保持する失敗結果．
  * @throws AppError の生成やスタックの取得で発生した例外をそのまま伝える．
  */
 export const failure = (
-  name: ErrorName,
-  options: AppErrorOptions = {},
+  ...args: AppErrorArgs
 ): { readonly ok: false; readonly error: AppError } => {
-  const error = new AppError(name, options)
+  const error = new AppError(...args)
 
   Error.captureStackTrace(error, failure)
 

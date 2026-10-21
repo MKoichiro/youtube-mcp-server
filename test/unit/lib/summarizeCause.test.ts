@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { summarizeCause } from '../../../lib/logger/summarizeCause.ts'
-import { unitCases } from '../../cases/unit.ts'
+import { summarizeCauseSuite } from '../../cases/unit/lib/summarizeCause.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 
-const cases = unitCases.summarizeCause.cases
+const cases = summarizeCauseSuite.cases
 
 describe('summarizeCause', () => {
   // 原因を二段つなぎ，診断用の名前とコードだけを取り出して元の例外を保つことを確認する．
