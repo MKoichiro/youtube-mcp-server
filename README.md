@@ -22,20 +22,22 @@ YouTube Data API v3 へのアクセスには，Node.js 標準の `fetch` を使�
 成功時は，次の情報を `structuredContent` として返します．
 同じ内容を JSON 文字列にしたテキストを，`content` にも含めます．
 
-| フィールド           | 内容                                                    |
-| -------------------- | ------------------------------------------------------- |
-| `videoId`            | 動画 ID                                                 |
-| `title`              | タイトル                                                |
-| `channelId`          | チャンネル ID                                           |
-| `channelTitle`       | チャンネル名                                            |
-| `description`        | 説明文                                                  |
-| `publishedDate`      | 公開日時を表す ISO 8601 形式の文字列                    |
-| `durationSeconds`    | 動画時間の総秒数                                        |
-| `thumbnails`         | サムネイル情報の配列．各要素は `url`，`width`，`height` |
-| `normalizedVideoUrl` | 動画 ID から生成した標準形式の YouTube 動画 URL         |
+| フィールド           | 内容                                                               |
+| -------------------- | ------------------------------------------------------------------ |
+| `videoId`            | 動画 ID                                                            |
+| `title`              | タイトル                                                           |
+| `channelId`          | チャンネル ID                                                      |
+| `channelTitle`       | チャンネル名                                                       |
+| `description`        | 説明文                                                             |
+| `publishedDate`      | 公開日時を表す ISO 8601 形式の文字列                               |
+| `durationSeconds`    | 動画時間の総秒数                                                   |
+| `thumbnails`         | 必須の配列．候補がなければ `[]`．各要素は `url`，`width`，`height` |
+| `normalizedVideoUrl` | 動画 ID から生成した標準形式の YouTube 動画 URL                    |
 
 動画 ID は必須です．
-タイトルなどの取得できない値は `null`，サムネイルがない場合は空配列 `[]` として返します．
+タイトルなどの取得できない値は `null` として返します．
+`thumbnails` は必ず配列で返し，この応答に含めるサムネイル候補がなければ空配列 `[]` にします．
+API 側の未提供と空の候補一覧は区別せず，動画に画像が存在しないことまでは表しません．
 サムネイルの幅・高さが取得できない場合も，その値は `null` になります．
 説明文は全文，サムネイルは取得できた候補をすべて返します．
 
