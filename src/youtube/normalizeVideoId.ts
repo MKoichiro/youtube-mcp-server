@@ -2,6 +2,14 @@ import { failure, success, errorNames as EN } from '../result/index.ts'
 import type { Result } from '../result/index.ts'
 import { YC } from './constants.ts'
 
+// ホスト名と video ID の取得方法の対応表．
+const URL_FORMAT_BY_HOST: ReadonlyMap<string, 'watch' | 'shortened'> = new Map([
+  ['youtube.com', 'watch'],
+  ['www.youtube.com', 'watch'],
+  ['youtu.be', 'shortened'],
+  ['www.youtu.be', 'shortened'],
+])
+
 /**
  * YouTube 動画 URL または動画 ID を検証し，動画 ID を返す．
  *
@@ -30,14 +38,6 @@ import { YC } from './constants.ts'
  * ```
  */
 export const normalizeVideoId = (video: string): Result<string> => {
-  // ホスト名と video ID の取得方法の対応表．
-  const URL_FORMAT_BY_HOST = new Map<string, 'watch' | 'shortened'>([
-    ['youtube.com', 'watch'],
-    ['www.youtube.com', 'watch'],
-    ['youtu.be', 'shortened'],
-    ['www.youtu.be', 'shortened'],
-  ])
-
   if (YC.VIDEO_ID_REGEX.test(video)) {
     return success(video)
   }
