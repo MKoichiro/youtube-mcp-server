@@ -1,25 +1,22 @@
 import { loggingSuite } from '../../cases/integration/logging/logger.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { SERVER_INFO } from '../../../src/serverInfo.ts'
 
 const cases = loggingSuite.cases
 
-const loggerUrl = new URL('../../../src/logging/index.ts', import.meta.url).href
-const errorsUrl = new URL('../../../src/result/index.ts', import.meta.url).href
-const prelude = `
-import { logger, withLogContext, shutdownLogging, abortLogging } from ${JSON.stringify(loggerUrl)}
-import { AppError } from ${JSON.stringify(errorsUrl)}
-`
+const fixturesUrl = new URL('../../fixtures/logging/', import.meta.url)
 
 /** 実際の Pino と pipe で出力と終了を確認する．pauseStderr は読み手の停滞を再現する． */
 const runChild = (
-  script: string,
-  pauseStderr = false,
+  fixture: string,
+  { args = [], pauseStderr = false }: { args?: readonly string[]; pauseStderr?: boolean } = {},
 ): Promise<{ code: number | null; stdout: string; stderr: string }> =>
   new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ['--input-type=module', '--eval', prelude + script], {
+    const fixturePath = fileURLToPath(new URL(fixture, fixturesUrl))
+    const child = spawn(process.execPath, [fixturePath, ...args], {
       stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, NODE_OPTIONS: '', LOG_LEVEL: 'info', YOUTUBE_API_KEY: '' },
     })
@@ -58,16 +55,7 @@ const parseRecords = (output: string): unknown[] =>
 describe('Pino output', () => {
   // 実際の子プロセスで出力先・レベル・サーバー情報を調べ，MCP 用の stdout を汚さないことを確認する．
   it(caseTitle(cases.jsonOutput), async () => {
-    const result = await runChild(`
-      logger.debug('hidden')
-      await withLogContext('get-video-info', async () => {
-        await Promise.resolve()
-        logger.info('tool.completed', { outcome: 'success', durationMs: 12 })
-      })
-      logger.info('server.stopping', { reason: 'connection_closed', exitCode: 0 })
-      await shutdownLogging()
-      logger.info('late')
-    `)
+    const result = await runChild('jsonOutput.ts')
     expect(result.code).toBe(0)
     expect(result.stdout).toBe('')
     const records = parseRecords(result.stderr)
@@ -92,27 +80,7 @@ describe('Pino output', () => {
 
   // 例外の生成とログ発行を別関数に置き，二種類の位置を保ちつつ外部原因の本文を非公開にすることを確認する．
   it(caseTitle(cases.callsitesAndCauses), async () => {
-    const result = await runChild(`
-      function normalOrigin() {
-        logger.info('normal.completed', { message: 'Processed {count} items.', params: { count: 3 } })
-      }
-      function causeOrigin() {
-        return Object.assign(new TypeError('private vendor message'), { code: 'VENDOR_CONNECT_17' })
-      }
-      function errorOrigin() {
-        return new AppError('YOUTUBE_NETWORK_ERROR', { cause: causeOrigin() })
-      }
-      function loggingOrigin(error) {
-        logger.error('request.failed', {
-          error,
-          message: 'Request {requestId} failed.',
-          params: { requestId: 7 },
-        })
-      }
-      normalOrigin()
-      loggingOrigin(errorOrigin())
-      await shutdownLogging()
-    `)
+    const result = await runChild('callsitesAndCauses.ts')
     expect(result.code).toBe(0)
     expect(result.stdout).toBe('')
     const records = parseRecords(result.stderr)
@@ -123,7 +91,7 @@ describe('Pino output', () => {
       msg: 'Processed 3 items.',
       variables: { count: 3 },
       source: {
-        file: expect.stringContaining('[eval1]') as unknown,
+        file: expect.stringContaining('callsitesAndCauses.ts') as unknown,
         line: expect.any(Number) as unknown,
         column: expect.any(Number) as unknown,
         function: 'normalOrigin',
@@ -136,7 +104,7 @@ describe('Pino output', () => {
       msg: 'Request 7 failed.',
       variables: { requestId: 7 },
       source: {
-        file: expect.stringContaining('[eval1]') as unknown,
+        file: expect.stringContaining('callsitesAndCauses.ts') as unknown,
         function: 'loggingOrigin',
       },
       stack: expect.stringMatching(/^Log: request\.failed\n\s+at loggingOrigin \(/) as unknown,
@@ -154,15 +122,7 @@ describe('Pino output', () => {
 
   // 四つのメソッドを実際に呼び，エラーの推奨レベルが出力レベルを上書きしないことを確認する．
   it(caseTitle(cases.explicitMethodLevels), async () => {
-    const result = await runChild(`
-      process.env.LOG_LEVEL = 'debug'
-      const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { httpStatus: 403 } })
-      logger.debug('debug.record')
-      logger.info('info.record', { error })
-      logger.warn('warn.record', { error: new AppError('UNEXPECTED_ERROR') })
-      logger.error('error.record')
-      await shutdownLogging()
-    `)
+    const result = await runChild('explicitMethodLevels.ts')
     expect(result.code).toBe(0)
     expect(result.stdout).toBe('')
     expect(parseRecords(result.stderr)).toEqual([
@@ -175,12 +135,7 @@ describe('Pino output', () => {
 
   // AppError を実際に JSON 化し，公開メッセージ・変数・原因の要約を契約した場所へ記録することを確認する．
   it(caseTitle(cases.applicationErrorSerialization), async () => {
-    const result = await runChild(`
-      const cause = Object.assign(new Error('private vendor denial'), { code: 'VENDOR_DENIED' })
-      const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { httpStatus: 403 }, cause })
-      logger.warn('tool.completed', { outcome: 'failure', error })
-      await shutdownLogging()
-    `)
+    const result = await runChild('applicationErrorSerialization.ts')
     expect(result.code).toBe(0)
     expect(result.stdout).toBe('')
     const records = parseRecords(result.stderr)
@@ -192,7 +147,7 @@ describe('Pino output', () => {
         msg: 'YouTube API returned HTTP 403.',
         variables: { httpStatus: 403 },
         source: expect.objectContaining({
-          file: expect.stringContaining('[eval1]') as unknown,
+          file: expect.stringContaining('applicationErrorSerialization.ts') as unknown,
         }) as unknown,
         stack: expect.any(String) as unknown,
         error: {
@@ -211,17 +166,7 @@ describe('Pino output', () => {
 
   // 想定内外の失敗に同じ循環原因を渡し，分類にかかわらず秘密情報を除外し処理を完了することを確認する．
   it(caseTitle(cases.circularExternalCauses), async () => {
-    const result = await runChild(`
-      const cause = Object.assign(new Error('private external message'), {
-        code: 'VENDOR_FAILED',
-        body: 'private response body',
-      })
-      cause.cause = cause
-      for (const name of ['UNEXPECTED_ERROR', 'YOUTUBE_BODY_ERROR']) {
-        logger.error('request.failed', { error: new AppError(name, { cause }) })
-      }
-      await shutdownLogging()
-    `)
+    const result = await runChild('circularExternalCauses.ts')
     expect(result.code).toBe(0)
     expect(result.stdout).toBe('')
     const records = parseRecords(result.stderr)
@@ -241,23 +186,7 @@ describe('Pino output', () => {
   it(caseTitle(cases.apiKeyMasking), async () => {
     // JSON のエスケープを要する文字を含め，伏字化後も一行の JSON として読めることを確認する．
     const secret = 'LOGGER_"KEY\\123456'
-    const result = await runChild(`
-      const secret = ${JSON.stringify(secret)}
-      process.env.YOUTUBE_API_KEY = '  ' + secret + '  '
-      const cause = Object.assign(new Error('private ' + secret), { code: secret })
-      const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { httpStatus: 403 }, cause })
-      // 秘密値を含む本文とスタックを，伏字化の検証用データとして明示的に設定する．
-      error.message = 'Failed with ' + secret + '.'
-      Error.captureStackTrace(error)
-      const originalMessage = error.message
-      logger.error('request.failed', {
-        error,
-        message: 'Failed with {credential}.',
-        params: { credential: secret, nested: { key: secret } },
-      })
-      await shutdownLogging()
-      if (error.message !== originalMessage || cause.code !== secret) throw new Error('Error mutated')
-    `)
+    const result = await runChild('apiKeyMasking.ts', { args: [secret] })
     expect(result.code).toBe(0)
     expect(result.stdout).toBe('')
     expect(result.stderr).not.toContain(secret)
@@ -278,14 +207,7 @@ describe('Pino output', () => {
 
   // 子プロセスの stderr 読み取りを止め，キュー上限を守りながら stdout の別処理が進むことを確認する．
   it(caseTitle(cases.boundedStderrQueue), async () => {
-    const result = await runChild(
-      `
-      for (let index = 0; index < 2000; index += 1) logger.info('日'.repeat(1000) + index)
-      setImmediate(() => process.stdout.write('responsive\\n'))
-      await shutdownLogging()
-      `,
-      true,
-    )
+    const result = await runChild('boundedStderrQueue.ts', { pauseStderr: true })
     expect(result.code).toBe(0)
     expect(result.stdout).toBe('responsive\n')
     const records = parseRecords(result.stderr)
@@ -296,11 +218,7 @@ describe('Pino output', () => {
 
   // ログの終了直後に stderr へ直接書き込み，ロガーが共有ファイル記述子を閉じないことを確認する．
   it(caseTitle(cases.sharedStderrLifetime), async () => {
-    const result = await runChild(`
-      logger.info('before')
-      await shutdownLogging()
-      process.stderr.write('stderr remains open\\n')
-    `)
+    const result = await runChild('sharedStderrLifetime.ts')
     expect(result.code).toBe(0)
     expect(result.stdout).toBe('')
     expect(result.stderr).toContain('"event":"before"')
@@ -320,23 +238,7 @@ describe('Pino output', () => {
       epipeStopped: { code: 'EPIPE', failures: 1, retained: false },
     }),
   )('$name', async ({ data: { code, failures, retained } }) => {
-    const result = await runChild(`
-      const fs = (await import('node:fs')).default
-      const originalWrite = fs.write
-      let failures = ${failures}
-      fs.write = function (fd, ...args) {
-        if (fd === 2 && failures-- > 0) {
-          const callback = args.at(-1)
-          queueMicrotask(() => callback(Object.assign(new Error('Write failure'), { code: '${code}' })))
-          return
-        }
-        return Reflect.apply(originalWrite, this, [fd, ...args])
-      }
-      logger.info('pending')
-      await shutdownLogging()
-      logger.info('late')
-      abortLogging()
-    `)
+    const result = await runChild('shutdownWriteFailures.ts', { args: [code, String(failures)] })
     expect(result.code).toBe(0)
     expect(result.stdout).toBe('')
     if (retained) {
