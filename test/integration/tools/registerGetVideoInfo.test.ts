@@ -124,6 +124,7 @@ describe('registerGetVideoInfo', () => {
   it.each(
     caseRows(cases.invalidOutput, {
       missingFields: { value: { videoId: YTF.VIDEO_ID.DEFAULT } },
+      nullThumbnails: { value: { ...output, thumbnails: null } },
       negativeDuration: { value: { ...output, durationSeconds: -1 } },
       fractionalDuration: { value: { ...output, durationSeconds: 1.5 } },
       negativeThumbnailWidth: {

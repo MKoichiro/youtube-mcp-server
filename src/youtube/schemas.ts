@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { YC } from './constants.ts'
+import type { VideoInfo } from './types.ts'
 
 /** キー欠損・undefined・null を許容する文字列．空文字列は保持し，自動変換しない． */
 const nullableTextSchema = z.string({ error: 'Expected a string or null' }).nullish()
@@ -177,7 +178,7 @@ export const youtubeVideoItemSchema = z
     },
     { error: 'Expected a video object' },
   )
-  .transform((item) => ({
+  .transform((item): VideoInfo => ({
     /** 検証済みの 11 文字の動画 ID． */
     videoId: item.id,
     /** 動画タイトル．取得できない場合は null． */

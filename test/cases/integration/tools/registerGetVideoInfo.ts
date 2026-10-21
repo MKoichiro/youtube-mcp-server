@@ -60,6 +60,10 @@ export const registerGetVideoInfoSuite = {
           label: 'missing fields',
           condition: 'The result contains only videoId and omits the other required output keys.',
         },
+        nullThumbnails: {
+          label: 'null thumbnails',
+          condition: 'The thumbnails property is null instead of an array.',
+        },
         negativeDuration: {
           label: 'negative duration',
           condition: 'durationSeconds is -1.',

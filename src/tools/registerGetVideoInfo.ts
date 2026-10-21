@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { getVideoInfo } from './getVideoInfo.ts'
+import { videoInfoSchema } from '../youtube/videoInfoSchema.ts'
 
 /**
  * `get-video-info` が受け付ける，引数オブジェクトの形式．
@@ -12,38 +13,6 @@ import { getVideoInfo } from './getVideoInfo.ts'
  */
 const videoInfoInputSchema = z.object({
   video: z.string().describe('A YouTube watch URL, youtu.be URL, or 11-character video ID.'),
-})
-
-/**
- * `get-video-info` が成功時に返す，`structuredContent` の形式．
- *
- * @remarks
- * 各キーを必須とし，取得不能な値を表す `null` は項目ごとに許可する．
- * `parseVideoInfo` が返す時点で，`publishedDate` は UTC の ISO 8601 文字列へ変換済みとなる．
- * `publishedDate` が `null` の場合は，`null` のまま返す．
- * 欠損値を `null` や空配列へ揃える処理は `parseVideoInfo` が担当する．
- * `thumbnails` はスキーマ上 `null` も許可するが，解析処理は候補がなければ空配列を返す．
- * 日時・URL・ID は文字列として検証し，ここでは書式を追加検証しない．
- * 秒数とサムネイルの寸法は，`null` または非負の整数として検証する．
- */
-const videoInfoOutputSchema = z.object({
-  videoId: z.string(),
-  title: z.string().nullable(),
-  channelId: z.string().nullable(),
-  channelTitle: z.string().nullable(),
-  description: z.string().nullable(),
-  publishedDate: z.string().nullable().describe('Publication date in ISO 8601 format.'),
-  durationSeconds: z.number().int().nonnegative().nullable().describe('Duration in seconds.'),
-  thumbnails: z
-    .array(
-      z.object({
-        url: z.string(),
-        width: z.number().int().nonnegative().nullable(),
-        height: z.number().int().nonnegative().nullable(),
-      }),
-    )
-    .nullable(),
-  normalizedVideoUrl: z.string(),
 })
 
 /**
@@ -72,7 +41,7 @@ export const registerGetVideoInfo = (server: McpServer, apiKey: string): void =>
       title: 'Get YouTube video information',
       description: 'Get metadata for a public YouTube video from a video URL or video ID.',
       inputSchema: videoInfoInputSchema,
-      outputSchema: videoInfoOutputSchema,
+      outputSchema: videoInfoSchema,
       annotations: {
         readOnlyHint: true,
       },
