@@ -25,16 +25,22 @@ const videoInfoInputSchema = z.object({
  * 文字列以外の入力は SDK のスキーマ検証で拒否し，動画形式の検証と取得は `getVideoInfo` に委譲する．
  * Tool 実行の応答は `getVideoInfo` が生成し，成功時は構造化データとテキスト，失敗時はエラーテキストを返す．
  * 要求のキャンセルや接続切断では，SDK が signal を中止する．
+ * 実行開始前に中止済みなら，`getVideoInfo` を呼び出さずに中止理由を送出する．
  * アプリは中止を伝播させ，キャンセル済み要求への応答を送信しない処理は SDK に委ねる．
  * 登録時には YouTube API を呼ばず，transport の接続やサーバーの起動・終了も行わない．
+ * 実行中の `getVideoInfo` を追跡し，終了した処理は追跡対象から取り除く．
+ * 返す待機関数は，接続を閉じてから呼ぶ．中止通知や終了期限の管理は行わない．
  *
  * @param server - Tool を登録する `McpServer` のインスタンス．
  * @param apiKey - 起動処理で空文字の検証と trim を済ませた YouTube Data API のキー．
  * この関数では再検証せず，Tool の実行関数に保持させる．
- * @returns 登録後に戻る．Tool の実行結果は，後の MCP 要求に対して `getVideoInfo` が返す．
+ * @returns 呼び出した時点で実行中の `getVideoInfo` が，成功・失敗にかかわらずすべて終了するまで待つ関数．
+ * Tool の実行結果は，後の MCP 要求に対して `getVideoInfo` が返す．
  * @throws 同名の Tool が `server` に登録済みの場合，SDK が `Error` を投げる．
  */
-export const registerGetVideoInfo = (server: McpServer, apiKey: string): void => {
+export const registerGetVideoInfo = (server: McpServer, apiKey: string): (() => Promise<void>) => {
+  const pendingCalls = new Set<ReturnType<typeof getVideoInfo>>()
+
   server.registerTool(
     'get-video-info',
     {
@@ -46,6 +52,22 @@ export const registerGetVideoInfo = (server: McpServer, apiKey: string): void =>
         readOnlyHint: true,
       },
     },
-    ({ video }, ctx) => getVideoInfo(video, apiKey, ctx.mcpReq.signal),
+    async ({ video }, ctx) => {
+      // 接続終了などで中止済みなら，新たな取得処理を始めない．
+      ctx.mcpReq.signal.throwIfAborted()
+
+      const pending = getVideoInfo(video, apiKey, ctx.mcpReq.signal)
+      pendingCalls.add(pending)
+
+      try {
+        return await pending
+      } finally {
+        pendingCalls.delete(pending)
+      }
+    },
   )
+
+  return async (): Promise<void> => {
+    await Promise.allSettled(pendingCalls)
+  }
 }

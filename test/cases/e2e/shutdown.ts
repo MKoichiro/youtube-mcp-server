@@ -52,6 +52,36 @@ export const shutdownSuite = {
         },
       },
     },
+    delayedToolCancellation: {
+      id: 'e2e.shutdown.delayedToolCancellation',
+      title: 'retains cancellation logs until every running tool finishes',
+      condition:
+        'Two tool calls reach fetch before shutdown; the fetch promises reject 50 and 100 milliseconds after their abort signals.',
+      expectedResult:
+        'Both API and tool cancellation records remain after server.stopping, no runtime error is logged, and no tool response is sent after connection closure.',
+      patterns: {
+        eof: {
+          label: 'after EOF',
+          condition: 'Standard input closes while both requests are pending.',
+        },
+        sigint: {
+          label: 'after SIGINT',
+          condition: 'SIGINT arrives while both requests are pending.',
+        },
+        sigterm: {
+          label: 'after SIGTERM',
+          condition: 'SIGTERM arrives while both requests are pending.',
+        },
+      },
+    },
+    pendingToolDeadline: {
+      id: 'e2e.shutdown.pendingToolDeadline',
+      title: 'enforces the deadline while a cancelled tool remains pending',
+      condition:
+        'A tool reaches fetch, standard input closes, fetch ignores cancellation, and an active interval keeps the process alive.',
+      expectedResult:
+        'The process exits with code 0 within 900 to 3,000 milliseconds; startup, tool and API starts, and stopping are logged without fabricated completion records.',
+    },
     shutdownDeadline: {
       id: 'e2e.shutdown.shutdownDeadline',
       title: 'enforces the deadline when another active handle remains',

@@ -49,6 +49,14 @@ export const registerGetVideoInfoSuite = {
       expectedResult:
         'String schema validation allows the call, the handler receives the empty string and configured API key exactly once, and its error reaches the client.',
     },
+    cancelledBeforeHandler: {
+      id: 'integration.registerGetVideoInfo.cancelledBeforeHandler',
+      title: 'does not start a handler after its connection closes during input validation',
+      condition:
+        'Input validation is suspended through a public schema update; the connection closes and the returned wait function finishes before validation resumes.',
+      expectedResult:
+        'The client call is rejected and the deferred handler never calls getVideoInfo after shutdown.',
+    },
     invalidOutput: {
       id: 'integration.registerGetVideoInfo.invalidOutput',
       title: 'rejects invalid successful output',

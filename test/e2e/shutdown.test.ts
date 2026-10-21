@@ -3,6 +3,7 @@ import { caseRows, caseTitle } from '../cases/helpers.ts'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { YTF } from '../fixtures/youtube.ts'
 
 const cases = shutdownSuite.cases
 
@@ -19,24 +20,28 @@ const runServer = async (
     keepAlive?: boolean
     exitCode?: number
     repeatShutdown?: boolean
+    pendingFetch?: 'delayed' | 'stalled'
   } = {},
 ) => {
+  const usesIpc = options.repeatShutdown || options.pendingFetch !== undefined
+  const expectedFetches = options.pendingFetch === 'delayed' ? 2 : 1
   const child = spawn(
     process.execPath,
     ['--enable-source-maps', '--import', fixtureUrl, fileURLToPath(serverUrl)],
     {
       cwd: projectRoot,
-      stdio: ['pipe', 'pipe', 'pipe', options.repeatShutdown ? 'ipc' : 'ignore'],
+      stdio: ['pipe', 'pipe', 'pipe', usesIpc ? 'ipc' : 'ignore'],
       env: {
         ...process.env,
         NODE_OPTIONS: '',
-        LOG_LEVEL: 'info',
+        LOG_LEVEL: options.pendingFetch ? 'debug' : 'info',
         YOUTUBE_API_KEY: 'test-api-key',
         // 親環境の試験条件を引き継がず，各ケースの指定で必ず上書きする．
         SHUTDOWN_TEST_EXIT_CODE: options.exitCode?.toString() ?? '',
         SHUTDOWN_TEST_KEEP_ALIVE: options.keepAlive ? '1' : '0',
         SHUTDOWN_TEST_DELAYED_CLOSE_FAILURE: options.delayedCloseFailure ? '1' : '0',
         SHUTDOWN_TEST_REPEAT_SHUTDOWN: options.repeatShutdown ? '1' : '0',
+        SHUTDOWN_TEST_FETCH_MODE: options.pendingFetch ?? '',
       },
     },
   )
@@ -54,6 +59,8 @@ const runServer = async (
   let stoppedAt: number | undefined
   let repeatedShutdown = false
   let repeatedSignalReceived = false
+  let startedFetches = 0
+  let requestedTools = false
   let onTimeout: (() => void) | undefined
   const stop = (): void => {
     if (stoppedAt !== undefined) return
@@ -79,6 +86,12 @@ const runServer = async (
       child.once('error', reject)
       child.on('message', (message: unknown) => {
         if (message === 'SIGINT') repeatedSignalReceived = true
+        if (message === 'fetch-started') {
+          startedFetches += 1
+          if (startedFetches === expectedFetches) {
+            stop()
+          }
+        }
       })
       stdin.once('error', reject)
       serverStderr.setEncoding('utf8').on('data', (chunk: string) => {
@@ -88,12 +101,30 @@ const runServer = async (
           child.kill('SIGINT')
         }
         if (!stderr.includes('server.starting')) return
-        if (!options.delayedCloseFailure) stop()
+        if (!options.delayedCloseFailure && !options.pendingFetch) stop()
       })
       serverStdout.setEncoding('utf8').on('data', (chunk: string) => {
         stdout += chunk
-        // initialize の応答を受けて，close を差し替えた server の生成完了を確認する．
-        if (options.delayedCloseFailure && stdout.includes('\n')) stop()
+        if (!stdout.includes('\n')) return
+        if (options.pendingFetch && !requestedTools) {
+          requestedTools = true
+          stdin.write(
+            JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n',
+          )
+          for (let index = 0; index < expectedFetches; index += 1) {
+            stdin.write(
+              JSON.stringify({
+                jsonrpc: '2.0',
+                id: index + 2,
+                method: 'tools/call',
+                params: { name: 'get-video-info', arguments: { video: YTF.VIDEO_ID.DEFAULT } },
+              }) + '\n',
+            )
+          }
+        } else if (options.delayedCloseFailure) {
+          // initialize の応答で，close を差し替えた server の生成完了を確認する．
+          stop()
+        }
       })
       child.once('close', (code, signal) => {
         if (stoppedAt === undefined) {
@@ -109,7 +140,7 @@ const runServer = async (
           repeatedSignalReceived,
         })
       })
-      if (options.delayedCloseFailure) {
+      if (options.delayedCloseFailure || options.pendingFetch) {
         stdin.write(
           JSON.stringify({
             jsonrpc: '2.0',
@@ -189,6 +220,57 @@ describe('server shutdown', { timeout: 20_000 }, () => {
       },
     })
     expect(result.stderr).not.toContain('Delayed close failure')
+  })
+
+  // 回帰：中止の後始末が遅れても，すべての Tool が中止を記録してからログ受付を止める．
+  it.each(
+    caseRows(cases.delayedToolCancellation, {
+      eof: { trigger: 'eof', code: 0 },
+      sigint: { trigger: 'SIGINT', code: 130 },
+      sigterm: { trigger: 'SIGTERM', code: 143 },
+    } as const),
+  )('$name', async ({ data: { trigger, code } }) => {
+    const result = await runServer(trigger, { pendingFetch: 'delayed' })
+    const records = parseRecords(result.stderr)
+    const stoppingIndex = records.findIndex((record) => record.event === 'server.stopping')
+    const apiCompletions = records.filter((record) => record.event === 'youtube.request.completed')
+    const toolCompletions = records.filter((record) => record.event === 'tool.completed')
+
+    expect(result.code).toBe(code)
+    expect(result.signal).toBeNull()
+    expect(result.stderr.endsWith('\n')).toBe(true)
+    // 接続終了後の Tool 応答は送られず，initialize の応答だけが残る．
+    expect(parseRecords(result.stdout).map((record) => record.id)).toEqual([1])
+    expect(stoppingIndex).toBeGreaterThanOrEqual(0)
+    expect(records.filter((record) => record.event === 'mcp.runtime_failed')).toEqual([])
+    expect(apiCompletions).toHaveLength(2)
+    expect(toolCompletions).toHaveLength(2)
+    expect(new Set(toolCompletions.map((record) => record.logContextId)).size).toBe(2)
+
+    for (const tool of toolCompletions) {
+      const api = apiCompletions.find((record) => record.logContextId === tool.logContextId)
+      expect(api).toMatchObject({ outcome: 'cancelled' })
+      expect(tool).toMatchObject({ outcome: 'cancelled' })
+      expect(records.findIndex((record) => record === api)).toBeGreaterThan(stoppingIndex)
+      expect(records.indexOf(tool)).toBeGreaterThan(records.findIndex((record) => record === api))
+    }
+  })
+
+  // 終了期限：中止に応じない Tool と他の I/O が残っていても，待機を打ち切る．
+  it(caseTitle(cases.pendingToolDeadline), async () => {
+    const result = await runServer('eof', { pendingFetch: 'stalled', keepAlive: true })
+    const records = parseRecords(result.stderr)
+
+    expect(result.code).toBe(0)
+    expect(result.signal).toBeNull()
+    expect(result.elapsedMs).toBeGreaterThanOrEqual(900)
+    expect(result.elapsedMs).toBeLessThan(3_000)
+    expect(records.map((record) => record.event)).toEqual([
+      'server.starting',
+      'tool.started',
+      'youtube.request.started',
+      'server.stopping',
+    ])
   })
 
   // 終了期限：他の I/O が残っていても，共通の 1 秒期限で終了する．
