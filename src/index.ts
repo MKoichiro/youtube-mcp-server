@@ -23,7 +23,7 @@ const EXIT_CODES = {
  * `stdout` は MCP 通信用とし，ログは `stderr` へ出力する．
  * `serveStdio` に渡す関数でサーバーを生成し，{@link registerGetVideoInfo} で Tool を登録する．
  *
- * 接続終了・SIGINT・SIGTERM を受けると，接続の後始末を待ってからログ出力を終了する．
+ * 接続終了・SIGINT・SIGTERM を受けると，接続と実行中の Tool の終了を待ってからログ出力を終了する．
  * 終了要求の受け付け時に，1 秒後の強制終了を予約する．
  * このタイマーだけではプロセスを実行中に保たない．
  *
@@ -60,13 +60,14 @@ const main = (): void => {
   }
 
   /**
-   * 最初の終了要求を受け付け，接続とログの終了を一つの期限内で進める．
+   * 最初の終了要求を受け付け，接続，実行中の Tool，ログの終了を一つの期限内で進める．
    *
    * @remarks
    * 繰り返し呼ばれても最初の理由を保持し，既存の非ゼロ終了コードも上書きしない．
    * `EXIT_CODES[reason]` を既定値として `process.exitCode` を設定する．
-   * 接続終了と，SDK が EOF で開始済みの `close` を待ってから，受付済みログの出力を待つ．
-   * 接続の終了に失敗した場合も，障害を記録してログの終了処理へ進む．
+   * 接続と実行中の Tool の終了を待ってから，受付済みログの出力を待つ．
+   * SDK が EOF で開始済みの `close` も待機対象に含める．
+   * 接続の終了に失敗した場合も，障害を記録し，Tool の終了待ちとログの終了処理へ進む．
    * 1 秒後に強制終了するタイマーを設定するが，タイマーだけではプロセスを実行中に保たない．
    *
    * @param reason - 設定不足，接続終了，または受信したシグナルに対応する終了理由．
@@ -118,6 +119,7 @@ const main = (): void => {
     () => {
       const server = new McpServer(SERVER_INFO)
       server.server.onerror = reportError
+      const waitForGetVideoInfo = registerGetVideoInfo(server, apiKey)
       const close = server.close.bind(server)
       let closing: Promise<void> | undefined
 
@@ -125,22 +127,22 @@ const main = (): void => {
        * サーバーの終了処理を一度だけ開始し，その完了を起動処理から追跡できるようにする．
        *
        * @remarks
-       * SDK が先に終了を開始した場合も `pendingCloses` に保持し，完了後に取り除く．
+       * 接続の終了後に，実行中の `getVideoInfo` の終了を待つ．
+       * SDK が先に終了を開始した場合も `pendingCloses` に保持し，両方の完了後に取り除く．
        * 再度呼ばれた場合は，最初に作った Promise を返す．
        *
-       * @returns 元の `close` の完了を待つ Promise．拒否された場合は `reportError` で記録して解決する．
+       * @returns 接続と実行中の Tool の終了を待つ Promise．
+       * 接続終了の失敗は `reportError` で記録し，Tool の終了待ちへ進む．
        */
       server.close = () => {
         if (closing === undefined) {
-          const pending = close().catch(reportError)
+          const pending = close().catch(reportError).then(waitForGetVideoInfo)
           closing = pending
           pendingCloses.add(pending)
           void pending.then(() => pendingCloses.delete(pending))
         }
         return closing
       }
-
-      registerGetVideoInfo(server, apiKey)
 
       return server
     },

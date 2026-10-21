@@ -1,8 +1,9 @@
 import { registerGetVideoInfoSuite } from '../../cases/integration/tools/registerGetVideoInfo.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
-import { McpServer } from '@modelcontextprotocol/server'
+import { McpServer, type RegisteredTool } from '@modelcontextprotocol/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import { getVideoInfo } from '../../../src/tools/getVideoInfo.ts'
 import { registerGetVideoInfo } from '../../../src/tools/registerGetVideoInfo.ts'
 import { SERVER_INFO } from '../../../src/serverInfo.ts'
@@ -28,6 +29,8 @@ const output = {
 
 let client: Client
 let server: McpServer
+let registeredTool: RegisteredTool
+let waitForGetVideoInfo: ReturnType<typeof registerGetVideoInfo>
 
 beforeEach(async () => {
   getVideoInfoMock.mockReset()
@@ -38,7 +41,12 @@ beforeEach(async () => {
   })
   client = new Client({ name: 'tool-registration-test', version: '1.0.0' })
   server = new McpServer(SERVER_INFO)
-  registerGetVideoInfo(server, YTF.API_KEY.DUMMY)
+  const registerTool = vi.spyOn(server, 'registerTool')
+  waitForGetVideoInfo = registerGetVideoInfo(server, YTF.API_KEY.DUMMY)
+  const registration = registerTool.mock.results[0]
+  if (registration?.type !== 'return') throw new Error('Expected a registered tool.')
+  registeredTool = registration.value
+  registerTool.mockRestore()
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)])
 })
@@ -118,6 +126,44 @@ describe('registerGetVideoInfo', () => {
       expect.any(AbortSignal) as unknown,
     )
     expectMcpErrorContaining(result, 'Invalid video')
+  })
+
+  // 回帰：入力検証中に接続が閉じた要求は，待機完了後にも取得処理を始めない．
+  it(caseTitle(cases.cancelledBeforeHandler), async () => {
+    let markValidationStarted!: () => void
+    let resumeValidation!: () => void
+    const validationStarted = new Promise<void>((resolve) => {
+      markValidationStarted = resolve
+    })
+    const validationResumed = new Promise<void>((resolve) => {
+      resumeValidation = resolve
+    })
+    registeredTool.update({
+      paramsSchema: z.object({ video: z.string() }).refine(async () => {
+        markValidationStarted()
+        await validationResumed
+        return true
+      }),
+    })
+
+    const pending = client.callTool({
+      name: 'get-video-info',
+      arguments: { video: YTF.VIDEO_ID.DEFAULT },
+    })
+    const rejected = expect(pending).rejects.toBeDefined()
+
+    try {
+      await validationStarted
+      await server.close()
+      await waitForGetVideoInfo()
+      resumeValidation()
+      // 検証と実行関数の Promise が進むまで待ち，早すぎる未呼出し判定を避ける．
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      await rejected
+      expect(getVideoInfoMock).not.toHaveBeenCalled()
+    } finally {
+      resumeValidation()
+    }
   })
 
   // 出力型：null を許す項目もキーは必須であり，整数・非負という制約を SDK に伝える．
