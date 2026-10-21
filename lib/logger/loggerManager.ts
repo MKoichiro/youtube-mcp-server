@@ -1,5 +1,6 @@
 import pino, { type Level, type Logger } from 'pino'
 import type { LoggingOptions } from './types.ts'
+import { redactLogLine } from './redactLogLine.ts'
 
 /**
  * 一つのロギング基盤に属する Pino と出力先の管理処理を生成する．
@@ -93,19 +94,7 @@ export const createLoggerManager = <L extends Level>(readOptions: () => LoggingO
           level: options.level,
           base: options.base,
           hooks: {
-            // JSON を一度解析し，文字列「値」の中だけを置換する．
-            // 元のエラーや params は書き換えず，JSON の構造も維持する．
-            streamWrite: (line) =>
-              redactValues.length === 0
-                ? line
-                : JSON.stringify(JSON.parse(line), (_key, value: unknown) =>
-                    typeof value === 'string'
-                      ? redactValues.reduce(
-                          (text, secret) => text.replaceAll(secret, '[Redacted]'),
-                          value,
-                        )
-                      : value,
-                  ) + '\n',
+            streamWrite: (line) => redactLogLine(line, redactValues),
           },
         },
         destination,
