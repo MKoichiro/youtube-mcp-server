@@ -178,7 +178,7 @@ withLogContext('get-video-info', async () => {
 
 `errorConfigs` のキーから，名前を値に持つ `ERROR_NAMES` をモジュール読み込み時に自動生成します．
 例えば `ERROR_NAMES.YOUTUBE_HTTP_ERROR` の値は文字列 `'YOUTUBE_HTTP_ERROR'` です．
-`ERROR_NAMES` を `EN` という別名で読み込むと，`failure(EN.YOUTUBE_HTTP_ERROR)` のように指定できます．
+`ERROR_NAMES` を `EN` という別名で読み込むと，`EN.YOUTUBE_HTTP_ERROR` のように名前を参照できます．
 プロパティ参照を使うことで，エディターの定義への移動や名前変更を利用できます．
 直接名前文字列を指定する場合も，定義されたキーを表す `ErrorName` 型で検査されます．
 
@@ -186,7 +186,9 @@ withLogContext('get-video-info', async () => {
 成功は `success(data)` で作り，呼び出し元は `ok: true` と `data` を受け取ります．
 失敗は `failure(name, { params, cause })` で作り，呼び出し元は `ok: false` と `error` を受け取ります．
 `failure()` が内部で `AppError` を生成するため，取得・解析処理でコンストラクターを重ねて呼ぶ必要はありません．
-`params` と `cause` は必要な場合だけ指定します．
+`params` の必須性と内容は，エラーの分類によって決まります．
+例えば `YOUTUBE_HTTP_ERROR` では，`params.httpStatus` が必須です．
+`cause` は任意で，捕捉した元の例外などを原因として保持する場合に指定します．
 
 ```ts
 import { failure, ERROR_NAMES as EN } from './src/result/index.ts'

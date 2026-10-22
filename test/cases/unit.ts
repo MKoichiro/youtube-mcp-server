@@ -10,6 +10,7 @@ import { errorsSuite } from './unit/result/appError.ts'
 import { resultSuite } from './unit/result/result.ts'
 import { createLoggingSuite } from './unit/lib/createLogging.ts'
 import { loggerSuite } from './unit/logging/logger.ts'
+import { loggingConfigSuite } from './unit/logging/config.ts'
 import { formatRecordSuite } from './unit/logging/formatRecord.ts'
 import { getVideoInfoSuite } from './unit/tools/getVideoInfo.ts'
 import { durationSchemaSuite } from './unit/youtube/durationSchema.ts'
@@ -36,6 +37,7 @@ export const unitCases = {
   result: resultSuite,
   createLogging: createLoggingSuite,
   logger: loggerSuite,
+  loggingConfig: loggingConfigSuite,
   formatRecord: formatRecordSuite,
   getVideoInfo: getVideoInfoSuite,
   durationSchema: durationSchemaSuite,

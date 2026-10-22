@@ -73,54 +73,13 @@ export const loggerSuite = {
       expectedResult:
         'The invalid record is dropped without throwing, the valid record is written, and the destination remains active.',
     },
-    configuredLevel: {
-      id: 'unit.logger.configuredLevel',
-      title: 'reads the configured log level once',
-      condition: 'LOG_LEVEL is set before the first record and changed after initialization.',
+    lazyConfiguration: {
+      id: 'unit.logger.lazyConfiguration',
+      title: 'reads the environment at the first log and reuses the resulting configuration',
+      condition:
+        'LOG_LEVEL changes from warn before import to debug before the first record, then to error after initialization.',
       expectedResult:
-        'The initial setting is normalized once and reused without reinitializing Pino.',
-      patterns: {
-        trimmedDebug: {
-          label: 'debug with surrounding whitespace',
-          condition: 'LOG_LEVEL is " debug ".',
-          expectedResult: 'Pino is initialized once with level debug.',
-        },
-        warn: {
-          label: 'warn',
-          condition: 'LOG_LEVEL is "warn".',
-          expectedResult: 'Pino is initialized once with level warn.',
-        },
-        error: {
-          label: 'error',
-          condition: 'LOG_LEVEL is "error".',
-          expectedResult: 'Pino is initialized once with level error.',
-        },
-        info: {
-          label: 'info',
-          condition: 'LOG_LEVEL is "info".',
-          expectedResult: 'Pino is initialized once with level info.',
-        },
-        unsupported: {
-          label: 'an unsupported level',
-          condition: 'LOG_LEVEL is "invalid".',
-          expectedResult: 'Pino is initialized once with fallback level info.',
-        },
-        uppercase: {
-          label: 'an uppercase level',
-          condition: 'LOG_LEVEL is "DEBUG".',
-          expectedResult: 'Pino is initialized once with fallback level info.',
-        },
-        whitespace: {
-          label: 'whitespace only',
-          condition: 'LOG_LEVEL contains only spaces.',
-          expectedResult: 'Pino is initialized once with fallback level info.',
-        },
-        unset: {
-          label: 'an unset level',
-          condition: 'LOG_LEVEL is undefined.',
-          expectedResult: 'Pino is initialized once with fallback level info.',
-        },
-      },
+        'Import creates no destination or Pino logger; the first record initializes both once with level debug, which remains unchanged.',
     },
     serializationFailure: {
       id: 'unit.logger.serializationFailure',
