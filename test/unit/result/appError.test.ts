@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AppError, type AppErrorArgs } from '../../../src/result/index.ts'
-import { errorsSuite } from '../../cases/unit/lib/errors.ts'
+import { errorsSuite } from '../../cases/unit/result/appError.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 
 const cases = errorsSuite.cases

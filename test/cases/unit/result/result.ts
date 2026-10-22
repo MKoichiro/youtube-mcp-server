@@ -2,7 +2,7 @@ import type { CaseSuite } from '../../types.ts'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
 export const resultSuite = {
-  testFile: 'test/unit/lib/result.test.ts',
+  testFile: 'test/unit/result/result.test.ts',
   cases: {
     successfulValue: {
       id: 'unit.result.successfulValue',

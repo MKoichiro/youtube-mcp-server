@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { VideoInfo } from '../../../src/youtube/types.ts'
 import { parseVideoInfo } from '../../../src/youtube/parseVideoInfo.ts'
 import { YTF } from '../../fixtures/youtube.ts'
-import { YTH } from '../../helpers/youtube.ts'
+import { createApiThumbnails } from '../../helpers/youtube.ts'
 import { expectFailureResult } from '../../helpers/resultAssertions.ts'
 import { parseVideoInfoSuite } from '../../cases/unit/youtube/parseVideoInfo.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
@@ -51,7 +51,7 @@ describe('parseVideoInfo', () => {
         channelTitle: 'Test channel',
         description: 'Test description',
         publishedAt: YTF.PUBLISHED_AT.DEFAULT,
-        thumbnails: YTH.API.THUMBNAILS(),
+        thumbnails: createApiThumbnails(),
       },
       contentDetails: { duration: 'PT1H2M3S' },
     })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { thumbnailsSchema } from '../../../src/youtube/schemas.ts'
-import { YTH } from '../../helpers/youtube.ts'
+import { thumbnailsSchema } from '../../../src/youtube/singleVideoResponseSchema.ts'
+import { createApiThumbnails } from '../../helpers/youtube.ts'
 import { thumbnailsSchemaSuite } from '../../cases/unit/youtube/thumbnailsSchema.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 
@@ -27,7 +27,7 @@ const expectFailure = (thumbnailsField: unknown) => {
 describe('thumbnailsSchema', () => {
   // 正常：複数のサムネイル候補を渡した場合に，すべて配列へ変換できることを確認する．
   it(caseTitle(cases.allCandidates), () => {
-    const thumbnailsField = YTH.API.THUMBNAILS()
+    const thumbnailsField = createApiThumbnails()
 
     const result = thumbnailsSchema.safeParse(thumbnailsField)
 

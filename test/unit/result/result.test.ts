@@ -6,7 +6,7 @@ import {
   type AppErrorArgs,
   type MessageParams,
 } from '../../../src/result/index.ts'
-import { resultSuite } from '../../cases/unit/lib/result.ts'
+import { resultSuite } from '../../cases/unit/result/result.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 
 const cases = resultSuite.cases

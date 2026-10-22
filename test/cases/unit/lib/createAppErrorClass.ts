@@ -1,8 +1,8 @@
 import type { CaseSuite } from '../../types.ts'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
-export const createAppErrorSuite = {
-  testFile: 'test/unit/lib/createAppError.test.ts',
+export const createAppErrorClassSuite = {
+  testFile: 'test/unit/lib/createAppErrorClass.test.ts',
   cases: {
     independentDefinitions: {
       id: 'unit.createAppError.independentDefinitions',

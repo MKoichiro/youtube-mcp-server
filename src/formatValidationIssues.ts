@@ -22,20 +22,20 @@ import type { ZodError } from 'zod'
  *
  * @example
  * ```ts
- * pathFormatter([])
+ * formatIssuePath([])
  * // => '$'
  *
- * pathFormatter([], '$.thumbnails')
+ * formatIssuePath([], '$.thumbnails')
  * // => '$.thumbnails'
  *
- * pathFormatter([0, 'width'])
+ * formatIssuePath([0, 'width'])
  * // => '0.width'
  *
- * pathFormatter([0, 'width'], '$.thumbnails')
+ * formatIssuePath([0, 'width'], '$.thumbnails')
  * // => '$.thumbnails.0.width'
  * ```
  */
-export const pathFormatter = (path: readonly PropertyKey[], parentPath?: string): string => {
+export const formatIssuePath = (path: readonly PropertyKey[], parentPath?: string): string => {
   if (path.length === 0) {
     return parentPath ?? '$'
   }
@@ -61,12 +61,12 @@ export const pathFormatter = (path: readonly PropertyKey[], parentPath?: string)
  * @param parentPath - 各問題の表示用パスへ付ける，共通の親パス．
  * @returns 各問題の位置を表す path と，説明を表す message の配列．
  */
-export const buildDetails = (
+export const formatValidationIssues = (
   error: ZodError,
   parentPath?: string,
 ): { path: string; message: string }[] => {
   return error.issues.map(({ path, message }) => ({
-    path: pathFormatter(path, parentPath),
+    path: formatIssuePath(path, parentPath),
     message,
   }))
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { durationSchema } from '../../../src/youtube/schemas.ts'
+import { durationSchema } from '../../../src/youtube/singleVideoResponseSchema.ts'
 import { durationSchemaSuite } from '../../cases/unit/youtube/durationSchema.ts'
 import { caseRows } from '../../cases/helpers.ts'
 

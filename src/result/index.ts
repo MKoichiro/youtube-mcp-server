@@ -1,9 +1,9 @@
 import { failure as createFailure, type Result as GenericResult } from '../../lib/result/index.ts'
-import { createAppError } from '../../lib/result/createAppError.ts'
+import { createAppErrorClass } from '../../lib/result/createAppErrorClass.ts'
 import { errorConfigs, type ErrorName, type ErrorParams } from './errorConfigs.ts'
 
 export { success } from '../../lib/result/index.ts'
-export { errorNames } from './errorConfigs.ts'
+export { ERROR_NAMES } from './errorConfigs.ts'
 export type { ErrorName, ErrorParams } from './errorConfigs.ts'
 export type { MessageParams } from '../../lib/message.ts'
 
@@ -41,7 +41,7 @@ export type AppErrorArgs = {
 }[ErrorName]
 
 // 実行時のクラスは一度だけ生成する．この変数は外へ公開しない．
-const AppErrorClass = createAppError(errorConfigs)
+const AppErrorClass = createAppErrorClass(errorConfigs)
 
 /** このアプリのエラーインスタンスの型． */
 export type AppError = InstanceType<typeof AppErrorClass>

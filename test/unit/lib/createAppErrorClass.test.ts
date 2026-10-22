@@ -1,21 +1,21 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { createAppError } from '../../../lib/result/createAppError.ts'
-import { createAppErrorSuite } from '../../cases/unit/lib/createAppError.ts'
+import { createAppErrorClass } from '../../../lib/result/createAppErrorClass.ts'
+import { createAppErrorClassSuite } from '../../cases/unit/lib/createAppErrorClass.ts'
 import { caseTitle } from '../../cases/helpers.ts'
 
-const cases = createAppErrorSuite.cases
+const cases = createAppErrorClassSuite.cases
 
 // YouTube の分類や Pino のレベルを使わず，定義だけで別用途のクラスを生成できることを確認する．
-const StorageError = createAppError({
+const StorageError = createAppErrorClass({
   REQUEST_FAILED: { code: 41, level: 'critical', message: 'Cannot read {resource}.' },
   NOT_FOUND: { code: 42, level: 'notice', message: 'Resource not found.' },
 } as const)
 
-const DeliveryError = createAppError({
+const DeliveryError = createAppErrorClass({
   REQUEST_FAILED: { code: 71, level: 'retry', message: 'Cannot deliver {resource}.' },
 } as const)
 
-describe('createAppError', () => {
+describe('createAppErrorClass', () => {
   // 同じ失敗名でも，設定とクラスの識別が別のアプリへ混ざらないことを確認する．
   it(caseTitle(cases.independentDefinitions), () => {
     const storage = new StorageError('REQUEST_FAILED', { params: { resource: 'archive' } })

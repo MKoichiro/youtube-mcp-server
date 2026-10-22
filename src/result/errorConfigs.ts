@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '../../lib/result/createAppError.ts'
+import type { ErrorDefinition } from '../../lib/result/createAppErrorClass.ts'
 import type { LogLevel } from '../logging/config.ts'
 
 /**
@@ -147,7 +147,7 @@ export const errorConfigs = {
 /**
  * 定義移動・名前変更を支援する，分類名の定数オブジェクト．
  */
-export const errorNames = Object.fromEntries(
+export const ERROR_NAMES = Object.fromEntries(
   Object.keys(errorConfigs).map((name) => [name, name]),
 ) as {
   readonly [K in keyof typeof errorConfigs]: K

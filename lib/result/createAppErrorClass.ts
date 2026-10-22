@@ -51,7 +51,7 @@ export type AppErrorOptions = {
  * @param configs - 失敗名ごとの番号，ログレベル，メッセージテンプレート．
  * @returns 指定された定義を参照する AppError クラス．
  */
-export const createAppError = <Name extends string, Level extends string>(
+export const createAppErrorClass = <Name extends string, Level extends string>(
   configs: Readonly<Record<Name, ErrorDefinition<Level>>>,
 ) => {
   return class AppError extends Error {
