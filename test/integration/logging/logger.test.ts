@@ -10,41 +10,57 @@ const cases = loggingSuite.cases
 const fixturesUrl = new URL('../../fixtures/logging/', import.meta.url)
 
 /** 実際の Pino と pipe で出力と終了を確認する．pauseStderr は読み手の停滞を再現する． */
-const runChild = (
+const runChild = async (
   fixture: string,
   { args = [], pauseStderr = false }: { args?: readonly string[]; pauseStderr?: boolean } = {},
-): Promise<{ code: number | null; stdout: string; stderr: string }> =>
-  new Promise((resolve, reject) => {
-    const fixturePath = fileURLToPath(new URL(fixture, fixturesUrl))
-    const child = spawn(process.execPath, [fixturePath, ...args], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, NODE_OPTIONS: '', LOG_LEVEL: 'info', YOUTUBE_API_KEY: '' },
-    })
-    let stdout = ''
-    let stderr = ''
-    const timer = setTimeout(() => {
-      child.kill('SIGKILL')
-      reject(new Error('Logging child did not exit within 5 seconds.'))
-    }, 5_000)
-    child.stdout.setEncoding('utf8')
-    child.stderr.setEncoding('utf8')
-    child.stdout.on('data', (chunk: string) => {
-      stdout += chunk
-      if (pauseStderr && stdout.includes('responsive\n')) child.stderr.resume()
-    })
-    child.stderr.on('data', (chunk: string) => {
-      stderr += chunk
-    })
-    if (pauseStderr) child.stderr.pause()
-    child.once('error', (error) => {
-      clearTimeout(timer)
-      reject(error)
-    })
-    child.once('close', (code) => {
-      clearTimeout(timer)
-      resolve({ code, stdout, stderr })
-    })
+): Promise<{ code: number | null; stdout: string; stderr: string }> => {
+  const fixturePath = fileURLToPath(new URL(fixture, fixturesUrl))
+  const child = spawn(process.execPath, [fixturePath, ...args], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, NODE_OPTIONS: '', LOG_LEVEL: 'info', YOUTUBE_API_KEY: '' },
   })
+  const closed = new Promise<void>((resolve) => child.once('close', () => resolve()))
+  let stdout = ''
+  let stderr = ''
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  try {
+    try {
+      return await new Promise<{ code: number | null; stdout: string; stderr: string }>(
+        (resolve, reject) => {
+          timer = setTimeout(() => {
+            reject(new Error('Logging child did not exit within 5 seconds.'))
+          }, 5_000)
+          child.stdout.setEncoding('utf8')
+          child.stderr.setEncoding('utf8')
+          child.stdout.on('data', (chunk: string) => {
+            stdout += chunk
+            if (pauseStderr && stdout.includes('responsive\n')) child.stderr.resume()
+          })
+          child.stderr.on('data', (chunk: string) => {
+            stderr += chunk
+          })
+          if (pauseStderr) child.stderr.pause()
+          child.once('error', reject)
+          child.once('close', (code) => resolve({ code, stdout, stderr }))
+        },
+      )
+    } finally {
+      clearTimeout(timer)
+      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+      // 読み取りを止めた試験でも，残りの出力を回収してから close を待つ．
+      child.stderr.resume()
+      await closed
+    }
+  } catch (cause) {
+    // close 後の出力を添えるため，後始末が完了してからエラーを組み立てる．
+    const message = cause instanceof Error ? cause.message : String(cause)
+    throw new Error(
+      `Logging child ${fixture} failed: ${message}\nstdout:\n${stdout}\nstderr:\n${stderr}`,
+      { cause },
+    )
+  }
+}
 
 const parseRecords = (output: string): unknown[] =>
   output
@@ -52,7 +68,8 @@ const parseRecords = (output: string): unknown[] =>
     .split('\n')
     .map((line): unknown => JSON.parse(line))
 
-describe('Pino output', () => {
+// 子プロセスの 5 秒の期限に加え，停止・出力回収・失敗報告の時間を確保する．
+describe('Pino output', { timeout: 10_000 }, () => {
   // 実際の子プロセスで出力先・レベル・サーバー情報を調べ，MCP 用の stdout を汚さないことを確認する．
   it(caseTitle(cases.jsonOutput), async () => {
     const result = await runChild('jsonOutput.ts')
