@@ -20,6 +20,14 @@ export const createLoggingSuite = {
       expectedResult:
         'Only the configured methods and types are exposed, and records retain the original event and actual callsite.',
     },
+    levelInference: {
+      id: 'unit.createLogging.levelInference',
+      title: 'infers logger methods only from the configured levels',
+      condition:
+        'Only info is listed, while the settings getter declares error as its minimum level.',
+      expectedResult:
+        'Type checking rejects the unlisted minimum level and limits logger methods to info; settings remain unread.',
+    },
     instanceIsolation: {
       id: 'unit.createLogging.instanceIsolation',
       title: 'keeps other logger instances active when one stops',

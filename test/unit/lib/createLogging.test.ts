@@ -141,6 +141,29 @@ describe('createLogging', () => {
     logging.abortLogging()
   })
 
+  // 最低レベルの設定から公開メソッドの型を広げず，levels の一覧だけを基準にする．
+  // 型エラーの期待と expectTypeOf の検証は，Vitest の実行とは別に typecheck が行う．
+  it(caseTitle(cases.levelInference), () => {
+    const readOptions = vi.fn((): LoggingOptions<'error'> => ({
+      level: 'error',
+      base: {},
+      redactValues: [],
+      maxBufferBytes: 1024,
+      maxRetries: 1,
+    }))
+    const logging = createLogging({
+      levels: ['info'] as const,
+      // @ts-expect-error -- 一覧にない最低レベルから，公開メソッドの型を拡張しない．
+      readOptions,
+      formatRecord: (event: string) => ({ fields: {}, message: event }),
+    })
+
+    expectTypeOf<keyof typeof logging.logger>().toEqualTypeOf<'info'>()
+    expect(Object.keys(logging.logger)).toEqual(['info'])
+    expect(readOptions).not.toHaveBeenCalled()
+    logging.abortLogging()
+  })
+
   // 正常終了・明示的中断・出力障害を別々に再現し，停止状態が別インスタンスへ波及しないことを確認する．
   it.each(
     caseRows(cases.instanceIsolation, {
