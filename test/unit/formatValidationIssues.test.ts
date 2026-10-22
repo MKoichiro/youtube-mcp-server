@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { buildDetails, pathFormatter } from '../../../src/validation.ts'
-import { validationSuite } from '../../cases/unit/lib/validation.ts'
-import { caseRows, caseTitle } from '../../cases/helpers.ts'
+import { formatValidationIssues, formatIssuePath } from '../../src/formatValidationIssues.ts'
+import { formatValidationIssuesSuite } from '../cases/unit/formatValidationIssues.ts'
+import { caseRows, caseTitle } from '../cases/helpers.ts'
 
-const cases = validationSuite.cases
+const cases = formatValidationIssuesSuite.cases
 
-describe('pathFormatter', () => {
+describe('formatIssuePath', () => {
   it.each(
     caseRows(cases.pathFormatting, {
       rootWithoutParent: { path: [], parentPath: undefined, expected: '$' },
@@ -26,7 +26,7 @@ describe('pathFormatter', () => {
       },
     }),
   )('$name', ({ data: { path, parentPath, expected } }) => {
-    expect(pathFormatter(path, parentPath)).toBe(expected)
+    expect(formatIssuePath(path, parentPath)).toBe(expected)
   })
 
   // 表示用の表記であり，キーを JSONPath としてエスケープする契約ではない．
@@ -34,12 +34,12 @@ describe('pathFormatter', () => {
     const field = Symbol('field')
     const path = Object.freeze(['key.with.dot', field, 0])
 
-    expect(pathFormatter(path, '$')).toBe('$.key.with.dot.Symbol(field).0')
+    expect(formatIssuePath(path, '$')).toBe('$.key.with.dot.Symbol(field).0')
     expect(path).toEqual(['key.with.dot', field, 0])
   })
 })
 
-describe('buildDetails', () => {
+describe('formatValidationIssues', () => {
   // 実装の整形関数から期待値を作らず，表示契約を固定値で確認する．
   it(caseTitle(cases.orderedDetails), () => {
     const error = new z.ZodError([
@@ -48,7 +48,7 @@ describe('buildDetails', () => {
       { code: 'custom', path: ['items', 1, 'url'], message: 'Expected a non-empty string' },
     ])
 
-    expect(buildDetails(error, '$')).toEqual([
+    expect(formatValidationIssues(error, '$')).toEqual([
       { path: '$.items.0.width', message: 'Expected an integer' },
       { path: '$.items.0.width', message: 'Expected a non-negative value' },
       { path: '$.items.1.url', message: 'Expected a non-empty string' },
@@ -58,14 +58,14 @@ describe('buildDetails', () => {
   it(caseTitle(cases.rootDetails), () => {
     const error = new z.ZodError([{ code: 'custom', path: [], message: 'Expected an object' }])
 
-    expect(buildDetails(error)).toEqual([{ path: '$', message: 'Expected an object' }])
-    expect(buildDetails(error, '$.snippet')).toEqual([
+    expect(formatValidationIssues(error)).toEqual([{ path: '$', message: 'Expected an object' }])
+    expect(formatValidationIssues(error, '$.snippet')).toEqual([
       { path: '$.snippet', message: 'Expected an object' },
     ])
   })
 
   it(caseTitle(cases.emptyDetails), () => {
-    expect(buildDetails(new z.ZodError([]), '$')).toEqual([])
+    expect(formatValidationIssues(new z.ZodError([]), '$')).toEqual([])
   })
 
   it(caseTitle(cases.detailsImmutability), () => {
@@ -73,12 +73,14 @@ describe('buildDetails', () => {
       { code: 'custom', path: ['width'], message: 'Expected an integer' },
     ])
     const originalIssues = structuredClone(error.issues)
-    const details = buildDetails(error, '$')
+    const details = formatValidationIssues(error, '$')
 
     expect(details).toEqual([{ path: '$.width', message: 'Expected an integer' }])
     Object.assign(details[0]!, { path: 'changed', message: 'changed' })
 
     expect(error.issues).toEqual(originalIssues)
-    expect(buildDetails(error, '$')).toEqual([{ path: '$.width', message: 'Expected an integer' }])
+    expect(formatValidationIssues(error, '$')).toEqual([
+      { path: '$.width', message: 'Expected an integer' },
+    ])
   })
 })

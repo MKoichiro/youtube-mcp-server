@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loggerSuite } from '../../cases/unit/lib/logger.ts'
+import { loggerSuite } from '../../cases/unit/logging/logger.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 
 const cases = loggerSuite.cases
@@ -114,11 +114,11 @@ describe('logger', () => {
     logger.info('normal.record')
     const record = mocks.info.mock.calls[0]?.[0] as Record<string, unknown>
     expect(record.source).toMatchObject({
-      file: expect.stringContaining('test/unit/lib/logger.test.ts') as unknown,
+      file: expect.stringContaining('test/unit/logging/logger.test.ts') as unknown,
       line: expect.any(Number) as unknown,
       column: expect.any(Number) as unknown,
     })
-    expect(record.stack).toEqual(expect.stringContaining('test/unit/lib/logger.test.ts'))
+    expect(record.stack).toEqual(expect.stringContaining('test/unit/logging/logger.test.ts'))
   })
 
   // 無効なレベルでは getter とスタック取得を実行せず，不要な処理や副作用が起きないことを確認する．

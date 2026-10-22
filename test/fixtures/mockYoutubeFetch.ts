@@ -1,4 +1,4 @@
-import { YTH } from '../helpers/youtube.ts'
+import { createApiThumbnails } from '../helpers/youtube.ts'
 import { YTF } from './youtube.ts'
 
 // --import でサーバーの起動前に読み込み，子プロセス内の fetch を置き換える．
@@ -38,7 +38,7 @@ globalThis.fetch = (input, init) => {
             description: 'E2E description.',
             publishedAt: YTF.PUBLISHED_AT.DEFAULT,
             thumbnails: {
-              default: YTH.API.THUMBNAILS().default,
+              default: createApiThumbnails().default,
             },
           },
           contentDetails: {

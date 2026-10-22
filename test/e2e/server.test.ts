@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { SERVER_INFO } from '../../src/serverInfo.ts'
 import { YTF } from '../fixtures/youtube.ts'
 import { expectMcpErrorContaining } from '../helpers/mcpAssertions.ts'
-import { YTH } from '../helpers/youtube.ts'
+import { createVideoUrl } from '../helpers/youtube.ts'
 
 const cases = serverSuite.cases
 
@@ -99,7 +99,7 @@ describe('MCP server over stdio', () => {
       const result = await client.callTool(
         {
           name: 'get-video-info',
-          arguments: { video: YTH.VIDEO_URL({ format: 'shortened', startAtSeconds: 90 }) },
+          arguments: { video: createVideoUrl({ format: 'shortened', startAtSeconds: 90 }) },
         },
         requestOptions,
       )

@@ -2,7 +2,7 @@ import type { CaseSuite } from '../../types.ts'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
 export const loggerSuite = {
-  testFile: 'test/unit/lib/logger.test.ts',
+  testFile: 'test/unit/logging/logger.test.ts',
   cases: {
     selectedFields: {
       id: 'unit.logger.selectedFields',

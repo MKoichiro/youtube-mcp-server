@@ -8,7 +8,7 @@ import { normalizeVideoId } from '../../../src/youtube/normalizeVideoId.ts'
 import { fetchVideoInfo } from '../../../src/youtube/fetchVideoInfo.ts'
 import { parseVideoInfo } from '../../../src/youtube/parseVideoInfo.ts'
 import { YTF } from '../../fixtures/youtube.ts'
-import { YTH } from '../../helpers/youtube.ts'
+import { createVideoUrl } from '../../helpers/youtube.ts'
 import { getVideoInfoSuite } from '../../cases/unit/tools/getVideoInfo.ts'
 import { caseTitle } from '../../cases/helpers.ts'
 
@@ -29,7 +29,7 @@ const normalizeVideoIdMock = vi.mocked(normalizeVideoId)
 const fetchVideoInfoMock = vi.mocked(fetchVideoInfo)
 const parseVideoInfoMock = vi.mocked(parseVideoInfo)
 
-const video = YTH.VIDEO_URL({ format: 'shortened', startAtSeconds: 90 })
+const video = createVideoUrl({ format: 'shortened', startAtSeconds: 90 })
 const description = 'A'.repeat(600)
 const responseData = { items: [{ id: YTF.VIDEO_ID.DEFAULT }] }
 const unexpectedErrorText = 'An unexpected error occurred while processing the request. [9001]'
@@ -51,7 +51,7 @@ beforeEach(() => {
       { url: 'https://example.com/high.jpg', width: 480, height: 360 },
       { url: 'https://example.com/maxres.jpg', width: 1280, height: 720 },
     ],
-    normalizedVideoUrl: YTH.VIDEO_URL(),
+    normalizedVideoUrl: createVideoUrl(),
   }
 
   normalizeVideoIdMock.mockReturnValue({ ok: true, data: YTF.VIDEO_ID.DEFAULT })

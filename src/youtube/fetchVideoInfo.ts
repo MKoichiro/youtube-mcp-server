@@ -1,5 +1,5 @@
 import { logger } from '../logging/index.ts'
-import { failure, success, errorNames as EN } from '../result/index.ts'
+import { failure, success, ERROR_NAMES as EN } from '../result/index.ts'
 import type { Result } from '../result/index.ts'
 
 /** API 通信と本文読み取りに共通で使うタイムアウト時間（ミリ秒）． */

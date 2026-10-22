@@ -2,14 +2,14 @@ import type { CaseCatalog } from './types.ts'
 import { messageSuite } from './unit/lib/message.ts'
 import { summarizeCauseSuite } from './unit/lib/summarizeCause.ts'
 import { redactLogLineSuite } from './unit/lib/redactLogLine.ts'
-import { validationSuite } from './unit/lib/validation.ts'
-import { createAppErrorSuite } from './unit/lib/createAppError.ts'
+import { formatValidationIssuesSuite } from './unit/formatValidationIssues.ts'
+import { createAppErrorClassSuite } from './unit/lib/createAppErrorClass.ts'
 import { genericResultSuite } from './unit/lib/genericResult.ts'
 import { errorParamsSuite } from './unit/result/errorParams.ts'
-import { errorsSuite } from './unit/lib/errors.ts'
-import { resultSuite } from './unit/lib/result.ts'
+import { errorsSuite } from './unit/result/appError.ts'
+import { resultSuite } from './unit/result/result.ts'
 import { createLoggingSuite } from './unit/lib/createLogging.ts'
-import { loggerSuite } from './unit/lib/logger.ts'
+import { loggerSuite } from './unit/logging/logger.ts'
 import { formatRecordSuite } from './unit/logging/formatRecord.ts'
 import { getVideoInfoSuite } from './unit/tools/getVideoInfo.ts'
 import { durationSchemaSuite } from './unit/youtube/durationSchema.ts'
@@ -28,8 +28,8 @@ export const unitCases = {
   message: messageSuite,
   summarizeCause: summarizeCauseSuite,
   redactLogLine: redactLogLineSuite,
-  validation: validationSuite,
-  createAppError: createAppErrorSuite,
+  formatValidationIssues: formatValidationIssuesSuite,
+  createAppErrorClass: createAppErrorClassSuite,
   genericResult: genericResultSuite,
   errorParams: errorParamsSuite,
   errors: errorsSuite,

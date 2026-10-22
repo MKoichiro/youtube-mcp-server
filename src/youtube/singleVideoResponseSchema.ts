@@ -47,7 +47,7 @@ const dimensionSchema = z
  * 空白だけの文字列や相対パスも受理し，trim は行わない．
  * z.object に定義していないキーは，成功値から取り除かれる．
  */
-export const thumbnailSchema = z.object(
+const thumbnailSchema = z.object(
   {
     /** 空でない URL 文字列．URL の構文や到達可能性までは検証しない． */
     url: z.string({ error: 'Expected a string' }).min(1, { error: 'Expected a non-empty string' }),
@@ -140,7 +140,7 @@ export const durationSchema = z
  * parseVideoInfo からサムネイルだけを別途 safeParse する必要はない．
  * snippet 自体と任意項目の欠損・undefined・null は許容する．
  */
-export const youtubeSnippetSchema = z
+const youtubeSnippetSchema = z
   .object(
     {
       title: nullableTextSchema,
@@ -155,7 +155,7 @@ export const youtubeSnippetSchema = z
   .nullish()
 
 /** contentDetails を検証し，duration の期間文字列を総秒数へ変換する． */
-export const youtubeContentDetailsSchema = z
+const youtubeContentDetailsSchema = z
   .object({ duration: durationSchema }, { error: 'Expected a contentDetails object or null' })
   .nullish()
 
@@ -167,7 +167,7 @@ export const youtubeContentDetailsSchema = z
  * 子スキーマの検証がすべて成功した場合だけ，最後の transform を実行する．
  * 入力を書き換えず，全フィールドを持つ新しいオブジェクトを作る．
  */
-export const youtubeVideoItemSchema = z
+const youtubeVideoItemSchema = z
   .object(
     {
       id: z
@@ -214,7 +214,7 @@ export const youtubeVideoItemSchema = z
  * 親オブジェクトの型が不正なら，その内部の項目までは検証できない．
  * 同じオブジェクトの独立した別項目は，検証して問題を報告できる．
  */
-export const youtubeResponseSchema = z
+export const singleVideoResponseSchema = z
   .object(
     {
       items: z

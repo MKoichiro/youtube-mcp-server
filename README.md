@@ -172,9 +172,9 @@ withLogContext('get-video-info', async () => {
 生成時に `params` を渡すと埋め込みを置き換え，捕捉した元例外があれば `cause` に保持します．
 エラーの種類を追加しても，その種類専用の生成関数を追加する必要はありません．
 
-`errorConfigs` のキーから，名前を値に持つ `errorNames` をモジュール読み込み時に自動生成します．
-例えば `errorNames.YOUTUBE_HTTP_ERROR` の値は文字列 `'YOUTUBE_HTTP_ERROR'` です．
-`errorNames` を `EN` という別名で読み込むと，`failure(EN.YOUTUBE_HTTP_ERROR)` のように指定できます．
+`errorConfigs` のキーから，名前を値に持つ `ERROR_NAMES` をモジュール読み込み時に自動生成します．
+例えば `ERROR_NAMES.YOUTUBE_HTTP_ERROR` の値は文字列 `'YOUTUBE_HTTP_ERROR'` です．
+`ERROR_NAMES` を `EN` という別名で読み込むと，`failure(EN.YOUTUBE_HTTP_ERROR)` のように指定できます．
 プロパティ参照を使うことで，エディターの定義への移動や名前変更を利用できます．
 直接名前文字列を指定する場合も，定義されたキーを表す `ErrorName` 型で検査されます．
 
@@ -185,7 +185,7 @@ withLogContext('get-video-info', async () => {
 `params` と `cause` は必要な場合だけ指定します．
 
 ```ts
-import { failure, errorNames as EN } from './src/result/index.ts'
+import { failure, ERROR_NAMES as EN } from './src/result/index.ts'
 
 const result = failure(EN.YOUTUBE_HTTP_ERROR, {
   params: { httpStatus: 403 },
@@ -202,7 +202,7 @@ Tool の入口では `result.ok` を判定し，失敗時に `logger[result.erro
 
 ```ts
 import { logger } from './src/logging/index.ts'
-import { AppError, errorNames as EN } from './src/result/index.ts'
+import { AppError, ERROR_NAMES as EN } from './src/result/index.ts'
 
 logger.error('server.startup_failed', { error: new AppError(EN.CONFIG_MISSING_API_KEY) })
 ```
@@ -285,20 +285,20 @@ YouTube 応答の JSON 構文エラーも，取得処理は元例外を `cause` 
 `createLogging` にレベル一覧・設定取得関数・項目の変換関数を渡し，アプリで共有するロガーを一度生成します．
 Pino と出力先の生成は初回のログ呼び出しまで遅延し，終了状態は生成したロガーごとに独立します．
 
-エラーの分類は `src/result/errorConfigs.ts` に置き，`createAppError(errorConfigs)` でアプリのクラスを一度生成します．
-アプリは `src/result/index.ts` から `success`・`failure`・`AppError`・`errorNames` と関連型を読み込みます．
+エラーの分類は `src/result/errorConfigs.ts` に置き，`createAppErrorClass(errorConfigs)` でアプリのクラスを一度生成します．
+アプリは `src/result/index.ts` から `success`・`failure`・`AppError`・`ERROR_NAMES` と関連型を読み込みます．
 基盤の `Result<T, E>` は失敗の型を選べますが，アプリには `E` を `AppError` に固定した `Result<T>` を公開します．
 基盤の `failure(error)` は既存の値を包み，アプリの `failure(name, options)` は分類名からエラーを生成して包みます．
 
 設定は担当する機能の近くへ置きます．
 ログの環境設定は `src/logging/config.ts`，終了コードは利用する `src/index.ts` の非公開定数とします．
-`src/validation.ts` は，Zod の問題一覧をアプリの表示用パスと詳細の形式へ接続する処理です．
+`src/formatValidationIssues.ts` は，Zod の問題一覧をアプリの表示用パスと詳細の形式へ接続する処理です．
 
 | ファイル                            | 担当                                                               |
 | ----------------------------------- | ------------------------------------------------------------------ |
 | `lib/message.ts`                    | 名前付き変数の展開と，共通型 `MessageParams`                       |
 | `lib/result/index.ts`               | 汎用の `Result<T, E>` と，既存の成功値・失敗値を包む関数           |
-| `lib/result/createAppError.ts`      | エラー定義を受け，本文・原因・生成位置を保持するクラスを生成       |
+| `lib/result/createAppErrorClass.ts` | エラー定義を受け，本文・原因・生成位置を保持するクラスを生成       |
 | `lib/logger/index.ts`・`types.ts`   | ログレベル一覧からのメソッド生成，型，呼び出し位置・スタックの取得 |
 | `lib/logger/loggerManager.ts`       | Pino と stderr の初期化，指定値のマスク，出力停止・完了待ち        |
 | `lib/logger/summarizeCause.ts`      | 原因を名前・コード・値の種類に限定して要約                         |
@@ -306,7 +306,7 @@ Pino と出力先の生成は初回のログ呼び出しまで遅延し，終了
 | `src/logging/index.ts`              | アプリの共有ロガー，Tool の非同期コンテキスト，出力項目の選別      |
 | `src/result/errorConfigs.ts`        | エラー分類ごとの番号・推奨ログレベル・テンプレートと名前の定数     |
 | `src/result/index.ts`               | アプリ用の `AppError`・`Result<T>` と生成関数の公開                |
-| `src/validation.ts`                 | Zod の問題を，表示用のパスと説明の一覧へ変換                       |
+| `src/formatValidationIssues.ts`     | Zod の問題を，表示用のパスと説明の一覧へ変換                       |
 | `src/serverInfo.ts`                 | MCP とログが共有するサーバー名とバージョン                         |
 | `src/tools/registerGetVideoInfo.ts` | get-video-info の入出力スキーマ，説明，ハンドラーの登録            |
 | `src/tools/getVideoInfo.ts`         | 動画情報の取得処理，完了ログ，MCP 応答への変換                     |

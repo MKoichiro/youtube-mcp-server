@@ -1,8 +1,8 @@
-import { failure, success, errorNames as EN } from '../result/index.ts'
+import { failure, success, ERROR_NAMES as EN } from '../result/index.ts'
 import type { Result } from '../result/index.ts'
 import type { VideoInfo } from './types.ts'
-import { youtubeResponseSchema } from './schemas.ts'
-import { buildDetails } from '../validation.ts'
+import { singleVideoResponseSchema } from './singleVideoResponseSchema.ts'
+import { formatValidationIssues } from '../formatValidationIssues.ts'
 
 /**
  * 未検証の YouTube API レスポンスを，動画情報または分類済みの失敗へ変換する．
@@ -23,11 +23,11 @@ import { buildDetails } from '../validation.ts'
  * @throws getter などから発生した想定外の例外をそのまま伝える．
  */
 export const parseVideoInfo = (data: unknown): Result<VideoInfo> => {
-  const result = youtubeResponseSchema.safeParse(data)
+  const result = singleVideoResponseSchema.safeParse(data)
 
   if (!result.success) {
     return failure(EN.YOUTUBE_RESPONSE_INVALID, {
-      params: { details: buildDetails(result.error, '$') },
+      params: { details: formatValidationIssues(result.error, '$') },
     })
   }
 

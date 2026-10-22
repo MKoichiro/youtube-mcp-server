@@ -1,6 +1,6 @@
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { logger, withLogContext } from '../logging/index.ts'
-import { AppError, errorNames as EN } from '../result/index.ts'
+import { AppError, ERROR_NAMES as EN } from '../result/index.ts'
 import { normalizeVideoId } from '../youtube/normalizeVideoId.ts'
 import { fetchVideoInfo } from '../youtube/fetchVideoInfo.ts'
 import { parseVideoInfo } from '../youtube/parseVideoInfo.ts'
@@ -73,18 +73,18 @@ export const getVideoInfo = (
       }
 
       // 動画 ID で API から動画情報を取得．
-      const rawVideoInfo = await fetchVideoInfo(normalizeResult.data, apiKey, requestSignal)
+      const fetchResult = await fetchVideoInfo(normalizeResult.data, apiKey, requestSignal)
 
       // API 取得が完了していても，Tool が再開するまでに中止される場合がある．
       // その場合は，取得結果の解析や MCP 応答の生成へ進まない．
       requestSignal?.throwIfAborted()
 
-      if (!rawVideoInfo.ok) {
-        return completeFailure(rawVideoInfo.error)
+      if (!fetchResult.ok) {
+        return completeFailure(fetchResult.error)
       }
 
       // 取得した動画情報（unknown 型）を検証し MCP Tool の成功応答用の形式へ変換．
-      const parseResult = parseVideoInfo(rawVideoInfo.data)
+      const parseResult = parseVideoInfo(fetchResult.data)
       if (!parseResult.ok) {
         return completeFailure(parseResult.error)
       }

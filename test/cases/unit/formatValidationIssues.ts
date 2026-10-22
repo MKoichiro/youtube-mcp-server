@@ -1,8 +1,8 @@
-import type { CaseSuite } from '../../types.ts'
+import type { CaseSuite } from '../types.ts'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
-export const validationSuite = {
-  testFile: 'test/unit/lib/validation.test.ts',
+export const formatValidationIssuesSuite = {
+  testFile: 'test/unit/formatValidationIssues.test.ts',
   cases: {
     pathFormatting: {
       id: 'unit.validation.pathFormatting',
