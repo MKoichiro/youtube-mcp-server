@@ -1,8 +1,8 @@
 import type { CaseSuite } from '../../types.ts'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
-export const fetchVideoInfoSuite = {
-  testFile: 'test/unit/youtube/fetchVideoInfo.test.ts',
+export const fetchVideoResponseBodySuite = {
+  testFile: 'test/unit/youtube/fetchVideoResponseBody.test.ts',
   cases: {
     success: {
       id: 'unit.fetchVideoInfo.success',
@@ -136,7 +136,7 @@ export const fetchVideoInfoSuite = {
       title: 'preserves the original JSON error without copying it into the public message',
       condition: 'JSON decoding throws a SyntaxError containing private text.',
       expectedResult:
-        'Keeps the original cause, message, and stack unchanged, exposes no private text or params, and retains fetchVideoInfo in the application error stack.',
+        'Keeps the original cause, message, and stack unchanged, exposes no private text or params, and retains fetchVideoResponseBody in the application error stack.',
     },
     unvalidatedJson: {
       id: 'unit.fetchVideoInfo.unvalidatedJson',

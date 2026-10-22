@@ -5,7 +5,7 @@ export interface CaseRegistration {
   readonly testFile: string
 }
 
-type CaseDefinitions = {
+type CaseDefinition = {
   readonly id: string
   readonly testFile: string
 }
@@ -23,7 +23,7 @@ type CaseDefinitions = {
  * @returns 不整合の一覧．空配列なら一致している．
  */
 export const checkCaseRegistrations = (
-  definitions: readonly CaseDefinitions[],
+  definitions: readonly CaseDefinition[],
   registrations: readonly CaseRegistration[],
 ): string[] => {
   const problems: string[] = []

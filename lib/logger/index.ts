@@ -22,7 +22,7 @@ export type { Logger, LogRecord, LoggingOptions, LoggingConfig } from './types.t
 export const createLogging = <L extends Level, Fields>(config: LoggingConfig<L, Fields>) => {
   const { getPinoLogger, abortLogging, shutdownLogging } = createLoggerManager(config.readOptions)
 
-  const createLoggerFor = (level: L): LogMethod<Fields> =>
+  const createLogMethod = (level: L): LogMethod<Fields> =>
     function log(event: string, fields?: Fields): void {
       const pinoLogger = getPinoLogger()
 
@@ -80,7 +80,7 @@ export const createLogging = <L extends Level, Fields>(config: LoggingConfig<L, 
   // Object.fromEntries はキーごとの対応を型として保持しないため，
   // 一覧から各メソッドを生成しているこの境界でだけ型を補う．
   const logger = Object.fromEntries(
-    config.levels.map((level) => [level, createLoggerFor(level)] as const),
+    config.levels.map((level) => [level, createLogMethod(level)] as const),
   ) as Logger<L, Fields>
 
   return { logger, abortLogging, shutdownLogging }

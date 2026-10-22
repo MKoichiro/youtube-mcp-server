@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getVideoInfo } from '../../../src/tools/getVideoInfo.ts'
 import type { VideoInfo } from '../../../src/youtube/types.ts'
 import { normalizeVideoId } from '../../../src/youtube/normalizeVideoId.ts'
-import { fetchVideoInfo } from '../../../src/youtube/fetchVideoInfo.ts'
+import { fetchVideoResponseBody } from '../../../src/youtube/fetchVideoResponseBody.ts'
 import { parseVideoInfo } from '../../../src/youtube/parseVideoInfo.ts'
 import { YTF } from '../../fixtures/youtube.ts'
 import { createVideoUrl } from '../../helpers/youtube.ts'
@@ -22,11 +22,11 @@ vi.mock('../../../src/logging/index.ts', async (importOriginal) => ({
 
 // 下位の正規化・取得・解析を置き換え，各段階の結果を Tool がどう返すかを分離して確認する．
 vi.mock('../../../src/youtube/normalizeVideoId.ts')
-vi.mock('../../../src/youtube/fetchVideoInfo.ts')
+vi.mock('../../../src/youtube/fetchVideoResponseBody.ts')
 vi.mock('../../../src/youtube/parseVideoInfo.ts')
 
 const normalizeVideoIdMock = vi.mocked(normalizeVideoId)
-const fetchVideoInfoMock = vi.mocked(fetchVideoInfo)
+const fetchVideoResponseBodyMock = vi.mocked(fetchVideoResponseBody)
 const parseVideoInfoMock = vi.mocked(parseVideoInfo)
 
 const video = createVideoUrl({ format: 'shortened', startAtSeconds: 90 })
@@ -55,7 +55,7 @@ beforeEach(() => {
   }
 
   normalizeVideoIdMock.mockReturnValue({ ok: true, data: YTF.VIDEO_ID.DEFAULT })
-  fetchVideoInfoMock.mockResolvedValue({ ok: true, data: responseData })
+  fetchVideoResponseBodyMock.mockResolvedValue({ ok: true, data: responseData })
   parseVideoInfoMock.mockReturnValue({ ok: true, data: videoInfo })
 })
 
@@ -109,8 +109,8 @@ describe('getVideoInfo', () => {
 
     expect(normalizeVideoIdMock).toHaveBeenCalledTimes(1)
     expect(normalizeVideoIdMock).toHaveBeenCalledWith(video)
-    expect(fetchVideoInfoMock).toHaveBeenCalledTimes(1)
-    expect(fetchVideoInfoMock).toHaveBeenCalledWith(
+    expect(fetchVideoResponseBodyMock).toHaveBeenCalledTimes(1)
+    expect(fetchVideoResponseBodyMock).toHaveBeenCalledWith(
       YTF.VIDEO_ID.DEFAULT,
       YTF.API_KEY.DUMMY,
       undefined,
@@ -158,14 +158,14 @@ describe('getVideoInfo', () => {
     // 入力エラーを返して元のエラーを完了ログへ渡し，取得・解析は呼ばれない．
     expectFailure(result, error, 'Expected a YouTube video URL or an 11-character video ID. [2001]')
     expect(vi.mocked(logger[error.level]).mock.calls[0]?.[1]?.error).toBe(error)
-    expect(fetchVideoInfoMock).not.toHaveBeenCalled()
+    expect(fetchVideoResponseBodyMock).not.toHaveBeenCalled()
     expect(parseVideoInfoMock).not.toHaveBeenCalled()
   })
 
   // 異常：動画情報の取得が失敗した場合に，後続の解析を実行しないことを確認する．
   it(caseTitle(cases.fetchFailure), async () => {
     const error = new AppError('YOUTUBE_NETWORK_ERROR')
-    fetchVideoInfoMock.mockResolvedValue({ ok: false, error })
+    fetchVideoResponseBodyMock.mockResolvedValue({ ok: false, error })
 
     const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
 
@@ -201,14 +201,14 @@ describe('getVideoInfo', () => {
     // API キーを含まない共通エラーを返して 1 回ログに出し，取得・解析は呼ばれない．
     expectFailure(result, new AppError('UNEXPECTED_ERROR'), unexpectedErrorText)
     expect(vi.mocked(logger.error).mock.calls[0]?.[1]?.error?.cause).toBe(cause)
-    expect(fetchVideoInfoMock).not.toHaveBeenCalled()
+    expect(fetchVideoResponseBodyMock).not.toHaveBeenCalled()
     expect(parseVideoInfoMock).not.toHaveBeenCalled()
   })
 
   // 異常：取得処理が予期しない例外で拒否されても，内部情報を外へ出さないことを確認する．
   it(caseTitle(cases.fetchRejection), async () => {
     const cause = new Error(`Private error with API key: ${YTF.API_KEY.DUMMY}`)
-    fetchVideoInfoMock.mockRejectedValue(cause)
+    fetchVideoResponseBodyMock.mockRejectedValue(cause)
 
     const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
 

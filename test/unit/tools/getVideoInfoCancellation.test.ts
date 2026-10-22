@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { logger } from '../../../src/logging/index.ts'
 import { getVideoInfo } from '../../../src/tools/getVideoInfo.ts'
 import { normalizeVideoId } from '../../../src/youtube/normalizeVideoId.ts'
-import { fetchVideoInfo } from '../../../src/youtube/fetchVideoInfo.ts'
+import { fetchVideoResponseBody } from '../../../src/youtube/fetchVideoResponseBody.ts'
 import { parseVideoInfo } from '../../../src/youtube/parseVideoInfo.ts'
 import { getVideoInfoCancellationSuite } from '../../cases/unit/tools/getVideoInfoCancellation.ts'
 import { caseTitle } from '../../cases/helpers.ts'
@@ -22,11 +22,11 @@ vi.mock('../../../src/logging/index.ts', async (importOriginal) => ({
 }))
 
 vi.mock('../../../src/youtube/normalizeVideoId.ts')
-vi.mock('../../../src/youtube/fetchVideoInfo.ts')
+vi.mock('../../../src/youtube/fetchVideoResponseBody.ts')
 vi.mock('../../../src/youtube/parseVideoInfo.ts')
 
 const normalizeVideoIdMock = vi.mocked(normalizeVideoId)
-const fetchVideoInfoMock = vi.mocked(fetchVideoInfo)
+const fetchVideoResponseBodyMock = vi.mocked(fetchVideoResponseBody)
 const parseVideoInfoMock = vi.mocked(parseVideoInfo)
 
 const responseData = { items: [{ id: YTF.VIDEO_ID.DEFAULT }] }
@@ -37,7 +37,7 @@ beforeEach(() => {
     ok: true,
     data: YTF.VIDEO_ID.DEFAULT,
   })
-  fetchVideoInfoMock.mockResolvedValue({
+  fetchVideoResponseBodyMock.mockResolvedValue({
     ok: true,
     data: responseData,
   })
@@ -74,7 +74,7 @@ describe('getVideoInfo cancellation', () => {
     ).rejects.toBe(reason)
 
     expect(normalizeVideoIdMock).not.toHaveBeenCalled()
-    expect(fetchVideoInfoMock).not.toHaveBeenCalled()
+    expect(fetchVideoResponseBodyMock).not.toHaveBeenCalled()
     expect(parseVideoInfoMock).not.toHaveBeenCalled()
     expectCancelled()
   })
@@ -90,12 +90,12 @@ describe('getVideoInfo cancellation', () => {
         { once: true },
       )
     })
-    fetchVideoInfoMock.mockReturnValue(pendingFetch)
+    fetchVideoResponseBodyMock.mockReturnValue(pendingFetch)
 
     const pending = getVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY, controller.signal)
     const rejected = expect(pending).rejects.toBe(reason)
 
-    expect(fetchVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
+    expect(fetchVideoResponseBodyMock).toHaveBeenCalledExactlyOnceWith(
       YTF.VIDEO_ID.DEFAULT,
       YTF.API_KEY.DUMMY,
       controller.signal,
@@ -112,7 +112,7 @@ describe('getVideoInfo cancellation', () => {
     const controller = new AbortController()
     const reason = 'private-cancellation-reason'
 
-    fetchVideoInfoMock.mockImplementation(() => {
+    fetchVideoResponseBodyMock.mockImplementation(() => {
       // データ自体は取得できていても，Tool の await 復帰時には中止済み．
       controller.abort(reason)
       return Promise.resolve({ ok: true, data: responseData })
@@ -122,7 +122,7 @@ describe('getVideoInfo cancellation', () => {
       getVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY, controller.signal),
     ).rejects.toBe(reason)
 
-    expect(fetchVideoInfoMock).toHaveBeenCalledOnce()
+    expect(fetchVideoResponseBodyMock).toHaveBeenCalledOnce()
     expect(parseVideoInfoMock).not.toHaveBeenCalled()
     expectCancelled()
   })
