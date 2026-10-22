@@ -15,7 +15,7 @@ export default {
   // 上のパターンと重ならないため，同じファイルへ同時に書き込まない．
   '*.{json,jsonc,md,yml,yaml}': ['prettier --write', spellcheck],
   // 整形対象に含まれない設定・フックは，綴りだけを検査する．
-  '*.toml': spellcheck,
+  '*.{toml,sh}': spellcheck,
   '.husky/pre-commit': spellcheck,
   // 型チェック・全テスト・文書生成は npm run check で全体を検査する．
 }

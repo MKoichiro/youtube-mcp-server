@@ -457,6 +457,9 @@ npm run test:cases:export
 | `npm run check`             | 型・lint・整形・綴り・ビルド・全テスト・ケース照合・API ドキュメントを検査 |
 | `npm run docs:build`        | TypeDoc で API ドキュメントを生成・検証                                    |
 
+`npm run format:diff` は，[差分表示スクリプト](scripts/format-diff.sh)を Bash で実行します．
+差分の有無にかかわらず正常終了し，整形処理や差分表示の実行エラーでは非ゼロで終了します．
+
 `npm run docs:build` の生成先は `docs/api/` です．
 生成後，`docs/api/index.html` をブラウザーで開いて確認できます．
 生成物は Git の管理対象外です．
@@ -480,7 +483,7 @@ CSpell は英単語や識別子の綴りを検査するためのもので，日�
 
 コミット直前に，ステージ済みのコードへ ESLint，Prettier，CSpell の順で処理を実行します．
 Markdown・JSON・YAML などには Prettier と CSpell を実行します．
-TOML と Git フックには CSpell を実行します．
+TOML・シェルスクリプト・Git フックには CSpell を実行します．
 CSpell の検査範囲と除外規則は，全体検査と同じ共有設定で決まります．
 
 `main` への push と `main` 向け Pull Request では，GitHub Actions が `npm ci` と `npm run check` を実行します．

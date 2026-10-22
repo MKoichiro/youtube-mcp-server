@@ -9,6 +9,7 @@
   "files": [
     "{lib,src,test,scripts}/**/*.{ts,js,mjs,cjs,json,jsonc,md,yml,yaml,toml}",
     "*.{ts,js,mjs,cjs,json,jsonc,md,yml,yaml,toml}",
+    "scripts/**/*.sh",
     "docs/**/*.md",
     ".github/**/*.{json,jsonc,md,yml,yaml}",
     ".vscode/settings.json",
