@@ -37,13 +37,13 @@ YouTube Data API への通信には Node.js 標準の `fetch` を使います．
 
 ### TypeScript の実行・ビルドと MCP の確認
 
-| パッケージ                        | 一般的な役割                                    | 本プロジェクトでの利用箇所・目的                                                                                                                             | 関連コマンド                     |
-| --------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
-| `typescript`                      | TypeScript の型検査と JavaScript へのコンパイル | `tsconfig.json` による型検査と，`tsconfig.build.json` による `dist/` への JavaScript・ソースマップの生成                                                     | `typecheck`，`build`             |
-| `@types/node`                     | Node.js が提供する機能の TypeScript 型定義      | `tsconfig.json` の `types: ["node"]` で，標準モジュール，`process`，`Buffer` などの型を読み込む                                                              | `typecheck`，`build`             |
-| `tsx`                             | TypeScript ファイルの実行と変更監視             | `src/index.ts` の開発時の起動と，`scripts/export-test-cases.ts` によるテストケース説明の書き出し．型検査は別途 `typescript` で行う                           | `dev`，`test:cases:export`       |
-| `@modelcontextprotocol/client`    | MCP サーバーへ接続するクライアントの構築        | `test/integration/tools/registerGetVideoInfo.test.ts` のメモリ内接続と，`test/e2e/server.test.ts` の別プロセスへの stdio 接続で，Tool の公開・実行を検証する | `test`，`test:watch`，`test:e2e` |
-| `@modelcontextprotocol/inspector` | MCP サーバーの対話的な動作確認                  | `package.json` の `inspect` から `mcp-inspector` を起動し，ブラウザーで Tool 定義と呼び出し結果を確認する                                                    | `inspect`                        |
+| パッケージ                        | 一般的な役割                                    | 本プロジェクトでの利用箇所・目的                                                                                                                             | 関連コマンド                                   |
+| --------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
+| `typescript`                      | TypeScript の型検査と JavaScript へのコンパイル | `tsconfig.json` による型検査と，`tsconfig.build.json` による `dist/` への JavaScript・ソースマップの生成                                                     | `typecheck`，`build`                           |
+| `@types/node`                     | Node.js が提供する機能の TypeScript 型定義      | `tsconfig.json` の `types: ["node"]` で，標準モジュール，`process`，`Buffer` などの型を読み込む                                                              | `typecheck`，`build`                           |
+| `tsx`                             | TypeScript ファイルの実行と変更監視             | `src/index.ts` の開発時の起動，`scripts/export-test-cases.ts` のケース一覧出力，`scripts/check-test-cases.ts` のケース照合．型検査は別途 `typescript` で行う | `dev`，`test:cases:export`，`test:cases:check` |
+| `@modelcontextprotocol/client`    | MCP サーバーへ接続するクライアントの構築        | `test/integration/tools/registerGetVideoInfo.test.ts` のメモリ内接続と，`test/e2e/server.test.ts` の別プロセスへの stdio 接続で，Tool の公開・実行を検証する | `test`，`test:watch`，`test:e2e`               |
+| `@modelcontextprotocol/inspector` | MCP サーバーの対話的な動作確認                  | `package.json` の `inspect` から `mcp-inspector` を起動し，ブラウザーで Tool 定義と呼び出し結果を確認する                                                    | `inspect`                                      |
 
 ### ソースコードとコメントの検査
 
@@ -60,18 +60,18 @@ YouTube Data API への通信には Node.js 標準の `fetch` を使います．
 
 ### 整形・フック・テスト・文書生成
 
-| パッケージ    | 一般的な役割                                                  | 本プロジェクトでの利用箇所・目的                                                                                            | 関連コマンド                                        |
-| ------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `prettier`    | ソースコード・設定・文書の自動整形                            | `prettier.config.mjs` と `.prettierignore` に従い，整形・整形済みかの検査・整形差分の表示を行う                             | `format`，`format:check`，`format:diff`，コミット前 |
-| `husky`       | Git フックの設定                                              | `prepare` でフックを有効化し，コミット時に `.husky/pre-commit` を実行できるようにする                                       | `prepare`，コミット前                               |
-| `lint-staged` | ステージ済みファイルを対象にしたコマンド実行                  | `.husky/pre-commit` から呼び出し，`lint-staged.config.mjs` に従って，ファイル種別ごとに ESLint・Prettier・CSpell を実行する | コミット前                                          |
-| `vitest`      | テスト実行，期待値との比較，処理の置き換え                    | `vitest.config.mjs` で探索対象を `test/**/*.test.ts` に限定し，単体・結合・E2E テストを実行する                             | `test`，`test:watch`，`test:e2e`                    |
-| `typedoc`     | TypeScript の型・文書コメントと Markdown から HTML 文書を生成 | `typedoc.jsonc` に従い，基盤・アプリ・テスト補助の API とこの依存一覧を `docs/api/` へ出力する                              | `docs:build`                                        |
-| `cspell`      | 英単語や識別子の綴りの検査                                    | `cspell.jsonc` の共有辞書と対象・除外規則で検査する．日本語の文章校正は行わない                                             | `spellcheck`，コミット前                            |
+| パッケージ    | 一般的な役割                                                  | 本プロジェクトでの利用箇所・目的                                                                                                                                                         | 関連コマンド                                         |
+| ------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `prettier`    | ソースコード・設定・文書の自動整形                            | `prettier.config.mjs` と `.prettierignore` に従い，整形・整形済みかの検査・整形差分の表示を行う                                                                                          | `format`，`format:check`，`format:diff`，コミット前  |
+| `husky`       | Git フックの設定                                              | `prepare` でフックを有効化し，コミット時に `.husky/pre-commit` を実行できるようにする                                                                                                    | `prepare`，コミット前                                |
+| `lint-staged` | ステージ済みファイルを対象にしたコマンド実行                  | `.husky/pre-commit` から呼び出し，`lint-staged.config.mjs` に従って，ファイル種別ごとに ESLint・Prettier・CSpell を実行する                                                              | コミット前                                           |
+| `vitest`      | テスト実行，期待値との比較，処理の置き換え                    | `vitest.config.mjs` で探索対象を `test/**/*.test.ts` に限定し，単体・結合・E2E テストを実行する．`scripts/check-test-cases.ts` では `createVitest`・`collect` による登録情報の収集に使う | `test`，`test:watch`，`test:e2e`，`test:cases:check` |
+| `typedoc`     | TypeScript の型・文書コメントと Markdown から HTML 文書を生成 | `typedoc.jsonc` に従い，基盤・アプリ・テスト補助の API とこの依存一覧を `docs/api/` へ出力する                                                                                           | `docs:build`                                         |
+| `cspell`      | 英単語や識別子の綴りの検査                                    | `cspell.jsonc` の共有辞書と対象・除外規則で検査する．日本語の文章校正は行わない                                                                                                          | `spellcheck`，コミット前                             |
 
 `npm ci` は通常，インストール後に `prepare` を実行して Git フックを設定します．
 CI では `HUSKY=0` を指定し，フックを設定せずに `npm run check` を実行します．
-全体チェックは，型検査，ESLint，整形確認，綴り検査，テスト，文書生成の順に実行します．
+全体チェックは，型検査，ESLint，整形確認，綴り検査，テスト，ケース照合，文書生成の順に実行します．
 `test` はテスト実行前のビルドも含みます．
 
 ## 依存を変更するとき
