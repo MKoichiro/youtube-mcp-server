@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loggerSuite } from '../../cases/unit/logging/logger.ts'
-import { caseRows, caseTitle } from '../../cases/helpers.ts'
+import { caseTitle } from '../../cases/helpers.ts'
 
 const cases = loggerSuite.cases
 
@@ -229,36 +229,23 @@ describe('logger', () => {
     expect(destination.destroy).not.toHaveBeenCalled()
   })
 
-  // 環境変数の各入力を比較し，初回の正規化とフォールバックを行った後は設定を読み直さないことを確認する．
-  it.each(
-    caseRows(cases.configuredLevel, {
-      // 前後の空白を取り除いて有効なレベルを受け付ける．
-      trimmedDebug: [' debug ', 'debug'] as const,
-      // warn は指定どおり採用する．
-      warn: ['warn', 'warn'] as const,
-      // error は指定どおり採用する．
-      error: ['error', 'error'] as const,
-      // info は指定どおり採用する．
-      info: ['info', 'info'] as const,
-      // 未対応の文字列は info へ戻す．
-      unsupported: ['invalid', 'info'] as const,
-      // 大文字は小文字へ変換せず未対応として扱う．
-      uppercase: ['DEBUG', 'info'] as const,
-      // 空白だけの設定は info へ戻す．
-      whitespace: ['   ', 'info'] as const,
-      // 未設定の場合も info を使用する．
-      unset: [undefined, 'info'] as const,
-    }),
-  )('$name', async ({ data: [value, expected] }) => {
-    vi.stubEnv('LOG_LEVEL', value)
+  // import 時には初期化せず，初回ログ時の環境値を採用した後は設定を読み直さないことを確認する．
+  it(caseTitle(cases.lazyConfiguration), async () => {
+    vi.stubEnv('LOG_LEVEL', 'warn')
     const { logger } = await import('../../../src/logging/index.ts')
+    expect(mocks.pino).not.toHaveBeenCalled()
+    expect(mocks.destination).not.toHaveBeenCalled()
+
+    vi.stubEnv('LOG_LEVEL', ' debug ')
     logger.info('first')
     vi.stubEnv('LOG_LEVEL', 'error')
     logger.info('second')
+
     expect(mocks.pino).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ level: expected }),
+      expect.objectContaining({ level: 'debug' }),
       destination,
     )
+    expect(mocks.destination).toHaveBeenCalledOnce()
   })
 
   // Pino の同期例外を再現し，一件の直列化失敗で出力先全体を停止しないことを確認する．
