@@ -65,9 +65,10 @@ export const serverSuite = {
     concurrentContext: {
       id: 'e2e.server.concurrentContext',
       title: 'correlates API and tool events separately for concurrent requests',
-      condition: 'Two MCP tool requests run concurrently with debug logging enabled.',
+      condition:
+        'Two MCP tool requests run with debug logging enabled; both fetch responses are held until both requests arrive.',
       expectedResult:
-        'Both requests succeed; their two distinct context IDs each connect tool.started, youtube.request.started, youtube.request.completed, and tool.completed in order.',
+        'Both requests succeed, and both API starts precede either API completion; their two distinct context IDs each connect tool.started, youtube.request.started, youtube.request.completed, and tool.completed in order.',
     },
   },
 } as const satisfies CaseSuite
