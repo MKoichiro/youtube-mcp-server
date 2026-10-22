@@ -21,7 +21,7 @@ const output = {
   channelId: null,
   channelTitle: null,
   description: null,
-  publishedDate: null,
+  publishedAt: null,
   durationSeconds: null,
   thumbnails: [],
   normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
@@ -76,6 +76,7 @@ describe('registerGetVideoInfo', () => {
       },
     })
     expect(Object.keys(tools[0]?.inputSchema.properties ?? {})).toEqual(['video'])
+    expect(Object.keys(tools[0]?.outputSchema?.properties ?? {})).toEqual(Object.keys(output))
     expect(JSON.stringify(tools)).not.toContain(YTF.API_KEY.DUMMY)
     expect(getVideoInfoMock).not.toHaveBeenCalled()
   })

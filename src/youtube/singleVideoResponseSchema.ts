@@ -3,7 +3,7 @@ import { YC } from './constants.ts'
 import type { VideoInfo } from './types.ts'
 
 /** キー欠損・undefined・null を許容する文字列．空文字列は保持し，自動変換しない． */
-const nullableTextSchema = z.string({ error: 'Expected a string or null' }).nullish()
+const nullishTextSchema = z.string({ error: 'Expected a string or null' }).nullish()
 
 /**
  * 公開日時の文字列を検証し，UTC の ISO 8601 文字列へ変換する．
@@ -143,10 +143,10 @@ export const durationSchema = z
 const youtubeSnippetSchema = z
   .object(
     {
-      title: nullableTextSchema,
-      channelId: nullableTextSchema,
-      channelTitle: nullableTextSchema,
-      description: nullableTextSchema,
+      title: nullishTextSchema,
+      channelId: nullishTextSchema,
+      channelTitle: nullishTextSchema,
+      description: nullishTextSchema,
       publishedAt: publishedAtSchema,
       thumbnails: thumbnailsSchema,
     },
@@ -186,8 +186,8 @@ const youtubeVideoItemSchema = z
     channelId: item.snippet?.channelId ?? null,
     channelTitle: item.snippet?.channelTitle ?? null,
     description: item.snippet?.description ?? null,
-    // API の publishedAt を，出力の publishedDate に対応付ける．
-    publishedDate: item.snippet?.publishedAt ?? null,
+    // publishedAt は部品スキーマで UTC の文字列へ変換済み．
+    publishedAt: item.snippet?.publishedAt ?? null,
     // duration は部品スキーマで既に数値へ変換されている．
     durationSeconds: item.contentDetails?.duration ?? null,
     // snippet 自体が未提供なら thumbnailsSchema は実行されないため，ここで補完する．

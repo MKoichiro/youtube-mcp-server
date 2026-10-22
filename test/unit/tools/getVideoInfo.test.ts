@@ -45,7 +45,7 @@ beforeEach(() => {
     channelId: 'test-channel-id',
     channelTitle: 'Test channel',
     description,
-    publishedDate: '2026-01-02T03:04:05.000Z',
+    publishedAt: '2026-01-02T03:04:05.000Z',
     durationSeconds: 3723,
     thumbnails: [
       { url: 'https://example.com/high.jpg', width: 480, height: 360 },
@@ -89,7 +89,7 @@ describe('getVideoInfo', () => {
       channelId: 'test-channel-id',
       channelTitle: 'Test channel',
       description,
-      publishedDate: '2026-01-02T03:04:05.000Z',
+      publishedAt: '2026-01-02T03:04:05.000Z',
       durationSeconds: 3723,
       thumbnails: [
         { url: 'https://example.com/high.jpg', width: 480, height: 360 },
@@ -130,9 +130,9 @@ describe('getVideoInfo', () => {
   it(caseTitle(cases.nullPublicationDate), async () => {
     parseVideoInfoMock.mockReturnValue({
       ok: true,
-      data: { ...videoInfo, publishedDate: null },
+      data: { ...videoInfo, publishedAt: null },
     })
-    const expectedOutput = { ...videoInfo, publishedDate: null }
+    const expectedOutput = { ...videoInfo, publishedAt: null }
 
     const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
 

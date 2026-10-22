@@ -29,7 +29,7 @@ YouTube Data API v3 へのアクセスには，Node.js 標準の `fetch` を使�
 | `channelId`          | チャンネル ID                                                      |
 | `channelTitle`       | チャンネル名                                                       |
 | `description`        | 説明文                                                             |
-| `publishedDate`      | 公開日時を表す ISO 8601 形式の文字列                               |
+| `publishedAt`        | 公開日時を表す ISO 8601 形式の文字列                               |
 | `durationSeconds`    | 動画時間の総秒数                                                   |
 | `thumbnails`         | 必須の配列．候補がなければ `[]`．各要素は `url`，`width`，`height` |
 | `normalizedVideoUrl` | 動画 ID から生成した標準形式の YouTube 動画 URL                    |
@@ -40,6 +40,10 @@ YouTube Data API v3 へのアクセスには，Node.js 標準の `fetch` を使�
 API 側の未提供と空の候補一覧は区別せず，動画に画像が存在しないことまでは表しません．
 サムネイルの幅・高さが取得できない場合も，その値は `null` になります．
 説明文は全文，サムネイルは取得できた候補をすべて返します．
+
+`v0.0.0` の公開日時キー `publishedDate` は，現在の開発版では `publishedAt` に変更しています．
+旧キーは返さないため，利用側の項目参照と応答スキーマを `publishedAt` へ更新してください．
+UTC の ISO 8601 文字列という値の形式と，取得できない場合の `null` は維持します．
 
 不正入力や取得失敗は，エラー説明と `isError: true` を含む Tool 実行結果として返します．
 YouTube API への通信と応答本文の読み取りには 10 秒のタイムアウトを設定し，自動リトライは行いません．

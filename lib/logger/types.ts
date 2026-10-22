@@ -63,6 +63,7 @@ export type LoggingOptions<L extends Level> = {
  */
 export type LoggingConfig<L extends Level, Fields> = {
   readonly levels: readonly L[]
-  readonly readOptions: () => LoggingOptions<L>
+  // levels だけから L を推論し，設定値によって公開メソッドの型を広げない．
+  readonly readOptions: () => LoggingOptions<NoInfer<L>>
   readonly formatRecord: (event: string, fields?: Fields) => LogRecord
 }

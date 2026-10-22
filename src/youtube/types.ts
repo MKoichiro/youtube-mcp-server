@@ -8,7 +8,7 @@ import type { videoInfoSchema } from './videoInfoSchema.ts'
  * {@link videoInfoSchema} から型を導出し，API 応答の変換関数の戻り値をこの型で確認する．
  * 全フィールドを必ず持ち，取得できない任意項目は原則として null にする．
  * サムネイル候補がない場合は空配列となり，thumbnails 自体は null を含まない．
- * publishedDate は UTC の ISO 8601 文字列とし，取得できない場合は null にする．
+ * publishedAt は UTC の ISO 8601 文字列とし，取得できない場合は null にする．
  * 解析時にタイトル・説明文を短縮したり，サムネイル候補を選別したりしない．
  */
 export type VideoInfo = z.output<typeof videoInfoSchema>

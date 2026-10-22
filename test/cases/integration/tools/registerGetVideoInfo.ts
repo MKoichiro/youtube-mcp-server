@@ -10,7 +10,7 @@ export const registerGetVideoInfoSuite = {
       condition:
         'An MCP client lists tools after registration against the real SDK and an in-memory transport.',
       expectedResult:
-        'Exactly one read-only tool exposes only the required video input and all required output fields; no API key is published and no handler runs.',
+        'Exactly one read-only tool exposes only the required video input and all required output fields, including publishedAt without publishedDate; no API key is published and no handler runs.',
     },
     serverApiKey: {
       id: 'integration.registerGetVideoInfo.serverApiKey',

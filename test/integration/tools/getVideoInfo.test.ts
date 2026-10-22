@@ -81,7 +81,7 @@ describe('getVideoInfo integration', () => {
       channelId: 'test-channel-id',
       channelTitle: 'Test channel',
       description: 'Integration test description.',
-      publishedDate: '2026-01-02T03:04:05.000Z',
+      publishedAt: '2026-01-02T03:04:05.000Z',
       durationSeconds: 3723,
       thumbnails: [
         { url: 'https://example.com/default.jpg', width: 120, height: 90 },
@@ -173,7 +173,7 @@ describe('getVideoInfo integration', () => {
       channelId: null,
       channelTitle: null,
       description: null,
-      publishedDate: null,
+      publishedAt: null,
       durationSeconds: null,
       thumbnails: [],
       normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
