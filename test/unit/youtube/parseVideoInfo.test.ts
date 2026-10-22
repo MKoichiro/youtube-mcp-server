@@ -30,15 +30,14 @@ const expectedMinimalVideoInfo: VideoInfo = {
 const expectFailure = (data: unknown) => {
   const result = parseVideoInfo(data)
 
-  expectFailureResult(result)
-  if (result.ok) throw new Error('Expected an invalid response')
-  expect(result.error).toMatchObject({
+  const error = expectFailureResult(result)
+  expect(error).toMatchObject({
     name: 'YOUTUBE_RESPONSE_INVALID',
     code: 3006,
     message: 'Invalid YouTube API response.',
   })
 
-  return result.error
+  return error
 }
 
 describe('parseVideoInfo', () => {

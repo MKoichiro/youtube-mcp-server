@@ -6,44 +6,24 @@ export const formatValidationIssuesSuite = {
   cases: {
     pathFormatting: {
       id: 'unit.validation.pathFormatting',
-      title: 'formats relative paths with their parent paths',
-      condition: 'A relative path is formatted with an omitted, empty, or non-empty parent path.',
-      expectedResult: 'The display path follows the root marker and dot-joining rules.',
+      title: 'formats paths from the validation root',
+      condition: 'A path identifies the root, an array element, or a nested property.',
+      expectedResult: 'The display path starts with "$" and joins path elements with dots.',
       patterns: {
         rootWithoutParent: {
-          label: 'an empty path without a parent',
-          condition: 'The path is empty and parentPath is undefined.',
+          label: 'the validation root',
+          condition: 'The path is empty.',
           expectedResult: 'The result is "$".',
         },
-        rootWithParent: {
-          label: 'an empty path with a parent',
-          condition: 'The path is empty and parentPath is "$.items".',
-          expectedResult: 'The result is "$.items".',
-        },
-        rootWithEmptyParent: {
-          label: 'an empty path with an empty parent',
-          condition: 'The path and parentPath are both empty.',
-          expectedResult: 'The result is an empty string.',
-        },
-        relativeWithoutParent: {
-          label: 'a relative path without a parent',
-          condition: 'The path is [0, "width"] and parentPath is undefined.',
-          expectedResult: 'The result is "0.width".',
-        },
-        relativeWithEmptyParent: {
-          label: 'a relative path with an empty parent',
-          condition: 'The path is [0, "width"] and parentPath is empty.',
-          expectedResult: 'The result is "0.width".',
+        arrayFromRoot: {
+          label: 'an array element from the root',
+          condition: 'The path is [0, "width"].',
+          expectedResult: 'The result is "$.0.width".',
         },
         nestedFromRoot: {
           label: 'a nested path from the root',
-          condition: 'The path is ["items", 0, "snippet"] and parentPath is "$".',
+          condition: 'The path is ["items", 0, "snippet"].',
           expectedResult: 'The result is "$.items.0.snippet".',
-        },
-        relativeWithParent: {
-          label: 'a relative path with a parent',
-          condition: 'The path is [0, "width"] and parentPath is "$.thumbnails".',
-          expectedResult: 'The result is "$.thumbnails.0.width".',
         },
       },
     },
@@ -63,9 +43,9 @@ export const formatValidationIssuesSuite = {
     },
     rootDetails: {
       id: 'unit.validation.rootDetails',
-      title: 'uses the parent path for root issues and defaults to the root marker when omitted',
-      condition: 'A root issue is formatted with and without a parent path.',
-      expectedResult: 'The detail path is the supplied parent or "$" when omitted.',
+      title: 'uses the root marker for issues at the validation root',
+      condition: 'An issue has an empty path.',
+      expectedResult: 'The detail path is "$".',
     },
     emptyDetails: {
       id: 'unit.validation.emptyDetails',

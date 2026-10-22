@@ -13,7 +13,7 @@ import { formatValidationIssues } from '../formatValidationIssues.ts'
  *
  * 検証失敗は YOUTUBE_RESPONSE_INVALID にまとめ，
  * Zod が報告した全問題の位置と説明を params.details に保持する．
- * 個別の親パスを手で指定せず，全体スキーマから得たパスへ $ だけを付ける．
+ * formatValidationIssues が，全体スキーマから得たパスを $ 起点の表記へ変換する．
  * 入力値や Zod のエラーオブジェクト全体を params・cause にコピーしない．
  *
  * items が空の場合は応答自体の不正ではなく，VIDEO_UNAVAILABLE とする．
@@ -27,7 +27,7 @@ export const parseVideoInfo = (data: unknown): Result<VideoInfo> => {
 
   if (!result.success) {
     return failure(EN.YOUTUBE_RESPONSE_INVALID, {
-      params: { details: formatValidationIssues(result.error, '$') },
+      params: { details: formatValidationIssues(result.error) },
     })
   }
 
