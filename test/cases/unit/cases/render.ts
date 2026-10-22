@@ -1,8 +1,8 @@
 import type { CaseSuite } from '../../types.ts'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
-export const caseExportSuite = {
-  testFile: 'test/unit/cases/export.test.ts',
+export const caseRenderSuite = {
+  testFile: 'test/unit/cases/render.test.ts',
   cases: {
     columnsAndOrder: {
       id: 'unit.caseExport.columnsAndOrder',

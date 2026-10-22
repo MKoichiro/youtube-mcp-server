@@ -178,27 +178,21 @@ const youtubeVideoItemSchema = z
     },
     { error: 'Expected a video object' },
   )
+  // 公開項目の意味は videoInfoSchema.ts に定義し，ここでは API の項目対応と欠損補完を行う．
   .transform((item): VideoInfo => ({
-    /** 検証済みの 11 文字の動画 ID． */
     videoId: item.id,
-    /** 動画タイトル．取得できない場合は null． */
+    // ?? を使い，空文字列のテキストと 0 秒を欠損扱いにしない．
     title: item.snippet?.title ?? null,
-    /** 投稿元チャンネルの ID．取得できない場合は null． */
     channelId: item.snippet?.channelId ?? null,
-    /** 投稿元チャンネルの表示名．取得できない場合は null． */
     channelTitle: item.snippet?.channelTitle ?? null,
-    /** 短縮していない説明文．取得できない場合は null． */
     description: item.snippet?.description ?? null,
-    /** 公開日時を表す UTC の ISO 8601 文字列．取得できない場合は null． */
+    // API の publishedAt を，出力の publishedDate に対応付ける．
     publishedDate: item.snippet?.publishedAt ?? null,
     // duration は部品スキーマで既に数値へ変換されている．
-    // ?? を使い，空文字列のテキストと 0 秒を欠損扱いにしない．
-    /** 動画時間の総秒数を表す非負の安全な整数．取得できない場合は null． */
     durationSeconds: item.contentDetails?.duration ?? null,
     // snippet 自体が未提供なら thumbnailsSchema は実行されないため，ここで補完する．
-    /** サムネイル候補の一覧．候補がない場合は空配列． */
     thumbnails: item.snippet?.thumbnails ?? [],
-    /** 動画 ID から組み立てた https://www.youtube.com/watch?v=... 形式の URL． */
+    // 検証済みの ID から，動画ページの正規 URL を生成する．
     normalizedVideoUrl: `https://www.youtube.com/watch?v=${item.id}`,
   }))
 

@@ -268,7 +268,9 @@ YouTube 応答の JSON 構文エラーも，取得処理は元例外を `cause` 
 容量超過では新しいログを捨て，初期化失敗や回復できない出力障害ではログを停止し，再初期化しません．
 ログの整形や JSON への変換に失敗した場合は，その 1 件だけを捨てます．
 終了要求を受けた時点で，1 秒後に残る処理を打ち切るタイマーを設定します．
-接続の終了処理とそのエラー記録を終えてから，ログの新規受付を止め，受付済みログの出力完了を待ちます．
+接続の終了処理とそのエラー記録を終え，実行中の Tool が成功・失敗・中止のいずれかで終了するまで待ちます．
+その後，ログの新規受付を止め，受付済みログの出力完了を待ちます．
+接続・Tool・ログの終了待ちには，終了要求時に設定した共通の 1 秒期限を適用します．
 この期限はイベントループが動作することを前提とし，CPU 占有などによる遅延を含む厳密な終了時間は保証しません．
 ログの保存成功は Tool の応答条件にしません．
 通常の接続終了は終了コード `0`，設定不足は `1`，SIGINT は `130`，SIGTERM は `143` です．
@@ -294,23 +296,25 @@ Pino と出力先の生成は初回のログ呼び出しまで遅延し，終了
 ログの環境設定は `src/logging/config.ts`，終了コードは利用する `src/index.ts` の非公開定数とします．
 `src/formatValidationIssues.ts` は，Zod の問題一覧をアプリの表示用パスと詳細の形式へ接続する処理です．
 
-| ファイル                            | 担当                                                               |
-| ----------------------------------- | ------------------------------------------------------------------ |
-| `lib/message.ts`                    | 名前付き変数の展開と，共通型 `MessageParams`                       |
-| `lib/result/index.ts`               | 汎用の `Result<T, E>` と，既存の成功値・失敗値を包む関数           |
-| `lib/result/createAppErrorClass.ts` | エラー定義を受け，本文・原因・生成位置を保持するクラスを生成       |
-| `lib/logger/index.ts`・`types.ts`   | ログレベル一覧からのメソッド生成，型，呼び出し位置・スタックの取得 |
-| `lib/logger/loggerManager.ts`       | Pino と stderr の初期化，指定値のマスク，出力停止・完了待ち        |
-| `lib/logger/summarizeCause.ts`      | 原因を名前・コード・値の種類に限定して要約                         |
-| `src/logging/config.ts`             | レベル一覧，Zod による環境設定の検証，サーバー情報と出力設定       |
-| `src/logging/index.ts`              | アプリの共有ロガー，Tool の非同期コンテキスト，出力項目の選別      |
-| `src/result/errorConfigs.ts`        | エラー分類ごとの番号・推奨ログレベル・テンプレートと名前の定数     |
-| `src/result/index.ts`               | アプリ用の `AppError`・`Result<T>` と生成関数の公開                |
-| `src/formatValidationIssues.ts`     | Zod の問題を，表示用のパスと説明の一覧へ変換                       |
-| `src/serverInfo.ts`                 | MCP とログが共有するサーバー名とバージョン                         |
-| `src/tools/registerGetVideoInfo.ts` | get-video-info の入出力スキーマ，説明，ハンドラーの登録            |
-| `src/tools/getVideoInfo.ts`         | 動画情報の取得処理，完了ログ，MCP 応答への変換                     |
-| `src/index.ts`                      | API キーの確認，起動，障害通知，終了コード，接続とログの終了期限   |
+| ファイル                            | 担当                                                                             |
+| ----------------------------------- | -------------------------------------------------------------------------------- |
+| `lib/message.ts`                    | 名前付き変数の展開と，共通型 `MessageParams`                                     |
+| `lib/result/index.ts`               | 汎用の `Result<T, E>` と，既存の成功値・失敗値を包む関数                         |
+| `lib/result/createAppErrorClass.ts` | エラー定義を受け，本文・原因・生成位置を保持するクラスを生成                     |
+| `lib/logger/index.ts`・`types.ts`   | ログレベル一覧からのメソッド生成，型，呼び出し位置・スタックの取得               |
+| `lib/logger/loggerManager.ts`       | Pino と stderr の初期化・終了管理，伏字処理の接続                                |
+| `lib/logger/redactLogLine.ts`       | JSON の文字列値に含まれる指定値の伏字化                                          |
+| `lib/logger/summarizeCause.ts`      | 原因を名前・コード・値の種類に限定して要約                                       |
+| `src/logging/config.ts`             | レベル一覧，Zod による環境設定の検証，サーバー情報と出力設定                     |
+| `src/logging/index.ts`              | 共有ロガーの組立て，Tool の非同期コンテキストの管理・受け渡し                    |
+| `src/logging/formatRecord.ts`       | ログ本文と出力項目の選別・整形                                                   |
+| `src/result/errorConfigs.ts`        | エラー分類ごとの番号・推奨ログレベル・テンプレートと名前の定数                   |
+| `src/result/index.ts`               | アプリ用の `AppError`・`Result<T>` と生成関数の公開                              |
+| `src/formatValidationIssues.ts`     | Zod の問題を，表示用のパスと説明の一覧へ変換                                     |
+| `src/serverInfo.ts`                 | MCP とログが共有するサーバー名とバージョン                                       |
+| `src/tools/registerGetVideoInfo.ts` | get-video-info の定義・登録，実行中の処理の追跡と終了待ち                        |
+| `src/tools/getVideoInfo.ts`         | 動画情報の取得処理，完了ログ，MCP 応答への変換                                   |
+| `src/index.ts`                      | API キーの確認，起動，障害通知，終了コード，接続・Tool・ログの終了順序と共通期限 |
 
 `tsconfig.build.json` の `rootDir` は `.` とし，`lib/` と `src/` をともにビルドします．
 出力先は `dist/lib/` と `dist/src/` で，起動ファイルは `dist/src/index.js` です．
@@ -374,7 +378,7 @@ TypeDoc が `docs/api/` へコピーしたテストファイルは，実行対�
 新しいテストファイルを追加するときは，対応する個別定義を作り，所属分類の集約入口にも登録します．
 全分類の入口は [test/cases/index.ts](test/cases/index.ts) です．
 [helpers.ts](test/cases/helpers.ts) の `listCases` は，テストを起動せず，パターンごとの説明一覧を返します．
-一覧生成・照合・翻訳と，全件を検査する `catalog.test.ts`・`export.test.ts` は，この集約入口を使用します．
+一覧生成・照合・翻訳と，全件を検査する `catalog.test.ts`・`render.test.ts` は，この集約入口を使用します．
 この 2 テストも自分自身の説明は個別定義から読み，検査対象の全件データを `testCases` から読みます．
 説明文と実際の検証内容の意味が一致することは，テスト変更時に併せてレビューします．
 

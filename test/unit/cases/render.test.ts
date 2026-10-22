@@ -3,9 +3,9 @@ import { renderCaseTables } from '../../../scripts/test-cases/render.ts'
 import { caseTitle, listCases } from '../../cases/helpers.ts'
 import { testCases } from '../../cases/index.ts'
 import type { ListedCase } from '../../cases/types.ts'
-import { caseExportSuite } from '../../cases/unit/cases/export.ts'
+import { caseRenderSuite } from '../../cases/unit/cases/render.ts'
 
-const cases = caseExportSuite.cases
+const cases = caseRenderSuite.cases
 const columns = ['ID', 'Name', 'Condition', 'Expected result', 'Test file']
 const csvHeader = '"ID","Name","Condition","Expected result","Test file"\r\n'
 
@@ -62,7 +62,7 @@ const sample: ListedCase = {
   testFile: 'test/second.test.ts',
 }
 
-describe('case table export', () => {
+describe('renderCaseTables', () => {
   // ID の大小と逆順で渡し，出力処理が勝手にソートしないことも確認する．
   it(caseTitle(cases.columnsAndOrder), () => {
     const rows: ListedCase[] = [

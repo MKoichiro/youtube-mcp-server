@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { logger } from '../../../src/logging/index.ts'
-import { fetchVideoInfo } from '../../../src/youtube/fetchVideoInfo.ts'
+import { fetchVideoResponseBody } from '../../../src/youtube/fetchVideoResponseBody.ts'
 import { YTF } from '../../fixtures/youtube.ts'
-import { fetchVideoInfoSuite } from '../../cases/unit/youtube/fetchVideoInfo.ts'
+import { fetchVideoResponseBodySuite } from '../../cases/unit/youtube/fetchVideoResponseBody.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 
-const cases = fetchVideoInfoSuite.cases
+const cases = fetchVideoResponseBodySuite.cases
 
-// ログ出力だけを置き換え，fetchVideoInfo 自体の通信処理と失敗分類を検証する．
+// ログ出力だけを置き換え，fetchVideoResponseBody 自体の通信処理と失敗分類を検証する．
 vi.mock('../../../src/logging/index.ts', () => ({ logger: { debug: vi.fn() } }))
 
 const fetchMock = vi.fn<typeof fetch>()
@@ -23,7 +23,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('fetchVideoInfo', () => {
+describe('fetchVideoResponseBody', () => {
   // 正常：正常な JSON 応答を取得できた場合の返却値と通信回数を確認する．
   it(caseTitle(cases.success), async () => {
     const responseBody = {
@@ -35,7 +35,7 @@ describe('fetchVideoInfo', () => {
     vi.spyOn(performance, 'now').mockReturnValueOnce(100).mockReturnValueOnce(112.5)
 
     // 実行：テスト対象の関数を呼ぶ．
-    const result = await fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
 
     // 確認：戻り値と呼び出し回数を調べる．
     // 応答 JSON が成功結果の data に入り，fetch は 1 回だけ呼ばれる．
@@ -51,7 +51,7 @@ describe('fetchVideoInfo', () => {
   it(caseTitle(cases.requestParameters), async () => {
     fetchMock.mockResolvedValue(Response.json({ items: [] }))
 
-    await fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
 
     const call = fetchMock.mock.calls[0]
     if (!call) {
@@ -93,7 +93,7 @@ describe('fetchVideoInfo', () => {
     const textSpy = vi.spyOn(response, 'text')
     fetchMock.mockResolvedValue(response)
 
-    const result = await fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
 
     expect(result).toMatchObject({
       ok: false,
@@ -112,7 +112,7 @@ describe('fetchVideoInfo', () => {
   it(caseTitle(cases.httpFailureWithoutBody), async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 503 }))
 
-    const result = await fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
 
     expect(result).toMatchObject({
       ok: false,
@@ -130,7 +130,7 @@ describe('fetchVideoInfo', () => {
     const response = new Response(new ReadableStream<Uint8Array>({ cancel }), { status: 503 })
     fetchMock.mockResolvedValue(response)
 
-    const result = await fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
 
     expect(cancel).toHaveBeenCalledTimes(1)
     expect(result).toMatchObject({
@@ -155,7 +155,7 @@ describe('fetchVideoInfo', () => {
     const error = new TypeError('Network failure')
     fetchMock.mockRejectedValue(error)
 
-    const result = await fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
 
     // 失敗結果となり，リクエストを完了できなかったことを示すメッセージが返る．
     expect(result.ok).toBe(false)
@@ -177,7 +177,7 @@ describe('fetchVideoInfo', () => {
   it(caseTitle(cases.invalidJson), async () => {
     fetchMock.mockResolvedValue(new Response('not JSON'))
 
-    const result = await fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
 
     // 失敗結果となり，本文の読み取りまたは JSON 解析の失敗を示すメッセージが返る．
     expect(result.ok).toBe(false)
@@ -205,7 +205,7 @@ describe('fetchVideoInfo', () => {
         }),
     )
 
-    const promise = fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const promise = fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
 
     controller.abort(timeoutError)
 
@@ -231,7 +231,7 @@ describe('fetchVideoInfo', () => {
     vi.spyOn(response, 'json').mockRejectedValue(cause)
     fetchMock.mockResolvedValue(response)
 
-    const result = await fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
 
     // 失敗結果となり，本文の読み取りまたは JSON 解析の失敗を示すメッセージが返る．
     expect(result.ok).toBe(false)
@@ -255,7 +255,7 @@ describe('fetchVideoInfo', () => {
     })
     fetchMock.mockResolvedValue(response)
 
-    const result = await fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
 
     // 本文取得が AbortError で中断されても，タイムアウトを示す失敗結果となる．
     expect(result.ok).toBe(false)
@@ -285,7 +285,7 @@ describe('fetchVideoInfo', () => {
   )('$name', async ({ data: { reason } }) => {
     fetchMock.mockRejectedValue(reason)
 
-    const result = await fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
 
     // 拒否理由の型によらず，リクエストを完了できなかったことを示す失敗結果となる．
     expect(result.ok).toBe(false)
@@ -304,7 +304,7 @@ it(caseTitle(cases.privateJsonError), async () => {
   vi.spyOn(response, 'json').mockRejectedValue(cause)
   fetchMock.mockResolvedValue(response)
 
-  const result = await fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+  const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
 
   if (result.ok) throw new Error('Expected a body error')
   expect(result.error.message).not.toContain('private-body')
@@ -312,10 +312,10 @@ it(caseTitle(cases.privateJsonError), async () => {
   expect(result.error.cause).toBe(cause)
   expect(cause.message).toBe('private-body is not valid JSON')
   expect(cause.stack).toBe(originalStack)
-  expect(result.error.stack).toContain('fetchVideoInfo')
+  expect(result.error.stack).toContain('fetchVideoResponseBody')
 })
 
-describe('fetchVideoInfo boundaries', () => {
+describe('fetchVideoResponseBody boundaries', () => {
   // 成功した JSON の構造検証は parseVideoInfo が担当する．
   it.each(
     caseRows(cases.unvalidatedJson, {
@@ -329,7 +329,7 @@ describe('fetchVideoInfo boundaries', () => {
   )('$name', async ({ data: body }) => {
     fetchMock.mockResolvedValue(Response.json(body))
 
-    expect(await fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)).toEqual({
+    expect(await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)).toEqual({
       ok: true,
       data: body,
     })
@@ -340,7 +340,7 @@ describe('fetchVideoInfo boundaries', () => {
     fetchMock.mockResolvedValue(Response.json({ items: [] }))
     const apiKey = 'dummy-key&part=private+value#fragment'
 
-    await fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, apiKey)
+    await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, apiKey)
 
     const call = fetchMock.mock.calls[0]
     if (!call) throw new Error('fetch was not called')
@@ -369,7 +369,7 @@ describe('fetchVideoInfo boundaries', () => {
       fetchMock.mockResolvedValue(response)
     }
 
-    const result = await fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
 
     if (result.ok) throw new Error('Expected a failure')
     expect(result.error.name).toBe(
@@ -386,7 +386,7 @@ describe('fetchVideoInfo boundaries', () => {
     })
     vi.spyOn(performance, 'now').mockReturnValueOnce(200).mockReturnValueOnce(207)
 
-    const result = await fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
 
     expect(result).toMatchObject({
       ok: false,
@@ -407,7 +407,7 @@ describe('fetchVideoInfo boundaries', () => {
     fetchMock.mockRejectedValue(cause)
     vi.spyOn(performance, 'now').mockReturnValueOnce(300).mockReturnValueOnce(305.5)
 
-    await fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, 'private-api-key')
+    await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, 'private-api-key')
 
     expect(vi.mocked(logger.debug).mock.calls).toEqual([
       ['youtube.request.started'],

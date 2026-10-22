@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { logger } from '../../../src/logging/index.ts'
-import { fetchVideoInfo } from '../../../src/youtube/fetchVideoInfo.ts'
-import { fetchVideoInfoCancellationSuite } from '../../cases/unit/youtube/fetchVideoInfoCancellation.ts'
+import { fetchVideoResponseBody } from '../../../src/youtube/fetchVideoResponseBody.ts'
+import { fetchVideoResponseBodyCancellationSuite } from '../../cases/unit/youtube/fetchVideoResponseBodyCancellation.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 import { YTF } from '../../fixtures/youtube.ts'
 
-const cases = fetchVideoInfoCancellationSuite.cases
+const cases = fetchVideoResponseBodyCancellationSuite.cases
 
 vi.mock('../../../src/logging/index.ts', () => ({
   logger: { debug: vi.fn() },
@@ -83,14 +83,14 @@ const expectCancelled = (): void => {
   ])
 }
 
-describe('fetchVideoInfo cancellation', () => {
+describe('fetchVideoResponseBody cancellation', () => {
   it(caseTitle(cases.preCancelled), async () => {
     const controller = new AbortController()
     const reason = 'private-cancellation-reason'
     controller.abort(reason)
 
     await expect(
-      fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY, controller.signal),
+      fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY, controller.signal),
     ).rejects.toBe(reason)
 
     expect(fetchMock).not.toHaveBeenCalled()
@@ -113,7 +113,11 @@ describe('fetchVideoInfo cancellation', () => {
     const controller = new AbortController()
     const ready = arrangePendingFetch(phase)
 
-    const pending = fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY, controller.signal)
+    const pending = fetchVideoResponseBody(
+      YTF.VIDEO_ID.DEFAULT,
+      YTF.API_KEY.DUMMY,
+      controller.signal,
+    )
 
     // abort より先に拒否の検証を接続し，未処理の Promise rejection を避ける．
     const rejected = expect(pending).rejects.toBe(reason)
@@ -141,7 +145,7 @@ describe('fetchVideoInfo cancellation', () => {
     const timeoutMock = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeoutController.signal)
 
     const ready = arrangePendingFetch(phase)
-    const pending = fetchVideoInfo(
+    const pending = fetchVideoResponseBody(
       YTF.VIDEO_ID.DEFAULT,
       YTF.API_KEY.DUMMY,
       requestController.signal,
@@ -182,7 +186,7 @@ describe('fetchVideoInfo cancellation', () => {
     vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeoutController.signal)
 
     const ready = arrangePendingFetch('request')
-    const pending = fetchVideoInfo(
+    const pending = fetchVideoResponseBody(
       YTF.VIDEO_ID.DEFAULT,
       YTF.API_KEY.DUMMY,
       requestController.signal,
@@ -218,7 +222,7 @@ describe('fetchVideoInfo cancellation', () => {
     fetchMock.mockResolvedValue(response)
 
     await expect(
-      fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY, controller.signal),
+      fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY, controller.signal),
     ).rejects.toBe(reason)
 
     expect(cancel).toHaveBeenCalledOnce()
@@ -238,7 +242,7 @@ describe('fetchVideoInfo cancellation', () => {
       new Response(new ReadableStream<Uint8Array>({ cancel }), { status: 503 }),
     )
 
-    const result = await fetchVideoInfo(
+    const result = await fetchVideoResponseBody(
       YTF.VIDEO_ID.DEFAULT,
       YTF.API_KEY.DUMMY,
       requestController.signal,
@@ -269,7 +273,11 @@ describe('fetchVideoInfo cancellation', () => {
     const cause = new DOMException('External operation aborted', 'AbortError')
     fetchMock.mockRejectedValue(cause)
 
-    const result = await fetchVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY, controller.signal)
+    const result = await fetchVideoResponseBody(
+      YTF.VIDEO_ID.DEFAULT,
+      YTF.API_KEY.DUMMY,
+      controller.signal,
+    )
 
     expect(result).toMatchObject({
       ok: false,

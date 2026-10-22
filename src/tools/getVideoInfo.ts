@@ -2,14 +2,14 @@ import type { CallToolResult } from '@modelcontextprotocol/server'
 import { logger, withLogContext } from '../logging/index.ts'
 import { AppError, ERROR_NAMES as EN } from '../result/index.ts'
 import { normalizeVideoId } from '../youtube/normalizeVideoId.ts'
-import { fetchVideoInfo } from '../youtube/fetchVideoInfo.ts'
+import { fetchVideoResponseBody } from '../youtube/fetchVideoResponseBody.ts'
 import { parseVideoInfo } from '../youtube/parseVideoInfo.ts'
 
 /**
  * YouTube 動画情報を取得し，通常の成功・失敗を MCP Tool の実行結果として返す．
  *
  * @remarks
- * normalizeVideoId・fetchVideoInfo・parseVideoInfo を順に呼ぶ．
+ * normalizeVideoId・fetchVideoResponseBody・parseVideoInfo を順に呼ぶ．
  * 失敗した段階で後続処理を中止し，元の AppError から失敗応答を作る．
  * 成功時は，検証・変換済みの動画情報を structuredContent と JSON テキストに含める．
  *
@@ -73,7 +73,7 @@ export const getVideoInfo = (
       }
 
       // 動画 ID で API から動画情報を取得．
-      const fetchResult = await fetchVideoInfo(normalizeResult.data, apiKey, requestSignal)
+      const fetchResult = await fetchVideoResponseBody(normalizeResult.data, apiKey, requestSignal)
 
       // API 取得が完了していても，Tool が再開するまでに中止される場合がある．
       // その場合は，取得結果の解析や MCP 応答の生成へ進まない．

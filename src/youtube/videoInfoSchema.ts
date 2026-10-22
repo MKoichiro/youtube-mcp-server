@@ -16,7 +16,7 @@ import { z } from 'zod'
  * アプリ側では，解析後にこのスキーマで再検証する処理を追加しない．
  */
 export const videoInfoSchema = z.object({
-  /** 動画 ID． */
+  /** 動画 ID．parseVideoInfo の成功値では，検証済みの 11 文字． */
   videoId: z.string(),
   /** 動画タイトル．取得できない場合は null． */
   title: z.string().nullable(),
@@ -28,7 +28,7 @@ export const videoInfoSchema = z.object({
   description: z.string().nullable(),
   /** 公開日時を表す UTC の ISO 8601 文字列．取得できない場合は null． */
   publishedDate: z.string().nullable().describe('Publication date in ISO 8601 format.'),
-  /** 動画時間の総秒数．取得できない場合は null． */
+  /** 動画時間の総秒数を表す非負の安全な整数．取得できない場合は null． */
   durationSeconds: z.number().int().nonnegative().nullable().describe('Duration in seconds.'),
   /** この応答に含めるサムネイル候補の一覧．候補がない場合は空配列． */
   thumbnails: z.array(

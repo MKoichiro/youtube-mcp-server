@@ -13,14 +13,14 @@ import { loggerSuite } from './unit/logging/logger.ts'
 import { formatRecordSuite } from './unit/logging/formatRecord.ts'
 import { getVideoInfoSuite } from './unit/tools/getVideoInfo.ts'
 import { durationSchemaSuite } from './unit/youtube/durationSchema.ts'
-import { fetchVideoInfoSuite } from './unit/youtube/fetchVideoInfo.ts'
+import { fetchVideoResponseBodySuite } from './unit/youtube/fetchVideoResponseBody.ts'
 import { normalizeVideoIdSuite } from './unit/youtube/normalizeVideoId.ts'
 import { parseVideoInfoSuite } from './unit/youtube/parseVideoInfo.ts'
 import { thumbnailsSchemaSuite } from './unit/youtube/thumbnailsSchema.ts'
-import { fetchVideoInfoCancellationSuite } from './unit/youtube/fetchVideoInfoCancellation.ts'
+import { fetchVideoResponseBodyCancellationSuite } from './unit/youtube/fetchVideoResponseBodyCancellation.ts'
 import { getVideoInfoCancellationSuite } from './unit/tools/getVideoInfoCancellation.ts'
 import { caseCatalogSuite } from './unit/cases/catalog.ts'
-import { caseExportSuite } from './unit/cases/export.ts'
+import { caseRenderSuite } from './unit/cases/render.ts'
 import { caseCheckSuite } from './unit/cases/check.ts'
 
 /** 単体テストの説明定義を，一覧の出力順に集約する． */
@@ -39,13 +39,13 @@ export const unitCases = {
   formatRecord: formatRecordSuite,
   getVideoInfo: getVideoInfoSuite,
   durationSchema: durationSchemaSuite,
-  fetchVideoInfo: fetchVideoInfoSuite,
+  fetchVideoResponseBody: fetchVideoResponseBodySuite,
   normalizeVideoId: normalizeVideoIdSuite,
   parseVideoInfo: parseVideoInfoSuite,
   thumbnailsSchema: thumbnailsSchemaSuite,
-  fetchVideoInfoCancellation: fetchVideoInfoCancellationSuite,
+  fetchVideoResponseBodyCancellation: fetchVideoResponseBodyCancellationSuite,
   getVideoInfoCancellation: getVideoInfoCancellationSuite,
   caseCatalog: caseCatalogSuite,
-  caseExport: caseExportSuite,
+  caseRender: caseRenderSuite,
   caseCheck: caseCheckSuite,
 } as const satisfies CaseCatalog

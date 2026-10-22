@@ -32,7 +32,7 @@ const REQUEST_TIMEOUT_MS = 10_000
  * 失敗時の `error` に `AppError` を持つ `Result` で解決する `Promise`．
  * @throws 要求の中止を確認した場合，requestSignal.reason で Promise が拒否される．
  */
-export const fetchVideoInfo = async (
+export const fetchVideoResponseBody = async (
   videoId: string,
   apiKey: string,
   requestSignal?: AbortSignal,
