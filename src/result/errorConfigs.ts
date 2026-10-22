@@ -64,7 +64,7 @@ export type ErrorParams = {
  * LOG_LEVELS から利用中のレベルを削除すると，該当する定義が型エラーになる．
  *
  * as const を併用するため，名前・番号・レベル・メッセージの具体的な型も保持できる．
- * ErrorName と ErrorConfig は，引き続きこの定義から導出する．
+ * ErrorName は，この定義のキーから導出する．
  *
  * LogLevel は型だけの import なので，このファイルの読み込みによって
  * ロガーの生成や出力先の初期化が行われることはない．
@@ -155,5 +155,3 @@ export const ERROR_NAMES = Object.fromEntries(
 
 /** 公開用の番号・推奨ログレベル・メッセージテンプレートを選ぶ失敗分類． */
 export type ErrorName = keyof typeof errorConfigs
-
-export type ErrorConfig = (typeof errorConfigs)[ErrorName]
