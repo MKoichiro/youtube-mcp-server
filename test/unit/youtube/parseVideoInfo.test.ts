@@ -19,7 +19,7 @@ const expectedMinimalVideoInfo: VideoInfo = {
   channelId: null,
   channelTitle: null,
   description: null,
-  publishedDate: null,
+  publishedAt: null,
   durationSeconds: null,
   thumbnails: [],
   normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
@@ -67,7 +67,7 @@ describe('parseVideoInfo', () => {
         channelId: 'UCabcdefghijklmnopqrstuv',
         channelTitle: 'Test channel',
         description: 'Test description',
-        publishedDate: '2026-01-02T03:04:05.000Z',
+        publishedAt: '2026-01-02T03:04:05.000Z',
         durationSeconds: 3723,
         thumbnails: [
           { url: 'https://example.com/default.jpg', width: 120, height: 90 },
@@ -361,7 +361,7 @@ describe('parseVideoInfo response boundaries', () => {
       ok: true,
       data: {
         ...expectedMinimalVideoInfo,
-        publishedDate: '2026-01-02T03:04:05.000Z',
+        publishedAt: '2026-01-02T03:04:05.000Z',
       },
     })
   })
@@ -372,7 +372,7 @@ describe('parseVideoInfo response boundaries', () => {
       ok: true,
       data: {
         ...expectedMinimalVideoInfo,
-        publishedDate: '2026-01-02T00:00:00.000Z',
+        publishedAt: '2026-01-02T00:00:00.000Z',
       },
     })
   })

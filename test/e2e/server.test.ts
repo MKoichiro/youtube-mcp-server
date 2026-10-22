@@ -112,7 +112,7 @@ describe('MCP server over stdio', () => {
         channelId: 'test-channel-id',
         channelTitle: 'E2E channel',
         description: 'E2E description.',
-        publishedDate: '2026-01-02T03:04:05.000Z',
+        publishedAt: '2026-01-02T03:04:05.000Z',
         durationSeconds: 90,
         thumbnails: [{ url: 'https://example.com/default.jpg', width: 120, height: 90 }],
         normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,

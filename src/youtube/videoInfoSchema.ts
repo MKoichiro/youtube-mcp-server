@@ -8,7 +8,7 @@ import { z } from 'zod'
  * thumbnails は常に配列とし，この応答に含める候補がない場合は [] とする．
  * API 側の未提供と明示的な空一覧は区別せず，動画に画像が存在しないことまでは表さない．
  * YouTube API の応答の検証，欠損補完，日時・期間・サムネイルの変換は singleVideoResponseSchema.ts が担当する．
- * parseVideoInfo の成功値では，publishedDate は UTC の ISO 8601 文字列または null となる．
+ * parseVideoInfo の成功値では，publishedAt は UTC の ISO 8601 文字列または null となる．
  * 日時・URL・ID は文字列として検証し，ここでは書式を追加検証しない．
  * サムネイル URL が空でないことの検証は API 応答の解析時に行う．
  * 秒数とサムネイルの寸法は，null または非負の安全な整数として検証する．
@@ -27,7 +27,7 @@ export const videoInfoSchema = z.object({
   /** 短縮していない説明文．取得できない場合は null． */
   description: z.string().nullable(),
   /** 公開日時を表す UTC の ISO 8601 文字列．取得できない場合は null． */
-  publishedDate: z.string().nullable().describe('Publication date in ISO 8601 format.'),
+  publishedAt: z.string().nullable().describe('Publication date and time in UTC ISO 8601 format.'),
   /** 動画時間の総秒数を表す非負の安全な整数．取得できない場合は null． */
   durationSeconds: z.number().int().nonnegative().nullable().describe('Duration in seconds.'),
   /** この応答に含めるサムネイル候補の一覧．候補がない場合は空配列． */
