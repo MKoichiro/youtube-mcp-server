@@ -15,6 +15,8 @@ const cases = serverSuite.cases
 
 const serverPath = fileURLToPath(new URL('../../dist/src/index.js', import.meta.url))
 const fixtureUrl = new URL('../fixtures/mockYoutubeFetch.ts', import.meta.url).href
+const concurrentFixtureUrl = new URL('../fixtures/mockConcurrentYoutubeFetch.ts', import.meta.url)
+  .href
 const requestOptions = { timeout: 3_000 }
 
 /** 改行まで出力された JSON ログを読み，未完の末尾は次の確認へ回す． */
@@ -254,14 +256,14 @@ describe('MCP server startup', { timeout: 20_000 }, () => {
 })
 
 describe('MCP diagnostic context', () => {
-  // 並行要求：debug の API ログも，同じ Tool 呼び出しの ID だけを引き継ぐ．
+  // 並行要求：API 処理を重ねても，debug のログが同じ Tool 呼び出しの ID だけを引き継ぐ．
   it(
     caseTitle(cases.concurrentContext),
     async () => {
       const client = new Client({ name: 'youtube-mcp-context-test', version: '1.0.0' })
       const transport = new StdioClientTransport({
         command: process.execPath,
-        args: ['--enable-source-maps', '--import', fixtureUrl, serverPath],
+        args: ['--enable-source-maps', '--import', concurrentFixtureUrl, serverPath],
         env: { YOUTUBE_API_KEY: YTF.API_KEY.DUMMY, LOG_LEVEL: 'debug' },
         stderr: 'pipe',
       })
@@ -282,6 +284,18 @@ describe('MCP diagnostic context', () => {
         expect(results.every((result) => result.isError === false)).toBe(true)
         await expect.poll(() => parseRecords(stderr)).toHaveLength(9)
         const records = parseRecords(stderr).filter((record) => record.logContextId != null)
+        // ID ごとに分ける前の順序で，どちらかが完了する前に両方が開始したことを確認する．
+        const apiRecords = records.filter(
+          (record) =>
+            record.event === 'youtube.request.started' ||
+            record.event === 'youtube.request.completed',
+        )
+        expect(apiRecords.map((record) => record.event)).toEqual([
+          'youtube.request.started',
+          'youtube.request.started',
+          'youtube.request.completed',
+          'youtube.request.completed',
+        ])
         const ids = new Set(records.map((record) => record.logContextId))
         expect(ids.size).toBe(2)
         for (const id of ids) {
