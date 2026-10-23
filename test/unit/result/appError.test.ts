@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { AppError, type AppErrorArgs } from '../../../src/result/index.ts'
-import { errorsSuite } from '../../cases/unit/result/appError.ts'
+import { appErrorSuite } from '../../cases/unit/result/appError.ts'
 import { caseRows, caseTitle } from '../../cases/helpers.ts'
 
-const cases = errorsSuite.cases
+const cases = appErrorSuite.cases
 
 describe('AppError', () => {
   // 元例外の参照と診断情報を維持し，公開メッセージには機密情報を流さない．
