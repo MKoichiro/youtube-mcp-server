@@ -2,6 +2,7 @@ import { serverSuite } from '../cases/e2e/server.ts'
 import { caseRows, caseTitle } from '../cases/helpers.ts'
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/client'
 import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/client/stdio'
@@ -42,8 +43,13 @@ describe('MCP server over stdio', () => {
     })
 
     stderr = ''
-    transport.stderr?.on('data', (chunk: Buffer) => {
-      stderr += chunk.toString()
+    const serverStderr = transport.stderr
+    if (!(serverStderr instanceof Readable)) {
+      throw new Error('Expected the server stderr to be a readable stream.')
+    }
+    // 日本語などの文字がチャンク境界で分割されても，完全な文字として受け取る．
+    serverStderr.setEncoding('utf8').on('data', (chunk: string) => {
+      stderr += chunk
     })
 
     try {
@@ -268,8 +274,13 @@ describe('MCP diagnostic context', () => {
         stderr: 'pipe',
       })
       let stderr = ''
-      transport.stderr?.on('data', (chunk: Buffer) => {
-        stderr += chunk.toString()
+      const serverStderr = transport.stderr
+      if (!(serverStderr instanceof Readable)) {
+        throw new Error('Expected the server stderr to be a readable stream.')
+      }
+      // 日本語などの文字がチャンク境界で分割されても，完全な文字として受け取る．
+      serverStderr.setEncoding('utf8').on('data', (chunk: string) => {
+        stderr += chunk
       })
       try {
         await client.connect(transport, { timeout: 15_000 })

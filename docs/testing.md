@@ -1,0 +1,102 @@
+# テストとケース管理
+
+この文書は，テストを追加・変更する開発者向けに，ケースの説明定義，実行登録との照合，一覧の生成を説明します．
+テストの実行方法と単体・結合・E2E の使い分けは [README のテスト](../README.md#テスト) を参照してください．
+ファイルパスはリポジトリルートからの相対パスです．
+この文書のコマンドも，リポジトリルートで実行します．
+
+## ケースの説明定義
+
+ケース名・条件・期待する振る舞いの説明は，1 テストファイルに対応する定義を 1 ファイルにまとめます．
+入力値・比較に使う期待値・mock・検証処理は，各 `*.test.ts` に置きます．
+説明定義は `test/cases/` 以下でテスト本体の配置に合わせます．
+例えば `test/unit/lib/message.test.ts` の説明は，
+[test/cases/unit/lib/message.ts](../test/cases/unit/lib/message.ts) に置きます．
+
+| 分類 | 個別の説明定義            | 分類全体の集約入口                                        |
+| ---- | ------------------------- | --------------------------------------------------------- |
+| 単体 | `test/cases/unit/`        | [test/cases/unit.ts](../test/cases/unit.ts)               |
+| 結合 | `test/cases/integration/` | [test/cases/integration.ts](../test/cases/integration.ts) |
+| E2E  | `test/cases/e2e/`         | [test/cases/e2e.ts](../test/cases/e2e.ts)                 |
+
+個別ファイルは `testFile` と `cases` を持つ `CaseSuite` を公開します．
+`testFile` は対応するテスト本体のパスであり，説明定義のパスではありません．
+`as const satisfies CaseSuite` で形式を確認し，ケース名やパターン名の具体的な型を保持します．
+説明定義が読み込むのは共通型だけで，Vitest・テスト本体・製品コードは読み込みません．
+
+各ケースは固定の `id`，英語の `title`・`condition`・`expectedResult` を持ちます．
+`expectedResult` は期待する振る舞いの説明文であり，`expect` へ渡す実行用の期待値とは別です．
+通常のテストは対応する個別定義を直接 import し，`caseTitle` で定義を参照します．
+実行結果にも固定 ID を表示します．
+
+例えば `messageSuite.cases.repeatedParameters` は，固定 ID `unit.message.repeatedParameters` を持ちます．
+`caseTitle` はこの ID と `title` から `[固定 ID] 名称` の文字列を作り，テスト本体が `it` の名前へ渡します．
+このケースでは `formatMessage` を実行し，繰り返す変数の展開と，未指定の変数・変数のない本文の保持を検証します．
+説明定義は検証する条件と振る舞いを記し，実際の入力文字列と比較する期待値はテスト本体が持ちます．
+
+`it.each` の共通説明は検証項目へ，パターン固有の説明は `patterns` へ記載します．
+`caseRows` は定義とテスト内の実行データを同じキーで結び付け，パターンの欠落・余分なキーを検出します．
+表示順や説明文を変える場合もキーを維持すると，ケースの ID は変わりません．
+テストを別ファイルへ移す場合も ID を維持し，移動先の説明定義へ移して `testFile` を合わせます．
+追加例は [message.test.ts](../test/unit/lib/message.test.ts) と，対応する個別定義を参照してください．
+[vitest.config.mjs](../vitest.config.mjs) では，`it.each` へ渡す名前の省略を無効にし，実行結果へ固定 ID と名称を完全に残します．
+
+分類別の集約入口は個別定義を明示的に import し，オブジェクトの記載順で一覧の順序を定めます．
+新しいテストファイルを追加するときは，対応する個別定義を作り，所属分類の集約入口にも登録します．
+全分類の入口は [test/cases/index.ts](../test/cases/index.ts) です．
+[helpers.ts](../test/cases/helpers.ts) の `listCases` は，テストを起動せず，パターンごとの説明一覧を返します．
+一覧生成・照合・翻訳と，全件を検査する `catalog.test.ts`・`render.test.ts` は，この集約入口を使用します．
+この 2 テストも自分自身の説明は個別定義から読み，検査対象の全件データを `testCases` から読みます．
+説明文と実際の検証内容の意味が一致することは，テスト変更時に併せてレビューします．
+
+## ケース定義と登録済みテストの照合
+
+説明定義の ID と，Vitest に登録されたテストの ID・ファイル配置を照合します．
+ケース全体の登録漏れに加え，`it.each` の各パターンも既存の固定 ID で確認します．
+
+```bash
+npm run test:cases:check
+```
+
+引数やオプションはなく，単体・結合・E2E の全分類を対象とします．
+ID のないテスト，未定義・未登録の ID，重複，定義と異なるファイル配置があると，問題を表示して終了コード 1 で終了します．
+収集中のエラーや登録件数 0 件も失敗とし，一致した場合は件数を表示して終了コード 0 で終了します．
+
+Vitest は import・`setupFiles` で指定したファイル・`describe` などの登録処理を評価します．
+`it` の検証用の関数や，`beforeAll`・`beforeEach` などに登録した前後処理の関数は実行しません．
+`skip`・`todo` は登録済みとして照合し，実行対象を限定する `.only` はエラーにします．
+テスト名の先頭にある `[固定 ID]` は，このリポジトリの規約です．
+[check-test-cases.ts](../scripts/check-test-cases.ts) が登録一覧を取得し，
+[check.ts](../scripts/test-cases/check.ts) の `checkCaseRegistrations` が定義との対応を検査します．
+
+この照合は `npm run check` に含まれ，ローカルと CI の両方で実行されます．
+検証処理の成否は `npm test` で確認し，説明文と検証内容の意味の一致はレビューで確認します．
+
+## ケース一覧の生成
+
+リポジトリのルートで次を実行すると，説明定義から英語の Markdown 表と CSV を生成します．
+テストや MCP サーバーは起動しません．
+
+```bash
+npm run test:cases:export
+```
+
+出力先はリポジトリ内の `.cache/test-cases/en/` です．
+このコマンドに引数やオプションはありません．
+
+| 分類 | Markdown         | CSV               |
+| ---- | ---------------- | ----------------- |
+| 単体 | `unit.md`        | `unit.csv`        |
+| 結合 | `integration.md` | `integration.csv` |
+| E2E  | `e2e.md`         | `e2e.csv`         |
+
+両形式は `ID`・`Name`・`Condition`・`Expected result`・`Test file` の同じ 5 列を持ちます．
+通常ケースは 1 行，複数パターンはパターンごとに 1 行となり，説明定義の順序を保持します．
+`Expected result` は期待する振る舞いの説明であり，実行したテストの合否ではありません．
+
+生成処理は必要なディレクトリを作成し，同名の 6 ファイルを上書きします．
+同じ出力先にあるほかのファイルは削除しません．
+生成物は Git と Prettier の対象外です．
+手編集せず，`test/cases/` の説明定義を修正して再生成してください．
+日時を含めないため，同じ定義からは同じ内容を生成します．
+日本語への翻訳はこのコマンドには含みません．

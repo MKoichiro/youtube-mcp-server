@@ -231,6 +231,13 @@ describe('Pino output', { timeout: 10_000 }, () => {
     expect(records.length).toBeGreaterThan(0)
     expect(records.length).toBeLessThan(2000)
     expect(Buffer.byteLength(result.stderr)).toBeLessThanOrEqual(256 * 1024)
+    expect(result.stderr).toMatch(/\n$/)
+
+    // 先に受け付けたレコードが，多バイト文字を含め元の内容と順序を保つことを確認する．
+    for (const [index, record] of records.entries()) {
+      const expectedMessage = '日'.repeat(1000) + index
+      expect(record).toMatchObject({ event: expectedMessage, msg: expectedMessage })
+    }
   })
 
   // ログの終了直後に stderr へ直接書き込み，ロガーが共有ファイル記述子を閉じないことを確認する．
