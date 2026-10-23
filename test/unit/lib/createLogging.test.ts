@@ -240,4 +240,167 @@ describe('createLogging', () => {
     )
     healthy.abortLogging()
   })
+
+  // Pino の同期例外を再現し，一件の直列化失敗で出力先全体を停止しないことを確認する．
+  it(caseTitle(cases.serializationFailure), () => {
+    const destination = new Destination()
+    const pinoLogger = createPinoLogger()
+    mocks.destination.mockReturnValue(destination)
+    mocks.pino.mockReturnValue(pinoLogger)
+    pinoLogger.info.mockImplementationOnce(() => {
+      throw new Error('Cannot serialize')
+    })
+    const { logger, abortLogging } = createLogging(createConfig('serialization'))
+    expect(() => logger.info('invalid')).not.toThrow()
+    logger.info('valid')
+    expect(pinoLogger.info).toHaveBeenCalledTimes(2)
+    expect(destination.destroy).not.toHaveBeenCalled()
+    abortLogging()
+  })
+
+  // 出力先の生成失敗を再現し，本処理へ例外を伝えたり繰り返し初期化したりしないことを確認する．
+  it(caseTitle(cases.initializationFailure), async () => {
+    mocks.destination.mockImplementation(() => {
+      throw new Error('Cannot initialize')
+    })
+    const { logger, shutdownLogging } = createLogging(createConfig('initialization'))
+    expect(() => logger.info('first')).not.toThrow()
+    logger.info('second')
+    await shutdownLogging()
+    expect(mocks.destination).toHaveBeenCalledOnce()
+  })
+
+  // 再試行上限・drain 後の復帰・出力障害を順に再現し，元の destroy で確実に受付を止めることを確認する．
+  it(caseTitle(cases.retryAndOutputFailure), async () => {
+    const destination = new Destination()
+    const pinoLogger = createPinoLogger()
+    mocks.destination.mockReturnValue(destination)
+    mocks.pino.mockReturnValue(pinoLogger)
+    const config = createConfig('retry')
+    config.readOptions.mockReturnValue({
+      level: 'info',
+      base: { name: 'retry' },
+      redactValues: [],
+      maxBufferBytes: 1024,
+      maxRetries: 3,
+    })
+    const { logger, shutdownLogging } = createLogging(config)
+    logger.info('first')
+    const options = mocks.destination.mock.calls[0]?.[0] as { retryEAGAIN: () => boolean }
+    expect([options.retryEAGAIN(), options.retryEAGAIN(), options.retryEAGAIN()]).toEqual([
+      true,
+      true,
+      true,
+    ])
+    expect(options.retryEAGAIN()).toBe(false)
+    destination.emit('drain')
+    expect(options.retryEAGAIN()).toBe(true)
+    const originalDestroy = destination.destroy
+    destination.destroy = vi.fn()
+    destination.emit('error', new Error('EPIPE'))
+    await shutdownLogging()
+    logger.info('late')
+    expect(originalDestroy).toHaveBeenCalledOnce()
+    expect(destination.destroy).not.toHaveBeenCalled()
+    expect(options.retryEAGAIN()).toBe(false)
+    expect(pinoLogger.info).toHaveBeenCalledOnce()
+  })
+})
+
+describe('logging shutdown', () => {
+  // finish を遅らせ，終了要求が新規記録を停止しつつ未出力ログの完了を待つことを確認する．
+  it(caseTitle(cases.shutdownFinish), async () => {
+    const destination = new Destination()
+    const pinoLogger = createPinoLogger()
+    mocks.destination.mockReturnValue(destination)
+    mocks.pino.mockReturnValue(pinoLogger)
+    const { logger, shutdownLogging } = createLogging(createConfig('finish'))
+    logger.info('before')
+    const pending = shutdownLogging()
+    expect(shutdownLogging()).toBe(pending)
+    let finished = false
+    void pending.then(() => {
+      finished = true
+    })
+    await Promise.resolve()
+    expect(finished).toBe(false)
+    logger.info('after')
+    destination.emit('finish')
+    await pending
+    expect(finished).toBe(true)
+    expect(pinoLogger.info).toHaveBeenCalledOnce()
+    expect(destination.end).toHaveBeenCalledOnce()
+  })
+
+  // 破棄処理自体が失敗しても，終了待ちが残らず重複破棄もしないことを確認する．
+  it(caseTitle(cases.abortDestroyFailure), async () => {
+    const destination = new Destination()
+    const pinoLogger = createPinoLogger()
+    mocks.destination.mockReturnValue(destination)
+    mocks.pino.mockReturnValue(pinoLogger)
+    const { logger, shutdownLogging, abortLogging } = createLogging(createConfig('abort'))
+    logger.info('before')
+    destination.destroy.mockImplementation(() => {
+      throw new Error('Cannot destroy')
+    })
+    const pending = shutdownLogging()
+    expect(() => abortLogging()).not.toThrow()
+    abortLogging()
+    await pending
+    expect(destination.destroy).toHaveBeenCalledOnce()
+  })
+
+  // end の例外を再現し，受付と出力先を停止して終了待ちを解消することを確認する．
+  it(caseTitle(cases.shutdownEndFailure), async () => {
+    const destination = new Destination()
+    const pinoLogger = createPinoLogger()
+    mocks.destination.mockReturnValue(destination)
+    mocks.pino.mockReturnValue(pinoLogger)
+    const { logger, shutdownLogging } = createLogging(createConfig('end'))
+    logger.info('before')
+    destination.end.mockImplementation(() => {
+      throw new Error('Cannot end')
+    })
+    await expect(shutdownLogging()).resolves.toBeUndefined()
+    logger.info('after')
+    expect(destination.destroy).toHaveBeenCalledOnce()
+    expect(pinoLogger.info).toHaveBeenCalledOnce()
+  })
+
+  // finish の代わりに close を通知し，出力先が閉じた場合にも終了待ちを解消することを確認する．
+  it(caseTitle(cases.shutdownClose), async () => {
+    const destination = new Destination()
+    const pinoLogger = createPinoLogger()
+    mocks.destination.mockReturnValue(destination)
+    mocks.pino.mockReturnValue(pinoLogger)
+    const { logger, shutdownLogging } = createLogging(createConfig('close'))
+    logger.info('before')
+    const pending = shutdownLogging()
+    destination.emit('close')
+    await pending
+    logger.info('after')
+    expect(pinoLogger.info).toHaveBeenCalledOnce()
+  })
+
+  // 初回ログより前に中断し，終了後の呼び出しから出力先が新規生成されないことを確認する．
+  it(caseTitle(cases.abortBeforeInitialization), async () => {
+    const { logger, abortLogging, shutdownLogging } = createLogging(
+      createConfig('abort-before-initialization'),
+    )
+    abortLogging()
+    abortLogging()
+    logger.info('late')
+    await shutdownLogging()
+    expect(mocks.destination).not.toHaveBeenCalled()
+  })
+
+  // 初回ログより前に正常終了し，終了後のログから初期化されないことを確認する．
+  it(caseTitle(cases.shutdownBeforeInitialization), async () => {
+    const { logger, shutdownLogging } = createLogging(
+      createConfig('shutdown-before-initialization'),
+    )
+    await shutdownLogging()
+    logger.info('late')
+    expect(mocks.destination).not.toHaveBeenCalled()
+  })
 })

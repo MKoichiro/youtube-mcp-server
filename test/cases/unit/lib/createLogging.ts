@@ -56,5 +56,69 @@ export const createLoggingSuite = {
       expectedResult:
         'The broken logger does not retry or format records; the healthy logger initializes and records normally.',
     },
+    // 配置を移しても，既存のケース ID は継続して使う．
+    serializationFailure: {
+      id: 'unit.logger.serializationFailure',
+      title: 'drops only the record whose serialization fails',
+      condition:
+        'Pino throws synchronously while serializing the first record, then accepts another.',
+      expectedResult:
+        'The caller sees no exception, both writes are attempted, and the destination is not destroyed.',
+    },
+    initializationFailure: {
+      id: 'unit.logger.initializationFailure',
+      title: 'does not retry initialization after destination creation fails',
+      condition: 'Destination construction throws before two log calls and shutdown.',
+      expectedResult:
+        'The caller sees no exception, shutdown completes, and destination construction is attempted only once.',
+    },
+    retryAndOutputFailure: {
+      id: 'unit.logger.retryAndOutputFailure',
+      title: 'bounds retries and disables output after an error even if Pino replaced destroy',
+      condition:
+        'EAGAIN retries reach their limit, drain resets the counter, and an output error occurs after destroy is replaced.',
+      expectedResult:
+        'Retries are bounded and reset on drain; the original destroy method stops output, further retries fail, and later records are ignored.',
+    },
+    shutdownFinish: {
+      id: 'unit.logger.shutdownFinish',
+      title: 'stops accepting records and waits for finish',
+      condition: 'Shutdown begins after a record while the destination finish event is delayed.',
+      expectedResult:
+        'Repeated shutdown returns the same Promise, new records are ignored, and completion waits for finish with one end call.',
+    },
+    abortDestroyFailure: {
+      id: 'unit.logger.abortDestroyFailure',
+      title: 'settles a pending shutdown even if destroying the destination throws',
+      condition:
+        'Abort is called repeatedly during pending shutdown and destination destruction throws.',
+      expectedResult:
+        'Abort does not throw, destruction is attempted once, and pending shutdown settles.',
+    },
+    shutdownEndFailure: {
+      id: 'unit.logger.shutdownEndFailure',
+      title: 'destroys the destination and completes shutdown when end throws synchronously',
+      condition: 'The destination end method throws synchronously during shutdown.',
+      expectedResult:
+        'The destination is destroyed, shutdown resolves, and later records are ignored.',
+    },
+    shutdownClose: {
+      id: 'unit.logger.shutdownClose',
+      title: 'resolves pending shutdown on close without receiving finish',
+      condition: 'The destination emits close during shutdown without a finish event.',
+      expectedResult: 'Pending shutdown resolves and subsequent records are ignored.',
+    },
+    abortBeforeInitialization: {
+      id: 'unit.logger.abortBeforeInitialization',
+      title: 'never initializes when aborted before the first log or when logging afterward',
+      condition: 'Abort is called twice before the first record, followed by logging and shutdown.',
+      expectedResult: 'No destination is ever initialized.',
+    },
+    shutdownBeforeInitialization: {
+      id: 'unit.logger.shutdownBeforeInitialization',
+      title: 'never initializes after shutdown',
+      condition: 'Shutdown completes before the first record, followed by a log call.',
+      expectedResult: 'No destination is ever initialized.',
+    },
   },
 } as const satisfies CaseSuite
