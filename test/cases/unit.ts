@@ -6,7 +6,7 @@ import { formatValidationIssuesSuite } from './unit/formatValidationIssues.ts'
 import { createAppErrorClassSuite } from './unit/lib/createAppErrorClass.ts'
 import { genericResultSuite } from './unit/lib/genericResult.ts'
 import { errorParamsSuite } from './unit/result/errorParams.ts'
-import { errorsSuite } from './unit/result/appError.ts'
+import { appErrorSuite } from './unit/result/appError.ts'
 import { resultSuite } from './unit/result/result.ts'
 import { createLoggingSuite } from './unit/lib/createLogging.ts'
 import { loggerSuite } from './unit/logging/logger.ts'
@@ -33,7 +33,7 @@ export const unitCases = {
   createAppErrorClass: createAppErrorClassSuite,
   genericResult: genericResultSuite,
   errorParams: errorParamsSuite,
-  errors: errorsSuite,
+  appError: appErrorSuite,
   result: resultSuite,
   createLogging: createLoggingSuite,
   logger: loggerSuite,
