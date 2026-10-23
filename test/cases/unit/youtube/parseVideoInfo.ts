@@ -357,8 +357,9 @@ export const parseVideoInfoSuite = {
     invalidPublicationDate: {
       id: 'unit.parseVideoInfo.invalidPublicationDate',
       title: 'rejects invalid publication date strings',
-      condition: 'publishedAt is a string that cannot be converted to a valid date.',
-      expectedResult: 'Returns YOUTUBE_RESPONSE_INVALID (3006) with a non-empty message.',
+      condition: 'publishedAt is not a valid ISO 8601 timestamp with Z or a timezone offset.',
+      expectedResult:
+        'Returns YOUTUBE_RESPONSE_INVALID (3006) with exactly one valid-date-string issue at $.items.0.snippet.publishedAt.',
       patterns: {
         empty: {
           label: 'an empty string',
@@ -367,6 +368,38 @@ export const parseVideoInfoSuite = {
         invalid: {
           label: 'an unparseable date',
           condition: 'publishedAt contains text that Date cannot parse.',
+        },
+        missingTimezone: {
+          label: 'a timestamp without a timezone',
+          condition: 'publishedAt has neither Z nor a timezone offset.',
+        },
+        missingSeconds: {
+          label: 'a timestamp without seconds',
+          condition: 'publishedAt has Z but omits seconds.',
+        },
+        nonLeapDay: {
+          label: 'February 29 in a non-leap year',
+          condition: 'publishedAt specifies February 29, 2026.',
+        },
+        invalidFebruaryDay: {
+          label: 'February 30',
+          condition: 'publishedAt specifies February 30, which Date would normalize to March 2.',
+        },
+        invalidMonthDay: {
+          label: 'April 31 with an offset',
+          condition: 'publishedAt specifies April 31 with a +09:00 timezone offset.',
+        },
+        invalidHour: {
+          label: 'hour 24',
+          condition: 'publishedAt specifies 24:00:00, which Date would normalize to the next day.',
+        },
+        invalidOffset: {
+          label: 'an offset outside the valid range',
+          condition: 'publishedAt specifies a +24:00 timezone offset.',
+        },
+        basicOffset: {
+          label: 'an offset without a colon',
+          condition: 'publishedAt specifies +0900 instead of +09:00.',
         },
       },
     },
@@ -444,11 +477,41 @@ export const parseVideoInfoSuite = {
       condition: 'publishedAt contains a +09:00 timezone offset.',
       expectedResult: 'Returns the UTC ISO 8601 publication string 2026-01-02T03:04:05.000Z.',
     },
+    validPublicationDate: {
+      id: 'unit.parseVideoInfo.validPublicationDate',
+      title: 'normalizes valid publication timestamps to UTC',
+      condition: 'publishedAt is a valid ISO 8601 timestamp with Z or a timezone offset.',
+      expectedResult:
+        'Returns the same instant as a UTC ISO 8601 string with millisecond precision.',
+      patterns: {
+        utc: {
+          label: 'a UTC timestamp',
+          condition: 'publishedAt is 2026-01-02T03:04:05Z.',
+          expectedResult: 'Returns 2026-01-02T03:04:05.000Z.',
+        },
+        negativeOffset: {
+          label: 'a negative offset that crosses midnight',
+          condition: 'publishedAt is 2026-01-02T23:04:05-05:30.',
+          expectedResult: 'Returns 2026-01-03T04:34:05.000Z.',
+        },
+        leapDay: {
+          label: 'February 29 in a leap year',
+          condition: 'publishedAt is 2024-02-29T12:00:00Z.',
+          expectedResult: 'Returns 2024-02-29T12:00:00.000Z.',
+        },
+        fractionalSeconds: {
+          label: 'fractional seconds beyond millisecond precision',
+          condition: 'publishedAt is 2026-01-02T03:04:05.123456Z.',
+          expectedResult: 'Returns 2026-01-02T03:04:05.123Z, truncating sub-millisecond digits.',
+        },
+      },
+    },
     publicationDateOnly: {
       id: 'unit.parseVideoInfo.publicationDateOnly',
-      title: 'accepts a date-only publication string',
+      title: 'rejects a date-only publication string',
       condition: 'publishedAt contains only the date 2026-01-02.',
-      expectedResult: 'Returns the UTC ISO 8601 publication string 2026-01-02T00:00:00.000Z.',
+      expectedResult:
+        'Returns YOUTUBE_RESPONSE_INVALID with exactly one valid-date-string issue at $.items.0.snippet.publishedAt.',
     },
     publicationDateObject: {
       id: 'unit.parseVideoInfo.publicationDateObject',

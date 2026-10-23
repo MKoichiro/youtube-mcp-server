@@ -11,16 +11,15 @@ const nullishTextSchema = z.string({ error: 'Expected a string or null' }).nulli
  *
  * @remarks
  * 数値や Date オブジェクトは受理せず，文字列だけを new Date に渡す．
- * 入力形式は ISO 8601 だけに限定せず，new Date が解釈できる文字列を受理する．
+ * Z または ±HH:MM の時差を持つ ISO 8601 日時だけを受理し，存在しない日付は拒否する．
  * null・undefined は変換せず保持し，動画情報の組み立て時に null へそろえる．
  */
 const publishedAtSchema = z
   .string({ error: 'Expected a string or null' })
-  // Date オブジェクトに変換して有効性を検証する．
-  .transform((value) => new Date(value))
-  .pipe(z.date({ error: 'Expected a valid date string' }))
-  // 有効性を確認した Date オブジェクトを ISO 8601 文字列に変換する．
-  .transform((value) => value.toISOString())
+  // Date による日付の補正や，実行環境のタイムゾーンでの解釈を防ぐ．
+  .pipe(z.iso.datetime({ offset: true, error: 'Expected a valid date string' }))
+  // 形式を検証した日時だけを UTC の ISO 8601 文字列へ変換する．
+  .transform((value) => new Date(value).toISOString())
   .nullish()
 
 /**

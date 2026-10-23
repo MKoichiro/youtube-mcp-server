@@ -230,15 +230,27 @@ describe('parseVideoInfo', () => {
     },
   )
 
-  // 異常：公開日時が空文字または日付として解釈できない文字列の場合の拒否を確認する．
+  // 異常：日時の形式不正と，Date が補正する存在しない日付・時刻を拒否する．
   it.each(
     caseRows(cases.invalidPublicationDate, {
       empty: '',
       invalid: 'not-a-date',
+      missingTimezone: '2026-01-02T12:00:00',
+      missingSeconds: '2026-01-02T12:00Z',
+      nonLeapDay: '2026-02-29T12:00:00Z',
+      invalidFebruaryDay: '2026-02-30T12:00:00Z',
+      invalidMonthDay: '2026-04-31T12:00:00+09:00',
+      invalidHour: '2026-01-02T24:00:00Z',
+      invalidOffset: '2026-01-02T12:00:00+24:00',
+      basicOffset: '2026-01-02T12:00:00+0900',
     }),
   )('$name', ({ data: publishedAt }) => {
-    // 不正な公開日時に対して ok が false となり，空白だけではないエラーメッセージを返す．
-    expectFailure(createResponse({ snippet: { publishedAt } }))
+    // どの形式不正も，公開日時の位置と同じ固定メッセージを返す．
+    const error = expectFailure(createResponse({ snippet: { publishedAt } }))
+
+    expect(error.params).toEqual({
+      details: [{ path: '$.items.0.snippet.publishedAt', message: 'Expected a valid date string' }],
+    })
   })
 
   // 異常：再生時間に数値・真偽値・配列・オブジェクトを渡した場合の拒否を確認する．
@@ -366,14 +378,33 @@ describe('parseVideoInfo response boundaries', () => {
     })
   })
 
-  // 日付だけの文字列も受理し，UTC の ISO 8601 文字列へ変換する．
-  it(caseTitle(cases.publicationDateOnly), () => {
-    expect(parseVideoInfo(createResponse({ snippet: { publishedAt: '2026-01-02' } }))).toEqual({
-      ok: true,
-      data: {
-        ...expectedMinimalVideoInfo,
-        publishedAt: '2026-01-02T00:00:00.000Z',
+  // Z・負の時差・閏日・小数秒を受理し，同じ瞬間を UTC のミリ秒精度で返す．
+  it.each(
+    caseRows(cases.validPublicationDate, {
+      utc: { input: '2026-01-02T03:04:05Z', expected: '2026-01-02T03:04:05.000Z' },
+      negativeOffset: {
+        input: '2026-01-02T23:04:05-05:30',
+        expected: '2026-01-03T04:34:05.000Z',
       },
+      leapDay: { input: '2024-02-29T12:00:00Z', expected: '2024-02-29T12:00:00.000Z' },
+      fractionalSeconds: {
+        input: '2026-01-02T03:04:05.123456Z',
+        expected: '2026-01-02T03:04:05.123Z',
+      },
+    }),
+  )('$name', ({ data: { input, expected } }) => {
+    expect(parseVideoInfo(createResponse({ snippet: { publishedAt: input } }))).toEqual({
+      ok: true,
+      data: { ...expectedMinimalVideoInfo, publishedAt: expected },
+    })
+  })
+
+  // 日付だけの文字列から，提供されていない公開時刻を補わない．
+  it(caseTitle(cases.publicationDateOnly), () => {
+    const error = expectFailure(createResponse({ snippet: { publishedAt: '2026-01-02' } }))
+
+    expect(error.params).toEqual({
+      details: [{ path: '$.items.0.snippet.publishedAt', message: 'Expected a valid date string' }],
     })
   })
 
