@@ -263,6 +263,48 @@ TypeDoc が `docs/api/` へコピーしたテストファイルは，実行対�
 生成物は Git の管理対象外です．
 TypeDoc の警告も失敗として扱います．
 
+## コードの規約と整形
+
+ESLint と Prettier は，次のように役割を分けています．
+
+| 要件                                                | 担当                                                      |
+| --------------------------------------------------- | --------------------------------------------------------- |
+| import のグループ分けと並べ替え                     | ESLint の `simple-import-sort/imports`                    |
+| `../` で始まるモジュール参照を禁止                  | ESLint の `no-restricted-imports`・`no-restricted-syntax` |
+| if・else・ループの波括弧を必須にする                | ESLint の `curly: ['error', 'all']`                       |
+| 連続する空行を1行にまとめ，ブロック内の改行を整える | Prettier                                                  |
+
+import はプラグインの標準設定を使用し，副作用だけの import，`node:`，外部パッケージ，
+`#src` などの内部エイリアス，相対パスの順にグループ分けします．
+副作用だけの import 同士の順番は維持します．三項演算子は許可します．
+import を並べ替える別の ESLint ルールや Prettier プラグインは重ねて有効にしません．
+
+親ディレクトリをたどる import は，次のエイリアスで書きます．
+エイリアスは `package.json` の `imports` で定義し，参照名の末尾には拡張子を付けません．
+
+| エイリアス   | 対象                           | 例                          |
+| ------------ | ------------------------------ | --------------------------- |
+| `#src/*`     | アプリの実装                   | `#src/tools/getVideoInfo`   |
+| `#lib/*`     | 共通基盤                       | `#lib/logger/index`         |
+| `#test/*`    | テスト・ケース定義・テスト補助 | `#test/cases/helpers`       |
+| `#scripts/*` | 開発用スクリプト               | `#scripts/test-cases/check` |
+
+同じディレクトリと子ディレクトリへの `./` で始まる参照は，`.ts` 拡張子を付けて使用できます．
+`../` で始まる import・再 export・型の参照と，動的な `import()` や `vi.mock` などへ直接指定する参照先は ESLint で禁止します．
+`new URL('../../dist/src/index.js', import.meta.url)` など，ファイル位置を指定するパスはこの禁止の対象外です．
+
+`#src`・`#lib` は開発時にソース，本番実行時に `dist/` 内の JavaScript を読み込みます．
+`#test`・`#scripts` は常に TypeScript のソースを指します．
+各コマンドの解決条件と配置上の注意は，[構成と内部 API](docs/architecture.md#import-と実行時の解決) を参照してください．
+
+`eslint-config-prettier` で共有設定の整形ルールを無効にした後，
+Prettier と併用できる `curly` の `all` を明示的に有効にします．
+`eslint-config-prettier` 自体は整形を実行しません．
+
+手動で修正する場合は，`npm run lint:fix` の後に `npm run format` を実行します．
+検査では `npm run lint` と `npm run format:check` の両方を使います．
+コミット前フックと `npm run check` にも，この役割分担を組み込んでいます．
+
 ## 綴り検査
 
 CSpell の共有設定は `cspell.jsonc` です．
