@@ -2,7 +2,7 @@ import { YC } from '../../../src/youtube/constants.ts'
 import { YTF } from '../../fixtures/youtube.ts'
 
 /** 正常系の動画 URL を生成するための指定． */
-export type VideoUrlArg = {
+export type VideoUrlOptions = {
   videoId?: string
   format?: 'watch' | 'shortened'
   startAtSeconds?: number
@@ -22,7 +22,7 @@ export type VideoUrlArg = {
  * @throws TypeError - 動画 ID または URL 形式の指定が不正な場合．
  * @throws RangeError - 再生開始秒の指定が不正な場合．
  */
-export const createVideoUrl = (options: VideoUrlArg = {}): string => {
+export const createVideoUrl = (options: VideoUrlOptions = {}): string => {
   const { videoId = YTF.VIDEO_ID.DEFAULT, format = 'watch', startAtSeconds } = options
 
   if (!YC.VIDEO_ID_REGEX.test(videoId)) {
