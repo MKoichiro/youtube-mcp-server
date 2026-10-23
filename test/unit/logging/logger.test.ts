@@ -20,15 +20,9 @@ const mocks = vi.hoisted(() => ({
   isLevelEnabled: vi.fn(),
 }))
 
-vi.mock('pino', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('pino')>()
-  return {
-    default: Object.assign(mocks.pino, {
-      destination: mocks.destination,
-      stdSerializers: actual.default.stdSerializers,
-    }),
-  }
-})
+vi.mock('pino', () => ({
+  default: Object.assign(mocks.pino, { destination: mocks.destination }),
+}))
 
 let destination: Destination
 
