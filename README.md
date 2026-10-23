@@ -44,6 +44,9 @@ API 側の未提供と空の候補一覧は区別せず，動画に画像が存�
 `v0.0.0` の公開日時キー `publishedDate` は，現在の開発版では `publishedAt` に変更しています．
 旧キーは返さないため，利用側の項目参照と応答スキーマを `publishedAt` へ更新してください．
 UTC の ISO 8601 文字列という値の形式と，取得できない場合の `null` は維持します．
+YouTube API の公開日時は，`Z` または `+09:00` のような時差を含む日時だけを受理し，UTC へ変換します．
+日付だけ・時差のない日時・存在しない日付は，API 応答不正のエラーにします．
+これは API 応答の受理範囲の変更であり，MCP クライアントが指定する動画 URL・ID の受理範囲は変わりません．
 
 不正入力や取得失敗は，エラー説明と `isError: true` を含む Tool 実行結果として返します．
 YouTube API への通信と応答本文の読み取りには 10 秒のタイムアウトを設定し，自動リトライは行いません．
@@ -271,6 +274,7 @@ ESLint と Prettier は，次のように役割を分けています．
 | --------------------------------------------------- | --------------------------------------------------------- |
 | import のグループ分けと並べ替え                     | ESLint の `simple-import-sort/imports`                    |
 | `../` で始まるモジュール参照を禁止                  | ESLint の `no-restricted-imports`・`no-restricted-syntax` |
+| 基盤・アプリの依存方向を制限                        | ESLint の `no-restricted-imports`・`no-restricted-syntax` |
 | if・else・ループの波括弧を必須にする                | ESLint の `curly: ['error', 'all']`                       |
 | 連続する空行を1行にまとめ，ブロック内の改行を整える | Prettier                                                  |
 
@@ -292,6 +296,11 @@ import を並べ替える別の ESLint ルールや Prettier プラグインは�
 同じディレクトリと子ディレクトリへの `./` で始まる参照は，`.ts` 拡張子を付けて使用できます．
 `../` で始まる import・再 export・型の参照と，動的な `import()` や `vi.mock` などへ直接指定する参照先は ESLint で禁止します．
 `new URL('../../dist/src/index.js', import.meta.url)` など，ファイル位置を指定するパスはこの禁止の対象外です．
+
+ディレクトリの責務を保つため，`lib/` から `#src/*`・`#test/*`・`#scripts/*` への参照も禁止します．
+`src/` からは `#test/*`・`#scripts/*` への参照を禁止します．
+静的な import・再 export・型の参照に加え，動的 import とモックの直接指定にも同じ規則を適用します．
+変数へ入れた参照先や，実行時に組み立てる文字列の値までは追跡しません．
 
 `#src`・`#lib` は開発時にソース，本番実行時に `dist/` 内の JavaScript を読み込みます．
 `#test`・`#scripts` は常に TypeScript のソースを指します．
