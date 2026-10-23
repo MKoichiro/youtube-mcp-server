@@ -1,4 +1,5 @@
 import { caseCheckSuite } from './integration/cases/check.ts'
+import { eslintSuite } from './integration/config/eslint.ts'
 import { loggingSuite } from './integration/logging/logger.ts'
 import { getVideoInfoSuite } from './integration/tools/getVideoInfo.ts'
 import { getVideoInfoCancellationSuite } from './integration/tools/getVideoInfoCancellation.ts'
@@ -9,6 +10,7 @@ import type { CaseCatalog } from './types.ts'
 export const integrationCases = {
   getVideoInfoCancellation: getVideoInfoCancellationSuite,
   caseCheck: caseCheckSuite,
+  eslint: eslintSuite,
   logging: loggingSuite,
   getVideoInfo: getVideoInfoSuite,
   registerGetVideoInfo: registerGetVideoInfoSuite,
