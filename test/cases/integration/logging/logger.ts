@@ -60,9 +60,9 @@ export const loggingSuite = {
       id: 'integration.logging.boundedStderrQueue',
       title: 'bounds a stalled stderr queue without blocking other work',
       condition:
-        'The child logs 2,000 large records while the parent temporarily stops reading stderr.',
+        'The child logs 2,000 sequentially numbered records containing multibyte characters while the parent temporarily stops reading stderr.',
       expectedResult:
-        'Other work remains responsive, fewer than 2,000 records are retained, stderr stays within 256 KiB, and shutdown succeeds.',
+        'Other work remains responsive, the retained initial records preserve their event and msg values and order, fewer than 2,000 records fit within 256 KiB, stderr ends with a newline, and shutdown succeeds.',
     },
     sharedStderrLifetime: {
       id: 'integration.logging.sharedStderrLifetime',
