@@ -1,8 +1,9 @@
 import { describe, expectTypeOf, it } from 'vitest'
 
-import type { AppError, AppErrorArgs, AppErrorOptions, ErrorName, failure } from '#src/result/index'
+import type { AppError, AppErrorArgs, AppErrorOptions, ErrorName } from '#src/errors/index'
+import type { failure } from '#src/result/index'
 import { caseTitle } from '#test/cases/helpers'
-import { errorParamsSuite } from '#test/cases/unit/result/errorParams'
+import { errorParamsSuite } from '#test/cases/unit/errors/errorParams'
 
 const cases = errorParamsSuite.cases
 

@@ -21,7 +21,7 @@
 | ----------------------------------- | -------------------------------------------------------------------------------- |
 | `lib/message.ts`                    | 名前付き変数の展開と，共通型 `MessageParams`                                     |
 | `lib/result/index.ts`               | 汎用の `Result<T, E>` と，既存の成功値・失敗値を包む関数                         |
-| `lib/result/createAppErrorClass.ts` | エラー定義を受け，本文・原因・生成位置を保持するクラスを生成                     |
+| `lib/errors/createAppErrorClass.ts` | エラー定義を受け，本文・原因・生成位置を保持するクラスを生成                     |
 | `lib/logger/index.ts`・`types.ts`   | ログレベル一覧からのメソッド生成，型，呼び出し位置・スタックの取得               |
 | `lib/logger/loggerManager.ts`       | Pino と stderr の初期化・終了管理，伏字処理の接続                                |
 | `lib/logger/redactLogLine.ts`       | JSON の文字列値に含まれる指定値の伏字化                                          |
@@ -29,8 +29,9 @@
 | `src/logging/config.ts`             | レベル一覧，Zod による環境設定の検証，サーバー情報と出力設定                     |
 | `src/logging/index.ts`              | 共有ロガーの組立て，Tool の非同期コンテキストの管理・受け渡し                    |
 | `src/logging/formatRecord.ts`       | ログ本文と出力項目の選別・整形                                                   |
-| `src/result/errorConfigs.ts`        | エラー分類ごとの番号・推奨ログレベル・テンプレートと名前の定数                   |
-| `src/result/index.ts`               | アプリ用の `AppError`・`Result<T>` と生成関数の公開                              |
+| `src/errors/errorConfigs.ts`        | エラー分類ごとの番号・推奨ログレベル・テンプレートと名前の定数                   |
+| `src/errors/index.ts`               | アプリ用の `AppError` と分類別の生成引数型，エラー名の定数・型を公開             |
+| `src/result/index.ts`               | アプリ用の `Result<T>` と `success`・`failure` を公開                            |
 | `src/formatValidationIssues.ts`     | Zod の問題を，表示用のパスと説明の一覧へ変換                                     |
 | `src/serverInfo.ts`                 | MCP とログが共有するサーバー名とバージョン                                       |
 | `src/tools/registerGetVideoInfo.ts` | get-video-info の定義・登録，実行中の処理の追跡と終了待ち                        |
@@ -48,7 +49,9 @@ import { logger } from '#src/logging/index'
 
 `#src/*` は `src/`，`#lib/*` は `lib/`，`#test/*` は `test/`，`#scripts/*` は `scripts/` に対応します．
 エイリアスには拡張子を付けず，同じディレクトリや子ディレクトリへの相対 import では `./constants.ts` のように `.ts` を付けます．
-モジュールの参照名を統一する規約であり，基盤からアプリへの依存を認めるものではありません．
+ESLint は，`lib/` から `#src/*`・`#test/*`・`#scripts/*`，
+`src/` から `#test/*`・`#scripts/*` への参照を禁止します．
+基盤はアプリに依存せず，製品コードはテストや開発用スクリプトに依存しない構成を保ちます．
 
 対応表は Node.js 標準の `package.json` の `imports` に集約します．
 `#src`・`#lib` は `development` 条件が有効なときに `.ts` のソースを選び，それ以外では `dist/` 内の `.js` を選びます．
@@ -74,7 +77,7 @@ E2E で試験用 TypeScript を事前に読み込む場合も，サーバー本�
 ## 結果型とエラー
 
 アプリケーションの失敗は，標準の `Error` を継承する `AppError` で表します．
-`src/result/errorConfigs.ts` のカタログへ，種類ごとの番号・重大度・メッセージを定義します．
+`src/errors/errorConfigs.ts` のカタログへ，種類ごとの番号・重大度・メッセージを定義します．
 例えば `YOUTUBE_HTTP_ERROR` のメッセージは `YouTube API returned HTTP {httpStatus}.` です．
 生成時に `params` を渡すと埋め込みを置き換え，捕捉した元例外があれば `cause` に保持します．
 エラーの種類を追加しても，その種類専用の生成関数を追加する必要はありません．
@@ -94,7 +97,8 @@ E2E で試験用 TypeScript を事前に読み込む場合も，サーバー本�
 `cause` は任意で，捕捉した元の例外などを原因として保持する場合に指定します．
 
 ```ts
-import { failure, ERROR_NAMES as EN } from '#src/result/index'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure } from '#src/result/index'
 
 const result = failure(EN.YOUTUBE_HTTP_ERROR, {
   params: { httpStatus: 403 },
@@ -110,14 +114,20 @@ Tool の入口では `result.ok` を判定し，失敗時に `logger[result.erro
 起動失敗や接続障害など `Result` を返さない処理では，`new AppError(name, { cause })` を使って記録します．
 
 ```ts
+import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 import { logger } from '#src/logging/index'
-import { AppError, ERROR_NAMES as EN } from '#src/result/index'
 
 logger.error('server.startup_failed', { error: new AppError(EN.CONFIG_MISSING_API_KEY) })
 ```
 
-エラーの分類は `src/result/errorConfigs.ts` に置き，`createAppErrorClass(errorConfigs)` でアプリのクラスを一度生成します．
-アプリは `src/result/index.ts` から `success`・`failure`・`AppError`・`ERROR_NAMES` と関連型を読み込みます．
+エラーの分類は `src/errors/errorConfigs.ts` に置きます．
+`src/errors/index.ts` は `lib/errors/createAppErrorClass.ts` の生成関数へ分類定義を渡し，アプリのクラスを一度生成します．
+`AppError`・`ERROR_NAMES` とエラーの関連型は `src/errors/index.ts` から読み込みます．
+`Result<T>`・`success`・`failure` は `src/result/index.ts` から読み込みます．
+
+`src/result/` は `src/errors/` を利用しますが，`src/errors/` は結果型に依存しません．
+この分離により，結果を返さない起動処理やログ整形も，エラーの定義を直接参照できます．
+汎用のメッセージ変数型 `MessageParams` は `lib/message.ts` から直接読み込みます．
 基盤の `Result<T, E>` は失敗の型を選べますが，アプリには `E` を `AppError` に固定した `Result<T>` を公開します．
 基盤の `failure(error)` は既存の値を包み，アプリの `failure(name, options)` は分類名からエラーを生成して包みます．
 

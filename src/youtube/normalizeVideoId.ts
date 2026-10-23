@@ -1,5 +1,6 @@
+import { ERROR_NAMES as EN } from '#src/errors/index'
 import type { Result } from '#src/result/index'
-import { ERROR_NAMES as EN, failure, success } from '#src/result/index'
+import { failure, success } from '#src/result/index'
 
 import { YC } from './constants.ts'
 

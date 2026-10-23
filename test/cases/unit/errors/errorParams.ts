@@ -2,7 +2,7 @@ import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
 export const errorParamsSuite = {
-  testFile: 'test/unit/result/errorParams.test.ts',
+  testFile: 'test/unit/errors/errorParams.test.ts',
   cases: {
     requiredParameters: {
       id: 'unit.error-params.requiredParameters',

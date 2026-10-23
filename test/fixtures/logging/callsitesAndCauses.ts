@@ -1,5 +1,5 @@
+import { AppError } from '#src/errors/index'
 import { logger, shutdownLogging } from '#src/logging/index'
-import { AppError } from '#src/result/index'
 
 function normalOrigin() {
   logger.info('normal.completed', { message: 'Processed {count} items.', params: { count: 3 } })

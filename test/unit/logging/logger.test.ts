@@ -47,7 +47,7 @@ describe('logger', () => {
   // 追加の入力項目を渡し，診断用の許可された情報だけが記録され，元原因を変更しないことを確認する．
   it(caseTitle(cases.selectedFields), async () => {
     const { logger } = await import('#src/logging/index')
-    const { AppError } = await import('#src/result/index')
+    const { AppError } = await import('#src/errors/index')
     const cause = new TypeError('The upstream service rejected the request.')
     const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { httpStatus: 403 }, cause })
     const fields = { error, outcome: 'failure' as const, durationMs: 12, secret: 'private input' }
@@ -77,7 +77,7 @@ describe('logger', () => {
   // 推奨レベルの異なる AppError を渡し，明示したログレベルが優先されることを確認する．
   it(caseTitle(cases.explicitLevel), async () => {
     const { logger } = await import('#src/logging/index')
-    const { AppError } = await import('#src/result/index')
+    const { AppError } = await import('#src/errors/index')
     const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { httpStatus: 403 } })
     logger.info('operation.failed', { error })
     expect(mocks.info).toHaveBeenCalledWith(

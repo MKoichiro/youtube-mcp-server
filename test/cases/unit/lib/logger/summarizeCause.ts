@@ -2,7 +2,7 @@ import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
 export const summarizeCauseSuite = {
-  testFile: 'test/unit/lib/summarizeCause.test.ts',
+  testFile: 'test/unit/lib/logger/summarizeCause.test.ts',
   cases: {
     errorChain: {
       id: 'unit.summarizeCause.errorChain',

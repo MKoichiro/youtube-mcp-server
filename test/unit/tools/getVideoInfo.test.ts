@@ -1,8 +1,8 @@
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { AppError } from '#src/errors/index'
 import { logger } from '#src/logging/index'
-import { AppError } from '#src/result/index'
 import { getVideoInfo } from '#src/tools/getVideoInfo'
 import { fetchVideoResponseBody } from '#src/youtube/fetchVideoResponseBody'
 import { normalizeVideoId } from '#src/youtube/normalizeVideoId'

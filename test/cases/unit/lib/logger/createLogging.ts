@@ -2,7 +2,7 @@ import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
 export const createLoggingSuite = {
-  testFile: 'test/unit/lib/createLogging.test.ts',
+  testFile: 'test/unit/lib/logger/createLogging.test.ts',
   cases: {
     lazyConfiguration: {
       id: 'unit.createLogging.lazyConfiguration',

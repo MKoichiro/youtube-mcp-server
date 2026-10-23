@@ -1,5 +1,5 @@
+import { AppError } from '#src/errors/index'
 import { logger, shutdownLogging } from '#src/logging/index'
-import { AppError } from '#src/result/index'
 
 const cause = Object.assign(new Error('private vendor denial'), { code: 'VENDOR_DENIED' })
 const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { httpStatus: 403 }, cause })

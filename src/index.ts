@@ -1,8 +1,8 @@
 import { McpServer } from '@modelcontextprotocol/server'
 import { serveStdio, StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 
+import { AppError, ERROR_NAMES as EN } from './errors/index.ts'
 import { abortLogging, logger, shutdownLogging } from './logging/index.ts'
-import { AppError } from './result/index.ts'
 import { SERVER_INFO } from './serverInfo.ts'
 import { registerGetVideoInfo } from './tools/registerGetVideoInfo.ts'
 
@@ -57,7 +57,7 @@ const main = (): void => {
       }
       handledErrors.add(cause)
     }
-    logger.error('mcp.runtime_failed', { error: new AppError('MCP_RUNTIME_ERROR', { cause }) })
+    logger.error('mcp.runtime_failed', { error: new AppError(EN.MCP_RUNTIME_ERROR, { cause }) })
   }
 
   /**
@@ -104,7 +104,7 @@ const main = (): void => {
   // API キーの取得と検証
   const apiKey = process.env.YOUTUBE_API_KEY?.trim()
   if (!apiKey) {
-    logger.error('server.startup_failed', { error: new AppError('CONFIG_MISSING_API_KEY') })
+    logger.error('server.startup_failed', { error: new AppError(EN.CONFIG_MISSING_API_KEY) })
     stop('configuration_error')
     return
   }

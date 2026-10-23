@@ -30,6 +30,12 @@ E2E ではサーバーの子プロセスへ開発条件を渡さず，`#src`・`
 `#test`・`#scripts` は常にソースを指すため，E2E の準備処理でも同じ参照名を使えます．
 `npm test` と `npm run test:e2e` は E2E に必要なビルドを先に実行し，`npm run test:watch` は単体・結合テストを実行します．
 
+ESLint の依存方向と構文別の禁止規則は，
+[test/integration/config/eslint.test.ts](../test/integration/config/eslint.test.ts) で検証します．
+実際の `eslint.config.mjs` を使い，仮想ファイルの配置とソース文字列を `ESLint.lintText` へ渡します．
+`lib/`・`src/` の禁止方向だけでなく，許可する参照と既存の `../` 禁止も確認します．
+この試験では参照規則を検証し，型情報を必要とする検査は通常の `npm run lint` が担当します．
+
 ## ケースの説明定義
 
 ケース名・条件・期待する振る舞いの説明は，1 テストファイルに対応する定義を 1 ファイルにまとめます．

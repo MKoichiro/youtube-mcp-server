@@ -12,8 +12,8 @@
   // factory 内部のクラスと，型を限定して公開する前のアプリ側の参照を例外にする．
   // メンバーの文書化を追加する設定ではない．
   "intentionallyNotExported": [
-    "youtube-mcp-server/lib/result/createAppErrorClass.ts:AppError",
-    "youtube-mcp-server/src/result/index.ts:AppErrorClass",
+    "youtube-mcp-server/lib/errors/createAppErrorClass.ts:AppError",
+    "youtube-mcp-server/src/errors/index.ts:AppErrorClass",
   ],
   // 既定の言語に，README の環境変数設定例で使う dotenv を加える．
   "highlightLanguages": [

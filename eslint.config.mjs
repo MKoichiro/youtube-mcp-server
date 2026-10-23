@@ -13,18 +13,33 @@ import globals from 'globals'
 // TypeScript を解析し，型情報を使って検査するためのルール群．
 import tseslint from 'typescript-eslint'
 
-const parentImportMessage = 'Use #src, #lib, #test, or #scripts instead of parent-relative imports.'
-// セレクター内の正規表現では，/ を Unicode エスケープで表す．
-const parentSpecifier = '/^\\.\\.\\u002F/'
+const parentImportRestriction = {
+  regex: '^\\.\\./',
+  message: 'Use #src, #lib, #test, or #scripts instead of parent-relative imports.',
+}
 const mockCall =
   'CallExpression[callee.object.name=/^(vi|vitest)$/][callee.property.name=/^(mock|doMock|unmock|doUnmock|importActual|importMock)$/]'
-const restrictedModuleSelectors = [
-  `ImportExpression[source.value=${parentSpecifier}]`,
-  `ImportExpression[source.type="TemplateLiteral"][source.quasis.0.value.cooked=${parentSpecifier}]`,
-  `TSImportType[source.value=${parentSpecifier}]`,
-  `${mockCall}[arguments.0.value=${parentSpecifier}]`,
-  `${mockCall}[arguments.0.type="TemplateLiteral"][arguments.0.quasis.0.value.cooked=${parentSpecifier}]`,
-]
+
+// 静的参照と動的参照へ，同じ禁止先と説明を適用する．
+const createImportRestrictionRules = (restrictions) => ({
+  // 静的 import・型 import・再 export を検査する．
+  'no-restricted-imports': ['error', { patterns: restrictions }],
+  // 動的 import・import 型式・Vitest のモック参照を検査する．
+  'no-restricted-syntax': [
+    'error',
+    ...restrictions.flatMap(({ regex, message }) => {
+      // セレクター内の正規表現では，/ を Unicode エスケープで表す．
+      const specifier = `/${regex.replaceAll('/', '\\u002F')}/`
+      return [
+        `ImportExpression[source.value=${specifier}]`,
+        `ImportExpression[source.type="TemplateLiteral"][source.quasis.0.value.cooked=${specifier}]`,
+        `TSImportType[source.value=${specifier}]`,
+        `${mockCall}[arguments.0.value=${specifier}]`,
+        `${mockCall}[arguments.0.type="TemplateLiteral"][arguments.0.quasis.0.value.cooked=${specifier}]`,
+      ].map((selector) => ({ selector, message }))
+    }),
+  ],
+})
 
 export default defineConfig(
   // 生成物と Git フックの内部ファイルは検査しない．
@@ -76,22 +91,32 @@ export default defineConfig(
     rules: {
       // 標準のグループ順で import を並べ替える．空白や改行の整形は Prettier が担当する．
       'simple-import-sort/imports': 'error',
-      // 静的 import・型 import・再 export の親ディレクトリ参照を禁止する．
-      'no-restricted-imports': [
-        'error',
-        { patterns: [{ regex: '^\\.\\./', message: parentImportMessage }] },
-      ],
-      // 動的 import・import 型式・Vitest のモック参照にも同じ規約を適用する．
-      'no-restricted-syntax': [
-        'error',
-        ...restrictedModuleSelectors.map((selector) => ({
-          selector,
-          message: parentImportMessage,
-        })),
-      ],
+      ...createImportRestrictionRules([parentImportRestriction]),
       // eslintConfigPrettier が無効にするため，併用可能な all を後から明示する．
       // if・else・ループの本体に波括弧を必須とする．三項演算子は対象外．
       curly: ['error', 'all'],
     },
+  },
+  {
+    // 汎用基盤から，アプリ・テスト・開発用スクリプトへ依存させない．
+    files: ['lib/**/*.ts'],
+    rules: createImportRestrictionRules([
+      parentImportRestriction,
+      {
+        regex: '^#(?:src|test|scripts)/',
+        message: 'lib must not depend on src, test, or scripts.',
+      },
+    ]),
+  },
+  {
+    // アプリから，テスト・開発用スクリプトへ依存させない．
+    files: ['src/**/*.ts'],
+    rules: createImportRestrictionRules([
+      parentImportRestriction,
+      {
+        regex: '^#(?:test|scripts)/',
+        message: 'src must not depend on test or scripts.',
+      },
+    ]),
   },
 )

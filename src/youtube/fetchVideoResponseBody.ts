@@ -1,6 +1,7 @@
+import { ERROR_NAMES as EN } from '#src/errors/index'
 import { logger } from '#src/logging/index'
 import type { Result } from '#src/result/index'
-import { ERROR_NAMES as EN, failure, success } from '#src/result/index'
+import { failure, success } from '#src/result/index'
 
 /** API 通信と本文読み取りに共通で使うタイムアウト時間（ミリ秒）． */
 const REQUEST_TIMEOUT_MS = 10_000

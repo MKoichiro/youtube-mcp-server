@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import { createLogging, type LoggingOptions } from '#lib/logger/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
-import { createLoggingSuite } from '#test/cases/unit/lib/createLogging'
+import { createLoggingSuite } from '#test/cases/unit/lib/logger/createLogging'
 
 const cases = createLoggingSuite.cases
 
@@ -128,7 +128,7 @@ describe('createLogging', () => {
         event: 'job.started',
         jobId: 7,
         source: expect.objectContaining({
-          file: expect.stringContaining('test/unit/lib/createLogging.test.ts') as unknown,
+          file: expect.stringContaining('test/unit/lib/logger/createLogging.test.ts') as unknown,
           function: 'loggingOrigin',
         }) as unknown,
         stack: expect.stringMatching(/^Log: job\.started\n\s+at loggingOrigin \(/) as unknown,

@@ -1,7 +1,7 @@
 import { summarizeCause } from '#lib/logger/summarizeCause'
 import type { LogRecord } from '#lib/logger/types'
 import { formatMessage, type MessageParams } from '#lib/message'
-import type { AppError } from '#src/result/index'
+import type { AppError } from '#src/errors/index'
 
 /** Tool の一回の処理を識別する情報． */
 export type LogContext = {

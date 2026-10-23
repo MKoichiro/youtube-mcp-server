@@ -1,4 +1,4 @@
-import type { ErrorDefinition } from '#lib/result/createAppErrorClass'
+import type { ErrorDefinition } from '#lib/errors/createAppErrorClass'
 import type { LogLevel } from '#src/logging/config'
 
 /**

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { summarizeCause } from '#lib/logger/summarizeCause'
 import { caseRows, caseTitle } from '#test/cases/helpers'
-import { summarizeCauseSuite } from '#test/cases/unit/lib/summarizeCause'
+import { summarizeCauseSuite } from '#test/cases/unit/lib/logger/summarizeCause'
 
 const cases = summarizeCauseSuite.cases
 

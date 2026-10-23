@@ -1,5 +1,5 @@
+import { AppError } from '#src/errors/index'
 import { logger, shutdownLogging } from '#src/logging/index'
-import { AppError } from '#src/result/index'
 
 const secret = process.argv[2]
 if (secret === undefined) {

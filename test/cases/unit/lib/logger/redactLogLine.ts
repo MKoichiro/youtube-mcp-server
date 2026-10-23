@@ -2,7 +2,7 @@ import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
 export const redactLogLineSuite = {
-  testFile: 'test/unit/lib/redactLogLine.test.ts',
+  testFile: 'test/unit/lib/logger/redactLogLine.test.ts',
   cases: {
     emptySecrets: {
       id: 'unit.redactLogLine.emptySecrets',
