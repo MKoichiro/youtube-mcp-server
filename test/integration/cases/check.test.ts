@@ -9,6 +9,11 @@ import { describe, expect, it } from 'vitest'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { caseCheckSuite } from '#test/cases/integration/cases/check'
 
+// 子プロセスを待ち続けないため，60 秒で終了を要求する．
+const CASE_CHECK_PROCESS_TIMEOUT_MS = 60_000
+// 一時プロジェクトの準備・削除も含め，テスト全体には 90 秒を割り当てる．
+const CASE_CHECK_TEST_TIMEOUT_MS = 90_000
+
 const cases = caseCheckSuite.cases
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 
@@ -36,6 +41,7 @@ const runCheck = (source: string | undefined, args: readonly string[] = []) => {
         test: {
           include: ['test/sample.test.ts'],
           maxWorkers: 1,
+          teardownTimeout: ${CASE_CHECK_PROCESS_TIMEOUT_MS},
           taskTitleValueFormatTruncate: Number.POSITIVE_INFINITY,
         },
       }`,
@@ -93,7 +99,7 @@ const runCheck = (source: string | undefined, args: readonly string[] = []) => {
         cwd: root,
         env: { ...process.env, NODE_OPTIONS: '' },
         encoding: 'utf8',
-        timeout: 15_000,
+        timeout: 60_000,
       },
     )
   } finally {
@@ -133,7 +139,7 @@ describe('test case check command', () => {
       expect(result.stdout).toContain('Test case registrations match: 4 cases')
       expect(result.stderr).toBe('')
     },
-    20_000,
+    CASE_CHECK_TEST_TIMEOUT_MS,
   )
 
   it.each(
@@ -166,7 +172,7 @@ describe('broken registration', () => { throw new Error('Fixture suite failed') 
       expect(result.stderr).not.toContain('Test case registration check failed')
       expect(result.stdout).not.toContain('Test case registrations match')
     },
-    20_000,
+    CASE_CHECK_TEST_TIMEOUT_MS,
   )
 
   it(
@@ -189,7 +195,7 @@ it.todo(caseTitle(cases.todo))
       )
       expect(result.stdout).not.toContain('Test case registrations match')
     },
-    20_000,
+    CASE_CHECK_TEST_TIMEOUT_MS,
   )
 
   it(
@@ -204,7 +210,7 @@ it.todo(caseTitle(cases.todo))
       expect(result.stderr).not.toContain('Test case registration check failed')
       expect(result.stdout).not.toContain('Test case registrations match')
     },
-    20_000,
+    CASE_CHECK_TEST_TIMEOUT_MS,
   )
 
   it(
@@ -218,6 +224,6 @@ it.todo(caseTitle(cases.todo))
       expect(result.stderr).toContain('This command accepts no arguments')
       expect(result.stdout).not.toContain('Test case registrations match')
     },
-    20_000,
+    CASE_CHECK_TEST_TIMEOUT_MS,
   )
 })
