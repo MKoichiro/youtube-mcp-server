@@ -1,0 +1,154 @@
+# 実装構成とエラー・ログ API
+
+この文書は，機能を追加・修正する開発者向けに，基盤とアプリの分担，結果型，エラー生成，ログ記録の使い方を説明します．
+現在の実装を対象とし，将来機能の設計案は含めません．
+導入・起動手順と，出力されたログ・エラー応答の読み方は [README](../README.md) を参照してください．
+ファイルパスはリポジトリルートからの相対パスです．
+コード例の import は，リポジトリルートに置く TypeScript ファイルを想定しています．
+
+## ディレクトリと処理の分担
+
+再利用する基盤をルート直下の `lib/`，アプリ固有の定義・処理を `src/` に置きます．
+`src/` が `lib/` を利用し，`lib/` は `src/` を import しません．
+基盤は設定・定義を引数で受け取るため，YouTube のエラー名や環境変数名を持ちません．
+一つの npm パッケージとして管理し，別パッケージへの分割や import エイリアスは必要としません．
+
+設定は担当する機能の近くへ置きます．
+ログの環境設定は `src/logging/config.ts`，終了コードは利用する `src/index.ts` の非公開定数とします．
+`src/formatValidationIssues.ts` は，Zod の問題一覧をアプリの表示用パスと詳細の形式へ接続する処理です．
+
+| ファイル                            | 担当                                                                             |
+| ----------------------------------- | -------------------------------------------------------------------------------- |
+| `lib/message.ts`                    | 名前付き変数の展開と，共通型 `MessageParams`                                     |
+| `lib/result/index.ts`               | 汎用の `Result<T, E>` と，既存の成功値・失敗値を包む関数                         |
+| `lib/result/createAppErrorClass.ts` | エラー定義を受け，本文・原因・生成位置を保持するクラスを生成                     |
+| `lib/logger/index.ts`・`types.ts`   | ログレベル一覧からのメソッド生成，型，呼び出し位置・スタックの取得               |
+| `lib/logger/loggerManager.ts`       | Pino と stderr の初期化・終了管理，伏字処理の接続                                |
+| `lib/logger/redactLogLine.ts`       | JSON の文字列値に含まれる指定値の伏字化                                          |
+| `lib/logger/summarizeCause.ts`      | 原因を名前・コード・値の種類に限定して要約                                       |
+| `src/logging/config.ts`             | レベル一覧，Zod による環境設定の検証，サーバー情報と出力設定                     |
+| `src/logging/index.ts`              | 共有ロガーの組立て，Tool の非同期コンテキストの管理・受け渡し                    |
+| `src/logging/formatRecord.ts`       | ログ本文と出力項目の選別・整形                                                   |
+| `src/result/errorConfigs.ts`        | エラー分類ごとの番号・推奨ログレベル・テンプレートと名前の定数                   |
+| `src/result/index.ts`               | アプリ用の `AppError`・`Result<T>` と生成関数の公開                              |
+| `src/formatValidationIssues.ts`     | Zod の問題を，表示用のパスと説明の一覧へ変換                                     |
+| `src/serverInfo.ts`                 | MCP とログが共有するサーバー名とバージョン                                       |
+| `src/tools/registerGetVideoInfo.ts` | get-video-info の定義・登録，実行中の処理の追跡と終了待ち                        |
+| `src/tools/getVideoInfo.ts`         | 動画情報の取得処理，完了ログ，MCP 応答への変換                                   |
+| `src/index.ts`                      | API キーの確認，起動，障害通知，終了コード，接続・Tool・ログの終了順序と共通期限 |
+
+## 結果型とエラー
+
+アプリケーションの失敗は，標準の `Error` を継承する `AppError` で表します．
+`src/result/errorConfigs.ts` のカタログへ，種類ごとの番号・重大度・メッセージを定義します．
+例えば `YOUTUBE_HTTP_ERROR` のメッセージは `YouTube API returned HTTP {httpStatus}.` です．
+生成時に `params` を渡すと埋め込みを置き換え，捕捉した元例外があれば `cause` に保持します．
+エラーの種類を追加しても，その種類専用の生成関数を追加する必要はありません．
+
+`errorConfigs` のキーから，名前を値に持つ `ERROR_NAMES` をモジュール読み込み時に自動生成します．
+例えば `ERROR_NAMES.YOUTUBE_HTTP_ERROR` の値は文字列 `'YOUTUBE_HTTP_ERROR'` です．
+`ERROR_NAMES` を `EN` という別名で読み込むと，`EN.YOUTUBE_HTTP_ERROR` のように名前を参照できます．
+プロパティ参照を使うことで，エディターの定義への移動や名前変更を利用できます．
+直接名前文字列を指定する場合も，定義されたキーを表す `ErrorName` 型で検査されます．
+
+成功・失敗を値として返す処理では，成功時の値の型を `T` とした `Result<T>` を使います．
+成功は `success(data)` で作り，呼び出し元は `ok: true` と `data` を受け取ります．
+失敗は `failure(name, { params, cause })` で作り，呼び出し元は `ok: false` と `error` を受け取ります．
+`failure()` が内部で `AppError` を生成するため，取得・解析処理でコンストラクターを重ねて呼ぶ必要はありません．
+`params` の必須性と内容は，エラーの分類によって決まります．
+例えば `YOUTUBE_HTTP_ERROR` では，`params.httpStatus` が必須です．
+`cause` は任意で，捕捉した元の例外などを原因として保持する場合に指定します．
+
+```ts
+import { failure, ERROR_NAMES as EN } from './src/result/index.ts'
+
+const result = failure(EN.YOUTUBE_HTTP_ERROR, {
+  params: { httpStatus: 403 },
+})
+// result.error.message は 'YouTube API returned HTTP 403.'．
+// この生成だけでは throw せず，ログも記録しない．
+```
+
+下位の処理から受け取った失敗を上位へ返すだけなら，同じ `Result` をそのまま返します．
+エラーを作り直さないため，検出時のスタックと元例外が保持されます．
+Tool の入口では `result.ok` を判定し，失敗時に `logger[result.error.level]()` でカタログの重大度を選びます．
+この入口で詳細ログを一度記録するため，`failure()` や失敗を伝播するだけの処理ではログを重ねません．
+起動失敗や接続障害など `Result` を返さない処理では，`new AppError(name, { cause })` を使って記録します．
+
+```ts
+import { logger } from './src/logging/index.ts'
+import { AppError, ERROR_NAMES as EN } from './src/result/index.ts'
+
+logger.error('server.startup_failed', { error: new AppError(EN.CONFIG_MISSING_API_KEY) })
+```
+
+エラーの分類は `src/result/errorConfigs.ts` に置き，`createAppErrorClass(errorConfigs)` でアプリのクラスを一度生成します．
+アプリは `src/result/index.ts` から `success`・`failure`・`AppError`・`ERROR_NAMES` と関連型を読み込みます．
+基盤の `Result<T, E>` は失敗の型を選べますが，アプリには `E` を `AppError` に固定した `Result<T>` を公開します．
+基盤の `failure(error)` は既存の値を包み，アプリの `failure(name, options)` は分類名からエラーを生成して包みます．
+
+## ログ記録 API
+
+ログを呼ぶ処理は `src/logging/index.ts` の `logger` と `withLogContext` を使います．
+`createLogging` にレベル一覧・設定取得関数・項目の変換関数を渡し，アプリで共有するロガーを一度生成します．
+Pino と出力先の生成は初回のログ呼び出しまで遅延し，終了状態は生成したロガーごとに独立します．
+
+`withLogContext` は，Tool 呼び出しごとの UUID `logContextId` と Tool 名 `toolName` をログに付ける範囲を作ります．
+Node.js 標準の `AsyncLocalStorage` でこれらの情報を非同期処理に関連付けるため，取得関数や解析関数へログ用の引数を渡す必要はありません．
+
+Tool の入口で `withLogContext()` を一度呼びます．
+ログの重大度に応じて，`logger.debug()`・`logger.info()`・`logger.warn()`・`logger.error()` を呼びます．
+重大度は呼び出したメソッドで決まり，通常ログとエラーを同じ形式の引数で記録できます．
+`withLogContext()` は関連付けだけを担当し，開始・完了の記録，所要時間の計測，例外の捕捉は Tool の実行関数が行います．
+ログの `message` には `{name}` 形式の埋め込みを使え，対応する値を `params` へ渡します．
+名前には ASCII 英字または `_` で始まる ASCII 英数字・`_` を使い，対応するキーがない箇所は置き換えずに残します．
+`params` は任意のキーを持つオブジェクトで，埋め込む値は文字列化します．
+整形した説明は JSON の `msg`，使った変数は `variables` に記録します．
+
+```ts
+import { logger, withLogContext } from './src/logging/index.ts'
+
+withLogContext('get-video-info', async () => {
+  logger.debug('tool.started')
+  // 非同期の取得処理内で使う logger にも，同じ要求 ID が付く．
+  logger.info('tool.completed', {
+    message: 'Completed {operation}.',
+    params: { operation: 'get-video-info' },
+    outcome: 'success',
+    durationMs: 245,
+  })
+})
+```
+
+### エラーと省略時の値
+
+`logger` に渡す追加項目の `error` は，`AppError` を受け付けます．
+標準の `Error` などを原因として記録する場合は，対応する分類の `AppError` を生成し，その `cause` に渡します．
+`message` を省略すると，`AppError.message` を再展開せずに `msg` として使います．
+`error` もなければ，イベント名を `params` で展開して `msg` に使います．
+`params` を省略した場合は `AppError.params` を使い，指定した場合はその値だけを使います．
+両者をマージせず，`AppError.params` 自体も変更しません．
+`params` と `error` が両方とも未指定なら `variables` を省略します．
+`AppError` の生成時とログの記録時の両方で `params` を省略した場合，`variables` は `{}` になります．
+
+### 記録位置と公開可能な情報
+
+通常ログと失敗ログの両方で，ログを記録した位置と呼び出し経路を自動取得します．
+エラーを作成した位置と，そのエラーをログへ記録した位置は，別の項目で確認できます．
+生成用の `failure()` と `AppError`，記録用の logger の内部フレームはスタックの先頭から除外します．
+そのため，検出処理や記録を依頼した処理の位置から確認できます．
+
+`params` には公開可能な値だけを渡し，API キー，入力動画 URL，動画情報，API レスポンス本文を入れません．
+YouTube 応答の JSON 構文エラーも，取得処理は元例外を `cause` にそのまま保持します．
+本文断片を含む可能性がある元例外のメッセージは，ロガーが原因の要約を作る際に出力対象から外します．
+元の `AppError` と `cause` は変更せず，メモリー上に保持する情報とログへ出す情報を分けます．
+出力項目，原因の要約，伏字化の範囲，ログ欠落の条件は [README のログとエラー応答](../README.md#ログとエラー応答) を参照してください．
+
+## ビルドと API 文書
+
+`tsconfig.build.json` の `rootDir` は `.` とし，`lib/` と `src/` をともにビルドします．
+出力先は `dist/lib/` と `dist/src/` で，起動ファイルは `dist/src/index.js` です．
+型検査・ESLint・TypeDoc も，両方のソースディレクトリを対象とします．
+各 API の引数，戻り値，省略時の動作はソースの TSDoc に記載し，`npm run docs:build` で API ドキュメントを生成できます．
+
+テストケースの説明定義・登録・一覧生成は [テストとケース管理](testing.md) を参照してください．
