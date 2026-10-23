@@ -1,7 +1,9 @@
 import { getCallSites } from 'node:util'
+
 import type { Level } from 'pino'
+
 import { createLoggerManager } from './loggerManager.ts'
-import type { Logger, LogMethod, LoggingConfig } from './types.ts'
+import type { Logger, LoggingConfig, LogMethod } from './types.ts'
 
 export { summarizeCause } from './summarizeCause.ts'
 export type { Logger, LogRecord, LoggingOptions, LoggingConfig } from './types.ts'

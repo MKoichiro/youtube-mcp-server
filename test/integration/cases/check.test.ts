@@ -3,9 +3,11 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
 import { describe, expect, it } from 'vitest'
-import { caseRows, caseTitle } from '../../cases/helpers.ts'
-import { caseCheckSuite } from '../../cases/integration/cases/check.ts'
+
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { caseCheckSuite } from '#test/cases/integration/cases/check'
 
 const cases = caseCheckSuite.cases
 const root = fileURLToPath(new URL('../../../', import.meta.url))
@@ -15,7 +17,9 @@ const root = fileURLToPath(new URL('../../../', import.meta.url))
 const runCheck = (source: string | undefined, args: readonly string[] = []) => {
   const fixtureRoot = mkdtempSync(join(tmpdir(), 'test-case-check-'))
   try {
+    // imports の対応表も引き継ぎ，実際のスクリプトと同じ参照を解決する．
     for (const file of [
+      'package.json',
       'scripts/check-test-cases.ts',
       'scripts/test-cases/check.ts',
       'test/cases/helpers.ts',
@@ -26,7 +30,6 @@ const runCheck = (source: string | undefined, args: readonly string[] = []) => {
       copyFileSync(join(root, file), target)
     }
     symlinkSync(join(root, 'node_modules'), join(fixtureRoot, 'node_modules'), 'junction')
-    writeFileSync(join(fixtureRoot, 'package.json'), JSON.stringify({ type: 'module' }))
     writeFileSync(
       join(fixtureRoot, 'vitest.config.mjs'),
       `export default {
@@ -79,7 +82,13 @@ const runCheck = (source: string | undefined, args: readonly string[] = []) => {
     // 起動場所を fixtureRoot と変え，スクリプト自身の位置から対象を選べることも確認する．
     return spawnSync(
       process.execPath,
-      ['--import', 'tsx', join(fixtureRoot, 'scripts/check-test-cases.ts'), ...args],
+      [
+        '--conditions=development',
+        '--import',
+        'tsx',
+        join(fixtureRoot, 'scripts/check-test-cases.ts'),
+        ...args,
+      ],
       {
         cwd: root,
         env: { ...process.env, NODE_OPTIONS: '' },

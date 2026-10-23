@@ -1,7 +1,9 @@
 import { EventEmitter } from 'node:events'
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loggerSuite } from '../../cases/unit/logging/logger.ts'
-import { caseTitle } from '../../cases/helpers.ts'
+
+import { caseTitle } from '#test/cases/helpers'
+import { loggerSuite } from '#test/cases/unit/logging/logger'
 
 const cases = loggerSuite.cases
 
@@ -44,8 +46,8 @@ afterEach(() => {
 describe('logger', () => {
   // 追加の入力項目を渡し，診断用の許可された情報だけが記録され，元原因を変更しないことを確認する．
   it(caseTitle(cases.selectedFields), async () => {
-    const { logger } = await import('../../../src/logging/index.ts')
-    const { AppError } = await import('../../../src/result/index.ts')
+    const { logger } = await import('#src/logging/index')
+    const { AppError } = await import('#src/result/index')
     const cause = new TypeError('The upstream service rejected the request.')
     const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { httpStatus: 403 }, cause })
     const fields = { error, outcome: 'failure' as const, durationMs: 12, secret: 'private input' }
@@ -74,8 +76,8 @@ describe('logger', () => {
 
   // 推奨レベルの異なる AppError を渡し，明示したログレベルが優先されることを確認する．
   it(caseTitle(cases.explicitLevel), async () => {
-    const { logger } = await import('../../../src/logging/index.ts')
-    const { AppError } = await import('../../../src/result/index.ts')
+    const { logger } = await import('#src/logging/index')
+    const { AppError } = await import('#src/result/index')
     const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { httpStatus: 403 } })
     logger.info('operation.failed', { error })
     expect(mocks.info).toHaveBeenCalledWith(
@@ -92,7 +94,7 @@ describe('logger', () => {
 
   // event に変数がある場合と message が空文字の場合を使い，識別子と表示用メッセージの区別を確認する．
   it(caseTitle(cases.eventFallback), async () => {
-    const { logger } = await import('../../../src/logging/index.ts')
+    const { logger } = await import('#src/logging/index')
     logger.info('Processed {count} items.', { params: { count: 2 } })
     expect(mocks.info).toHaveBeenCalledWith(
       expect.objectContaining({ event: 'Processed {count} items.', variables: { count: 2 } }),
@@ -104,7 +106,7 @@ describe('logger', () => {
 
   // 通常ログでも利用側の位置を追跡できるよう，source と stack がテスト内の呼び出しを指すことを確認する．
   it(caseTitle(cases.normalCallsite), async () => {
-    const { logger } = await import('../../../src/logging/index.ts')
+    const { logger } = await import('#src/logging/index')
     logger.info('normal.record')
     const record = mocks.info.mock.calls[0]?.[0] as Record<string, unknown>
     expect(record.source).toMatchObject({
@@ -117,7 +119,7 @@ describe('logger', () => {
 
   // 無効なレベルでは getter とスタック取得を実行せず，不要な処理や副作用が起きないことを確認する．
   it(caseTitle(cases.disabledLevel), async () => {
-    const { logger } = await import('../../../src/logging/index.ts')
+    const { logger } = await import('#src/logging/index')
     mocks.isLevelEnabled.mockReturnValue(false)
     const capture = vi.spyOn(Error, 'captureStackTrace')
     const readParameter = vi.fn(() => 'unused')
@@ -131,7 +133,7 @@ describe('logger', () => {
 
   // 二つの非同期処理を意図的に交差させ，異なる要求の ID と Tool 名が混ざらないことを確認する．
   it(caseTitle(cases.interleavedContext), async () => {
-    const { logger, withLogContext } = await import('../../../src/logging/index.ts')
+    const { logger, withLogContext } = await import('#src/logging/index')
     let releaseFirst: (() => void) | undefined
     const gate = new Promise<void>((resolve) => {
       releaseFirst = resolve
@@ -173,7 +175,7 @@ describe('logger', () => {
 
   // 内側で例外を投げ，外側のコンテキストが復元されて処理外には残らないことを確認する．
   it(caseTitle(cases.nestedContext), async () => {
-    const { logger, withLogContext } = await import('../../../src/logging/index.ts')
+    const { logger, withLogContext } = await import('#src/logging/index')
     const error = new Error('callback failed')
     const value = withLogContext('outer', () => {
       logger.info('outer.before')
@@ -197,7 +199,7 @@ describe('logger', () => {
 
   // 拒否された Promise を返し，ラッパーが Promise の同一性や拒否理由を変えないことを確認する．
   it(caseTitle(cases.callbackPromise), async () => {
-    const { withLogContext } = await import('../../../src/logging/index.ts')
+    const { withLogContext } = await import('#src/logging/index')
     const reason = new Error('callback rejected')
     const promise = Promise.reject(reason)
     const returned = withLogContext('tool', () => promise)
@@ -208,7 +210,7 @@ describe('logger', () => {
 
   // メッセージ変数の getter が例外を投げても，その一件だけを捨てて後続の処理を継続できることを確認する．
   it(caseTitle(cases.parameterReadFailure), async () => {
-    const { logger } = await import('../../../src/logging/index.ts')
+    const { logger } = await import('#src/logging/index')
     const params = Object.defineProperty({}, 'value', {
       get() {
         throw new Error('Cannot read parameter')
@@ -226,7 +228,7 @@ describe('logger', () => {
   // import 時には初期化せず，初回ログ時の環境値を採用した後は設定を読み直さないことを確認する．
   it(caseTitle(cases.lazyConfiguration), async () => {
     vi.stubEnv('LOG_LEVEL', 'warn')
-    const { logger } = await import('../../../src/logging/index.ts')
+    const { logger } = await import('#src/logging/index')
     expect(mocks.pino).not.toHaveBeenCalled()
     expect(mocks.destination).not.toHaveBeenCalled()
 

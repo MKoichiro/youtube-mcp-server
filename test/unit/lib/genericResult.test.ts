@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { failure, type Result } from '../../../lib/result/index.ts'
-import { genericResultSuite } from '../../cases/unit/lib/genericResult.ts'
-import { caseTitle } from '../../cases/helpers.ts'
+
+import { failure, type Result } from '#lib/result/index'
+import { caseTitle } from '#test/cases/helpers'
+import { genericResultSuite } from '#test/cases/unit/lib/genericResult'
 
 const cases = genericResultSuite.cases
 

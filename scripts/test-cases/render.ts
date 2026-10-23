@@ -1,4 +1,4 @@
-import type { ListedCase } from '../../test/cases/types.ts'
+import type { ListedCase } from '#test/cases/types'
 
 // 列の順序とフィールドの対応を一か所で管理し，両形式で同じ表を生成する．
 // Expected result は説明文であり，テストが比較する値や実行時の合否ではない．

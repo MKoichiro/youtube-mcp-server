@@ -1,9 +1,11 @@
-import { shutdownSuite } from '../cases/e2e/shutdown.ts'
-import { caseRows, caseTitle } from '../cases/helpers.ts'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+
 import { describe, expect, it } from 'vitest'
-import { YTF } from '../fixtures/youtube.ts'
+
+import { shutdownSuite } from '#test/cases/e2e/shutdown'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { YTF } from '#test/fixtures/youtube'
 
 const cases = shutdownSuite.cases
 
@@ -63,13 +65,18 @@ const runServer = async (
   let requestedTools = false
   let onTimeout: (() => void) | undefined
   const stop = (): void => {
-    if (stoppedAt !== undefined) return
+    if (stoppedAt !== undefined) {
+      return
+    }
     stoppedAt = performance.now()
     // 起動の待機時間を終了処理へ持ち込まず，停止要求後の上限は別に計測する．
     clearTimeout(timer)
     timer = setTimeout(() => onTimeout?.(), 4_000)
-    if (trigger === 'eof') stdin.end()
-    else child.kill(trigger)
+    if (trigger === 'eof') {
+      stdin.end()
+    } else {
+      child.kill(trigger)
+    }
   }
 
   try {
@@ -85,7 +92,9 @@ const runServer = async (
       timer = setTimeout(() => reject(new Error(`Server did not start. ${stderr}`)), 15_000)
       child.once('error', reject)
       child.on('message', (message: unknown) => {
-        if (message === 'SIGINT') repeatedSignalReceived = true
+        if (message === 'SIGINT') {
+          repeatedSignalReceived = true
+        }
         if (message === 'fetch-started') {
           startedFetches += 1
           if (startedFetches === expectedFetches) {
@@ -100,12 +109,18 @@ const runServer = async (
           repeatedShutdown = true
           child.kill('SIGINT')
         }
-        if (!stderr.includes('server.starting')) return
-        if (!options.delayedCloseFailure && !options.pendingFetch) stop()
+        if (!stderr.includes('server.starting')) {
+          return
+        }
+        if (!options.delayedCloseFailure && !options.pendingFetch) {
+          stop()
+        }
       })
       serverStdout.setEncoding('utf8').on('data', (chunk: string) => {
         stdout += chunk
-        if (!stdout.includes('\n')) return
+        if (!stdout.includes('\n')) {
+          return
+        }
         if (options.pendingFetch && !requestedTools) {
           requestedTools = true
           stdin.write(
@@ -158,7 +173,9 @@ const runServer = async (
   } finally {
     clearTimeout(timer)
     stdin.destroy()
-    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGKILL')
+    }
     await closed
   }
 }

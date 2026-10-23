@@ -1,6 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
-import { createLogging } from '../../lib/logger/index.ts'
+
+import { createLogging } from '#lib/logger/index'
+
 import { LOG_LEVELS, readLoggingOptions } from './config.ts'
 import { formatRecord, type LogContext, type LogFields } from './formatRecord.ts'
 

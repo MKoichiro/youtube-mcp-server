@@ -19,7 +19,9 @@ globalThis.fetch = async (input, init) => {
     request.signal.addEventListener('abort', release, { once: true })
     waitingRequests.add(release)
     if (waitingRequests.size === 2) {
-      for (const releaseRequest of waitingRequests) releaseRequest()
+      for (const releaseRequest of waitingRequests) {
+        releaseRequest()
+      }
     }
   })
 

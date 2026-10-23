@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { formatRecord } from '../../../src/logging/formatRecord.ts'
-import { AppError } from '../../../src/result/index.ts'
-import { formatRecordSuite } from '../../cases/unit/logging/formatRecord.ts'
-import { caseRows, caseTitle } from '../../cases/helpers.ts'
+
+import { formatRecord } from '#src/logging/formatRecord'
+import { AppError } from '#src/result/index'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { formatRecordSuite } from '#test/cases/unit/logging/formatRecord'
 
 const cases = formatRecordSuite.cases
 

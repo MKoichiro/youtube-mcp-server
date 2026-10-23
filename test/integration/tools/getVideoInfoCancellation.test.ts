@@ -1,17 +1,18 @@
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
 import { McpServer } from '@modelcontextprotocol/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { logger } from '../../../src/logging/index.ts'
-import { registerGetVideoInfo } from '../../../src/tools/registerGetVideoInfo.ts'
-import { SERVER_INFO } from '../../../src/serverInfo.ts'
-import { getVideoInfoCancellationSuite } from '../../cases/integration/tools/getVideoInfoCancellation.ts'
-import { caseRows } from '../../cases/helpers.ts'
-import { YTF } from '../../fixtures/youtube.ts'
+
+import { logger } from '#src/logging/index'
+import { SERVER_INFO } from '#src/serverInfo'
+import { registerGetVideoInfo } from '#src/tools/registerGetVideoInfo'
+import { caseRows } from '#test/cases/helpers'
+import { getVideoInfoCancellationSuite } from '#test/cases/integration/tools/getVideoInfoCancellation'
+import { YTF } from '#test/fixtures/youtube'
 
 const cases = getVideoInfoCancellationSuite.cases
 
-vi.mock('../../../src/logging/index.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../src/logging/index.ts')>()),
+vi.mock('#src/logging/index', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#src/logging/index')>()),
   logger: {
     debug: vi.fn(),
     info: vi.fn(),
@@ -80,7 +81,9 @@ describe('MCP request cancellation', () => {
     // サーバー側の処理終了までは確認できない．Tool 完了ログも待つ．
     const completed = new Promise<void>((resolve) => {
       vi.mocked(logger.info).mockImplementation((event) => {
-        if (event === 'tool.completed') resolve()
+        if (event === 'tool.completed') {
+          resolve()
+        }
       })
     })
 

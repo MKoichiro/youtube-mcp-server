@@ -1,7 +1,9 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
+
+import { videoInfoSchema } from '#src/youtube/videoInfoSchema'
+
 import { getVideoInfo } from './getVideoInfo.ts'
-import { videoInfoSchema } from '../youtube/videoInfoSchema.ts'
 
 /**
  * `get-video-info` が受け付ける，引数オブジェクトの形式．

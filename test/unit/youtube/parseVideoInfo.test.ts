@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { VideoInfo } from '../../../src/youtube/types.ts'
-import { parseVideoInfo } from '../../../src/youtube/parseVideoInfo.ts'
-import { YTF } from '../../fixtures/youtube.ts'
-import { createApiThumbnails } from '../../helpers/youtube.ts'
-import { expectFailureResult } from '../../helpers/resultAssertions.ts'
-import { parseVideoInfoSuite } from '../../cases/unit/youtube/parseVideoInfo.ts'
-import { caseRows, caseTitle } from '../../cases/helpers.ts'
+
+import { parseVideoInfo } from '#src/youtube/parseVideoInfo'
+import type { VideoInfo } from '#src/youtube/types'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { parseVideoInfoSuite } from '#test/cases/unit/youtube/parseVideoInfo'
+import { YTF } from '#test/fixtures/youtube'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
+import { createApiThumbnails } from '#test/helpers/youtube'
 
 const cases = parseVideoInfoSuite.cases
 

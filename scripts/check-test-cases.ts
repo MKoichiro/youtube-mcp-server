@@ -11,10 +11,13 @@
 
 import { relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
 import { createVitest } from 'vitest/node'
-import { listCases } from '../test/cases/helpers.ts'
-import { testCases } from '../test/cases/index.ts'
-import { checkCaseRegistrations, type CaseRegistration } from './test-cases/check.ts'
+
+import { listCases } from '#test/cases/helpers'
+import { testCases } from '#test/cases/index'
+
+import { type CaseRegistration, checkCaseRegistrations } from './test-cases/check.ts'
 
 const main = async (): Promise<void> => {
   // このスクリプトは引数を受け付けない．指定された引数を黙って無視せず，誤用として知らせる．

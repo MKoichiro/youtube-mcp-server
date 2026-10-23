@@ -1,4 +1,5 @@
-import { createApiThumbnails } from '../helpers/youtube.ts'
+import { createApiThumbnails } from '#test/helpers/youtube'
+
 import { YTF } from './youtube.ts'
 
 // --import でサーバーの起動前に読み込み，子プロセス内の fetch を置き換える．

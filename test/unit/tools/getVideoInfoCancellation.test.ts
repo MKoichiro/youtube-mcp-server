@@ -1,18 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { logger } from '../../../src/logging/index.ts'
-import { getVideoInfo } from '../../../src/tools/getVideoInfo.ts'
-import { normalizeVideoId } from '../../../src/youtube/normalizeVideoId.ts'
-import { fetchVideoResponseBody } from '../../../src/youtube/fetchVideoResponseBody.ts'
-import { parseVideoInfo } from '../../../src/youtube/parseVideoInfo.ts'
-import { getVideoInfoCancellationSuite } from '../../cases/unit/tools/getVideoInfoCancellation.ts'
-import { caseTitle } from '../../cases/helpers.ts'
-import { YTF } from '../../fixtures/youtube.ts'
+
+import { logger } from '#src/logging/index'
+import { getVideoInfo } from '#src/tools/getVideoInfo'
+import { fetchVideoResponseBody } from '#src/youtube/fetchVideoResponseBody'
+import { normalizeVideoId } from '#src/youtube/normalizeVideoId'
+import { parseVideoInfo } from '#src/youtube/parseVideoInfo'
+import { caseTitle } from '#test/cases/helpers'
+import { getVideoInfoCancellationSuite } from '#test/cases/unit/tools/getVideoInfoCancellation'
+import { YTF } from '#test/fixtures/youtube'
 
 const cases = getVideoInfoCancellationSuite.cases
 
 // ログ文脈は実物を使い，記録先だけを置き換える．
-vi.mock('../../../src/logging/index.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../src/logging/index.ts')>()),
+vi.mock('#src/logging/index', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#src/logging/index')>()),
   logger: {
     debug: vi.fn(),
     info: vi.fn(),
@@ -21,9 +22,9 @@ vi.mock('../../../src/logging/index.ts', async (importOriginal) => ({
   },
 }))
 
-vi.mock('../../../src/youtube/normalizeVideoId.ts')
-vi.mock('../../../src/youtube/fetchVideoResponseBody.ts')
-vi.mock('../../../src/youtube/parseVideoInfo.ts')
+vi.mock('#src/youtube/normalizeVideoId')
+vi.mock('#src/youtube/fetchVideoResponseBody')
+vi.mock('#src/youtube/parseVideoInfo')
 
 const normalizeVideoIdMock = vi.mocked(normalizeVideoId)
 const fetchVideoResponseBodyMock = vi.mocked(fetchVideoResponseBody)

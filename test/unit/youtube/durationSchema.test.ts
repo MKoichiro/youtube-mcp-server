@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { durationSchema } from '../../../src/youtube/singleVideoResponseSchema.ts'
-import { durationSchemaSuite } from '../../cases/unit/youtube/durationSchema.ts'
-import { caseRows } from '../../cases/helpers.ts'
+
+import { durationSchema } from '#src/youtube/singleVideoResponseSchema'
+import { caseRows } from '#test/cases/helpers'
+import { durationSchemaSuite } from '#test/cases/unit/youtube/durationSchema'
 
 const cases = durationSchemaSuite.cases
 
@@ -16,7 +17,9 @@ const expectFailure = (duration: unknown, message: string) => {
   const result = durationSchema.safeParse(duration)
 
   expect(result.success).toBe(false)
-  if (result.success) throw new Error('Expected an invalid duration')
+  if (result.success) {
+    throw new Error('Expected an invalid duration')
+  }
 
   const details = result.error.issues.map(({ path, message }) => ({ path, message }))
   expect(details).toEqual([{ path: [], message }])

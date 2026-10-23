@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { checkCaseRegistrations } from '../../../scripts/test-cases/check.ts'
-import { caseRows, caseTitle } from '../../cases/helpers.ts'
-import { caseCheckSuite } from '../../cases/unit/cases/check.ts'
+
+import { checkCaseRegistrations } from '#scripts/test-cases/check'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { caseCheckSuite } from '#test/cases/unit/cases/check'
 
 const cases = caseCheckSuite.cases
 const testFile = 'test/example.test.ts'

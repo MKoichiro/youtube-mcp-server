@@ -1,6 +1,13 @@
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
+  // Node 環境のテストでは，package.json の imports を TypeScript ソースへ解決する．
+  // サーバーを起動する E2E の子プロセスには，この開発条件を渡さない．
+  ssr: {
+    resolve: {
+      conditions: ['node', 'development'],
+    },
+  },
   test: {
     // 文書生成先などにコピーされたテストを実行しない．
     include: ['test/**/*.test.ts'],

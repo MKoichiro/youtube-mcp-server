@@ -4,12 +4,27 @@ import js from '@eslint/js'
 import { defineConfig, globalIgnores } from 'eslint/config'
 // Prettier と競合する，ESLint の整形系ルールを無効にする設定．
 import eslintConfigPrettier from 'eslint-config-prettier/flat'
+// import のグループ分けと並び順を検査・自動修正するプラグイン．
+import simpleImportSort from 'eslint-plugin-simple-import-sort'
 // TSDoc 形式のドキュメントコメントを検査するプラグイン．
 import tsdoc from 'eslint-plugin-tsdoc'
 // process や Buffer など，Node.js が提供するグローバル変数の一覧．
 import globals from 'globals'
 // TypeScript を解析し，型情報を使って検査するためのルール群．
 import tseslint from 'typescript-eslint'
+
+const parentImportMessage = 'Use #src, #lib, #test, or #scripts instead of parent-relative imports.'
+// セレクター内の正規表現では，/ を Unicode エスケープで表す．
+const parentSpecifier = '/^\\.\\.\\u002F/'
+const mockCall =
+  'CallExpression[callee.object.name=/^(vi|vitest)$/][callee.property.name=/^(mock|doMock|unmock|doUnmock|importActual|importMock)$/]'
+const restrictedModuleSelectors = [
+  `ImportExpression[source.value=${parentSpecifier}]`,
+  `ImportExpression[source.type="TemplateLiteral"][source.quasis.0.value.cooked=${parentSpecifier}]`,
+  `TSImportType[source.value=${parentSpecifier}]`,
+  `${mockCall}[arguments.0.value=${parentSpecifier}]`,
+  `${mockCall}[arguments.0.type="TemplateLiteral"][arguments.0.quasis.0.value.cooked=${parentSpecifier}]`,
+]
 
 export default defineConfig(
   // 生成物と Git フックの内部ファイルは検査しない．
@@ -49,7 +64,34 @@ export default defineConfig(
       },
     },
   },
-  // 後ろの設定が優先されるため，整形ルールの競合解消は最後に置く．
+  // 共有設定に含まれる，Prettier と競合する整形ルールを無効にする．
   // Prettier 自体を実行する設定ではない．実行は npm scripts から別に行う．
   eslintConfigPrettier,
+  {
+    // 上で定義した JavaScript・TypeScript の検査対象へ共通の規約を適用する．
+    files: ['**/*.{js,mjs,cjs}', 'lib/**/*.ts', 'src/**/*.ts', 'test/**/*.ts', 'scripts/**/*.ts'],
+    plugins: {
+      'simple-import-sort': simpleImportSort,
+    },
+    rules: {
+      // 標準のグループ順で import を並べ替える．空白や改行の整形は Prettier が担当する．
+      'simple-import-sort/imports': 'error',
+      // 静的 import・型 import・再 export の親ディレクトリ参照を禁止する．
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ regex: '^\\.\\./', message: parentImportMessage }] },
+      ],
+      // 動的 import・import 型式・Vitest のモック参照にも同じ規約を適用する．
+      'no-restricted-syntax': [
+        'error',
+        ...restrictedModuleSelectors.map((selector) => ({
+          selector,
+          message: parentImportMessage,
+        })),
+      ],
+      // eslintConfigPrettier が無効にするため，併用可能な all を後から明示する．
+      // if・else・ループの本体に波括弧を必須とする．三項演算子は対象外．
+      curly: ['error', 'all'],
+    },
+  },
 )

@@ -1,6 +1,7 @@
 import pino, { type Level, type Logger } from 'pino'
-import type { LoggingOptions } from './types.ts'
+
 import { redactLogLine } from './redactLogLine.ts'
+import type { LoggingOptions } from './types.ts'
 
 /**
  * 一つのロギング基盤に属する Pino と出力先の管理処理を生成する．

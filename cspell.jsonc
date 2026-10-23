@@ -55,6 +55,7 @@
     "modelcontextprotocol",
     "nonfinite",
     "PIPESTATUS",
+    "quasis",
     "stringifying",
     "tamasfe",
     "tomllib",

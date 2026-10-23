@@ -1,4 +1,5 @@
 import { z } from 'zod'
+
 import { YC } from './constants.ts'
 import type { VideoInfo } from './types.ts'
 

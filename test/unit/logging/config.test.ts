@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { readLoggingOptions } from '../../../src/logging/config.ts'
-import { loggingConfigSuite } from '../../cases/unit/logging/config.ts'
-import { caseRows } from '../../cases/helpers.ts'
+
+import { readLoggingOptions } from '#src/logging/config'
+import { caseRows } from '#test/cases/helpers'
+import { loggingConfigSuite } from '#test/cases/unit/logging/config'
 
 const cases = loggingConfigSuite.cases
 

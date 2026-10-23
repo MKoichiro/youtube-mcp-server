@@ -1,10 +1,12 @@
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+
 import { describe, expect, it } from 'vitest'
-import { caseRows, caseTitle, listCases } from '../../cases/helpers.ts'
-import { testCases } from '../../cases/index.ts'
-import type { CaseCatalog, CaseGroup } from '../../cases/types.ts'
-import { caseCatalogSuite } from '../../cases/unit/cases/catalog.ts'
+
+import { caseRows, caseTitle, listCases } from '#test/cases/helpers'
+import { testCases } from '#test/cases/index'
+import type { CaseCatalog, CaseGroup } from '#test/cases/types'
+import { caseCatalogSuite } from '#test/cases/unit/cases/catalog'
 
 const cases = caseCatalogSuite.cases
 

@@ -1,7 +1,7 @@
-import { summarizeCause } from '../../lib/logger/summarizeCause.ts'
-import type { LogRecord } from '../../lib/logger/types.ts'
-import { formatMessage, type MessageParams } from '../../lib/message.ts'
-import type { AppError } from '../result/index.ts'
+import { summarizeCause } from '#lib/logger/summarizeCause'
+import type { LogRecord } from '#lib/logger/types'
+import { formatMessage, type MessageParams } from '#lib/message'
+import type { AppError } from '#src/result/index'
 
 /** Tool の一回の処理を識別する情報． */
 export type LogContext = {

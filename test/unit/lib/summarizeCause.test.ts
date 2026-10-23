@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { summarizeCause } from '../../../lib/logger/summarizeCause.ts'
-import { summarizeCauseSuite } from '../../cases/unit/lib/summarizeCause.ts'
-import { caseRows, caseTitle } from '../../cases/helpers.ts'
+
+import { summarizeCause } from '#lib/logger/summarizeCause'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { summarizeCauseSuite } from '#test/cases/unit/lib/summarizeCause'
 
 const cases = summarizeCauseSuite.cases
 

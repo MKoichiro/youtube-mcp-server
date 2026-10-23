@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeVideoId } from '../../../src/youtube/normalizeVideoId.ts'
-import { YTF } from '../../fixtures/youtube.ts'
-import { expectFailureResult } from '../../helpers/resultAssertions.ts'
-import { normalizeVideoIdSuite } from '../../cases/unit/youtube/normalizeVideoId.ts'
-import { caseRows, caseTitle } from '../../cases/helpers.ts'
+
+import { normalizeVideoId } from '#src/youtube/normalizeVideoId'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { normalizeVideoIdSuite } from '#test/cases/unit/youtube/normalizeVideoId'
+import { YTF } from '#test/fixtures/youtube'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = normalizeVideoIdSuite.cases
 
@@ -261,7 +262,9 @@ describe('normalizeVideoId error classification', () => {
     const result = normalizeVideoId(video)
 
     expect(result).toMatchObject({ ok: false, error: { name, code, level: 'info' } })
-    if (result.ok) throw new Error('Expected an invalid input')
+    if (result.ok) {
+      throw new Error('Expected an invalid input')
+    }
     expect(result.error.message).not.toContain(video)
     expect(result.error.params).toEqual({})
   })

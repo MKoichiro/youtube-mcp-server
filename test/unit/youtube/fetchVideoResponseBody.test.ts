@@ -1,14 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { logger } from '../../../src/logging/index.ts'
-import { fetchVideoResponseBody } from '../../../src/youtube/fetchVideoResponseBody.ts'
-import { YTF } from '../../fixtures/youtube.ts'
-import { fetchVideoResponseBodySuite } from '../../cases/unit/youtube/fetchVideoResponseBody.ts'
-import { caseRows, caseTitle } from '../../cases/helpers.ts'
+
+import { logger } from '#src/logging/index'
+import { fetchVideoResponseBody } from '#src/youtube/fetchVideoResponseBody'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { fetchVideoResponseBodySuite } from '#test/cases/unit/youtube/fetchVideoResponseBody'
+import { YTF } from '#test/fixtures/youtube'
 
 const cases = fetchVideoResponseBodySuite.cases
 
 // ログ出力だけを置き換え，fetchVideoResponseBody 自体の通信処理と失敗分類を検証する．
-vi.mock('../../../src/logging/index.ts', () => ({ logger: { debug: vi.fn() } }))
+vi.mock('#src/logging/index', () => ({ logger: { debug: vi.fn() } }))
 
 const fetchMock = vi.fn<typeof fetch>()
 
@@ -87,7 +88,9 @@ describe('fetchVideoResponseBody', () => {
       status,
       statusText: 'private-status-text',
     })
-    if (response.body === null) throw new Error('Expected a response body')
+    if (response.body === null) {
+      throw new Error('Expected a response body')
+    }
     const cancelSpy = vi.spyOn(response.body, 'cancel')
     const jsonSpy = vi.spyOn(response, 'json')
     const textSpy = vi.spyOn(response, 'text')
@@ -103,7 +106,9 @@ describe('fetchVideoResponseBody', () => {
     expect(textSpy).not.toHaveBeenCalled()
     expect(cancelSpy).toHaveBeenCalledExactlyOnceWith()
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    if (result.ok) throw new Error('Expected an HTTP failure')
+    if (result.ok) {
+      throw new Error('Expected an HTTP failure')
+    }
     expect(result.error.cause).toBeUndefined()
     expect(result.error.message).not.toContain('private-')
   })
@@ -119,7 +124,9 @@ describe('fetchVideoResponseBody', () => {
       error: { name: 'YOUTUBE_HTTP_ERROR', code: 3003, params: { httpStatus: 503 } },
     })
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    if (result.ok) throw new Error('Expected an HTTP failure')
+    if (result.ok) {
+      throw new Error('Expected an HTTP failure')
+    }
     expect(result.error).not.toHaveProperty('cause')
   })
 
@@ -137,7 +144,9 @@ describe('fetchVideoResponseBody', () => {
       ok: false,
       error: { name: 'YOUTUBE_HTTP_ERROR', code: 3003, params: { httpStatus: 503 } },
     })
-    if (result.ok) throw new Error('Expected an HTTP failure')
+    if (result.ok) {
+      throw new Error('Expected an HTTP failure')
+    }
     expect(result.error.params).toEqual({ httpStatus: 503 })
     expect(result.error).not.toHaveProperty('cause')
     expect(result.error.message).not.toContain('private-cleanup-error')
@@ -306,7 +315,9 @@ it(caseTitle(cases.privateJsonError), async () => {
 
   const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
 
-  if (result.ok) throw new Error('Expected a body error')
+  if (result.ok) {
+    throw new Error('Expected a body error')
+  }
   expect(result.error.message).not.toContain('private-body')
   expect(result.error.params).toEqual({})
   expect(result.error.cause).toBe(cause)
@@ -343,7 +354,9 @@ describe('fetchVideoResponseBody boundaries', () => {
     await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, apiKey)
 
     const call = fetchMock.mock.calls[0]
-    if (!call) throw new Error('fetch was not called')
+    if (!call) {
+      throw new Error('fetch was not called')
+    }
     const url = new URL(new Request(call[0], call[1]).url)
     expect([...url.searchParams.keys()].sort()).toEqual(['id', 'key', 'part'])
     expect(url.searchParams.get('key')).toBe(apiKey)
@@ -371,7 +384,9 @@ describe('fetchVideoResponseBody boundaries', () => {
 
     const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
 
-    if (result.ok) throw new Error('Expected a failure')
+    if (result.ok) {
+      throw new Error('Expected a failure')
+    }
     expect(result.error.name).toBe(
       stage === 'request' ? 'YOUTUBE_NETWORK_ERROR' : 'YOUTUBE_BODY_ERROR',
     )
@@ -392,7 +407,9 @@ describe('fetchVideoResponseBody boundaries', () => {
       ok: false,
       error: { name: 'UNEXPECTED_ERROR', code: 9001, params: {} },
     })
-    if (result.ok) throw new Error('Expected an unexpected failure')
+    if (result.ok) {
+      throw new Error('Expected an unexpected failure')
+    }
     expect(result.error.cause).toBe(cause)
     expect(fetchMock).not.toHaveBeenCalled()
     expect(vi.mocked(logger.debug).mock.calls).toEqual([

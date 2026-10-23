@@ -1,4 +1,4 @@
-import { formatMessage, type MessageParams } from '../message.ts'
+import { formatMessage, type MessageParams } from '#lib/message'
 
 /**
  * 一つの失敗分類に対応する定義．

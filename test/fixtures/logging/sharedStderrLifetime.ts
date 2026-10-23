@@ -1,4 +1,4 @@
-import { logger, shutdownLogging } from '../../../src/logging/index.ts'
+import { logger, shutdownLogging } from '#src/logging/index'
 
 logger.info('before')
 await shutdownLogging()

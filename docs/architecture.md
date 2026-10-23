@@ -4,14 +4,14 @@
 現在の実装を対象とし，将来機能の設計案は含めません．
 導入・起動手順と，出力されたログ・エラー応答の読み方は [README](../README.md) を参照してください．
 ファイルパスはリポジトリルートからの相対パスです．
-コード例の import は，リポジトリルートに置く TypeScript ファイルを想定しています．
+コード例では，リポジトリ内の各ソースファイルから使える import エイリアスを使用します．
 
 ## ディレクトリと処理の分担
 
 再利用する基盤をルート直下の `lib/`，アプリ固有の定義・処理を `src/` に置きます．
 `src/` が `lib/` を利用し，`lib/` は `src/` を import しません．
 基盤は設定・定義を引数で受け取るため，YouTube のエラー名や環境変数名を持ちません．
-一つの npm パッケージとして管理し，別パッケージへの分割や import エイリアスは必要としません．
+一つの npm パッケージとして管理し，`#lib`・`#src` の import エイリアスで基盤とアプリを参照します．
 
 設定は担当する機能の近くへ置きます．
 ログの環境設定は `src/logging/config.ts`，終了コードは利用する `src/index.ts` の非公開定数とします．
@@ -37,6 +37,40 @@
 | `src/tools/getVideoInfo.ts`         | 動画情報の取得処理，完了ログ，MCP 応答への変換                                   |
 | `src/index.ts`                      | API キーの確認，起動，障害通知，終了コード，接続・Tool・ログの終了順序と共通期限 |
 
+## import と実行時の解決
+
+親ディレクトリをたどる `../` で始まる import は使わず，対象のルートディレクトリに応じたエイリアスで参照します．
+例えば `src/tools/getVideoInfo.ts` が共有ロガーを使う場合は，次のように書きます．
+
+```ts
+import { logger } from '#src/logging/index'
+```
+
+`#src/*` は `src/`，`#lib/*` は `lib/`，`#test/*` は `test/`，`#scripts/*` は `scripts/` に対応します．
+エイリアスには拡張子を付けず，同じディレクトリや子ディレクトリへの相対 import では `./constants.ts` のように `.ts` を付けます．
+モジュールの参照名を統一する規約であり，基盤からアプリへの依存を認めるものではありません．
+
+対応表は Node.js 標準の `package.json` の `imports` に集約します．
+`#src`・`#lib` は `development` 条件が有効なときに `.ts` のソースを選び，それ以外では `dist/` 内の `.js` を選びます．
+例えば `#src/logging/index` の解決先は，開発時には `src/logging/index.ts`，本番実行時には `dist/src/logging/index.js` です．
+`#test`・`#scripts` はビルド対象外のため，どちらの条件でも `.ts` のソースを指します．
+
+| 実行経路                                                               | 解決条件                                                                                                  |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 型チェック・ビルド・TypeDoc                                            | `tsconfig.json` の `customConditions: ['development']` でソースを解析する                                 |
+| `npm run dev`・`npm run test:cases:check`・`npm run test:cases:export` | tsx に `--conditions=development` を渡し，ソースを実行する                                                |
+| Vitest のテスト・登録情報の収集                                        | `vitest.config.mjs` の `ssr.resolve.conditions` で `development` と Node 用の条件を有効にし，ソースを読む |
+| ログの結合テスト用子プロセス                                           | Node.js に `--conditions=development` を渡し，ソースを実行する                                            |
+| `npm start`・Inspector・E2E のサーバー子プロセス                       | `development` 条件を付けず，ビルド済み JavaScript を実行する                                              |
+
+`--conditions=development` は，`imports` の `development` 分岐を選ぶための Node.js の起動オプションです．
+環境全体の `NODE_OPTIONS` に常設せず，開発用の起動コマンドに限定します．
+E2E で試験用 TypeScript を事前に読み込む場合も，サーバー本体は `dist/` を参照します．
+
+コンパイル後にもエイリアスは残るため，実行用の配置には `dist/` と依存パッケージに加え，`imports` を定義した `package.json` が必要です．
+`./` で始まる相対 import の `.ts` 拡張子は，TypeScript の `rewriteRelativeImportExtensions` で `.js` に書き換えます．
+禁止対象と整形の分担は，[README のコード規約](../README.md#コードの規約と整形) を参照してください．
+
 ## 結果型とエラー
 
 アプリケーションの失敗は，標準の `Error` を継承する `AppError` で表します．
@@ -60,7 +94,7 @@
 `cause` は任意で，捕捉した元の例外などを原因として保持する場合に指定します．
 
 ```ts
-import { failure, ERROR_NAMES as EN } from './src/result/index.ts'
+import { failure, ERROR_NAMES as EN } from '#src/result/index'
 
 const result = failure(EN.YOUTUBE_HTTP_ERROR, {
   params: { httpStatus: 403 },
@@ -76,8 +110,8 @@ Tool の入口では `result.ok` を判定し，失敗時に `logger[result.erro
 起動失敗や接続障害など `Result` を返さない処理では，`new AppError(name, { cause })` を使って記録します．
 
 ```ts
-import { logger } from './src/logging/index.ts'
-import { AppError, ERROR_NAMES as EN } from './src/result/index.ts'
+import { logger } from '#src/logging/index'
+import { AppError, ERROR_NAMES as EN } from '#src/result/index'
 
 logger.error('server.startup_failed', { error: new AppError(EN.CONFIG_MISSING_API_KEY) })
 ```
@@ -106,7 +140,7 @@ Tool の入口で `withLogContext()` を一度呼びます．
 整形した説明は JSON の `msg`，使った変数は `variables` に記録します．
 
 ```ts
-import { logger, withLogContext } from './src/logging/index.ts'
+import { logger, withLogContext } from '#src/logging/index'
 
 withLogContext('get-video-info', async () => {
   logger.debug('tool.started')

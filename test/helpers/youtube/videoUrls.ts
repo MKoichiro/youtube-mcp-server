@@ -1,5 +1,5 @@
-import { YC } from '../../../src/youtube/constants.ts'
-import { YTF } from '../../fixtures/youtube.ts'
+import { YC } from '#src/youtube/constants'
+import { YTF } from '#test/fixtures/youtube'
 
 /** 正常系の動画 URL を生成するための指定． */
 export type VideoUrlOptions = {

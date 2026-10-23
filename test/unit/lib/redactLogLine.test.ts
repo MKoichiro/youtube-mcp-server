@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { redactLogLine } from '../../../lib/logger/redactLogLine.ts'
-import { redactLogLineSuite } from '../../cases/unit/lib/redactLogLine.ts'
-import { caseTitle } from '../../cases/helpers.ts'
+
+import { redactLogLine } from '#lib/logger/redactLogLine'
+import { caseTitle } from '#test/cases/helpers'
+import { redactLogLineSuite } from '#test/cases/unit/lib/redactLogLine'
 
 const cases = redactLogLineSuite.cases
 
