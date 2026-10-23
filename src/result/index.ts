@@ -1,11 +1,12 @@
-import { failure as createFailure, type Result as GenericResult } from '../../lib/result/index.ts'
-import { createAppErrorClass } from '../../lib/result/createAppErrorClass.ts'
+import { createAppErrorClass } from '#lib/result/createAppErrorClass'
+import { failure as createFailure, type Result as GenericResult } from '#lib/result/index'
+
 import { errorConfigs, type ErrorName, type ErrorParams } from './errorConfigs.ts'
 
-export { success } from '../../lib/result/index.ts'
+export { success } from '#lib/result/index'
 export { ERROR_NAMES } from './errorConfigs.ts'
 export type { ErrorName, ErrorParams } from './errorConfigs.ts'
-export type { MessageParams } from '../../lib/message.ts'
+export type { MessageParams } from '#lib/message'
 
 /**
  * 指定した分類に対応する，エラー生成時のオプション．

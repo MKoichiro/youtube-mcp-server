@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { formatMessage } from '../../../lib/message.ts'
-import { messageSuite } from '../../cases/unit/lib/message.ts'
-import { caseRows, caseTitle } from '../../cases/helpers.ts'
+
+import { formatMessage } from '#lib/message'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { messageSuite } from '#test/cases/unit/lib/message'
 
 const cases = messageSuite.cases
 

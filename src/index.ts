@@ -1,9 +1,10 @@
 import { McpServer } from '@modelcontextprotocol/server'
 import { serveStdio, StdioServerTransport } from '@modelcontextprotocol/server/stdio'
-import { registerGetVideoInfo } from './tools/registerGetVideoInfo.ts'
-import { logger, shutdownLogging, abortLogging } from './logging/index.ts'
-import { SERVER_INFO } from './serverInfo.ts'
+
+import { abortLogging, logger, shutdownLogging } from './logging/index.ts'
 import { AppError } from './result/index.ts'
+import { SERVER_INFO } from './serverInfo.ts'
+import { registerGetVideoInfo } from './tools/registerGetVideoInfo.ts'
 
 // プロセスの終了方針は，ロガーの設定ではなくアプリの起動・終了処理に属する．
 // このモジュールだけで使用するため，公開用の設定モジュールへ切り出さない．

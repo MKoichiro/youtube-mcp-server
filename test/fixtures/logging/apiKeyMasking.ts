@@ -1,5 +1,5 @@
-import { logger, shutdownLogging } from '../../../src/logging/index.ts'
-import { AppError } from '../../../src/result/index.ts'
+import { logger, shutdownLogging } from '#src/logging/index'
+import { AppError } from '#src/result/index'
 
 const secret = process.argv[2]
 if (secret === undefined) {
@@ -18,4 +18,6 @@ logger.error('request.failed', {
   params: { credential: secret, nested: { key: secret } },
 })
 await shutdownLogging()
-if (error.message !== originalMessage || cause.code !== secret) throw new Error('Error mutated')
+if (error.message !== originalMessage || cause.code !== secret) {
+  throw new Error('Error mutated')
+}

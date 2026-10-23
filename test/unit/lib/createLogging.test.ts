@@ -1,8 +1,10 @@
 import { EventEmitter } from 'node:events'
+
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
-import { createLogging, type LoggingOptions } from '../../../lib/logger/index.ts'
-import { createLoggingSuite } from '../../cases/unit/lib/createLogging.ts'
-import { caseRows, caseTitle } from '../../cases/helpers.ts'
+
+import { createLogging, type LoggingOptions } from '#lib/logger/index'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { createLoggingSuite } from '#test/cases/unit/lib/createLogging'
 
 const cases = createLoggingSuite.cases
 

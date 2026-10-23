@@ -1,5 +1,6 @@
 import fs from 'node:fs'
-import { logger, shutdownLogging, abortLogging } from '../../../src/logging/index.ts'
+
+import { abortLogging, logger, shutdownLogging } from '#src/logging/index'
 
 const code = process.argv[2]
 let failures = Number(process.argv[3])

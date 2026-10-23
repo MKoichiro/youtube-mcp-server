@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { logger } from '../../../src/logging/index.ts'
-import { fetchVideoResponseBody } from '../../../src/youtube/fetchVideoResponseBody.ts'
-import { fetchVideoResponseBodyCancellationSuite } from '../../cases/unit/youtube/fetchVideoResponseBodyCancellation.ts'
-import { caseRows, caseTitle } from '../../cases/helpers.ts'
-import { YTF } from '../../fixtures/youtube.ts'
+
+import { logger } from '#src/logging/index'
+import { fetchVideoResponseBody } from '#src/youtube/fetchVideoResponseBody'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { fetchVideoResponseBodyCancellationSuite } from '#test/cases/unit/youtube/fetchVideoResponseBodyCancellation'
+import { YTF } from '#test/fixtures/youtube'
 
 const cases = fetchVideoResponseBodyCancellationSuite.cases
 
-vi.mock('../../../src/logging/index.ts', () => ({
+vi.mock('#src/logging/index', () => ({
   logger: { debug: vi.fn() },
 }))
 
@@ -256,7 +257,9 @@ describe('fetchVideoResponseBody cancellation', () => {
         params: { httpStatus: 503 },
       },
     })
-    if (result.ok) throw new Error('Expected an HTTP failure')
+    if (result.ok) {
+      throw new Error('Expected an HTTP failure')
+    }
 
     // HTTP ステータスは取得済みなので，後始末の事情では上書きしない．
     expect(result.error).not.toHaveProperty('cause')
@@ -283,7 +286,9 @@ describe('fetchVideoResponseBody cancellation', () => {
       ok: false,
       error: { name: 'YOUTUBE_NETWORK_ERROR', code: 3002 },
     })
-    if (result.ok) throw new Error('Expected a network failure')
+    if (result.ok) {
+      throw new Error('Expected a network failure')
+    }
 
     expect(result.error.cause).toBe(cause)
     expect(controller.signal.aborted).toBe(false)

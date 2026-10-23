@@ -1,19 +1,20 @@
-import { registerGetVideoInfoSuite } from '../../cases/integration/tools/registerGetVideoInfo.ts'
-import { caseRows, caseTitle } from '../../cases/helpers.ts'
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
 import { McpServer, type RegisteredTool } from '@modelcontextprotocol/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { getVideoInfo } from '../../../src/tools/getVideoInfo.ts'
-import { registerGetVideoInfo } from '../../../src/tools/registerGetVideoInfo.ts'
-import { SERVER_INFO } from '../../../src/serverInfo.ts'
-import { YTF } from '../../fixtures/youtube.ts'
-import { expectMcpErrorContaining } from '../../helpers/mcpAssertions.ts'
+
+import { SERVER_INFO } from '#src/serverInfo'
+import { getVideoInfo } from '#src/tools/getVideoInfo'
+import { registerGetVideoInfo } from '#src/tools/registerGetVideoInfo'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { registerGetVideoInfoSuite } from '#test/cases/integration/tools/registerGetVideoInfo'
+import { YTF } from '#test/fixtures/youtube'
+import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
 
 const cases = registerGetVideoInfoSuite.cases
 
 // 取得処理だけを置き換え，登録したスキーマの検証と MCP 要求・応答は実 SDK で確認する．
-vi.mock('../../../src/tools/getVideoInfo.ts')
+vi.mock('#src/tools/getVideoInfo')
 const getVideoInfoMock = vi.mocked(getVideoInfo)
 const output = {
   videoId: YTF.VIDEO_ID.DEFAULT,
@@ -44,7 +45,9 @@ beforeEach(async () => {
   const registerTool = vi.spyOn(server, 'registerTool')
   waitForGetVideoInfo = registerGetVideoInfo(server, YTF.API_KEY.DUMMY)
   const registration = registerTool.mock.results[0]
-  if (registration?.type !== 'return') throw new Error('Expected a registered tool.')
+  if (registration?.type !== 'return') {
+    throw new Error('Expected a registered tool.')
+  }
   registeredTool = registration.value
   registerTool.mockRestore()
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()

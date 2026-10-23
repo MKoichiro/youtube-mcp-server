@@ -1,29 +1,30 @@
 import type { CallToolResult } from '@modelcontextprotocol/server'
-import { AppError } from '../../../src/result/index.ts'
-import { logger } from '../../../src/logging/index.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getVideoInfo } from '../../../src/tools/getVideoInfo.ts'
-import type { VideoInfo } from '../../../src/youtube/types.ts'
-import { normalizeVideoId } from '../../../src/youtube/normalizeVideoId.ts'
-import { fetchVideoResponseBody } from '../../../src/youtube/fetchVideoResponseBody.ts'
-import { parseVideoInfo } from '../../../src/youtube/parseVideoInfo.ts'
-import { YTF } from '../../fixtures/youtube.ts'
-import { createVideoUrl } from '../../helpers/youtube.ts'
-import { getVideoInfoSuite } from '../../cases/unit/tools/getVideoInfo.ts'
-import { caseTitle } from '../../cases/helpers.ts'
+
+import { logger } from '#src/logging/index'
+import { AppError } from '#src/result/index'
+import { getVideoInfo } from '#src/tools/getVideoInfo'
+import { fetchVideoResponseBody } from '#src/youtube/fetchVideoResponseBody'
+import { normalizeVideoId } from '#src/youtube/normalizeVideoId'
+import { parseVideoInfo } from '#src/youtube/parseVideoInfo'
+import type { VideoInfo } from '#src/youtube/types'
+import { caseTitle } from '#test/cases/helpers'
+import { getVideoInfoSuite } from '#test/cases/unit/tools/getVideoInfo'
+import { YTF } from '#test/fixtures/youtube'
+import { createVideoUrl } from '#test/helpers/youtube'
 
 const cases = getVideoInfoSuite.cases
 
 // ログの記録先だけを mock にし，withLogContext による非同期スコープは実物を使う．
-vi.mock('../../../src/logging/index.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../src/logging/index.ts')>()),
+vi.mock('#src/logging/index', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#src/logging/index')>()),
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
 
 // 下位の正規化・取得・解析を置き換え，各段階の結果を Tool がどう返すかを分離して確認する．
-vi.mock('../../../src/youtube/normalizeVideoId.ts')
-vi.mock('../../../src/youtube/fetchVideoResponseBody.ts')
-vi.mock('../../../src/youtube/parseVideoInfo.ts')
+vi.mock('#src/youtube/normalizeVideoId')
+vi.mock('#src/youtube/fetchVideoResponseBody')
+vi.mock('#src/youtube/parseVideoInfo')
 
 const normalizeVideoIdMock = vi.mocked(normalizeVideoId)
 const fetchVideoResponseBodyMock = vi.mocked(fetchVideoResponseBody)

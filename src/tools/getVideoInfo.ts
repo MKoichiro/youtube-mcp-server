@@ -1,9 +1,10 @@
 import type { CallToolResult } from '@modelcontextprotocol/server'
-import { logger, withLogContext } from '../logging/index.ts'
-import { AppError, ERROR_NAMES as EN } from '../result/index.ts'
-import { normalizeVideoId } from '../youtube/normalizeVideoId.ts'
-import { fetchVideoResponseBody } from '../youtube/fetchVideoResponseBody.ts'
-import { parseVideoInfo } from '../youtube/parseVideoInfo.ts'
+
+import { logger, withLogContext } from '#src/logging/index'
+import { AppError, ERROR_NAMES as EN } from '#src/result/index'
+import { fetchVideoResponseBody } from '#src/youtube/fetchVideoResponseBody'
+import { normalizeVideoId } from '#src/youtube/normalizeVideoId'
+import { parseVideoInfo } from '#src/youtube/parseVideoInfo'
 
 /**
  * YouTube 動画情報を取得し，通常の成功・失敗を MCP Tool の実行結果として返す．

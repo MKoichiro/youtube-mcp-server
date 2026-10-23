@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { thumbnailsSchema } from '../../../src/youtube/singleVideoResponseSchema.ts'
-import { createApiThumbnails } from '../../helpers/youtube.ts'
-import { thumbnailsSchemaSuite } from '../../cases/unit/youtube/thumbnailsSchema.ts'
-import { caseRows, caseTitle } from '../../cases/helpers.ts'
+
+import { thumbnailsSchema } from '#src/youtube/singleVideoResponseSchema'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { thumbnailsSchemaSuite } from '#test/cases/unit/youtube/thumbnailsSchema'
+import { createApiThumbnails } from '#test/helpers/youtube'
 
 const cases = thumbnailsSchemaSuite.cases
 
@@ -14,7 +15,9 @@ const expectFailure = (thumbnailsField: unknown) => {
   const result = thumbnailsSchema.safeParse(thumbnailsField)
 
   expect(result.success).toBe(false)
-  if (result.success) throw new Error('Expected invalid thumbnails')
+  if (result.success) {
+    throw new Error('Expected invalid thumbnails')
+  }
 
   expect(result.error.issues.length).toBeGreaterThan(0)
   for (const issue of result.error.issues) {

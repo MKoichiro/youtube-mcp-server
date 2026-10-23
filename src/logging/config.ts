@@ -1,7 +1,8 @@
-import { z } from 'zod'
 import type { Level } from 'pino'
-import type { LoggingOptions } from '../../lib/logger/index.ts'
-import { SERVER_INFO } from '../serverInfo.ts'
+import { z } from 'zod'
+
+import type { LoggingOptions } from '#lib/logger/index'
+import { SERVER_INFO } from '#src/serverInfo'
 
 /**
  * このアプリが公開・受理するログレベルの唯一の一覧．

@@ -1,16 +1,18 @@
-import { serverSuite } from '../cases/e2e/server.ts'
-import { caseRows, caseTitle } from '../cases/helpers.ts'
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
+
 import { Client } from '@modelcontextprotocol/client'
 import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { SERVER_INFO } from '../../src/serverInfo.ts'
-import { YTF } from '../fixtures/youtube.ts'
-import { expectMcpErrorContaining } from '../helpers/mcpAssertions.ts'
-import { createVideoUrl } from '../helpers/youtube.ts'
+
+import { SERVER_INFO } from '#src/serverInfo'
+import { serverSuite } from '#test/cases/e2e/server'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { YTF } from '#test/fixtures/youtube'
+import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
+import { createVideoUrl } from '#test/helpers/youtube'
 
 const cases = serverSuite.cases
 

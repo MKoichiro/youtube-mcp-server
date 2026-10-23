@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
+
 import {
   AppError,
-  failure,
-  success,
   type AppErrorArgs,
+  failure,
   type MessageParams,
-} from '../../../src/result/index.ts'
-import { resultSuite } from '../../cases/unit/result/result.ts'
-import { caseRows, caseTitle } from '../../cases/helpers.ts'
+  success,
+} from '#src/result/index'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { resultSuite } from '#test/cases/unit/result/result'
 
 const cases = resultSuite.cases
 

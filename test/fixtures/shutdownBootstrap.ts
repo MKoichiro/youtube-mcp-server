@@ -40,7 +40,9 @@ if (fetchMode === 'delayed' || fetchMode === 'stalled') {
       // ログ出力より後に fetch が実行されるため，通信の開始は IPC で確実に確認する．
       send('fetch-started', () => {
         // 最後の開始通知を送信してから，準備用の IPC を子側で閉じる．
-        if (requestNumber === expectedRequests) process.disconnect()
+        if (requestNumber === expectedRequests) {
+          process.disconnect()
+        }
       })
     })
   }

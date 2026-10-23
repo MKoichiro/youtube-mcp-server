@@ -92,6 +92,8 @@ export const listCases = (catalog: CaseCatalog): ListedCase[] => {
       }
     }
   }
-  for (const suite of Object.values(catalog)) visit(suite.cases, suite.testFile)
+  for (const suite of Object.values(catalog)) {
+    visit(suite.cases, suite.testFile)
+  }
   return result
 }

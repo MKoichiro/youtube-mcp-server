@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { formatValidationIssues, formatIssuePath } from '../../src/formatValidationIssues.ts'
-import { formatValidationIssuesSuite } from '../cases/unit/formatValidationIssues.ts'
-import { caseRows, caseTitle } from '../cases/helpers.ts'
+
+import { formatIssuePath, formatValidationIssues } from '#src/formatValidationIssues'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { formatValidationIssuesSuite } from '#test/cases/unit/formatValidationIssues'
 
 const cases = formatValidationIssuesSuite.cases
 

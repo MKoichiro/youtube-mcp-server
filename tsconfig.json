@@ -6,6 +6,8 @@
     // Node.js の ES Modules / CommonJS の読み込み規則に合わせて解析する．
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
+    // package.json の imports を開発用の TypeScript ソースへ解決する．
+    "customConditions": ["development"],
     // 相対 import の .ts などの拡張子を，ビルド時に .js などへ書き換える．
     "rewriteRelativeImportExtensions": true,
     // ブラウザーの DOM 型を自動では含めず，サーバー向けの型環境にする．

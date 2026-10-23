@@ -1,5 +1,5 @@
-import { logger, shutdownLogging } from '../../../src/logging/index.ts'
-import { AppError } from '../../../src/result/index.ts'
+import { logger, shutdownLogging } from '#src/logging/index'
+import { AppError } from '#src/result/index'
 
 const cause = Object.assign(new Error('private external message'), {
   code: 'VENDOR_FAILED',

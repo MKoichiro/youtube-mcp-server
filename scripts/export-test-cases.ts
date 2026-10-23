@@ -1,7 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { listCases } from '../test/cases/helpers.ts'
-import { testCases } from '../test/cases/index.ts'
+
+import { listCases } from '#test/cases/helpers'
+import { testCases } from '#test/cases/index'
+
 import { renderCaseTables } from './test-cases/render.ts'
 
 // CLI 専用の入口．テストは副作用のない render.ts を読み込んで整形処理を検証する．

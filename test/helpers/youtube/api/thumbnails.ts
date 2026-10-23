@@ -1,4 +1,4 @@
-import { YTF } from '../../../fixtures/youtube.ts'
+import { YTF } from '#test/fixtures/youtube'
 
 /** 正常系の API 応答で使用するサムネイル候補． */
 export type ApiThumbnailFixture = {

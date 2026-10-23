@@ -1,19 +1,20 @@
-import { getVideoInfoSuite } from '../../cases/integration/tools/getVideoInfo.ts'
-import { caseTitle } from '../../cases/helpers.ts'
 import type { CallToolResult } from '@modelcontextprotocol/server'
-import { logger } from '../../../src/logging/index.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getVideoInfo } from '../../../src/tools/getVideoInfo.ts'
-import type { ErrorName, MessageParams } from '../../../src/result/index.ts'
-import { YTF } from '../../fixtures/youtube.ts'
-import { expectMcpErrorContaining } from '../../helpers/mcpAssertions.ts'
-import { createVideoUrl, createApiThumbnails } from '../../helpers/youtube.ts'
+
+import { logger } from '#src/logging/index'
+import type { ErrorName, MessageParams } from '#src/result/index'
+import { getVideoInfo } from '#src/tools/getVideoInfo'
+import { caseTitle } from '#test/cases/helpers'
+import { getVideoInfoSuite } from '#test/cases/integration/tools/getVideoInfo'
+import { YTF } from '#test/fixtures/youtube'
+import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
+import { createApiThumbnails, createVideoUrl } from '#test/helpers/youtube'
 
 const cases = getVideoInfoSuite.cases
 
 // 記録先だけを置き換え，ログ文脈と YouTube の各処理は実物のまま接続する．
-vi.mock('../../../src/logging/index.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../src/logging/index.ts')>()),
+vi.mock('#src/logging/index', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#src/logging/index')>()),
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
 
@@ -23,7 +24,9 @@ const fetchMock = vi.fn<typeof fetch>()
 beforeEach(() => {
   fetchMock.mockReset()
   vi.stubGlobal('fetch', fetchMock)
-  for (const method of Object.values(logger)) vi.mocked(method).mockClear()
+  for (const method of Object.values(logger)) {
+    vi.mocked(method).mockClear()
+  }
 })
 
 afterEach(() => {

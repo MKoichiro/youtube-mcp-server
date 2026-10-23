@@ -1,5 +1,5 @@
-import type { ErrorDefinition } from '../../lib/result/createAppErrorClass.ts'
-import type { LogLevel } from '../logging/config.ts'
+import type { ErrorDefinition } from '#lib/result/createAppErrorClass'
+import type { LogLevel } from '#src/logging/config'
 
 /**
  * エラー分類ごとの補足値．

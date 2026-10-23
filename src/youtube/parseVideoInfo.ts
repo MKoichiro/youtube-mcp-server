@@ -1,8 +1,9 @@
-import { failure, success, ERROR_NAMES as EN } from '../result/index.ts'
-import type { Result } from '../result/index.ts'
-import type { VideoInfo } from './types.ts'
+import { formatValidationIssues } from '#src/formatValidationIssues'
+import type { Result } from '#src/result/index'
+import { ERROR_NAMES as EN, failure, success } from '#src/result/index'
+
 import { singleVideoResponseSchema } from './singleVideoResponseSchema.ts'
-import { formatValidationIssues } from '../formatValidationIssues.ts'
+import type { VideoInfo } from './types.ts'
 
 /**
  * 未検証の YouTube API レスポンスを，動画情報または分類済みの失敗へ変換する．

@@ -1,9 +1,11 @@
-import { loggingSuite } from '../../cases/integration/logging/logger.ts'
-import { caseRows, caseTitle } from '../../cases/helpers.ts'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+
 import { describe, expect, it } from 'vitest'
-import { SERVER_INFO } from '../../../src/serverInfo.ts'
+
+import { SERVER_INFO } from '#src/serverInfo'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { loggingSuite } from '#test/cases/integration/logging/logger'
 
 const cases = loggingSuite.cases
 
@@ -15,7 +17,8 @@ const runChild = async (
   { args = [], pauseStderr = false }: { args?: readonly string[]; pauseStderr?: boolean } = {},
 ): Promise<{ code: number | null; stdout: string; stderr: string }> => {
   const fixturePath = fileURLToPath(new URL(fixture, fixturesUrl))
-  const child = spawn(process.execPath, [fixturePath, ...args], {
+  // fixture はソースの TypeScript を直接実行し，製品コードも同じソースへ解決する．
+  const child = spawn(process.execPath, ['--conditions=development', fixturePath, ...args], {
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, NODE_OPTIONS: '', LOG_LEVEL: 'info', YOUTUBE_API_KEY: '' },
   })
@@ -35,19 +38,25 @@ const runChild = async (
           child.stderr.setEncoding('utf8')
           child.stdout.on('data', (chunk: string) => {
             stdout += chunk
-            if (pauseStderr && stdout.includes('responsive\n')) child.stderr.resume()
+            if (pauseStderr && stdout.includes('responsive\n')) {
+              child.stderr.resume()
+            }
           })
           child.stderr.on('data', (chunk: string) => {
             stderr += chunk
           })
-          if (pauseStderr) child.stderr.pause()
+          if (pauseStderr) {
+            child.stderr.pause()
+          }
           child.once('error', reject)
           child.once('close', (code) => resolve({ code, stdout, stderr }))
         },
       )
     } finally {
       clearTimeout(timer)
-      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill('SIGKILL')
+      }
       // 読み取りを止めた試験でも，残りの出力を回収してから close を待つ．
       child.stderr.resume()
       await closed

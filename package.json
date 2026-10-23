@@ -4,11 +4,23 @@
   "private": true,
   "description": "TypeScript project foundation for a YouTube MCP server",
   "type": "module",
+  "imports": {
+    "#src/*": {
+      "development": "./src/*.ts",
+      "default": "./dist/src/*.js"
+    },
+    "#lib/*": {
+      "development": "./lib/*.ts",
+      "default": "./dist/lib/*.js"
+    },
+    "#test/*": "./test/*.ts",
+    "#scripts/*": "./scripts/*.ts"
+  },
   "engines": {
     "node": ">=24 <25"
   },
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "tsx watch --conditions=development src/index.ts",
     "clean": "rm -rf dist",
     "build": "npm run clean && tsc -p tsconfig.build.json",
     "start": "node --enable-source-maps dist/src/index.js",
@@ -21,8 +33,8 @@
     "spellcheck": "cspell lint --config cspell.jsonc --no-config-search",
     "test": "npm run build && vitest run",
     "test:watch": "vitest test/unit test/integration",
-    "test:cases:export": "tsx scripts/export-test-cases.ts",
-    "test:cases:check": "tsx scripts/check-test-cases.ts",
+    "test:cases:export": "tsx --conditions=development scripts/export-test-cases.ts",
+    "test:cases:check": "tsx --conditions=development scripts/check-test-cases.ts",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run spellcheck && npm run test && npm run test:cases:check && npm run docs:build",
     "prepare": "husky",
     "docs:build": "typedoc",
@@ -37,6 +49,7 @@
     "cspell": "10.4.0",
     "eslint": "10.11.0",
     "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-simple-import-sort": "14.0.0",
     "eslint-plugin-tsdoc": "0.5.4",
     "globals": "17.12.0",
     "husky": "9.1.7",

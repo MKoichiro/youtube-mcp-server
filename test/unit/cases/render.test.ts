@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { renderCaseTables } from '../../../scripts/test-cases/render.ts'
-import { caseTitle, listCases } from '../../cases/helpers.ts'
-import { testCases } from '../../cases/index.ts'
-import type { ListedCase } from '../../cases/types.ts'
-import { caseRenderSuite } from '../../cases/unit/cases/render.ts'
+
+import { renderCaseTables } from '#scripts/test-cases/render'
+import { caseTitle, listCases } from '#test/cases/helpers'
+import { testCases } from '#test/cases/index'
+import type { ListedCase } from '#test/cases/types'
+import { caseRenderSuite } from '#test/cases/unit/cases/render'
 
 const cases = caseRenderSuite.cases
 const columns = ['ID', 'Name', 'Condition', 'Expected result', 'Test file']
@@ -18,7 +19,9 @@ const readCsv = (csv: string): string[][] => {
   let end = 0
   for (const match of csv.matchAll(/"((?:[^"]|"")*)"(,|\r\n)/gy)) {
     const [, raw, delimiter] = match
-    if (raw === undefined) throw new Error('CSV capture is missing')
+    if (raw === undefined) {
+      throw new Error('CSV capture is missing')
+    }
     record.push(raw.replace(/""/g, '"'))
     end = match.index + match[0].length
     if (delimiter === '\r\n') {

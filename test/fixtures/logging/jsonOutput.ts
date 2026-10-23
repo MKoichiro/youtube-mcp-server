@@ -1,4 +1,4 @@
-import { logger, withLogContext, shutdownLogging } from '../../../src/logging/index.ts'
+import { logger, shutdownLogging, withLogContext } from '#src/logging/index'
 
 logger.debug('hidden')
 await withLogContext('get-video-info', async () => {
