@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { AppError } from '#src/errors/index'
 import { formatRecord } from '#src/logging/formatRecord'
-import { AppError } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { formatRecordSuite } from '#test/cases/unit/logging/formatRecord'
 

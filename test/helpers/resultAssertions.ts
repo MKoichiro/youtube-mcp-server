@@ -1,6 +1,7 @@
 import { assert, expect } from 'vitest'
 
-import type { AppError, Result } from '#src/result/index'
+import type { AppError } from '#src/errors/index'
+import type { Result } from '#src/result/index'
 
 /**
  * 失敗結果が空でない説明と安全な整数のエラーコードを持つことを検証する．

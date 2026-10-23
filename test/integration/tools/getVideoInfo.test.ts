@@ -1,8 +1,9 @@
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { MessageParams } from '#lib/message'
+import type { ErrorName } from '#src/errors/index'
 import { logger } from '#src/logging/index'
-import type { ErrorName, MessageParams } from '#src/result/index'
 import { getVideoInfo } from '#src/tools/getVideoInfo'
 import { caseTitle } from '#test/cases/helpers'
 import { getVideoInfoSuite } from '#test/cases/integration/tools/getVideoInfo'

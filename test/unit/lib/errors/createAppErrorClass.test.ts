@@ -1,8 +1,8 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 
-import { createAppErrorClass } from '#lib/result/createAppErrorClass'
+import { createAppErrorClass } from '#lib/errors/createAppErrorClass'
 import { caseTitle } from '#test/cases/helpers'
-import { createAppErrorClassSuite } from '#test/cases/unit/lib/createAppErrorClass'
+import { createAppErrorClassSuite } from '#test/cases/unit/lib/errors/createAppErrorClass'
 
 const cases = createAppErrorClassSuite.cases
 

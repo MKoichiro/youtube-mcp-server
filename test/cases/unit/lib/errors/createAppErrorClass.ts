@@ -2,7 +2,7 @@ import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
 export const createAppErrorClassSuite = {
-  testFile: 'test/unit/lib/createAppErrorClass.test.ts',
+  testFile: 'test/unit/lib/errors/createAppErrorClass.test.ts',
   cases: {
     independentDefinitions: {
       id: 'unit.createAppError.independentDefinitions',

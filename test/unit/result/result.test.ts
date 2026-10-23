@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  AppError,
-  type AppErrorArgs,
-  failure,
-  type MessageParams,
-  success,
-} from '#src/result/index'
+import { type MessageParams } from '#lib/message'
+import { AppError, type AppErrorArgs } from '#src/errors/index'
+import { failure, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { resultSuite } from '#test/cases/unit/result/result'
 

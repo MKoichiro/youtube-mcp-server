@@ -2,7 +2,7 @@ import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
 export const appErrorSuite = {
-  testFile: 'test/unit/result/appError.test.ts',
+  testFile: 'test/unit/errors/appError.test.ts',
   cases: {
     nativeCause: {
       id: 'unit.errors.nativeCause',

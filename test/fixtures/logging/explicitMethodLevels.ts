@@ -1,5 +1,5 @@
+import { AppError } from '#src/errors/index'
 import { logger, shutdownLogging } from '#src/logging/index'
-import { AppError } from '#src/result/index'
 
 process.env.LOG_LEVEL = 'debug'
 const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { httpStatus: 403 } })

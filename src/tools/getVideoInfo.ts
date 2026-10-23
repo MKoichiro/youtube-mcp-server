@@ -1,7 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/server'
 
+import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 import { logger, withLogContext } from '#src/logging/index'
-import { AppError, ERROR_NAMES as EN } from '#src/result/index'
 import { fetchVideoResponseBody } from '#src/youtube/fetchVideoResponseBody'
 import { normalizeVideoId } from '#src/youtube/normalizeVideoId'
 import { parseVideoInfo } from '#src/youtube/parseVideoInfo'
