@@ -1,7 +1,7 @@
 # youtube-mcp-server
 
 公開 YouTube 動画の基本情報を MCP クライアントから取得する，TypeScript 製の MCP サーバーです．
-現在は超初版として，`get-video-info` Tool を stdio（標準入出力）経由で提供します．
+v0.0.1 では，`get-video-info` Tool を stdio（標準入出力）経由で提供します．
 YouTube Data API v3 へのアクセスには，Node.js 標準の `fetch` を使用します．
 
 ## 現在の機能
@@ -41,7 +41,7 @@ API 側の未提供と空の候補一覧は区別せず，動画に画像が存�
 サムネイルの幅・高さが取得できない場合も，その値は `null` になります．
 説明文は全文，サムネイルは取得できた候補をすべて返します．
 
-`v0.0.0` の公開日時キー `publishedDate` は，現在の開発版では `publishedAt` に変更しています．
+`v0.0.0` の公開日時キー `publishedDate` は，`v0.0.1` では `publishedAt` に変更しています．
 旧キーは返さないため，利用側の項目参照と応答スキーマを `publishedAt` へ更新してください．
 UTC の ISO 8601 文字列という値の形式と，取得できない場合の `null` は維持します．
 YouTube API の公開日時は，`Z` または `+09:00` のような時差を含む日時だけを受理し，UTC へ変換します．

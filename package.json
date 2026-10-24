@@ -1,6 +1,6 @@
 {
   "name": "youtube-mcp-server",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "private": true,
   "description": "TypeScript project foundation for a YouTube MCP server",
   "type": "module",
