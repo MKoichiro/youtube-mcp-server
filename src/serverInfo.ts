@@ -8,5 +8,5 @@ export const SERVER_INFO = {
   /** MCP クライアントとログに示すサーバーの識別名． */
   name: 'youtube-mcp-server',
   /** MCP クライアントとログに示すサーバーのバージョン． */
-  version: '0.0.0',
+  version: '0.0.1',
 } as const
