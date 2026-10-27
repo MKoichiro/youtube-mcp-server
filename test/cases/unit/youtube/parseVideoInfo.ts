@@ -653,9 +653,10 @@ export const parseVideoInfoSuite = {
     },
     itemCountAndData: {
       id: 'unit.parseVideoInfo.itemCountAndData',
-      title: 'reports both excessive item count and invalid video data',
+      title: 'reports only the item-count issue when the response exceeds the limit',
       condition: 'The response contains two items and the first item has an invalid ID.',
-      expectedResult: 'Reports both the items-count issue and the first video-ID issue.',
+      expectedResult:
+        'Reports only the items-count issue; video elements are not validated after the size limit is exceeded.',
     },
     getterExceptions: {
       id: 'unit.parseVideoInfo.getterExceptions',

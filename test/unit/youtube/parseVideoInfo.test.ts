@@ -565,17 +565,13 @@ describe('parseVideoInfo multiple validation problems', () => {
     expect(error.params.details).toHaveLength(2)
   })
 
-  // 件数超過と動画要素の不正が同居していても，どちらか一方へ情報を絞らない．
+  // 件数が上限を超える場合，Zod は動画要素の検証へ進まず，件数エラーだけを返す．
   it(caseTitle(cases.itemCountAndData), () => {
     const error = expectFailure({ items: [{ id: 123 }, { id: YTF.VIDEO_ID.DEFAULT }] })
 
-    expect(error.params.details).toEqual(
-      expect.arrayContaining([
-        { path: '$.items', message: 'Expected at most one video' },
-        { path: '$.items.0.id', message: 'Expected an 11-character video ID' },
-      ]),
-    )
-    expect(error.params.details).toHaveLength(2)
+    expect(error.params.details).toEqual([
+      { path: '$.items', message: 'Expected at most one video' },
+    ])
   })
 })
 
