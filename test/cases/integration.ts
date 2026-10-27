@@ -1,6 +1,7 @@
 import { caseCheckSuite } from './integration/cases/check.ts'
 import { eslintSuite } from './integration/config/eslint.ts'
 import { loggingSuite } from './integration/logging/logger.ts'
+import { createMcpServerSuite } from './integration/server/createMcpServer.ts'
 import { getVideoInfoSuite } from './integration/tools/getVideoInfo.ts'
 import { getVideoInfoCancellationSuite } from './integration/tools/getVideoInfoCancellation.ts'
 import { registerGetVideoInfoSuite } from './integration/tools/registerGetVideoInfo.ts'
@@ -13,6 +14,7 @@ export const integrationCases = {
   caseCheck: caseCheckSuite,
   eslint: eslintSuite,
   logging: loggingSuite,
+  createMcpServer: createMcpServerSuite,
   getVideoInfo: getVideoInfoSuite,
   registerGetVideoInfo: registerGetVideoInfoSuite,
   youtubeClient: youtubeClientSuite,
