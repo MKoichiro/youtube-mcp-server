@@ -8,7 +8,7 @@ import type { MessageParams } from '#lib/message'
 import type { ErrorName } from '#src/errors/index'
 import { logger } from '#src/logging/index'
 import { getVideoInfo } from '#src/tools/getVideoInfo'
-import { caseTitle } from '#test/cases/helpers'
+import { caseRows, caseTitle } from '#test/cases/helpers'
 import { getVideoInfoSuite } from '#test/cases/integration/tools/getVideoInfo'
 import { YTF } from '#test/fixtures/youtube'
 import { createYoutubeHttpServer, type YoutubeHttpServer } from '#test/fixtures/youtubeHttpServer'
@@ -149,6 +149,86 @@ describe('getVideoInfo integration', () => {
     expect(request.url.searchParams.getAll('id')).toEqual([YTF.VIDEO_ID.DEFAULT])
     expect(request.url.searchParams.getAll('key')).toEqual([YTF.API_KEY.DUMMY])
     expect(request.url.searchParams.getAll('part').sort()).toEqual(['contentDetails', 'snippet'])
+  })
+
+  // 正常：追加 URL から実 SDK へ同じ ID が渡り，通常 URL と同じ MCP 応答になる．
+  it.each(
+    caseRows(cases.additionalUrlFormats, {
+      shorts: `https://www.youtube.com/shorts/${YTF.VIDEO_ID.DEFAULT}?feature=share&v=abcdefghijk`,
+      live: `https://youtube.com/live/${YTF.VIDEO_ID.DEFAULT}?si=share-token`,
+      embed: `https://www.youtube.com/embed/${YTF.VIDEO_ID.DEFAULT}?start=30#fragment`,
+      legacy: `https://youtube.com/v/${YTF.VIDEO_ID.DEFAULT}`,
+      mobile: `https://m.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}&t=90`,
+      music: `https://music.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}&list=playlist-id`,
+      privacyEmbed: `https://www.youtube-nocookie.com/embed/${YTF.VIDEO_ID.DEFAULT}?start=30`,
+    }),
+  )('$name', async ({ data: input }) => {
+    const { server, youtubeClient } = await startJsonFixture({
+      items: [{ id: YTF.VIDEO_ID.DEFAULT, snippet: { title: 'Same video' } }],
+    })
+    const watchUrl = `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`
+
+    const watchResult = await getVideoInfo(watchUrl, youtubeClient)
+    const result = await getVideoInfo(input, youtubeClient)
+
+    expect(watchResult.isError).toBe(false)
+    expect(result).toEqual(watchResult)
+    expect(result.structuredContent).toMatchObject({
+      videoId: YTF.VIDEO_ID.DEFAULT,
+      title: 'Same video',
+      normalizedVideoUrl: watchUrl,
+    })
+    expect(server.requests).toHaveLength(2)
+    for (const request of server.requests) {
+      expect(request.method).toBe('GET')
+      expect(request.url.origin).toBe(new URL(server.rootUrl).origin)
+      expect(request.url.pathname).toBe('/youtube/v3/videos')
+      expect(request.url.searchParams.getAll('id')).toEqual([YTF.VIDEO_ID.DEFAULT])
+      // 入力 URL の表示・共有用パラメーターは API 要求へ転送しない．
+      for (const key of ['v', 'feature', 'si', 'start', 't', 'list']) {
+        expect(request.url.searchParams.has(key)).toBe(false)
+      }
+    }
+  })
+
+  // 異常：追加形式でも，入力エラーの分類を返して API 通信を開始しない．
+  it.each(
+    caseRows(cases.rejectedUrlFormats, {
+      unsupportedHost: [
+        `https://youtube.com.example.com/shorts/${YTF.VIDEO_ID.DEFAULT}`,
+        'INPUT_UNSUPPORTED_HOST',
+        2003,
+      ] as const,
+      emptyPathId: ['https://youtube.com/shorts/', 'INPUT_UNSUPPORTED_URL', 2004] as const,
+      invalidPathId: ['https://youtube.com/live/abc', 'INPUT_INVALID_VIDEO_ID', 2005] as const,
+      mixedWatchPath: [
+        `https://youtube.com/embed/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
+        'INPUT_INVALID_VIDEO_ID',
+        2005,
+      ] as const,
+      musicEmbed: [
+        `https://music.youtube.com/embed/${YTF.VIDEO_ID.DEFAULT}`,
+        'INPUT_UNSUPPORTED_URL',
+        2004,
+      ] as const,
+      playlistEmbed: [
+        'https://www.youtube-nocookie.com/embed/videoseries?list=playlist-id',
+        'INPUT_UNSUPPORTED_URL',
+        2004,
+      ] as const,
+      channelLiveEmbed: [
+        'https://youtube.com/embed/live_stream?channel=channel-id',
+        'INPUT_UNSUPPORTED_URL',
+        2004,
+      ] as const,
+    }),
+  )('$name', async ({ data: [input, name, code] }) => {
+    const { server, youtubeClient } = await startJsonFixture({ items: [] })
+
+    const result = await getVideoInfo(input, youtubeClient)
+
+    expectFailure(result, `[${code}]`, { name, code })
+    expect(server.requests).toHaveLength(0)
   })
 
   // 異常：不正な動画入力を渡し，API 通信の前に入力エラーとして処理されることを確認する．

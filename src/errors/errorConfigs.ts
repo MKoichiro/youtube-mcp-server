@@ -108,13 +108,20 @@ export const errorConfigs = {
   INPUT_UNSUPPORTED_HOST: {
     code: 2003,
     level: 'info',
-    message: 'Unsupported video URL host. Use youtube.com or youtu.be, with or without www.',
+    message:
+      'Unsupported video URL host. Use youtube.com (bare, www, m, or music), ' +
+      'youtu.be (bare or www), or youtube-nocookie.com (bare or www).',
   },
   INPUT_UNSUPPORTED_URL: {
     code: 2004,
     level: 'info',
     message:
-      'Unsupported YouTube URL format. Expected a watch URL with a v parameter or a youtu.be URL.',
+      'Unsupported YouTube URL format. Use /watch?v=ID, /shorts/ID, /live/ID, ' +
+      '/embed/ID, or /v/ID on youtube.com, www.youtube.com, or m.youtube.com; ' +
+      '/watch?v=ID on music.youtube.com; /ID on youtu.be; ' +
+      'or /embed/ID on youtube-nocookie.com. ' +
+      'The www variants of the last two hosts are also supported. ' +
+      'Playlist and channel-based embed URLs are not supported.',
   },
   INPUT_INVALID_VIDEO_ID: {
     code: 2005,

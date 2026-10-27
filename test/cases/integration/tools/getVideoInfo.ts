@@ -12,6 +12,88 @@ export const getVideoInfoSuite = {
       expectedResult:
         'The MCP result contains normalized video metadata and matching JSON text; one GET request uses the normalized ID, API key, and required parts, and a success completion is logged.',
     },
+    additionalUrlFormats: {
+      id: 'integration.getVideoInfo.additionalUrlFormats',
+      title: 'returns the same video metadata for an additional URL format',
+      condition:
+        'A watch URL and an additional URL identify the same video; the real SDK receives the same metadata from the local HTTP fixture.',
+      expectedResult:
+        'Both MCP results are identical and successful; each GET request uses the same video ID without forwarding display or sharing parameters from the input URL.',
+      patterns: {
+        shorts: {
+          label: 'a Shorts URL',
+          condition: 'The Shorts URL also has a conflicting v parameter and a share parameter.',
+        },
+        live: {
+          label: 'a live URL',
+          condition: 'The live URL contains a sharing token.',
+        },
+        embed: {
+          label: 'an embed URL',
+          condition: 'The embed URL contains a start time and a fragment.',
+        },
+        legacy: {
+          label: 'a legacy v path',
+          condition: 'The URL identifies the video in a legacy v path.',
+        },
+        mobile: {
+          label: 'a mobile watch URL',
+          condition: 'The watch URL uses m.youtube.com and contains a start time.',
+        },
+        music: {
+          label: 'a YouTube Music watch URL',
+          condition: 'The watch URL uses music.youtube.com and contains a playlist parameter.',
+        },
+        privacyEmbed: {
+          label: 'a privacy-enhanced embed URL',
+          condition: 'The embed URL uses www.youtube-nocookie.com and contains a start time.',
+        },
+      },
+    },
+    rejectedUrlFormats: {
+      id: 'integration.getVideoInfo.rejectedUrlFormats',
+      title: 'rejects an unsupported or invalid URL before making an API request',
+      condition: 'The supplied URL violates a host, path, or video-ID rule.',
+      expectedResult:
+        'One MCP error and one failure completion identify the expected input error, and no request reaches the local HTTP fixture.',
+      patterns: {
+        unsupportedHost: {
+          label: 'a lookalike host',
+          condition: 'A valid Shorts path is supplied on youtube.com.example.com.',
+          expectedResult: 'Returns input error 2003 and sends no HTTP request.',
+        },
+        emptyPathId: {
+          label: 'a missing Shorts ID',
+          condition: 'The Shorts path has no video ID.',
+          expectedResult: 'Returns input error 2004 and sends no HTTP request.',
+        },
+        invalidPathId: {
+          label: 'an invalid live video ID',
+          condition: 'The live path contains a three-character ID.',
+          expectedResult: 'Returns input error 2005 and sends no HTTP request.',
+        },
+        mixedWatchPath: {
+          label: 'a watch query inside an embed path',
+          condition: 'The embed path contains watch even though the query has a valid v value.',
+          expectedResult: 'Returns input error 2005 and sends no HTTP request.',
+        },
+        musicEmbed: {
+          label: 'an unsupported Music path',
+          condition: 'The music.youtube.com host is supplied with an embed path.',
+          expectedResult: 'Returns input error 2004 and sends no HTTP request.',
+        },
+        playlistEmbed: {
+          label: 'a playlist embed',
+          condition: 'The nocookie embed path specifies videoseries instead of a video.',
+          expectedResult: 'Returns input error 2004 and sends no HTTP request.',
+        },
+        channelLiveEmbed: {
+          label: 'a channel-based live embed',
+          condition: 'The embed path specifies live_stream with a channel parameter.',
+          expectedResult: 'Returns input error 2004 and sends no HTTP request.',
+        },
+      },
+    },
     invalidVideo: {
       id: 'integration.getVideoInfo.invalidVideo',
       title: 'returns an input error without an HTTP request for an invalid video',
