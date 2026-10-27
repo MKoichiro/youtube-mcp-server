@@ -1,0 +1,203 @@
+import type { Readable } from 'node:stream'
+
+import type { StreamMethodOptions, youtube_v3 } from '@googleapis/youtube'
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { logger } from '#src/logging/index'
+import { createMcpServer } from '#src/server/createMcpServer'
+import {
+  createMcpServerLifecycle,
+  type McpServerLifecycle,
+  type ReportError,
+} from '#src/server/lifecycle'
+import { SERVER_INFO } from '#src/serverInfo'
+import { createYoutubeClient } from '#src/youtube/createYoutubeClient'
+import { caseTitle } from '#test/cases/helpers'
+import { createMcpServerSuite } from '#test/cases/integration/server/createMcpServer'
+import { YTF } from '#test/fixtures/youtube'
+
+const cases = createMcpServerSuite.cases
+
+// 実際の Tool と SDK の中止処理を使い，完了ログから後始末の終了を確認する．
+vi.mock('#src/logging/index', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#src/logging/index')>()),
+  logger: {
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+  },
+}))
+
+type StreamList = (
+  params: youtube_v3.Params$Resource$Videos$List,
+  options: StreamMethodOptions,
+) => Promise<{ status: number; data: Readable | string }>
+
+const reportError = vi.fn<ReportError>()
+const clients: Client[] = []
+const pendingCalls: Promise<unknown>[] = []
+const releaseRequests: (() => void)[] = []
+const outputFields = [
+  'videoId',
+  'title',
+  'channelId',
+  'channelTitle',
+  'description',
+  'publishedAt',
+  'durationSeconds',
+  'thumbnails',
+  'normalizedVideoUrl',
+]
+
+let youtubeClient: youtube_v3.Youtube
+let videos: { list: StreamList }
+let lifecycle: McpServerLifecycle
+
+const connectServer = async () => {
+  const server = createMcpServer(youtubeClient, lifecycle, reportError)
+  const client = new Client({ name: 'server-factory-test', version: '1.0.0' })
+  clients.push(client)
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)])
+  return { server, client }
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  youtubeClient = createYoutubeClient(YTF.API_KEY.DUMMY)
+  // 同じ SDK クライアントの stream 呼出しだけを制御し，外部 API への通信を防ぐ．
+  videos = youtubeClient.videos
+  vi.spyOn(videos, 'list').mockImplementation(() => {
+    throw new Error('Unexpected SDK request')
+  })
+  lifecycle = createMcpServerLifecycle(reportError)
+})
+
+afterEach(async () => {
+  try {
+    const closing = lifecycle.close()
+    // 途中で assertion が失敗しても，保留した SDK 要求と MCP 接続を解放する．
+    for (const release of releaseRequests) {
+      release()
+    }
+    await Promise.all([closing, ...clients.map((client) => client.close())])
+    await Promise.allSettled(pendingCalls)
+  } finally {
+    clients.length = 0
+    pendingCalls.length = 0
+    releaseRequests.length = 0
+    vi.restoreAllMocks()
+  }
+})
+
+describe('createMcpServer', () => {
+  // factory が登録した公開契約を，接続した実クライアントから確認する．
+  it(caseTitle(cases.publishedTools), async () => {
+    const { client } = await connectServer()
+    const { tools } = await client.listTools()
+
+    expect(client.getServerVersion()).toEqual(SERVER_INFO)
+    expect(tools).toHaveLength(1)
+    expect(tools[0]).toMatchObject({
+      name: 'get-video-info',
+      title: 'Get YouTube video information',
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        type: 'object',
+        required: ['video'],
+        properties: { video: { type: 'string' } },
+      },
+      outputSchema: { type: 'object', required: outputFields },
+    })
+    expect(Object.keys(tools[0]?.inputSchema.properties ?? {})).toEqual(['video'])
+    expect(Object.keys(tools[0]?.outputSchema?.properties ?? {})).toEqual(outputFields)
+    expect(JSON.stringify(tools)).not.toContain(YTF.API_KEY.DUMMY)
+    expect(videos.list).not.toHaveBeenCalled()
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  // close の完了前でも，新たなインスタンスを生成して終了管理へ追加できない．
+  it(caseTitle(cases.rejectsCreationDuringShutdown), async () => {
+    const closing = lifecycle.close()
+
+    expect(lifecycle.stopping).toBe(true)
+    expect(() => createMcpServer(youtubeClient, lifecycle, reportError)).toThrow(
+      'Cannot create an MCP server during shutdown.',
+    )
+    await closing
+    expect(videos.list).not.toHaveBeenCalled()
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  // インスタンスごとの接続終了と，全体停止による Tool の中止・終了待機を区別する．
+  it(caseTitle(cases.isolatedShutdown), async () => {
+    const first = await connectServer()
+    const second = await connectServer()
+    expect(first.server).not.toBe(second.server)
+
+    let markStarted!: (signal: AbortSignal) => void
+    let markAborted!: () => void
+    let releaseRequest!: () => void
+    const started = new Promise<AbortSignal>((resolve) => {
+      markStarted = resolve
+    })
+    const aborted = new Promise<void>((resolve) => {
+      markAborted = resolve
+    })
+    const released = new Promise<void>((resolve) => {
+      releaseRequest = resolve
+    })
+    releaseRequests.push(releaseRequest)
+
+    vi.mocked(videos.list).mockImplementation(async (_params, options) => {
+      const signal = options.signal
+      if (!signal) {
+        throw new Error('Expected an SDK signal.')
+      }
+      signal.throwIfAborted()
+      signal.addEventListener('abort', markAborted, { once: true })
+      markStarted(signal)
+      // 中止通知と SDK の後始末完了を分け，close が両方を待つことを確認する．
+      await released
+      throw new DOMException('I/O was aborted', 'AbortError')
+    })
+
+    const pending = first.client.callTool({
+      name: 'get-video-info',
+      arguments: { video: YTF.VIDEO_ID.DEFAULT },
+    })
+    pendingCalls.push(pending)
+    void pending.catch(() => {})
+    const signal = await started
+
+    await second.server.close()
+    expect(signal.aborted).toBe(false)
+    expect(lifecycle.stopping).toBe(false)
+    expect((await first.client.listTools()).tools).toHaveLength(1)
+    expect(logger.info).not.toHaveBeenCalled()
+
+    let closed = false
+    const closing = lifecycle.close().then(() => {
+      closed = true
+    })
+    await aborted
+    // Promise の継続処理を進めても，SDK の後始末を解放するまでは終了できない．
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    expect(signal.aborted).toBe(true)
+    expect(closed).toBe(false)
+    expect(logger.info).not.toHaveBeenCalled()
+
+    releaseRequest()
+    await closing
+    await expect(pending).rejects.toBeDefined()
+
+    expect(videos.list).toHaveBeenCalledTimes(1)
+    expect(logger.info).toHaveBeenCalledExactlyOnceWith('tool.completed', {
+      outcome: 'cancelled',
+      durationMs: expect.any(Number) as unknown,
+    })
+    expect(reportError).not.toHaveBeenCalled()
+  })
+})

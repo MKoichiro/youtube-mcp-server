@@ -15,6 +15,7 @@ import { loggingConfigSuite } from './unit/logging/config.ts'
 import { formatRecordSuite } from './unit/logging/formatRecord.ts'
 import { loggerSuite } from './unit/logging/logger.ts'
 import { resultSuite } from './unit/result/result.ts'
+import { mcpServerLifecycleSuite } from './unit/server/lifecycle.ts'
 import { getVideoInfoSuite } from './unit/tools/getVideoInfo.ts'
 import { getVideoInfoCancellationSuite } from './unit/tools/getVideoInfoCancellation.ts'
 import { durationSchemaSuite } from './unit/youtube/durationSchema.ts'
@@ -36,6 +37,7 @@ export const unitCases = {
   errorParams: errorParamsSuite,
   appError: appErrorSuite,
   result: resultSuite,
+  mcpServerLifecycle: mcpServerLifecycleSuite,
   createLogging: createLoggingSuite,
   logger: loggerSuite,
   loggingConfig: loggingConfigSuite,
