@@ -1,3 +1,6 @@
+import type { RequestListener, ServerResponse } from 'node:http'
+
+import { youtube } from '@googleapis/youtube'
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
 import { McpServer } from '@modelcontextprotocol/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,6 +11,7 @@ import { registerGetVideoInfo } from '#src/tools/registerGetVideoInfo'
 import { caseRows } from '#test/cases/helpers'
 import { getVideoInfoCancellationSuite } from '#test/cases/integration/tools/getVideoInfoCancellation'
 import { YTF } from '#test/fixtures/youtube'
+import { createYoutubeHttpServer, type YoutubeHttpServer } from '#test/fixtures/youtubeHttpServer'
 
 const cases = getVideoInfoCancellationSuite.cases
 
@@ -21,21 +25,29 @@ vi.mock('#src/logging/index', async (importOriginal) => ({
   },
 }))
 
-const fetchMock = vi.fn<typeof fetch>()
+const handleRequest = vi.fn<RequestListener>()
+const pendingCalls: Promise<unknown>[] = []
 
 let client: Client
 let server: McpServer
+let youtubeServer: YoutubeHttpServer
+let waitForGetVideoInfo: ReturnType<typeof registerGetVideoInfo>
 
 beforeEach(async () => {
   vi.resetAllMocks()
-  vi.stubGlobal('fetch', fetchMock)
+  youtubeServer = await createYoutubeHttpServer(handleRequest)
+  const youtubeClient = youtube({
+    version: 'v3',
+    auth: YTF.API_KEY.DUMMY,
+    rootUrl: youtubeServer.rootUrl,
+  })
 
   client = new Client({
     name: 'tool-cancellation-test',
     version: '1.0.0',
   })
   server = new McpServer(SERVER_INFO)
-  registerGetVideoInfo(server, YTF.API_KEY.DUMMY)
+  waitForGetVideoInfo = registerGetVideoInfo(server, youtubeClient)
 
   // クライアントとサーバーの SDK を，メモリ内の通信路で接続する．
   // キャンセル通知や接続終了の処理は，SDK の実装を使う．
@@ -45,9 +57,19 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  await Promise.all([client.close(), server.close()])
-  vi.restoreAllMocks()
-  vi.unstubAllGlobals()
+  try {
+    await Promise.all([client.close(), server.close()])
+  } finally {
+    try {
+      // 途中で試験が失敗しても，保留した HTTP 接続を解放して Tool の終了を待つ．
+      await youtubeServer.close()
+      await waitForGetVideoInfo()
+      await Promise.allSettled(pendingCalls)
+    } finally {
+      pendingCalls.length = 0
+      vi.restoreAllMocks()
+    }
+  }
 })
 
 describe('MCP request cancellation', () => {
@@ -57,23 +79,16 @@ describe('MCP request cancellation', () => {
       connectionClose: 'close' as const,
     }),
   )('$name', async ({ data: mode }) => {
-    // fetch の開始を待つための Promise．
-    // 到達前にキャンセルしてしまうと，通信への伝播を検証できないため用意する．
-    const started = new Promise<AbortSignal>((resolve) => {
-      fetchMock.mockImplementation((_input, options) => {
-        const signal = options?.signal
-        if (!signal) {
-          return Promise.reject(new Error('Expected a fetch signal'))
-        }
-
-        return new Promise<Response>((_resolve, reject) => {
-          signal.addEventListener(
-            'abort',
-            () => reject(new DOMException('I/O was aborted', 'AbortError')),
-            { once: true },
-          )
-          resolve(signal)
-        })
+    let markClosed!: () => void
+    const closed = new Promise<void>((resolve) => {
+      markClosed = resolve
+    })
+    // SDK の要求が HTTP サーバーへ届き，応答待ちになってから中止する．
+    // close は fixture の後始末より前に待ち，中止が実通信へ伝わったことを確認する．
+    const started = new Promise<ServerResponse>((resolve) => {
+      handleRequest.mockImplementation((_request, response) => {
+        response.once('close', () => markClosed())
+        resolve(response)
       })
     })
 
@@ -95,13 +110,16 @@ describe('MCP request cancellation', () => {
       },
       { signal: controller.signal },
     )
+    pendingCalls.push(pending)
+    void pending.catch(() => {})
 
     // Client SDK のエラー名は，アプリ側の失敗分類とは別のもの．
     // AbortError という名前には固定せず，要求が拒否されたことを確認する．
     const rejected = expect(pending).rejects.toBeDefined()
-    const fetchSignal = await started
+    const response = await started
 
-    expect(fetchSignal.aborted).toBe(false)
+    expect(response.headersSent).toBe(false)
+    expect(response.destroyed).toBe(false)
 
     if (mode === 'abort') {
       controller.abort('private-cancellation-reason')
@@ -109,10 +127,13 @@ describe('MCP request cancellation', () => {
       await client.close()
     }
 
-    await Promise.all([rejected, completed])
+    await Promise.all([rejected, completed, closed])
+    await waitForGetVideoInfo()
 
-    expect(fetchSignal.aborted).toBe(true)
-    expect(fetchMock).toHaveBeenCalledOnce()
+    expect(response.destroyed).toBe(true)
+    expect(youtubeServer.requests).toHaveLength(1)
+    expect(youtubeServer.requests[0]?.url.pathname).toBe('/youtube/v3/videos')
+    expect(youtubeServer.requests[0]?.url.searchParams.get('id')).toBe(YTF.VIDEO_ID.DEFAULT)
 
     // 完了ログの項目を厳密に比較する．
     // 中止理由・例外・API キーなどが紛れ込んでいないことも確認する．

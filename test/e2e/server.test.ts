@@ -10,16 +10,17 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { SERVER_INFO } from '#src/serverInfo'
 import { serverSuite } from '#test/cases/e2e/server'
 import { caseRows, caseTitle } from '#test/cases/helpers'
+import { createConcurrentYoutubeHttpServer } from '#test/fixtures/concurrentYoutubeHttpServer'
 import { YTF } from '#test/fixtures/youtube'
+import type { YoutubeHttpServer } from '#test/fixtures/youtubeHttpServer'
+import { createYoutubeVideoHttpServer } from '#test/fixtures/youtubeVideoHttpServer'
 import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
 import { createVideoUrl } from '#test/helpers/youtube'
 
 const cases = serverSuite.cases
 
 const serverPath = fileURLToPath(new URL('../../dist/src/index.js', import.meta.url))
-const fixtureUrl = new URL('../fixtures/mockYoutubeFetch.ts', import.meta.url).href
-const concurrentFixtureUrl = new URL('../fixtures/mockConcurrentYoutubeFetch.ts', import.meta.url)
-  .href
+const fixturePath = fileURLToPath(new URL('../fixtures/startStdioServer.ts', import.meta.url))
 const requestOptions = { timeout: 3_000 }
 
 /** 改行まで出力された JSON ログを読み，未完の末尾は次の確認へ回す． */
@@ -31,14 +32,16 @@ const parseRecords = (output: string): Record<string, unknown>[] =>
 
 describe('MCP server over stdio', () => {
   let client: Client
-  let transport: StdioClientTransport
+  let transport: StdioClientTransport | undefined
+  let youtubeServer: YoutubeHttpServer | undefined
   let stderr: string
 
   beforeEach(async () => {
     client = new Client({ name: 'youtube-mcp-e2e', version: '1.0.0' })
+    youtubeServer = await createYoutubeVideoHttpServer()
     transport = new StdioClientTransport({
       command: process.execPath,
-      args: ['--enable-source-maps', '--import', fixtureUrl, serverPath],
+      args: ['--enable-source-maps', fixturePath, youtubeServer.rootUrl],
       // 前後の空白を除去してから API キーを登録・送信する起動時の契約も確認する．
       env: { YOUTUBE_API_KEY: ` \t${YTF.API_KEY.DUMMY}\n `, LOG_LEVEL: 'info' },
       stderr: 'pipe',
@@ -65,7 +68,11 @@ describe('MCP server over stdio', () => {
     try {
       await client.close()
     } finally {
-      await transport.close()
+      try {
+        await transport?.close()
+      } finally {
+        await youtubeServer?.close()
+      }
     }
   }, 10_000)
 
@@ -95,6 +102,7 @@ describe('MCP server over stdio', () => {
         properties: { video: { type: 'string' } },
       })
       expect(tool?.outputSchema).toMatchObject({ type: 'object' })
+      expect(youtubeServer?.requests).toHaveLength(0)
     },
     10_000,
   )
@@ -151,6 +159,8 @@ describe('MCP server over stdio', () => {
       })
       expect(stderr).not.toContain(YTF.API_KEY.DUMMY)
       expect(stderr).not.toContain('E2E description.')
+      expect(youtubeServer?.requests).toHaveLength(1)
+      expect(youtubeServer?.requests[0]?.url.searchParams.get('key')).toBe(YTF.API_KEY.DUMMY)
     },
     10_000,
   )
@@ -166,6 +176,7 @@ describe('MCP server over stdio', () => {
 
       // Input validation error: を含むエラーテキストが 1 件返り，structuredContent は付かない．
       expectMcpErrorContaining(result, 'Input validation error:')
+      expect(youtubeServer?.requests).toHaveLength(0)
     },
     10_000,
   )
@@ -181,6 +192,7 @@ describe('MCP server over stdio', () => {
 
       // 最初は入力エラーの番号を返し，続く呼び出しは成功して指定した動画 ID の情報が返る．
       expectMcpErrorContaining(failed, '[2001]')
+      expect(youtubeServer?.requests).toHaveLength(0)
 
       // 同じ接続・同じサーバープロセスを使い続ける．
       const recovered = await client.callTool(
@@ -190,6 +202,7 @@ describe('MCP server over stdio', () => {
 
       expect(recovered.isError).toBe(false)
       expect(recovered.structuredContent).toMatchObject({ videoId: YTF.VIDEO_ID.DEFAULT })
+      expect(youtubeServer?.requests).toHaveLength(1)
     },
     10_000,
   )
@@ -203,22 +216,77 @@ describe('MCP server over stdio', () => {
         requestOptions,
       )
 
-      // 403 を含むエラーテキストが 1 件返り，structuredContent は付かない．
-      expectMcpErrorContaining(result, '403')
+      // 権限エラー 3009 のテキストが 1 件返り，structuredContent は付かない．
+      expectMcpErrorContaining(result, '[3009]')
       await expect.poll(() => parseRecords(stderr)).toHaveLength(2)
       expect(parseRecords(stderr)[1]).toMatchObject({
         event: 'tool.completed',
         outcome: 'failure',
         variables: { httpStatus: 403 },
-        error: { name: 'YOUTUBE_HTTP_ERROR', code: 3003, stack: expect.any(String) as unknown },
+        error: {
+          name: 'YOUTUBE_PERMISSION_ERROR',
+          code: 3009,
+          stack: expect.any(String) as unknown,
+        },
       })
       expect(stderr).not.toContain(YTF.API_KEY.DUMMY)
+      expect(youtubeServer?.requests).toHaveLength(1)
     },
     20_000,
   )
 })
 
 describe('MCP server startup', { timeout: 20_000 }, () => {
+  // 通常入口の組立てを，API を呼ばない MCP 接続・能力確認・一覧取得・終了で確認する．
+  it(caseTitle(cases.normalEntrypoint), async () => {
+    const client = new Client({ name: 'youtube-mcp-entrypoint-test', version: '1.0.0' })
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: ['--enable-source-maps', serverPath],
+      env: { YOUTUBE_API_KEY: YTF.API_KEY.DUMMY, LOG_LEVEL: 'debug' },
+      stderr: 'pipe',
+    })
+    let stderr = ''
+    let closed = false
+    client.onclose = () => {
+      closed = true
+    }
+    try {
+      const serverStderr = transport.stderr
+      if (!(serverStderr instanceof Readable)) {
+        throw new Error('Expected the server stderr to be a readable stream.')
+      }
+      serverStderr.setEncoding('utf8').on('data', (chunk: string) => {
+        stderr += chunk
+      })
+
+      await client.connect(transport, { timeout: 15_000 })
+      expect(client.getServerVersion()).toMatchObject(SERVER_INFO)
+      expect(client.getServerCapabilities()).toHaveProperty('tools')
+      const result = await client.listTools(undefined, requestOptions)
+      expect(result.tools.map((tool) => tool.name)).toContain('get-video-info')
+
+      await client.close()
+      await expect.poll(() => closed).toBe(true)
+      await expect.poll(() => parseRecords(stderr)).toHaveLength(2)
+      expect(parseRecords(stderr)).toEqual([
+        expect.objectContaining({ event: 'server.starting' }),
+        expect.objectContaining({
+          event: 'server.stopping',
+          reason: 'connection_closed',
+          exitCode: 0,
+        }),
+      ])
+      expect(stderr).not.toContain(YTF.API_KEY.DUMMY)
+    } finally {
+      try {
+        await client.close()
+      } finally {
+        await transport.close()
+      }
+    }
+  })
+
   // 設定不足：未設定・空文字・空白だけのキーは，いずれも API を呼ばず終了コード 1 で停止する．
   it.each(
     caseRows(cases.missingApiKey, {
@@ -248,12 +316,12 @@ describe('MCP server startup', { timeout: 20_000 }, () => {
         expect.objectContaining({
           event: 'server.startup_failed',
           source: expect.objectContaining({
-            file: expect.stringMatching(/(?:^|\/)src\/index\.ts$/) as unknown,
+            file: expect.stringMatching(/(?:^|\/)src\/runStdioServer\.ts$/) as unknown,
           }) as unknown,
           error: expect.objectContaining({
             name: 'CONFIG_MISSING_API_KEY',
             code: 1001,
-            stack: expect.stringContaining('src/index.ts:') as unknown,
+            stack: expect.stringContaining('src/runStdioServer.ts:') as unknown,
           }) as unknown,
         }),
         expect.objectContaining({ event: 'server.stopping', exitCode: 1 }),
@@ -268,23 +336,24 @@ describe('MCP diagnostic context', () => {
   it(
     caseTitle(cases.concurrentContext),
     async () => {
+      const youtubeServer = await createConcurrentYoutubeHttpServer()
       const client = new Client({ name: 'youtube-mcp-context-test', version: '1.0.0' })
       const transport = new StdioClientTransport({
         command: process.execPath,
-        args: ['--enable-source-maps', '--import', concurrentFixtureUrl, serverPath],
+        args: ['--enable-source-maps', fixturePath, youtubeServer.rootUrl],
         env: { YOUTUBE_API_KEY: YTF.API_KEY.DUMMY, LOG_LEVEL: 'debug' },
         stderr: 'pipe',
       })
       let stderr = ''
-      const serverStderr = transport.stderr
-      if (!(serverStderr instanceof Readable)) {
-        throw new Error('Expected the server stderr to be a readable stream.')
-      }
-      // 日本語などの文字がチャンク境界で分割されても，完全な文字として受け取る．
-      serverStderr.setEncoding('utf8').on('data', (chunk: string) => {
-        stderr += chunk
-      })
       try {
+        const serverStderr = transport.stderr
+        if (!(serverStderr instanceof Readable)) {
+          throw new Error('Expected the server stderr to be a readable stream.')
+        }
+        // 日本語などの文字がチャンク境界で分割されても，完全な文字として受け取る．
+        serverStderr.setEncoding('utf8').on('data', (chunk: string) => {
+          stderr += chunk
+        })
         await client.connect(transport, { timeout: 15_000 })
         const results = await Promise.all(
           [1, 2].map(() =>
@@ -295,6 +364,7 @@ describe('MCP diagnostic context', () => {
           ),
         )
         expect(results.every((result) => result.isError === false)).toBe(true)
+        expect(youtubeServer.requests).toHaveLength(2)
         await expect.poll(() => parseRecords(stderr)).toHaveLength(9)
         const records = parseRecords(stderr).filter((record) => record.logContextId != null)
         // ID ごとに分ける前の順序で，どちらかが完了する前に両方が開始したことを確認する．
@@ -322,8 +392,15 @@ describe('MCP diagnostic context', () => {
           expect(operation.every((record) => record.toolName === 'get-video-info')).toBe(true)
         }
       } finally {
-        await client.close()
-        await transport.close()
+        try {
+          await client.close()
+        } finally {
+          try {
+            await transport.close()
+          } finally {
+            await youtubeServer.close()
+          }
+        }
       }
     },
     20_000,

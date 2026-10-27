@@ -10,7 +10,7 @@ export const getVideoInfoSuite = {
       condition:
         'Normalization, fetching, and parsing succeed with complete video information and a UTC ISO 8601 publication string.',
       expectedResult:
-        'Structured and JSON text outputs match; each stage runs once, success is logged once, and the parsed video information remains unchanged.',
+        'Structured and JSON text outputs match; fetching receives the same YouTube client with no request signal, each stage runs once, success is logged once, and parsed video information remains unchanged.',
     },
     nullPublicationDate: {
       id: 'unit.getVideoInfo.nullPublicationDate',

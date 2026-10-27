@@ -1,0 +1,247 @@
+// cspell:words Unreg
+import type { CaseSuite } from '#test/cases/types'
+
+/** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
+export const mapYoutubeApiErrorSuite = {
+  testFile: 'test/unit/youtube/mapYoutubeApiError.test.ts',
+  cases: {
+    quotaReasons: {
+      id: 'unit.mapYoutubeApiError.quotaReasons',
+      title: 'classifies each supported quota reason from both error formats',
+      condition:
+        'HTTP 403 supplies the reason in error.errors or a Google ErrorInfo entry with the required type and domain.',
+      expectedResult:
+        'Returns AppError YOUTUBE_QUOTA_EXCEEDED (3007, warn), with only the HTTP status in params and no cause.',
+      patterns: {
+        quotaExceeded: {
+          label: 'quotaExceeded',
+          condition: 'The reason is quotaExceeded.',
+        },
+        dailyLimitExceeded: {
+          label: 'dailyLimitExceeded',
+          condition: 'The reason is dailyLimitExceeded.',
+        },
+        dailyLimitExceededUnreg: {
+          label: 'dailyLimitExceededUnreg',
+          condition: 'The reason is dailyLimitExceededUnreg.',
+        },
+      },
+    },
+    rateReasons: {
+      id: 'unit.mapYoutubeApiError.rateReasons',
+      title: 'classifies each supported rate reason from both error formats',
+      condition:
+        'HTTP 403 and 429 supply the reason in error.errors or a valid Google ErrorInfo entry.',
+      expectedResult:
+        'Returns AppError YOUTUBE_RATE_LIMITED (3011, warn), with only the HTTP status in params and no cause.',
+      patterns: {
+        rateLimitExceeded: {
+          label: 'rateLimitExceeded',
+          condition: 'The reason is rateLimitExceeded.',
+        },
+        userRateLimitExceeded: {
+          label: 'userRateLimitExceeded',
+          condition: 'The reason is userRateLimitExceeded.',
+        },
+        concurrentLimitExceeded: {
+          label: 'concurrentLimitExceeded',
+          condition: 'The reason is concurrentLimitExceeded.',
+        },
+      },
+    },
+    authReasons: {
+      id: 'unit.mapYoutubeApiError.authReasons',
+      title: 'classifies each supported authentication reason from both error formats',
+      condition:
+        'HTTP 400 and 403 supply the reason in error.errors or a valid Google ErrorInfo entry.',
+      expectedResult:
+        'Returns AppError YOUTUBE_AUTH_ERROR (3008, error), with only the HTTP status in params and no cause.',
+      patterns: {
+        keyInvalid: {
+          label: 'keyInvalid',
+          condition: 'The reason is keyInvalid.',
+        },
+        keyExpired: {
+          label: 'keyExpired',
+          condition: 'The reason is keyExpired.',
+        },
+        apiKeyInvalid: {
+          label: 'API_KEY_INVALID',
+          condition: 'The reason is API_KEY_INVALID.',
+        },
+      },
+    },
+    permissionReasons: {
+      id: 'unit.mapYoutubeApiError.permissionReasons',
+      title: 'classifies each supported permission reason from both error formats',
+      condition:
+        'HTTP 400 and 403 supply the reason in error.errors or a valid Google ErrorInfo entry.',
+      expectedResult:
+        'Returns AppError YOUTUBE_PERMISSION_ERROR (3009, error), with only the HTTP status in params and no cause.',
+      patterns: {
+        accessNotConfigured: {
+          label: 'accessNotConfigured',
+          condition: 'The reason is accessNotConfigured.',
+        },
+        insufficientPermissions: {
+          label: 'insufficientPermissions',
+          condition: 'The reason is insufficientPermissions.',
+        },
+        forbidden: {
+          label: 'forbidden',
+          condition: 'The reason is forbidden.',
+        },
+        serviceDisabled: {
+          label: 'SERVICE_DISABLED',
+          condition: 'The reason is SERVICE_DISABLED.',
+        },
+        apiKeyServiceBlocked: {
+          label: 'API_KEY_SERVICE_BLOCKED',
+          condition: 'The reason is API_KEY_SERVICE_BLOCKED.',
+        },
+        apiKeyHttpReferrerBlocked: {
+          label: 'API_KEY_HTTP_REFERRER_BLOCKED',
+          condition: 'The reason is API_KEY_HTTP_REFERRER_BLOCKED.',
+        },
+        apiKeyIpAddressBlocked: {
+          label: 'API_KEY_IP_ADDRESS_BLOCKED',
+          condition: 'The reason is API_KEY_IP_ADDRESS_BLOCKED.',
+        },
+        apiKeyAndroidAppBlocked: {
+          label: 'API_KEY_ANDROID_APP_BLOCKED',
+          condition: 'The reason is API_KEY_ANDROID_APP_BLOCKED.',
+        },
+        apiKeyIosAppBlocked: {
+          label: 'API_KEY_IOS_APP_BLOCKED',
+          condition: 'The reason is API_KEY_IOS_APP_BLOCKED.',
+        },
+      },
+    },
+    statusFallback: {
+      id: 'unit.mapYoutubeApiError.statusFallback',
+      title: 'classifies HTTP status when no usable reason is available',
+      condition: 'The body is unavailable or contains an unknown reason.',
+      expectedResult:
+        'Uses the HTTP status fallback, preserves that status in params, and adds no cause.',
+      patterns: {
+        notModified: {
+          label: '304',
+          condition: 'The HTTP status is 304.',
+          expectedResult: 'Returns YOUTUBE_HTTP_ERROR (3003, warn).',
+        },
+        badRequest: {
+          label: '400',
+          condition: 'The HTTP status is 400.',
+          expectedResult: 'Returns YOUTUBE_HTTP_ERROR (3003, warn).',
+        },
+        unauthorized: {
+          label: '401',
+          condition: 'The HTTP status is 401.',
+          expectedResult: 'Returns YOUTUBE_AUTH_ERROR (3008, error).',
+        },
+        forbidden: {
+          label: '403',
+          condition: 'The HTTP status is 403.',
+          expectedResult:
+            'Returns YOUTUBE_PERMISSION_ERROR (3009, error), without assuming quota exhaustion.',
+        },
+        notFound: {
+          label: '404',
+          condition: 'The HTTP status is 404 and the optional reason is videoNotFound.',
+          expectedResult: 'Returns YOUTUBE_HTTP_ERROR (3003, warn), not VIDEO_UNAVAILABLE (3005).',
+        },
+        rateLimited: {
+          label: '429',
+          condition: 'The HTTP status is 429.',
+          expectedResult: 'Returns YOUTUBE_RATE_LIMITED (3011, warn).',
+        },
+        serverErrorStart: {
+          label: '500',
+          condition: 'The HTTP status is 500, the start of the server error range.',
+          expectedResult: 'Returns YOUTUBE_API_ERROR (3010, warn).',
+        },
+        serverErrorEnd: {
+          label: '599',
+          condition: 'The HTTP status is 599, the end of the server error range.',
+          expectedResult: 'Returns YOUTUBE_API_ERROR (3010, warn).',
+        },
+      },
+    },
+    statusRestrictions: {
+      id: 'unit.mapYoutubeApiError.statusRestrictions',
+      title: 'applies reason rules only to their supported HTTP statuses',
+      condition: 'A recognized reason is supplied with an HTTP status outside its rule.',
+      expectedResult: 'Ignores that reason and uses the actual HTTP status fallback.',
+      patterns: {
+        quotaOnBadRequest: {
+          label: 'quota reason on HTTP 400',
+          condition: 'HTTP 400 contains quotaExceeded.',
+          expectedResult: 'Returns YOUTUBE_HTTP_ERROR (3003).',
+        },
+        rateOnBadRequest: {
+          label: 'rate reason on HTTP 400',
+          condition: 'HTTP 400 contains rateLimitExceeded.',
+          expectedResult: 'Returns YOUTUBE_HTTP_ERROR (3003).',
+        },
+        authOnRateLimit: {
+          label: 'authentication reason on HTTP 429',
+          condition: 'HTTP 429 contains keyInvalid.',
+          expectedResult: 'Returns YOUTUBE_RATE_LIMITED (3011).',
+        },
+        permissionOnNotFound: {
+          label: 'permission reason on HTTP 404',
+          condition: 'HTTP 404 contains forbidden.',
+          expectedResult: 'Returns YOUTUBE_HTTP_ERROR (3003).',
+        },
+      },
+    },
+    reasonPriority: {
+      id: 'unit.mapYoutubeApiError.reasonPriority',
+      title: 'uses rule priority independently of reason order and source',
+      condition:
+        'Competing reasons are split across both formats and reversed for HTTP 400, 403, 429, and 503.',
+      expectedResult:
+        'Server errors win first; applicable quota, rate, and authentication rules win over lower-priority reasons regardless of ordering.',
+    },
+    errorInfoMetadata: {
+      id: 'unit.mapYoutubeApiError.errorInfoMetadata',
+      title: 'requires both the Google ErrorInfo type and domain',
+      condition:
+        'HTTP 400 details contain keyInvalid with missing, null, or incorrect type and domain values.',
+      expectedResult:
+        'Returns YOUTUBE_HTTP_ERROR (3003) for every unrecognized metadata combination.',
+    },
+    malformedBodies: {
+      id: 'unit.mapYoutubeApiError.malformedBodies',
+      title: 'keeps status fallback for absent or malformed error containers',
+      condition:
+        'HTTP 403 receives undefined, null, primitives, arrays, missing error, or non-array errors and details.',
+      expectedResult:
+        'Returns YOUTUBE_PERMISSION_ERROR (3009) without throwing or inferring quota exhaustion.',
+    },
+    malformedEntries: {
+      id: 'unit.mapYoutubeApiError.malformedEntries',
+      title: 'ignores malformed and unknown entries without losing valid reasons',
+      condition:
+        'Both formats contain invalid entries and non-string, unknown, case-changed, or padded reasons; valid reasons are appended or supplied alongside a malformed container in the other format.',
+      expectedResult:
+        'Invalid entries alone use status fallback; valid reasons remain usable despite invalid sibling entries or a malformed container in the other format.',
+    },
+    publicErrorBoundary: {
+      id: 'unit.mapYoutubeApiError.publicErrorBoundary',
+      title: 'keeps fixed public messages and excludes the original error payload',
+      condition:
+        'All six HTTP classifications receive bodies containing a conflicting error.code, private messages, and unrelated secret fields.',
+      expectedResult:
+        'Returns the expected fixed message, real HTTP status only in params, and no cause or private payload; the original body is unchanged.',
+    },
+    requiredStatusType: {
+      id: 'unit.mapYoutubeApiError.requiredStatusType',
+      title: 'requires numeric httpStatus parameters for every added classification',
+      condition:
+        'AppErrorArgs is checked for all five new names with valid, missing, null, undefined, and string parameters.',
+      expectedResult:
+        'Type checking accepts numeric httpStatus and rejects every omitted or incorrectly typed required parameter.',
+    },
+  },
+} as const satisfies CaseSuite

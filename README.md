@@ -2,7 +2,7 @@
 
 公開 YouTube 動画の基本情報を MCP クライアントから取得する，TypeScript 製の MCP サーバーです．
 v0.0.1 では，`get-video-info` Tool を stdio（標準入出力）経由で提供します．
-YouTube Data API v3 へのアクセスには，Node.js 標準の `fetch` を使用します．
+YouTube Data API v3 へのアクセスには，公式 SDK の `@googleapis/youtube` を使用します．
 
 ## 現在の機能
 
@@ -180,7 +180,12 @@ API キーの設定を確認できた場合は `server.starting`，終了処理�
 
 `getVideoInfo` が生成する失敗応答には，`isError: true` と公開用の説明・数値コードを含むテキストを返します．
 スタックや原因例外は含めません．
-例えば HTTP 403 は `YouTube API returned HTTP 403. [3003]` です．
+例えば，HTTP 403 の応答本文から割当量超過などの個別の原因を特定できない場合は，次の権限エラーを返します．
+
+```text
+Access to the YouTube API was denied. Check the server API configuration and permissions. [3009]
+```
+
 数値コードは v1.0.0 で確定するまで暫定とします．
 
 `video` の欠落や文字列以外の入力は，`getVideoInfo` の実行前に MCP SDK が拒否します．
@@ -220,7 +225,10 @@ npm test
 | E2E  | `test/e2e/`         | 別プロセスのサーバー起動，stdio 接続，Tool の公開・実行，起動エラー，終了処理 |
 
 自動テストでは YouTube API の応答をテスト用データへ置き換えます．
-E2E ではビルド済みの `dist/src/index.js` を起動し，MCP クライアントとの通信や，接続終了・シグナル受信時の終了処理を確認します．
+E2E の通常起動・設定エラーの試験では，ビルド済みの `dist/src/index.js` を起動します．
+動画情報を取得する試験では，試験用の起動ファイルからビルド済みの `runStdioServer` を呼び，
+ローカル HTTP サーバーへ接続する SDK クライアントの生成関数を渡します．
+同じ起動・終了処理を通して，MCP の要求・応答，接続終了，シグナル受信時の終了を確認します．
 実際の YouTube API との疎通は，Inspector による確認で補います．
 
 E2E だけを実行する場合は `npm run test:e2e`，単体・結合テストを変更監視付きで実行する場合は `npm run test:watch` を使います．

@@ -1,155 +1,160 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Readable } from 'node:stream'
+
+import type { StreamMethodOptions, youtube_v3 } from '@googleapis/youtube'
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 
 import { logger } from '#src/logging/index'
+import { createYoutubeClient } from '#src/youtube/createYoutubeClient'
 import { fetchVideoResponseBody } from '#src/youtube/fetchVideoResponseBody'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { fetchVideoResponseBodySuite } from '#test/cases/unit/youtube/fetchVideoResponseBody'
 import { YTF } from '#test/fixtures/youtube'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = fetchVideoResponseBodySuite.cases
+const REQUEST_TIMEOUT_MS = 10_000
 
-// ログ出力だけを置き換え，fetchVideoResponseBody 自体の通信処理と失敗分類を検証する．
 vi.mock('#src/logging/index', () => ({ logger: { debug: vi.fn() } }))
 
-const fetchMock = vi.fn<typeof fetch>()
+// 実クライアントの同じ videos オブジェクトを，今回使う stream 呼び出しの型で参照する．
+// callback overload と未使用の応答メタデータは，この単体試験の対象に含めない．
+type StreamList = (
+  params: youtube_v3.Params$Resource$Videos$List,
+  options: StreamMethodOptions,
+) => Promise<{ status: number; data: Readable | string }>
+
+let youtubeClient: youtube_v3.Youtube
+let listSpy: MockInstance<StreamList>
+const bodies: Readable[] = []
+
+/** 試験途中に失敗した場合も，作成した本文を後始末できるよう保持する． */
+const trackBody = (body: Readable): Readable => {
+  bodies.push(body)
+  return body
+}
+
+const createBody = (body: string, autoDestroy = true): Readable =>
+  trackBody(Readable.from([Buffer.from(body)], { objectMode: false, autoDestroy }))
+
+/** 本文の読み取りが開始された時点で，指定された原因によって失敗する． */
+const createFailingBody = (cause: Error, onRead?: () => void): Readable =>
+  trackBody(
+    new Readable({
+      read() {
+        onRead?.()
+        this.destroy(cause)
+      },
+    }),
+  )
 
 beforeEach(() => {
-  fetchMock.mockReset()
-  vi.mocked(logger.debug).mockClear()
-  vi.stubGlobal('fetch', fetchMock)
+  youtubeClient = createYoutubeClient(YTF.API_KEY.DUMMY)
+  const videos: { list: StreamList } = youtubeClient.videos
+  listSpy = vi.spyOn(videos, 'list')
+  // 準備漏れがあっても実 API へ通信しない．
+  listSpy.mockRejectedValue(new Error('No SDK response was arranged.'))
+  vi.mocked(logger.debug).mockReset()
 })
 
 afterEach(() => {
+  // destroy 自体を差し替えた試験でも，元の実装で本文を解放する．
   vi.restoreAllMocks()
-  vi.unstubAllGlobals()
+  for (const body of bodies) {
+    body.destroy()
+  }
+  bodies.length = 0
 })
 
 describe('fetchVideoResponseBody', () => {
-  // 正常：正常な JSON 応答を取得できた場合の返却値と通信回数を確認する．
   it(caseTitle(cases.success), async () => {
     const responseBody = {
       items: [{ id: YTF.VIDEO_ID.DEFAULT, snippet: { title: 'Test video' } }],
     }
-
-    // 準備：fetch の応答と計測時刻を固定する．
-    fetchMock.mockResolvedValue(Response.json(responseBody))
+    listSpy.mockResolvedValue({ status: 200, data: createBody(JSON.stringify(responseBody)) })
     vi.spyOn(performance, 'now').mockReturnValueOnce(100).mockReturnValueOnce(112.5)
 
-    // 実行：テスト対象の関数を呼ぶ．
-    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
 
-    // 確認：戻り値と呼び出し回数を調べる．
-    // 応答 JSON が成功結果の data に入り，fetch は 1 回だけ呼ばれる．
     expect(result).toEqual({ ok: true, data: responseBody })
     expect(vi.mocked(logger.debug).mock.calls).toEqual([
       ['youtube.request.started'],
       ['youtube.request.completed', { outcome: 'success', durationMs: 12.5 }],
     ])
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(listSpy).toHaveBeenCalledTimes(1)
   })
 
-  // 正常：動画情報の取得に必要な HTTP メソッド，送信先，クエリパラメーターを確認する．
   it(caseTitle(cases.requestParameters), async () => {
-    fetchMock.mockResolvedValue(Response.json({ items: [] }))
+    listSpy.mockResolvedValue({ status: 200, data: createBody('{"items":[]}') })
 
-    await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
 
-    const call = fetchMock.mock.calls[0]
-    if (!call) {
-      throw new Error('fetch was not called')
-    }
-    const [input, options] = call
-    const request = new Request(input, options)
-    const url = new URL(request.url)
-
-    // videos API へ GET でアクセスし，動画 ID・API キー・snippet と contentDetails を指定する．
-    expect(request.method).toBe('GET')
-    expect(url.origin).toBe('https://www.googleapis.com')
-    expect(url.pathname).toBe('/youtube/v3/videos')
-    expect(url.searchParams.get('id')).toBe(YTF.VIDEO_ID.DEFAULT)
-    expect(url.searchParams.get('key')).toBe(YTF.API_KEY.DUMMY)
-    const parts = (url.searchParams.get('part') ?? '').split(',')
-    expect(parts).toEqual(['snippet', 'contentDetails'])
-    expect(options?.signal).toBeInstanceOf(AbortSignal)
+    expect(listSpy).toHaveBeenCalledExactlyOnceWith(
+      { id: [YTF.VIDEO_ID.DEFAULT], part: ['snippet', 'contentDetails'] },
+      {
+        signal: expect.any(AbortSignal) as unknown,
+        retry: false,
+        responseType: 'stream',
+        validateStatus: expect.any(Function) as unknown,
+      },
+    )
+    const options = listSpy.mock.calls[0]?.[1]
+    expect(options?.validateStatus?.(403)).toBe(true)
+    expect(options?.validateStatus?.(304)).toBe(true)
   })
 
-  // 異常：HTTP 非成功時は本文を解析せずキャンセルし，ステータスだけを失敗結果に残す．
   it.each(
     caseRows(cases.httpFailure, {
-      badRequest: 400,
-      forbidden: 403,
-      notFound: 404,
-      tooManyRequests: 429,
-      internalServerError: 500,
-      serviceUnavailable: 503,
+      badRequest: { status: 400, name: 'YOUTUBE_HTTP_ERROR', code: 3003 },
+      forbidden: { status: 403, name: 'YOUTUBE_PERMISSION_ERROR', code: 3009 },
+      notFound: { status: 404, name: 'YOUTUBE_HTTP_ERROR', code: 3003 },
+      tooManyRequests: { status: 429, name: 'YOUTUBE_RATE_LIMITED', code: 3011 },
+      internalServerError: { status: 500, name: 'YOUTUBE_API_ERROR', code: 3010 },
+      serviceUnavailable: { status: 503, name: 'YOUTUBE_API_ERROR', code: 3010 },
+      notModified: { status: 304, name: 'YOUTUBE_HTTP_ERROR', code: 3003 },
     }),
-  )('$name', async ({ data: status }) => {
-    const response = new Response('private-response-body', {
-      status,
-      statusText: 'private-status-text',
-    })
-    if (response.body === null) {
-      throw new Error('Expected a response body')
-    }
-    const cancelSpy = vi.spyOn(response.body, 'cancel')
-    const jsonSpy = vi.spyOn(response, 'json')
-    const textSpy = vi.spyOn(response, 'text')
-    fetchMock.mockResolvedValue(response)
+  )('$name', async ({ data: { status, name, code } }) => {
+    const body = createBody('<html>private-response-body</html>')
+    listSpy.mockResolvedValue({ status, data: body })
 
-    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
 
-    expect(result).toMatchObject({
-      ok: false,
-      error: { name: 'YOUTUBE_HTTP_ERROR', code: 3003, params: { httpStatus: status } },
-    })
-    expect(jsonSpy).not.toHaveBeenCalled()
-    expect(textSpy).not.toHaveBeenCalled()
-    expect(cancelSpy).toHaveBeenCalledExactlyOnceWith()
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    if (result.ok) {
-      throw new Error('Expected an HTTP failure')
-    }
-    expect(result.error.cause).toBeUndefined()
-    expect(result.error.message).not.toContain('private-')
+    const error = expectFailureResult(result)
+    expect(error).toMatchObject({ name, code })
+    expect(error.params).toEqual({ httpStatus: status })
+    expect(error).not.toHaveProperty('cause')
+    expect(error.message).not.toContain('private-')
+    expect(body.destroyed).toBe(true)
+    expect(listSpy).toHaveBeenCalledTimes(1)
   })
 
-  // 境界：本文がない HTTP 応答でも，取得済みのステータスで失敗を返す．
   it(caseTitle(cases.httpFailureWithoutBody), async () => {
-    fetchMock.mockResolvedValue(new Response(null, { status: 503 }))
+    listSpy.mockResolvedValue({ status: 503, data: createBody('') })
 
-    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
 
-    expect(result).toMatchObject({
-      ok: false,
-      error: { name: 'YOUTUBE_HTTP_ERROR', code: 3003, params: { httpStatus: 503 } },
-    })
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    if (result.ok) {
-      throw new Error('Expected an HTTP failure')
-    }
-    expect(result.error).not.toHaveProperty('cause')
+    const error = expectFailureResult(result)
+    expect(error).toMatchObject({ name: 'YOUTUBE_API_ERROR', code: 3010 })
+    expect(error.params).toEqual({ httpStatus: 503 })
+    expect(error).not.toHaveProperty('cause')
+    expect(listSpy).toHaveBeenCalledTimes(1)
   })
 
-  // 回帰：実ストリームの後始末が拒否されても，HTTP 分類を保ち，完了を一度だけ記録する．
   it(caseTitle(cases.httpFailureCancellationRejected), async () => {
     const cleanupError = new Error('private-cleanup-error')
-    const cancel = vi.fn(() => Promise.reject(cleanupError))
-    const response = new Response(new ReadableStream<Uint8Array>({ cancel }), { status: 503 })
-    fetchMock.mockResolvedValue(response)
-
-    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
-
-    expect(cancel).toHaveBeenCalledTimes(1)
-    expect(result).toMatchObject({
-      ok: false,
-      error: { name: 'YOUTUBE_HTTP_ERROR', code: 3003, params: { httpStatus: 503 } },
+    const body = createBody('{}', false)
+    const destroySpy = vi.spyOn(body, 'destroy').mockImplementation(() => {
+      throw cleanupError
     })
-    if (result.ok) {
-      throw new Error('Expected an HTTP failure')
-    }
-    expect(result.error.params).toEqual({ httpStatus: 503 })
-    expect(result.error).not.toHaveProperty('cause')
-    expect(result.error.message).not.toContain('private-cleanup-error')
+    listSpy.mockResolvedValue({ status: 503, data: body })
+
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
+
+    const error = expectFailureResult(result)
+    expect(destroySpy).toHaveBeenCalledExactlyOnceWith()
+    expect(error).toMatchObject({ name: 'YOUTUBE_API_ERROR', code: 3010 })
+    expect(error.params).toEqual({ httpStatus: 503 })
+    expect(error).not.toHaveProperty('cause')
+    expect(error.message).not.toContain('private-cleanup-error')
     expect(vi.mocked(logger.debug).mock.calls).toEqual([
       ['youtube.request.started'],
       [
@@ -159,53 +164,39 @@ describe('fetchVideoResponseBody', () => {
     ])
   })
 
-  // 異常：通信が TypeError で失敗した場合に，例外を失敗結果へ変換することを確認する．
   it(caseTitle(cases.networkFailure), async () => {
-    const error = new TypeError('Network failure')
-    fetchMock.mockRejectedValue(error)
+    const cause = new TypeError('Network failure')
+    listSpy.mockRejectedValue(cause)
 
-    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
 
-    // 失敗結果となり，リクエストを完了できなかったことを示すメッセージが返る．
-    expect(result.ok).toBe(false)
-    if (!result.ok) {
-      expect(result.error).toMatchObject({
-        name: 'YOUTUBE_NETWORK_ERROR',
-        code: 3002,
-        params: {},
-      })
-      expect(result.error.cause).toBe(error)
-    }
+    const error = expectFailureResult(result)
+    expect(error).toMatchObject({ name: 'YOUTUBE_NETWORK_ERROR', code: 3002, params: {} })
+    expect(error.cause).toBe(cause)
     expect(logger.debug).toHaveBeenLastCalledWith('youtube.request.completed', {
       outcome: 'failure',
       durationMs: expect.any(Number) as unknown,
     })
   })
 
-  // 異常：応答本文が JSON として不正な場合の扱いを確認する．
   it(caseTitle(cases.invalidJson), async () => {
-    fetchMock.mockResolvedValue(new Response('not JSON'))
+    listSpy.mockResolvedValue({ status: 200, data: createBody('not JSON') })
 
-    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
 
-    // 失敗結果となり，本文の読み取りまたは JSON 解析の失敗を示すメッセージが返る．
-    expect(result.ok).toBe(false)
-    if (!result.ok) {
-      expect(result.error).toMatchObject({ name: 'YOUTUBE_BODY_ERROR', code: 3004, params: {} })
-      expect(result.error.cause).toBeInstanceOf(SyntaxError)
-    }
+    const error = expectFailureResult(result)
+    expect(error).toMatchObject({ name: 'YOUTUBE_BODY_ERROR', code: 3004, params: {} })
+    expect(error.cause).toBeInstanceOf(SyntaxError)
   })
 
-  // 異常：通信中のキャンセルを再現し，タイムアウト設定と失敗結果を確認する．
   it(caseTitle(cases.requestTimeout), async () => {
     const controller = new AbortController()
     const timeoutError = new DOMException('Request timed out', 'TimeoutError')
     const timeoutMock = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal)
-
-    fetchMock.mockImplementation(
-      (_input, options) =>
-        new Promise<Response>((_resolve, reject) => {
-          const signal = options?.signal
+    listSpy.mockImplementation(
+      (_params, options) =>
+        new Promise((_resolve, reject) => {
+          const signal = options.signal
           if (!signal) {
             reject(new Error('No abort signal was provided'))
             return
@@ -214,74 +205,53 @@ describe('fetchVideoResponseBody', () => {
         }),
     )
 
-    const promise = fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
-
+    const pending = fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
     controller.abort(timeoutError)
+    const result = await pending
 
-    const result = await promise
-    // 10_000 ミリ秒のタイムアウトが設定され，キャンセル時はタイムアウトを示す失敗結果となる．
-    expect(result.ok).toBe(false)
-    if (!result.ok) {
-      expect(result.error).toMatchObject({
-        name: 'YOUTUBE_TIMEOUT',
-        code: 3001,
-        params: { timeoutMs: 10_000 },
-      })
-      expect(result.error.cause).toBe(timeoutError)
-    }
-    expect(timeoutMock).toHaveBeenCalledExactlyOnceWith(10_000)
-    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBe(controller.signal)
+    const error = expectFailureResult(result)
+    expect(error).toMatchObject({
+      name: 'YOUTUBE_TIMEOUT',
+      code: 3001,
+      params: { timeoutMs: REQUEST_TIMEOUT_MS },
+    })
+    expect(error.cause).toBe(timeoutError)
+    expect(timeoutMock).toHaveBeenCalledExactlyOnceWith(REQUEST_TIMEOUT_MS)
+    expect(listSpy.mock.calls[0]?.[1].signal).toBe(controller.signal)
   })
 
-  // 異常：本文のデコードに失敗した場合も，本文取得の失敗として扱うことを確認する．
   it(caseTitle(cases.bodyDecodeFailure), async () => {
-    const response = new Response()
-    const cause = new TypeError('Unable to decode the body')
-    vi.spyOn(response, 'json').mockRejectedValue(cause)
-    fetchMock.mockResolvedValue(response)
+    const cause = new TypeError('Unable to read the body')
+    listSpy.mockResolvedValue({ status: 200, data: createFailingBody(cause) })
 
-    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
 
-    // 失敗結果となり，本文の読み取りまたは JSON 解析の失敗を示すメッセージが返る．
-    expect(result.ok).toBe(false)
-    if (!result.ok) {
-      expect(result.error.name).toBe('YOUTUBE_BODY_ERROR')
-      expect(result.error.cause).toBe(cause)
-    }
+    const error = expectFailureResult(result)
+    expect(error).toMatchObject({ name: 'YOUTUBE_BODY_ERROR', code: 3004, params: {} })
+    expect(error.cause).toBe(cause)
   })
 
-  // 異常：応答受信後の本文読み取り中にも，タイムアウトを判別できることを確認する．
   it(caseTitle(cases.bodyTimeout), async () => {
     const controller = new AbortController()
     const timeoutError = new DOMException('Request timed out', 'TimeoutError')
     const timeoutMock = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal)
-
-    const response = new Response()
     const bodyError = new DOMException('The operation was aborted.', 'AbortError')
-    vi.spyOn(response, 'json').mockImplementation(() => {
-      controller.abort(timeoutError)
-      return Promise.reject(bodyError)
+    const body = createFailingBody(bodyError, () => controller.abort(timeoutError))
+    listSpy.mockResolvedValue({ status: 200, data: body })
+
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
+
+    const error = expectFailureResult(result)
+    expect(error).toMatchObject({
+      name: 'YOUTUBE_TIMEOUT',
+      code: 3001,
+      params: { timeoutMs: REQUEST_TIMEOUT_MS },
     })
-    fetchMock.mockResolvedValue(response)
-
-    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
-
-    // 本文取得が AbortError で中断されても，タイムアウトを示す失敗結果となる．
-    expect(result.ok).toBe(false)
-    if (!result.ok) {
-      expect(result.error).toMatchObject({
-        name: 'YOUTUBE_TIMEOUT',
-        code: 3001,
-        params: { timeoutMs: 10_000 },
-      })
-      expect(result.error.cause).toBe(bodyError)
-    }
-    // 本文読み取りのために期限を作り直さず，fetch に渡した signal を共用する．
-    expect(timeoutMock).toHaveBeenCalledExactlyOnceWith(10_000)
-    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBe(controller.signal)
+    expect(error.cause).toBe(bodyError)
+    expect(timeoutMock).toHaveBeenCalledExactlyOnceWith(REQUEST_TIMEOUT_MS)
+    expect(listSpy.mock.calls[0]?.[1].signal).toBe(controller.signal)
   })
 
-  // 異常：fetch が Error・文字列・null で拒否された場合も，失敗結果として扱うことを確認する．
   it.each(
     caseRows(cases.rejectionReason, {
       error: { reason: new Error('Unexpected failure') },
@@ -292,42 +262,36 @@ describe('fetchVideoResponseBody', () => {
       boolean: { reason: false },
     }),
   )('$name', async ({ data: { reason } }) => {
-    fetchMock.mockRejectedValue(reason)
+    listSpy.mockRejectedValue(reason)
 
-    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
 
-    // 拒否理由の型によらず，リクエストを完了できなかったことを示す失敗結果となる．
-    expect(result.ok).toBe(false)
-    if (!result.ok) {
-      expect(result.error.name).toBe('YOUTUBE_NETWORK_ERROR')
-      expect(result.error.cause).toBe(reason)
-    }
+    const error = expectFailureResult(result)
+    expect(error.name).toBe('YOUTUBE_NETWORK_ERROR')
+    expect(error.cause).toBe(reason)
   })
 })
 
-// 原因は内部診断用に保持し，公開用の説明と params には転載しない．
 it(caseTitle(cases.privateJsonError), async () => {
   const cause = new SyntaxError('private-body is not valid JSON')
   const originalStack = cause.stack
-  const response = new Response()
-  vi.spyOn(response, 'json').mockRejectedValue(cause)
-  fetchMock.mockResolvedValue(response)
+  listSpy.mockResolvedValue({ status: 200, data: createBody('private-body') })
+  vi.spyOn(JSON, 'parse').mockImplementationOnce(() => {
+    throw cause
+  })
 
-  const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+  const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
 
-  if (result.ok) {
-    throw new Error('Expected a body error')
-  }
-  expect(result.error.message).not.toContain('private-body')
-  expect(result.error.params).toEqual({})
-  expect(result.error.cause).toBe(cause)
+  const error = expectFailureResult(result)
+  expect(error.message).not.toContain('private-body')
+  expect(error.params).toEqual({})
+  expect(error.cause).toBe(cause)
   expect(cause.message).toBe('private-body is not valid JSON')
   expect(cause.stack).toBe(originalStack)
-  expect(result.error.stack).toContain('fetchVideoResponseBody')
+  expect(error.stack).toContain('fetchVideoResponseBody')
 })
 
 describe('fetchVideoResponseBody boundaries', () => {
-  // 成功した JSON の構造検証は parseVideoInfo が担当する．
   it.each(
     caseRows(cases.unvalidatedJson, {
       null: null,
@@ -338,33 +302,14 @@ describe('fetchVideoResponseBody boundaries', () => {
       object: { unexpected: 'field' },
     }),
   )('$name', async ({ data: body }) => {
-    fetchMock.mockResolvedValue(Response.json(body))
+    listSpy.mockResolvedValue({ status: 200, data: createBody(JSON.stringify(body)) })
 
-    expect(await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)).toEqual({
+    expect(await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)).toEqual({
       ok: true,
       data: body,
     })
   })
 
-  // 特殊文字を含むキーでも，値を分割せず所定のクエリ項目へ送る．
-  it(caseTitle(cases.apiKeyEncoding), async () => {
-    fetchMock.mockResolvedValue(Response.json({ items: [] }))
-    const apiKey = 'dummy-key&part=private+value#fragment'
-
-    await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, apiKey)
-
-    const call = fetchMock.mock.calls[0]
-    if (!call) {
-      throw new Error('fetch was not called')
-    }
-    const url = new URL(new Request(call[0], call[1]).url)
-    expect([...url.searchParams.keys()].sort()).toEqual(['id', 'key', 'part'])
-    expect(url.searchParams.get('key')).toBe(apiKey)
-    expect(url.searchParams.get('part')).toBe('snippet,contentDetails')
-    expect(url.hash).toBe('')
-  })
-
-  // 例外の名前だけでタイムアウトと判断せず，実際の signal の状態を確認する．
   it.each(
     caseRows(cases.unabortedTimeout, {
       request: 'request',
@@ -375,25 +320,19 @@ describe('fetchVideoResponseBody boundaries', () => {
     vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal)
     const cause = new DOMException('External timeout', 'TimeoutError')
     if (stage === 'request') {
-      fetchMock.mockRejectedValue(cause)
+      listSpy.mockRejectedValue(cause)
     } else {
-      const response = new Response()
-      vi.spyOn(response, 'json').mockRejectedValue(cause)
-      fetchMock.mockResolvedValue(response)
+      listSpy.mockResolvedValue({ status: 200, data: createFailingBody(cause) })
     }
 
-    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
 
-    if (result.ok) {
-      throw new Error('Expected a failure')
-    }
-    expect(result.error.name).toBe(
-      stage === 'request' ? 'YOUTUBE_NETWORK_ERROR' : 'YOUTUBE_BODY_ERROR',
-    )
-    expect(result.error.cause).toBe(cause)
+    const error = expectFailureResult(result)
+    expect(controller.signal.aborted).toBe(false)
+    expect(error.name).toBe(stage === 'request' ? 'YOUTUBE_NETWORK_ERROR' : 'YOUTUBE_BODY_ERROR')
+    expect(error.cause).toBe(cause)
   })
 
-  // 通信前の予期しない例外も原因を保って返し，完了を 1 回だけ記録する．
   it(caseTitle(cases.setupException), async () => {
     const cause = new Error('Failed to create timeout signal')
     vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
@@ -401,34 +340,176 @@ describe('fetchVideoResponseBody boundaries', () => {
     })
     vi.spyOn(performance, 'now').mockReturnValueOnce(200).mockReturnValueOnce(207)
 
-    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY)
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
 
-    expect(result).toMatchObject({
-      ok: false,
-      error: { name: 'UNEXPECTED_ERROR', code: 9001, params: {} },
-    })
-    if (result.ok) {
-      throw new Error('Expected an unexpected failure')
-    }
-    expect(result.error.cause).toBe(cause)
-    expect(fetchMock).not.toHaveBeenCalled()
+    const error = expectFailureResult(result)
+    expect(error).toMatchObject({ name: 'UNEXPECTED_ERROR', code: 9001, params: {} })
+    expect(error.cause).toBe(cause)
+    expect(listSpy).not.toHaveBeenCalled()
     expect(vi.mocked(logger.debug).mock.calls).toEqual([
       ['youtube.request.started'],
       ['youtube.request.completed', { outcome: 'failure', durationMs: 7 }],
     ])
   })
 
-  // API キー・URL・元例外は，下位の通信ログの引数へ渡さない．
   it(caseTitle(cases.privateCommunicationLogs), async () => {
+    const privateClient = createYoutubeClient('private-api-key')
+    const privateVideos: { list: StreamList } = privateClient.videos
     const cause = new Error('private-external-message')
-    fetchMock.mockRejectedValue(cause)
+    vi.spyOn(privateVideos, 'list').mockRejectedValue(cause)
     vi.spyOn(performance, 'now').mockReturnValueOnce(300).mockReturnValueOnce(305.5)
 
-    await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, 'private-api-key')
+    await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, privateClient)
 
     expect(vi.mocked(logger.debug).mock.calls).toEqual([
       ['youtube.request.started'],
       ['youtube.request.completed', { outcome: 'failure', durationMs: 5.5 }],
     ])
   })
+
+  it.each(
+    caseRows(cases.httpReasonClassification, {
+      quota: {
+        status: 403,
+        body: { error: { errors: [{ reason: 'quotaExceeded', message: 'private-response' }] } },
+        name: 'YOUTUBE_QUOTA_EXCEEDED',
+        code: 3007,
+      },
+      authentication: {
+        status: 400,
+        body: {
+          error: {
+            details: [
+              {
+                '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+                domain: 'googleapis.com',
+                reason: 'API_KEY_INVALID',
+              },
+            ],
+            message: 'private-response',
+          },
+        },
+        name: 'YOUTUBE_AUTH_ERROR',
+        code: 3008,
+      },
+    }),
+  )('$name', async ({ data: { status, body, name, code } }) => {
+    listSpy.mockResolvedValue({ status, data: createBody(JSON.stringify(body)) })
+
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
+
+    const error = expectFailureResult(result)
+    expect(error).toMatchObject({ name, code })
+    expect(error.params).toEqual({ httpStatus: status })
+    expect(error).not.toHaveProperty('cause')
+    expect(JSON.stringify(error)).not.toContain('private-response')
+    expect(JSON.stringify(vi.mocked(logger.debug).mock.calls)).not.toContain('private-response')
+    expect(listSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(caseRows(cases.httpBodyFailure, { interrupted: false, timeout: true }))(
+    '$name',
+    async ({ data: timesOut }) => {
+      const controller = new AbortController()
+      const timeoutMock = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal)
+      const bodyError = new Error('private-body-failure')
+      const body = trackBody(
+        Readable.from(
+          (function* () {
+            // reason を含む途中の本文が届いても，読み取り完了前の失敗なら status に戻る．
+            yield Buffer.from('{"error":{"errors":[{"reason":"quotaExceeded"}]}')
+            if (timesOut) {
+              controller.abort(new DOMException('Request timed out', 'TimeoutError'))
+            }
+            throw bodyError
+          })(),
+          { objectMode: false },
+        ),
+      )
+      listSpy.mockResolvedValue({ status: 403, data: body })
+
+      const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
+
+      const error = expectFailureResult(result)
+      expect(error).toMatchObject({ name: 'YOUTUBE_PERMISSION_ERROR', code: 3009 })
+      expect(error.params).toEqual({ httpStatus: 403 })
+      expect(error).not.toHaveProperty('cause')
+      expect(body.destroyed).toBe(true)
+      expect(timeoutMock).toHaveBeenCalledExactlyOnceWith(REQUEST_TIMEOUT_MS)
+      expect(listSpy).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it(caseTitle(cases.noContent), async () => {
+    listSpy.mockResolvedValue({ status: 204, data: '' })
+
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
+
+    const error = expectFailureResult(result)
+    expect(error).toMatchObject({ name: 'YOUTUBE_BODY_ERROR', code: 3004, params: {} })
+    expect(error.cause).toBeInstanceOf(SyntaxError)
+  })
+
+  it.each(caseRows(cases.bodyCleanup, { success: '{}', invalidJson: 'invalid JSON' }))(
+    '$name',
+    async ({ data: content }) => {
+      const body = createBody(content, false)
+      const destroySpy = vi.spyOn(body, 'destroy')
+      listSpy.mockResolvedValue({ status: 200, data: body })
+      vi.mocked(logger.debug).mockImplementation((event) => {
+        if (event === 'youtube.request.completed') {
+          expect(body.destroyed).toBe(true)
+        }
+      })
+
+      const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
+
+      expect(result.ok).toBe(content === '{}')
+      expect(destroySpy).toHaveBeenCalledExactlyOnceWith()
+      expect(body.destroyed).toBe(true)
+    },
+  )
+
+  it(caseTitle(cases.alreadyDestroyedBody), async () => {
+    const body = createBody('{}')
+    const destroySpy = vi.spyOn(body, 'destroy')
+    listSpy.mockResolvedValue({ status: 200, data: body })
+
+    const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
+
+    expect(result).toEqual({ ok: true, data: {} })
+    expect(body.destroyed).toBe(true)
+    // 自動破棄済みの本文に，finally から二度目の destroy を行わない．
+    expect(destroySpy).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(caseRows(cases.cleanupFailure, { success: '{}', invalidJson: 'invalid JSON' }))(
+    '$name',
+    async ({ data: content }) => {
+      const body = createBody(content, false)
+      const cleanupError = new Error('private-cleanup-error')
+      const parseError = new SyntaxError('private-parse-error')
+      const destroySpy = vi.spyOn(body, 'destroy').mockImplementation(() => {
+        throw cleanupError
+      })
+      listSpy.mockResolvedValue({ status: 200, data: body })
+      if (content !== '{}') {
+        vi.spyOn(JSON, 'parse').mockImplementationOnce(() => {
+          throw parseError
+        })
+      }
+
+      const result = await fetchVideoResponseBody(YTF.VIDEO_ID.DEFAULT, youtubeClient)
+
+      expect(destroySpy).toHaveBeenCalledExactlyOnceWith()
+      if (content === '{}') {
+        expect(result).toEqual({ ok: true, data: {} })
+      } else {
+        const error = expectFailureResult(result)
+        expect(error).toMatchObject({ name: 'YOUTUBE_BODY_ERROR', code: 3004 })
+        expect(error.cause).toBe(parseError)
+      }
+      expect(JSON.stringify(vi.mocked(logger.debug).mock.calls)).not.toContain('private-')
+    },
+  )
 })

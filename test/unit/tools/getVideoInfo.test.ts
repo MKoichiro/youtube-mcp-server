@@ -1,9 +1,11 @@
+import type { youtube_v3 } from '@googleapis/youtube'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppError } from '#src/errors/index'
 import { logger } from '#src/logging/index'
 import { getVideoInfo } from '#src/tools/getVideoInfo'
+import { createYoutubeClient } from '#src/youtube/createYoutubeClient'
 import { fetchVideoResponseBody } from '#src/youtube/fetchVideoResponseBody'
 import { normalizeVideoId } from '#src/youtube/normalizeVideoId'
 import { parseVideoInfo } from '#src/youtube/parseVideoInfo'
@@ -35,10 +37,16 @@ const description = 'A'.repeat(600)
 const responseData = { items: [{ id: YTF.VIDEO_ID.DEFAULT }] }
 const unexpectedErrorText = 'An unexpected error occurred while processing the request. [9001]'
 
+let youtubeClient: youtube_v3.Youtube
 let videoInfo: VideoInfo
 
 beforeEach(() => {
   vi.resetAllMocks()
+  youtubeClient = createYoutubeClient(YTF.API_KEY.DUMMY)
+  // 下位処理の mock を迂回しても，実際の YouTube API へ通信しない．
+  vi.spyOn(youtubeClient.videos, 'list').mockImplementation(() => {
+    throw new Error('Unexpected SDK request')
+  })
 
   videoInfo = {
     videoId: YTF.VIDEO_ID.DEFAULT,
@@ -99,7 +107,7 @@ describe('getVideoInfo', () => {
       normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
     }
 
-    const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
+    const result = await getVideoInfo(video, youtubeClient)
 
     // 解析済みの同一内容を両形式で返し，各処理と成功の完了ログを 1 回ずつ確認する．
     expect(result).toEqual({
@@ -113,9 +121,10 @@ describe('getVideoInfo', () => {
     expect(fetchVideoResponseBodyMock).toHaveBeenCalledTimes(1)
     expect(fetchVideoResponseBodyMock).toHaveBeenCalledWith(
       YTF.VIDEO_ID.DEFAULT,
-      YTF.API_KEY.DUMMY,
+      youtubeClient,
       undefined,
     )
+    expect(fetchVideoResponseBodyMock.mock.calls[0]?.[1]).toBe(youtubeClient)
     expect(parseVideoInfoMock).toHaveBeenCalledTimes(1)
     expect(parseVideoInfoMock).toHaveBeenCalledWith(responseData)
     expect(logger.info).toHaveBeenCalledExactlyOnceWith('tool.completed', {
@@ -135,7 +144,7 @@ describe('getVideoInfo', () => {
     })
     const expectedOutput = { ...videoInfo, publishedAt: null }
 
-    const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
+    const result = await getVideoInfo(video, youtubeClient)
 
     // 両形式の公開日時は null のまま成功結果となり，エラーログは出ない．
     expect(result).toEqual({
@@ -154,7 +163,7 @@ describe('getVideoInfo', () => {
     const error = new AppError('INPUT_INVALID_VIDEO')
     normalizeVideoIdMock.mockReturnValue({ ok: false, error })
 
-    const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
+    const result = await getVideoInfo(video, youtubeClient)
 
     // 入力エラーを返して元のエラーを完了ログへ渡し，取得・解析は呼ばれない．
     expectFailure(result, error, 'Expected a YouTube video URL or an 11-character video ID. [2001]')
@@ -168,7 +177,7 @@ describe('getVideoInfo', () => {
     const error = new AppError('YOUTUBE_NETWORK_ERROR')
     fetchVideoResponseBodyMock.mockResolvedValue({ ok: false, error })
 
-    const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
+    const result = await getVideoInfo(video, youtubeClient)
 
     // 取得エラーを返して元のエラーを完了ログへ渡し，解析は呼ばれない．
     expectFailure(result, error, 'Failed to complete the YouTube API request. [3002]')
@@ -183,7 +192,7 @@ describe('getVideoInfo', () => {
     })
     parseVideoInfoMock.mockReturnValue({ ok: false, error })
 
-    const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
+    const result = await getVideoInfo(video, youtubeClient)
 
     // MCP 応答には固定メッセージと番号を返し，詳細を持つ元のエラーは完了ログへ渡す．
     expectFailure(result, error, 'Invalid YouTube API response. [3006]')
@@ -197,7 +206,7 @@ describe('getVideoInfo', () => {
       throw cause
     })
 
-    const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
+    const result = await getVideoInfo(video, youtubeClient)
 
     // API キーを含まない共通エラーを返して 1 回ログに出し，取得・解析は呼ばれない．
     expectFailure(result, new AppError('UNEXPECTED_ERROR'), unexpectedErrorText)
@@ -211,7 +220,7 @@ describe('getVideoInfo', () => {
     const cause = new Error(`Private error with API key: ${YTF.API_KEY.DUMMY}`)
     fetchVideoResponseBodyMock.mockRejectedValue(cause)
 
-    const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
+    const result = await getVideoInfo(video, youtubeClient)
 
     // API キーを含まない共通エラーを返して 1 回ログに出し，解析は呼ばれない．
     expectFailure(result, new AppError('UNEXPECTED_ERROR'), unexpectedErrorText)
@@ -226,7 +235,7 @@ describe('getVideoInfo', () => {
       throw cause
     })
 
-    const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
+    const result = await getVideoInfo(video, youtubeClient)
 
     expectFailure(result, new AppError('UNEXPECTED_ERROR'), unexpectedErrorText)
     expect(vi.mocked(logger.error).mock.calls[0]?.[1]?.error?.cause).toBe(cause)
@@ -242,7 +251,7 @@ describe('getVideoInfo', () => {
       },
     })
 
-    const result = await getVideoInfo(video, YTF.API_KEY.DUMMY)
+    const result = await getVideoInfo(video, youtubeClient)
 
     expectFailure(result, new AppError('UNEXPECTED_ERROR'), unexpectedErrorText)
     expect(vi.mocked(logger.error).mock.calls[0]?.[1]?.error?.cause).toBe(cause)
@@ -253,7 +262,7 @@ describe('getVideoInfo', () => {
   it(caseTitle(cases.timingAndLifecycle), async () => {
     vi.spyOn(performance, 'now').mockReturnValueOnce(100).mockReturnValueOnce(125)
 
-    await getVideoInfo(video, YTF.API_KEY.DUMMY)
+    await getVideoInfo(video, youtubeClient)
 
     expect(logger.debug).toHaveBeenCalledExactlyOnceWith('tool.started')
     expect(logger.info).toHaveBeenCalledExactlyOnceWith('tool.completed', {

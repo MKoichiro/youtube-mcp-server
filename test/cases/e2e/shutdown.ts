@@ -52,11 +52,33 @@ export const shutdownSuite = {
         },
       },
     },
+    sdkRequestCancellation: {
+      id: 'e2e.shutdown.sdkRequestCancellation',
+      title: 'cancels a real SDK request during server shutdown',
+      condition:
+        'A request from the real YouTube SDK reaches a local HTTP server that withholds response headers before the shutdown trigger.',
+      expectedResult:
+        'Exactly one HTTP request is recorded, its connection closes before fixture cleanup, API and tool cancellation records follow server.stopping, and only the initialize response is sent.',
+      patterns: {
+        eof: {
+          label: 'after EOF',
+          condition: 'Standard input closes while the HTTP request is pending.',
+        },
+        sigint: {
+          label: 'after SIGINT',
+          condition: 'SIGINT arrives while the HTTP request is pending.',
+        },
+        sigterm: {
+          label: 'after SIGTERM',
+          condition: 'SIGTERM arrives while the HTTP request is pending.',
+        },
+      },
+    },
     delayedToolCancellation: {
       id: 'e2e.shutdown.delayedToolCancellation',
       title: 'retains cancellation logs until every running tool finishes',
       condition:
-        'Two tool calls reach fetch before shutdown; the fetch promises reject 50 and 100 milliseconds after their abort signals.',
+        'Two tool calls reach a test-controlled SDK method before shutdown; its promises reject 50 and 100 milliseconds after their abort signals, without HTTP communication.',
       expectedResult:
         'Both API and tool cancellation records remain after server.stopping, no runtime error is logged, and no tool response is sent after connection closure.',
       patterns: {
@@ -78,7 +100,7 @@ export const shutdownSuite = {
       id: 'e2e.shutdown.pendingToolDeadline',
       title: 'enforces the deadline while a cancelled tool remains pending',
       condition:
-        'A tool reaches fetch, standard input closes, fetch ignores cancellation, and an active interval keeps the process alive.',
+        'A tool reaches a test-controlled SDK method, standard input closes, the method ignores cancellation, and an active interval keeps the process alive; no HTTP communication is used.',
       expectedResult:
         'The process exits with code 0 within 900 to 3,000 milliseconds; startup, tool and API starts, and stopping are logged without fabricated completion records.',
     },

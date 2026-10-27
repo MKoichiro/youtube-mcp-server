@@ -42,6 +42,26 @@ export type ErrorParams = {
       }
     | undefined
 
+  YOUTUBE_QUOTA_EXCEEDED: {
+    readonly httpStatus: number
+  }
+
+  YOUTUBE_AUTH_ERROR: {
+    readonly httpStatus: number
+  }
+
+  YOUTUBE_PERMISSION_ERROR: {
+    readonly httpStatus: number
+  }
+
+  YOUTUBE_API_ERROR: {
+    readonly httpStatus: number
+  }
+
+  YOUTUBE_RATE_LIMITED: {
+    readonly httpStatus: number
+  }
+
   UNEXPECTED_ERROR: undefined
   MCP_RUNTIME_ERROR: undefined
 }
@@ -131,6 +151,32 @@ export const errorConfigs = {
     level: 'error',
     // 個別のパスと説明は params.details に保持し，公開メッセージは固定する．
     message: 'Invalid YouTube API response.',
+  },
+  YOUTUBE_QUOTA_EXCEEDED: {
+    code: 3007,
+    level: 'warn',
+    message: 'The YouTube API quota has been exceeded.',
+  },
+  YOUTUBE_AUTH_ERROR: {
+    code: 3008,
+    level: 'error',
+    message: 'YouTube API authentication failed. Check the server API key.',
+  },
+  YOUTUBE_PERMISSION_ERROR: {
+    code: 3009,
+    level: 'error',
+    message:
+      'Access to the YouTube API was denied. Check the server API configuration and permissions.',
+  },
+  YOUTUBE_API_ERROR: {
+    code: 3010,
+    level: 'warn',
+    message: 'The YouTube API returned a server error (HTTP {httpStatus}).',
+  },
+  YOUTUBE_RATE_LIMITED: {
+    code: 3011,
+    level: 'warn',
+    message: 'The YouTube API request rate limit has been exceeded.',
   },
   UNEXPECTED_ERROR: {
     code: 9001,

@@ -1,7 +1,14 @@
+import { Readable } from 'node:stream'
+import { text } from 'node:stream/consumers'
+
+import type { youtube_v3 } from '@googleapis/youtube'
+
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { logger } from '#src/logging/index'
 import type { Result } from '#src/result/index'
 import { failure, success } from '#src/result/index'
+
+import { mapYoutubeApiError } from './mapYoutubeApiError.ts'
 
 /** API 通信と本文読み取りに共通で使うタイムアウト時間（ミリ秒）． */
 const REQUEST_TIMEOUT_MS = 10_000
@@ -13,21 +20,21 @@ const REQUEST_TIMEOUT_MS = 10_000
  * `snippet` と `contentDetails` を要求し，通信と本文読み取りに共通の 10 秒タイムアウトを設定する．
  * requestSignal がある場合は，要求の中止でも通信・本文読み取りを止める．
  * 成功した HTTP 応答の JSON をそのまま返し，構造検証と値の変換は `parseVideoInfo` に委ねる．
- * HTTP 異常時は本文を解析せずキャンセルし，ステータスを失敗結果の `params.httpStatus` に保持する．
- * 本文のキャンセルに失敗した場合も HTTP 分類を維持し，後始末の例外は `cause` に付けない．
- * 通信・本文読み取り・JSON 解析の失敗は分類した `AppError` に原因を保持し，
- * 要求の中止以外で捕捉した想定外の例外は `UNEXPECTED_ERROR` として返す．
+ * HTTP 非成功では本文も解析し，mapYoutubeApiError で分類する．
+ * 非成功本文の読み取り・解析・期限切れでは，HTTP ステータスによる分類を維持する．
+ * 通信・成功本文の読み取り・JSON 解析の失敗は，分類した AppError に原因を保持する．
+ * 要求の中止以外で捕捉した想定外の例外は UNEXPECTED_ERROR として返す．
  *
  * 要求の中止だけは Result に変換せず，Promise の拒否として伝播させる．
  * 結果確定前に要求の中止を確認した場合は，タイムアウトや HTTP 失敗より中止を優先する．
- * 本文の後始末だけが失敗・タイムアウトした場合は，HTTP 分類を維持する．
+ * 本文は finally で後始末し，その失敗で取得結果の分類・原因を上書きしない．
  *
  * 開始と完了を `debug` で記録し，完了時には success・failure・cancelled と経過時間を付ける．
  * `withLogContext` のスコープ内では，`logger` が `logContextId` と `toolName` を付ける．
  * API キー・URL・応答本文・原因例外・中止理由をログ項目に渡さず，詳細ログは Tool 境界に委ねる．
  *
  * @param videoId - 正規化済みの YouTube 動画 ID．この関数では形式を再検証しない．
- * @param apiKey - 設定確認済みの YouTube Data API キー．この関数では空文字などの検証を行わない．
+ * @param youtubeClient - 起動時に API キーを設定した，共有する YouTube クライアント．
  * @param requestSignal - 要求の中止を知らせる signal．省略時はタイムアウトだけを使う．
  * @returns 通常の完了では，成功時の `data` に構造未検証の JSON 値，
  * 失敗時の `error` に `AppError` を持つ `Result` で解決する `Promise`．
@@ -35,7 +42,7 @@ const REQUEST_TIMEOUT_MS = 10_000
  */
 export const fetchVideoResponseBody = async (
   videoId: string,
-  apiKey: string,
+  youtubeClient: youtube_v3.Youtube,
   requestSignal?: AbortSignal,
 ): Promise<Result<unknown>> => {
   const startedAt = performance.now()
@@ -62,22 +69,24 @@ export const fetchVideoResponseBody = async (
     // 開始前に中止されている場合は，HTTP 要求を送らない．
     requestSignal?.throwIfAborted()
 
-    const url = new URL('https://www.googleapis.com/youtube/v3/videos')
-    url.searchParams.set('id', videoId)
-    url.searchParams.set('key', apiKey)
-    url.searchParams.set('part', 'snippet,contentDetails')
     const timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-
-    // fetch は一つの signal を受け取るため，二つの中止条件を組み合わせる．
-    // requestSignal を省略した場合は，タイムアウト用の signal をそのまま使う．
+    // 通信と本文読み取りに同じ signal を使い，途中で期限を作り直さない．
     const signal =
       requestSignal === undefined ? timeoutSignal : AbortSignal.any([requestSignal, timeoutSignal])
 
-    let response: Response
+    // SDK の stream overload の戻り値から，応答の型を推論する．
+    let response
     try {
-      response = await fetch(url.toString(), { signal })
+      response = await youtubeClient.videos.list(
+        { id: [videoId], part: ['snippet', 'contentDetails'] },
+        {
+          signal,
+          retry: false,
+          responseType: 'stream',
+          validateStatus: () => true,
+        },
+      )
     } catch (cause) {
-      // 組み合わせた signal.aborted だけでは，タイムアウトと要求の中止を区別できない．
       // 要求も中止されている場合は complete が例外を投げ，中止を優先する．
       return complete(
         timeoutSignal.aborted
@@ -86,32 +95,53 @@ export const fetchVideoResponseBody = async (
       )
     }
 
-    // 応答を待つ間に中止されていたら，本文の解析へ進まない．
-    requestSignal?.throwIfAborted()
-
-    if (!response.ok) {
-      // HTTP 非成功の本文は不要なので，解析せず受信を打ち切る．
-      // これは本文の後始末であり，要求自体のキャンセルとは別の操作．
-      try {
-        await response.body?.cancel()
-      } catch {
-        // 後始末の失敗で，取得済みの HTTP ステータスを上書きしない．
-      }
-      // 後始末を待つ間に要求が中止された場合も，complete が中止を優先する．
-      return complete(failure(EN.YOUTUBE_HTTP_ERROR, { params: { httpStatus: response.status } }))
-    }
-
+    let result: Result<unknown>
     try {
-      // 本文読み取りも fetch に渡した signal の中止対象になる．期限は作り直さない．
-      const data: unknown = await response.json()
-      return complete(success(data))
-    } catch (cause) {
-      return complete(
-        timeoutSignal.aborted
-          ? failure(EN.YOUTUBE_TIMEOUT, { params: { timeoutMs: REQUEST_TIMEOUT_MS }, cause })
-          : failure(EN.YOUTUBE_BODY_ERROR, { cause }),
-      )
+      // ここで中止を確認した場合も，finally で受け取った本文を後始末する．
+      requestSignal?.throwIfAborted()
+
+      if (response.status >= 200 && response.status < 300) {
+        try {
+          // 204 の data は実行時には空文字列なので，ストリーム操作を行わない．
+          const responseText = response.status === 204 ? '' : await text(response.data)
+          requestSignal?.throwIfAborted()
+
+          const data: unknown = JSON.parse(responseText)
+          result = success(data)
+        } catch (cause) {
+          requestSignal?.throwIfAborted()
+          result = timeoutSignal.aborted
+            ? failure(EN.YOUTUBE_TIMEOUT, { params: { timeoutMs: REQUEST_TIMEOUT_MS }, cause })
+            : failure(EN.YOUTUBE_BODY_ERROR, { cause })
+        }
+      } else {
+        let data: unknown
+        try {
+          const responseText = await text(response.data)
+          requestSignal?.throwIfAborted()
+          data = JSON.parse(responseText)
+        } catch {
+          // 本文は HTTP 失敗を詳しく分類するための補足情報．
+          // 読み取り・解析・期限切れでは data を undefined のままにする．
+          requestSignal?.throwIfAborted()
+        }
+
+        // 本文の失敗は cause に付けず，mapper 自体の想定外例外は外側で処理する．
+        result = { ok: false, error: mapYoutubeApiError(response.status, data) }
+      }
+    } finally {
+      try {
+        // 空本文など，実体がストリームでない場合は破棄しない．
+        if (response.data instanceof Readable && !response.data.destroyed) {
+          response.data.destroy()
+        }
+      } catch {
+        // 後始末の失敗で，取得結果の分類や原因を上書きしない．
+      }
     }
+
+    // 本文の後始末を済ませてから，中止確認と完了ログを行う．
+    return complete(result)
   } catch (cause) {
     if (requestSignal?.aborted) {
       // 中止理由はクライアント由来の任意の値になり得るので，ログへ渡さない．
@@ -120,8 +150,7 @@ export const fetchVideoResponseBody = async (
         durationMs: performance.now() - startedAt,
       })
 
-      // 中止済みなので，この呼び出しは必ず reason を投げる．
-      // fetch が投げた例外の名前や型には依存しない．
+      // SDK が投げた例外の名前や型ではなく，要求自身の中止理由を伝える．
       requestSignal.throwIfAborted()
     }
 

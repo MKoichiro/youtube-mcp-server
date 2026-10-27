@@ -1,3 +1,4 @@
+import type { youtube_v3 } from '@googleapis/youtube'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 
 import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
@@ -30,7 +31,7 @@ import { parseVideoInfo } from '#src/youtube/parseVideoInfo'
  * Tool と入出力スキーマの登録は registerGetVideoInfo が担当する．
  *
  * @param video - 対応する YouTube 動画 URL または動画 ID．
- * @param apiKey - 起動時に設定を確認した YouTube Data API の API キー．
+ * @param youtubeClient - 起動時に API キーを設定した，共有する YouTube クライアント．
  * MCP クライアントの入力には含めず，サーバー側から渡す．
  * @param requestSignal - 要求の中止を知らせる signal．MCP の実行経路では SDK から渡す．
  * @returns 通常の完了では，成功または失敗の MCP 応答で解決する Promise．
@@ -38,7 +39,7 @@ import { parseVideoInfo } from '#src/youtube/parseVideoInfo'
  */
 export const getVideoInfo = (
   video: string,
-  apiKey: string,
+  youtubeClient: youtube_v3.Youtube,
   requestSignal?: AbortSignal,
 ): Promise<CallToolResult> =>
   withLogContext('get-video-info', async (): Promise<CallToolResult> => {
@@ -74,7 +75,11 @@ export const getVideoInfo = (
       }
 
       // 動画 ID で API から動画情報を取得．
-      const fetchResult = await fetchVideoResponseBody(normalizeResult.data, apiKey, requestSignal)
+      const fetchResult = await fetchVideoResponseBody(
+        normalizeResult.data,
+        youtubeClient,
+        requestSignal,
+      )
 
       // API 取得が完了していても，Tool が再開するまでに中止される場合がある．
       // その場合は，取得結果の解析や MCP 応答の生成へ進まない．

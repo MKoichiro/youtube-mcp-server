@@ -14,7 +14,7 @@
 一つの npm パッケージとして管理し，`#lib`・`#src` の import エイリアスで基盤とアプリを参照します．
 
 設定は担当する機能の近くへ置きます．
-ログの環境設定は `src/logging/config.ts`，終了コードは利用する `src/index.ts` の非公開定数とします．
+ログの環境設定は `src/logging/config.ts`，終了コードは利用する `src/runStdioServer.ts` の非公開定数とします．
 `src/formatValidationIssues.ts` は，Zod の問題一覧をアプリの表示用パスと詳細の形式へ接続する処理です．
 
 | ファイル                            | 担当                                                                             |
@@ -36,7 +36,13 @@
 | `src/serverInfo.ts`                 | MCP とログが共有するサーバー名とバージョン                                       |
 | `src/tools/registerGetVideoInfo.ts` | get-video-info の定義・登録，実行中の処理の追跡と終了待ち                        |
 | `src/tools/getVideoInfo.ts`         | 動画情報の取得処理，完了ログ，MCP 応答への変換                                   |
-| `src/index.ts`                      | API キーの確認，起動，障害通知，終了コード，接続・Tool・ログの終了順序と共通期限 |
+| `src/index.ts`                      | 既定のクライアント生成関数を使い，`runStdioServer` を呼ぶ stdio の起動入口       |
+| `src/runStdioServer.ts`             | API キーの確認，起動，障害通知，終了コード，接続・Tool・ログの終了順序と共通期限 |
+
+`runStdioServer` はプロセスの起動時に一度呼び，API キーを検証してから YouTube クライアントを一度生成します．
+生成したクライアントは `registerGetVideoInfo` へ渡し，各 Tool 呼び出しで共有します．
+引数を省略すると `createYoutubeClient` を使い，E2E ではローカル HTTP サーバーへ接続する生成関数を渡します．
+この引数による差し替えはテストの組立てに使い，利用者向けの環境設定には通信先の指定を追加しません．
 
 ## import と実行時の解決
 
