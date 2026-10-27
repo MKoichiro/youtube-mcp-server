@@ -20,6 +20,7 @@ import { getVideoInfoCancellationSuite } from './unit/tools/getVideoInfoCancella
 import { durationSchemaSuite } from './unit/youtube/durationSchema.ts'
 import { fetchVideoResponseBodySuite } from './unit/youtube/fetchVideoResponseBody.ts'
 import { fetchVideoResponseBodyCancellationSuite } from './unit/youtube/fetchVideoResponseBodyCancellation.ts'
+import { mapYoutubeApiErrorSuite } from './unit/youtube/mapYoutubeApiError.ts'
 import { normalizeVideoIdSuite } from './unit/youtube/normalizeVideoId.ts'
 import { parseVideoInfoSuite } from './unit/youtube/parseVideoInfo.ts'
 import { thumbnailsSchemaSuite } from './unit/youtube/thumbnailsSchema.ts'
@@ -42,6 +43,7 @@ export const unitCases = {
   getVideoInfo: getVideoInfoSuite,
   durationSchema: durationSchemaSuite,
   fetchVideoResponseBody: fetchVideoResponseBodySuite,
+  mapYoutubeApiError: mapYoutubeApiErrorSuite,
   normalizeVideoId: normalizeVideoIdSuite,
   parseVideoInfo: parseVideoInfoSuite,
   thumbnailsSchema: thumbnailsSchemaSuite,

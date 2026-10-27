@@ -7,7 +7,8 @@ export const serverSuite = {
     publishedSchemas: {
       id: 'e2e.server.publishedSchemas',
       title: 'publishes get-video-info with its input and output schemas',
-      condition: 'A client connects to the built server over stdio and lists its tools.',
+      condition:
+        'A client connects over stdio to the built startup function through the test-only client factory and lists its tools.',
       expectedResult:
         'Server metadata and the startup log match package.json, and get-video-info exposes a required string video input and an object output schema.',
     },
@@ -15,9 +16,9 @@ export const serverSuite = {
       id: 'e2e.server.videoInformation',
       title: 'returns video information through MCP',
       condition:
-        'A client sends a shortened URL through MCP while the child process uses a deterministic YouTube response fixture.',
+        'A client sends a shortened URL through MCP; the child uses the real YouTube SDK against a deterministic HTTP fixture owned by the parent.',
       expectedResult:
-        'The client receives normalized metadata and matching JSON text; info logs contain startup and successful tool completion with context and source, without API keys or fetched descriptions.',
+        'The client receives normalized metadata and matching JSON text; info logs contain startup and successful tool completion with context and source, without API keys or fetched descriptions; one HTTP request contains the API key after startup trimming.',
     },
     invalidInputType: {
       id: 'e2e.server.invalidInputType',
@@ -39,7 +40,15 @@ export const serverSuite = {
       title: 'returns a tool error when the YouTube API responds with HTTP 403',
       condition: 'The requested video ID selects a fixture that returns HTTP 403.',
       expectedResult:
-        'The client receives a tool error containing 403, and the completion log reports YOUTUBE_HTTP_ERROR with status 403 and code 3003 without exposing the API key.',
+        'The client receives permission error 3009, and the completion log reports YOUTUBE_PERMISSION_ERROR with status 403 and code 3009 after one HTTP request, without exposing the API key.',
+    },
+    normalEntrypoint: {
+      id: 'e2e.server.normalEntrypoint',
+      title: 'connects to the normal built entrypoint and closes without an API call',
+      condition:
+        'The client starts dist/src/index.js directly with a dummy API key, checks capabilities, lists tools, and closes the connection without calling a tool.',
+      expectedResult:
+        'Server metadata and the tools capability are available, get-video-info is listed, closure is observed, and only startup and connection_closed shutdown with exitCode 0 are logged.',
     },
     missingApiKey: {
       id: 'e2e.server.missingApiKey',
@@ -66,7 +75,7 @@ export const serverSuite = {
       id: 'e2e.server.concurrentContext',
       title: 'correlates API and tool events separately for concurrent requests',
       condition:
-        'Two MCP tool requests run with debug logging enabled; both fetch responses are held until both requests arrive.',
+        'Two MCP tool requests use the real YouTube SDK with debug logging; the parent HTTP fixture holds both responses until both requests arrive.',
       expectedResult:
         'Both requests succeed, and both API starts precede either API completion; their two distinct context IDs each connect tool.started, youtube.request.started, youtube.request.completed, and tool.completed in order.',
     },

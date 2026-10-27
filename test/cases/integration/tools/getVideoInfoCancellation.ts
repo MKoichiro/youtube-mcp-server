@@ -6,10 +6,11 @@ export const getVideoInfoCancellationSuite = {
   cases: {
     propagation: {
       id: 'integration.getVideoInfoCancellation.propagation',
-      title: 'propagates MCP cancellation through the tool to fetch',
-      condition: 'A real MCP client starts a tool call whose YouTube fetch remains pending.',
+      title: 'propagates MCP cancellation through the tool to the YouTube SDK request',
+      condition:
+        'A real MCP client starts a tool call; the real YouTube SDK reaches a local HTTP server that keeps the response pending.',
       expectedResult:
-        'Aborts the fetch signal, rejects the client call, and logs one cancelled API completion and one cancelled tool completion.',
+        'Closes the single HTTP request before fixture cleanup, rejects the client call, finishes the tool, and logs one cancelled API completion and one cancelled tool completion without private data.',
       patterns: {
         clientAbort: {
           label: 'client cancellation',

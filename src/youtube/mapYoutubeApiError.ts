@@ -1,0 +1,118 @@
+import { z } from 'zod'
+
+import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
+
+/** 配列自体が欠損・不正なら空として扱い，要素は一件ずつ検証する． */
+const errorResponseSchema = z.object({
+  error: z.object({
+    errors: z.array(z.unknown()).catch([]),
+    details: z.array(z.unknown()).catch([]),
+  }),
+})
+
+/** YouTube の error.errors[] から分類に必要な文字列だけを取り出す． */
+const reasonSchema = z.object({ reason: z.string() })
+
+/** Google 共通形式では，ErrorInfo の種別と domain が一致する要素だけを使う． */
+const errorInfoSchema = reasonSchema.extend({
+  '@type': z.literal('type.googleapis.com/google.rpc.ErrorInfo'),
+  domain: z.literal('googleapis.com'),
+})
+
+// cspell:words Unreg
+const QUOTA_REASONS = ['quotaExceeded', 'dailyLimitExceeded', 'dailyLimitExceededUnreg']
+const RATE_LIMIT_REASONS = ['rateLimitExceeded', 'userRateLimitExceeded', 'concurrentLimitExceeded']
+const AUTH_REASONS = ['keyInvalid', 'keyExpired', 'API_KEY_INVALID']
+const PERMISSION_REASONS = [
+  'accessNotConfigured',
+  'insufficientPermissions',
+  'forbidden',
+  'SERVICE_DISABLED',
+  'API_KEY_SERVICE_BLOCKED',
+  'API_KEY_HTTP_REFERRER_BLOCKED',
+  'API_KEY_IP_ADDRESS_BLOCKED',
+  'API_KEY_ANDROID_APP_BLOCKED',
+  'API_KEY_IOS_APP_BLOCKED',
+]
+
+/** 不正な要素だけを無視し，二種類のエラー形式から reason を重複なく集める． */
+const collectReasons = (body: unknown): Set<string> => {
+  const reasons = new Set<string>()
+  const response = errorResponseSchema.safeParse(body)
+  if (!response.success) {
+    return reasons
+  }
+
+  for (const item of response.data.error.errors) {
+    const parsed = reasonSchema.safeParse(item)
+    if (parsed.success) {
+      reasons.add(parsed.data.reason)
+    }
+  }
+
+  for (const item of response.data.error.details) {
+    const parsed = errorInfoSchema.safeParse(item)
+    if (parsed.success) {
+      reasons.add(parsed.data.reason)
+    }
+  }
+
+  return reasons
+}
+
+/**
+ * YouTube API の HTTP 非成功応答を，公開用の AppError へ分類する．
+ *
+ * @remarks
+ * 5xx，利用枠超過，頻度制限，認証，利用許可の順に判定する．
+ * reason の規則は対象の HTTP ステータスにだけ適用し，配列の出現順には依存しない．
+ * 本文が欠損・不正，または既知の reason がない場合は HTTP ステータスで分類する．
+ * 本文の code・message は判定に使わず，params は実際の httpStatus だけを保持する．
+ * 応答本文・reason・原因例外は返却するエラーへコピーしない．通信・ログ出力も行わない．
+ *
+ * @param httpStatus - SDK 応答の HTTP ステータス．fetchVideoResponseBody が非 2xx を確認して渡す整数．
+ * @param body - JSON 解析後の本文．取得や解析に失敗した場合は undefined を渡す．
+ * @returns 分類済みの AppError．fetchVideoResponseBody が失敗結果として包む．
+ * @throws getter などから発生した想定外の例外をそのまま伝える．
+ */
+export const mapYoutubeApiError = (httpStatus: number, body: unknown): AppError => {
+  const options = { params: { httpStatus } }
+
+  // サーバー側の障害は，本文の reason にかかわらず最優先にする．
+  if (httpStatus >= 500 && httpStatus <= 599) {
+    return new AppError(EN.YOUTUBE_API_ERROR, options)
+  }
+
+  const reasons = collectReasons(body)
+
+  if (httpStatus === 403 && QUOTA_REASONS.some((reason) => reasons.has(reason))) {
+    return new AppError(EN.YOUTUBE_QUOTA_EXCEEDED, options)
+  }
+
+  if (
+    (httpStatus === 403 || httpStatus === 429) &&
+    RATE_LIMIT_REASONS.some((reason) => reasons.has(reason))
+  ) {
+    return new AppError(EN.YOUTUBE_RATE_LIMITED, options)
+  }
+
+  if (httpStatus === 400 || httpStatus === 403) {
+    if (AUTH_REASONS.some((reason) => reasons.has(reason))) {
+      return new AppError(EN.YOUTUBE_AUTH_ERROR, options)
+    }
+    if (PERMISSION_REASONS.some((reason) => reasons.has(reason))) {
+      return new AppError(EN.YOUTUBE_PERMISSION_ERROR, options)
+    }
+  }
+
+  switch (httpStatus) {
+    case 401:
+      return new AppError(EN.YOUTUBE_AUTH_ERROR, options)
+    case 429:
+      return new AppError(EN.YOUTUBE_RATE_LIMITED, options)
+    case 403:
+      return new AppError(EN.YOUTUBE_PERMISSION_ERROR, options)
+    default:
+      return new AppError(EN.YOUTUBE_HTTP_ERROR, options)
+  }
+}

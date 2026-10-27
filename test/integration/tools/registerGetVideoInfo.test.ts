@@ -1,3 +1,4 @@
+import type { youtube_v3 } from '@googleapis/youtube'
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
 import { McpServer, type RegisteredTool } from '@modelcontextprotocol/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +7,7 @@ import { z } from 'zod'
 import { SERVER_INFO } from '#src/serverInfo'
 import { getVideoInfo } from '#src/tools/getVideoInfo'
 import { registerGetVideoInfo } from '#src/tools/registerGetVideoInfo'
+import { createYoutubeClient } from '#src/youtube/createYoutubeClient'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { registerGetVideoInfoSuite } from '#test/cases/integration/tools/registerGetVideoInfo'
 import { YTF } from '#test/fixtures/youtube'
@@ -28,6 +30,7 @@ const output = {
   normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
 }
 
+let youtubeClient: youtube_v3.Youtube
 let client: Client
 let server: McpServer
 let registeredTool: RegisteredTool
@@ -35,6 +38,11 @@ let waitForGetVideoInfo: ReturnType<typeof registerGetVideoInfo>
 
 beforeEach(async () => {
   getVideoInfoMock.mockReset()
+  youtubeClient = createYoutubeClient(YTF.API_KEY.DUMMY)
+  // 登録した Tool が誤って SDK を直接呼んでも，実際の API へ通信しない．
+  vi.spyOn(youtubeClient.videos, 'list').mockImplementation(() => {
+    throw new Error('Unexpected SDK request')
+  })
   getVideoInfoMock.mockResolvedValue({
     isError: false,
     structuredContent: output,
@@ -43,7 +51,7 @@ beforeEach(async () => {
   client = new Client({ name: 'tool-registration-test', version: '1.0.0' })
   server = new McpServer(SERVER_INFO)
   const registerTool = vi.spyOn(server, 'registerTool')
-  waitForGetVideoInfo = registerGetVideoInfo(server, YTF.API_KEY.DUMMY)
+  waitForGetVideoInfo = registerGetVideoInfo(server, youtubeClient)
   const registration = registerTool.mock.results[0]
   if (registration?.type !== 'return') {
     throw new Error('Expected a registered tool.')
@@ -55,7 +63,11 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  await Promise.all([client.close(), server.close()])
+  try {
+    await Promise.all([client.close(), server.close()])
+  } finally {
+    vi.restoreAllMocks()
+  }
 })
 
 describe('registerGetVideoInfo', () => {
@@ -84,7 +96,7 @@ describe('registerGetVideoInfo', () => {
     expect(getVideoInfoMock).not.toHaveBeenCalled()
   })
 
-  // クライアントの video，サーバーの API キー，SDK の signal を実行関数へ渡す．
+  // クライアントの video，共有 YouTube クライアント，SDK の signal を実行関数へ渡す．
   it(caseTitle(cases.serverApiKey), async () => {
     const result = await client.callTool({
       name: 'get-video-info',
@@ -93,9 +105,10 @@ describe('registerGetVideoInfo', () => {
 
     expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
       YTF.VIDEO_ID.DEFAULT,
-      YTF.API_KEY.DUMMY,
+      youtubeClient,
       expect.any(AbortSignal) as unknown,
     )
+    expect(getVideoInfoMock.mock.calls[0]?.[1]).toBe(youtubeClient)
     expect(result).toMatchObject({
       isError: false,
       structuredContent: output,
@@ -126,9 +139,10 @@ describe('registerGetVideoInfo', () => {
 
     expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
       '',
-      YTF.API_KEY.DUMMY,
+      youtubeClient,
       expect.any(AbortSignal) as unknown,
     )
+    expect(getVideoInfoMock.mock.calls[0]?.[1]).toBe(youtubeClient)
     expectMcpErrorContaining(result, 'Invalid video')
   })
 

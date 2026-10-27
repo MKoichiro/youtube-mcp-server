@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { shutdownSuite } from '#test/cases/e2e/shutdown'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { YTF } from '#test/fixtures/youtube'
+import { createYoutubeHttpServer } from '#test/fixtures/youtubeHttpServer'
 
 const cases = shutdownSuite.cases
 
@@ -22,37 +23,61 @@ const runServer = async (
     keepAlive?: boolean
     exitCode?: number
     repeatShutdown?: boolean
-    pendingFetch?: 'delayed' | 'stalled'
+    pendingSdk?: 'http' | 'delayed' | 'stalled'
   } = {},
 ) => {
-  const usesIpc = options.repeatShutdown || options.pendingFetch !== undefined
-  const expectedFetches = options.pendingFetch === 'delayed' ? 2 : 1
-  const child = spawn(
-    process.execPath,
-    ['--enable-source-maps', '--import', fixtureUrl, fileURLToPath(serverUrl)],
-    {
-      cwd: projectRoot,
-      stdio: ['pipe', 'pipe', 'pipe', usesIpc ? 'ipc' : 'ignore'],
-      env: {
-        ...process.env,
-        NODE_OPTIONS: '',
-        LOG_LEVEL: options.pendingFetch ? 'debug' : 'info',
-        YOUTUBE_API_KEY: 'test-api-key',
-        // 親環境の試験条件を引き継がず，各ケースの指定で必ず上書きする．
-        SHUTDOWN_TEST_EXIT_CODE: options.exitCode?.toString() ?? '',
-        SHUTDOWN_TEST_KEEP_ALIVE: options.keepAlive ? '1' : '0',
-        SHUTDOWN_TEST_DELAYED_CLOSE_FAILURE: options.delayedCloseFailure ? '1' : '0',
-        SHUTDOWN_TEST_REPEAT_SHUTDOWN: options.repeatShutdown ? '1' : '0',
-        SHUTDOWN_TEST_FETCH_MODE: options.pendingFetch ?? '',
+  const usesIpc =
+    options.repeatShutdown || options.pendingSdk === 'delayed' || options.pendingSdk === 'stalled'
+  const expectedRequests = options.pendingSdk === 'delayed' ? 2 : 1
+  let onHttpClose: (() => void) | undefined
+  let httpConnectionClosed = false
+  const httpServer =
+    options.pendingSdk === 'http'
+      ? await createYoutubeHttpServer((_request, response) => {
+          // 応答ヘッダーを保留し，SDK の signal による接続切断を親側で観測する．
+          response.once('close', () => {
+            httpConnectionClosed = true
+            onHttpClose?.()
+          })
+          stop()
+        })
+      : undefined
+  let child
+  try {
+    child = spawn(
+      process.execPath,
+      options.pendingSdk
+        ? ['--enable-source-maps', fileURLToPath(fixtureUrl)]
+        : ['--enable-source-maps', '--import', fixtureUrl, fileURLToPath(serverUrl)],
+      {
+        cwd: projectRoot,
+        stdio: ['pipe', 'pipe', 'pipe', usesIpc ? 'ipc' : 'ignore'],
+        env: {
+          ...process.env,
+          NODE_OPTIONS: '',
+          LOG_LEVEL: options.pendingSdk ? 'debug' : 'info',
+          YOUTUBE_API_KEY: 'test-api-key',
+          // 親環境の試験条件を引き継がず，各ケースの指定で必ず上書きする．
+          SHUTDOWN_TEST_EXIT_CODE: options.exitCode?.toString() ?? '',
+          SHUTDOWN_TEST_KEEP_ALIVE: options.keepAlive ? '1' : '0',
+          SHUTDOWN_TEST_DELAYED_CLOSE_FAILURE: options.delayedCloseFailure ? '1' : '0',
+          SHUTDOWN_TEST_REPEAT_SHUTDOWN: options.repeatShutdown ? '1' : '0',
+          SHUTDOWN_TEST_SDK_MODE: options.pendingSdk ?? '',
+          SHUTDOWN_TEST_ROOT_URL: httpServer?.rootUrl ?? '',
+        },
       },
-    },
-  )
+    )
+  } catch (cause) {
+    await httpServer?.close()
+    throw cause
+  }
   const closed = new Promise<void>((resolve) => child.once('close', () => resolve()))
   // IPC を加えた stdio は型定義上 nullable になるため，pipe を確認した参照を以後使う．
   const { stdin, stdout: serverStdout, stderr: serverStderr } = child
   if (stdin === null || serverStdout === null || serverStderr === null) {
     child.kill('SIGKILL')
     await closed
+    await httpServer?.close()
     throw new Error('Expected piped stdin, stdout, and stderr for the test server.')
   }
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -61,7 +86,7 @@ const runServer = async (
   let stoppedAt: number | undefined
   let repeatedShutdown = false
   let repeatedSignalReceived = false
-  let startedFetches = 0
+  let startedRequests = 0
   let requestedTools = false
   let onTimeout: (() => void) | undefined
   const stop = (): void => {
@@ -87,7 +112,27 @@ const runServer = async (
       stdout: string
       elapsedMs: number
       repeatedSignalReceived: boolean
+      httpRequestCount: number
+      httpConnectionClosed: boolean
     }>((resolve, reject) => {
+      let exit: { code: number | null; signal: NodeJS.Signals | null } | undefined
+      const complete = (): void => {
+        // HTTP 接続の終了を，fixture.close による後始末より前に確認する．
+        if (exit === undefined || (httpServer !== undefined && !httpConnectionClosed)) {
+          return
+        }
+        resolve({
+          ...exit,
+          stderr,
+          stdout,
+          elapsedMs: performance.now() - stoppedAt!,
+          repeatedSignalReceived,
+          httpRequestCount: httpServer?.requests.length ?? 0,
+          httpConnectionClosed,
+        })
+      }
+      onHttpClose = complete
+
       onTimeout = () => reject(new Error(`Server did not stop. ${stderr}`))
       timer = setTimeout(() => reject(new Error(`Server did not start. ${stderr}`)), 15_000)
       child.once('error', reject)
@@ -95,9 +140,9 @@ const runServer = async (
         if (message === 'SIGINT') {
           repeatedSignalReceived = true
         }
-        if (message === 'fetch-started') {
-          startedFetches += 1
-          if (startedFetches === expectedFetches) {
+        if (message === 'sdk-request-started') {
+          startedRequests += 1
+          if (startedRequests === expectedRequests) {
             stop()
           }
         }
@@ -112,7 +157,7 @@ const runServer = async (
         if (!stderr.includes('server.starting')) {
           return
         }
-        if (!options.delayedCloseFailure && !options.pendingFetch) {
+        if (!options.delayedCloseFailure && !options.pendingSdk) {
           stop()
         }
       })
@@ -121,12 +166,12 @@ const runServer = async (
         if (!stdout.includes('\n')) {
           return
         }
-        if (options.pendingFetch && !requestedTools) {
+        if (options.pendingSdk && !requestedTools) {
           requestedTools = true
           stdin.write(
             JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n',
           )
-          for (let index = 0; index < expectedFetches; index += 1) {
+          for (let index = 0; index < expectedRequests; index += 1) {
             stdin.write(
               JSON.stringify({
                 jsonrpc: '2.0',
@@ -146,16 +191,10 @@ const runServer = async (
           reject(new Error(`Server exited before the shutdown request. ${stderr}`))
           return
         }
-        resolve({
-          code,
-          signal,
-          stderr,
-          stdout,
-          elapsedMs: performance.now() - stoppedAt,
-          repeatedSignalReceived,
-        })
+        exit = { code, signal }
+        complete()
       })
-      if (options.delayedCloseFailure || options.pendingFetch) {
+      if (options.delayedCloseFailure || options.pendingSdk) {
         stdin.write(
           JSON.stringify({
             jsonrpc: '2.0',
@@ -177,6 +216,7 @@ const runServer = async (
       child.kill('SIGKILL')
     }
     await closed
+    await httpServer?.close()
   }
 }
 
@@ -224,22 +264,55 @@ describe('server shutdown', { timeout: 20_000 }, () => {
     ])
     expect(parseRecords(result.stderr)[2]).toMatchObject({
       source: {
-        file: expect.stringMatching(/(?:^|\/)src\/index\.ts$/) as unknown,
+        file: expect.stringMatching(/(?:^|\/)src\/runStdioServer\.ts$/) as unknown,
         line: expect.any(Number) as unknown,
         column: expect.any(Number) as unknown,
       },
-      stack: expect.stringContaining('src/index.ts:') as unknown,
+      stack: expect.stringContaining('src/runStdioServer.ts:') as unknown,
       error: {
         name: 'MCP_RUNTIME_ERROR',
         code: 9002,
-        stack: expect.stringContaining('src/index.ts:') as unknown,
+        stack: expect.stringContaining('src/runStdioServer.ts:') as unknown,
         externalCause: { name: 'Error' },
       },
     })
     expect(result.stderr).not.toContain('Delayed close failure')
   })
 
-  // 回帰：中止の後始末が遅れても，すべての Tool が中止を記録してからログ受付を止める．
+  // 実通信：ローカル HTTP に到達した SDK 要求を，接続終了に伴う中止で切断する．
+  it.each(
+    caseRows(cases.sdkRequestCancellation, {
+      eof: { trigger: 'eof', code: 0 },
+      sigint: { trigger: 'SIGINT', code: 130 },
+      sigterm: { trigger: 'SIGTERM', code: 143 },
+    } as const),
+  )('$name', async ({ data: { trigger, code } }) => {
+    const result = await runServer(trigger, { pendingSdk: 'http' })
+    const records = parseRecords(result.stderr)
+    const stoppingIndex = records.findIndex((record) => record.event === 'server.stopping')
+    const apiCompletions = records.filter((record) => record.event === 'youtube.request.completed')
+    const toolCompletions = records.filter((record) => record.event === 'tool.completed')
+
+    expect(result.code).toBe(code)
+    expect(result.signal).toBeNull()
+    expect(result.httpRequestCount).toBe(1)
+    expect(result.httpConnectionClosed).toBe(true)
+    expect(result.stderr.endsWith('\n')).toBe(true)
+    expect(parseRecords(result.stdout).map((record) => record.id)).toEqual([1])
+    expect(stoppingIndex).toBeGreaterThanOrEqual(0)
+    expect(records.filter((record) => record.event === 'mcp.runtime_failed')).toEqual([])
+    expect(apiCompletions).toHaveLength(1)
+    expect(toolCompletions).toHaveLength(1)
+    expect(apiCompletions[0]).toMatchObject({ outcome: 'cancelled' })
+    expect(toolCompletions[0]).toMatchObject({ outcome: 'cancelled' })
+    expect(toolCompletions[0]?.logContextId).toBe(apiCompletions[0]?.logContextId)
+    expect(records.indexOf(apiCompletions[0]!)).toBeGreaterThan(stoppingIndex)
+    expect(records.indexOf(toolCompletions[0]!)).toBeGreaterThan(
+      records.indexOf(apiCompletions[0]!),
+    )
+  })
+
+  // 待機制御：中止後の拒否を遅らせ，すべての Tool が中止を記録するまで終了処理が待つ．
   it.each(
     caseRows(cases.delayedToolCancellation, {
       eof: { trigger: 'eof', code: 0 },
@@ -247,7 +320,7 @@ describe('server shutdown', { timeout: 20_000 }, () => {
       sigterm: { trigger: 'SIGTERM', code: 143 },
     } as const),
   )('$name', async ({ data: { trigger, code } }) => {
-    const result = await runServer(trigger, { pendingFetch: 'delayed' })
+    const result = await runServer(trigger, { pendingSdk: 'delayed' })
     const records = parseRecords(result.stderr)
     const stoppingIndex = records.findIndex((record) => record.event === 'server.stopping')
     const apiCompletions = records.filter((record) => record.event === 'youtube.request.completed')
@@ -275,7 +348,7 @@ describe('server shutdown', { timeout: 20_000 }, () => {
 
   // 終了期限：中止に応じない Tool と他の I/O が残っていても，待機を打ち切る．
   it(caseTitle(cases.pendingToolDeadline), async () => {
-    const result = await runServer('eof', { pendingFetch: 'stalled', keepAlive: true })
+    const result = await runServer('eof', { pendingSdk: 'stalled', keepAlive: true })
     const records = parseRecords(result.stderr)
 
     expect(result.code).toBe(0)

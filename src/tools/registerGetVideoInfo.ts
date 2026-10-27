@@ -1,3 +1,4 @@
+import type { youtube_v3 } from '@googleapis/youtube'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
@@ -22,7 +23,7 @@ const videoInfoInputSchema = z.object({
  *
  * @remarks
  * `server` ごとに一度呼ぶ．Tool の説明と `readOnlyHint` を公開し，
- * 実行要求を受けると入力の `video`，サーバー側の `apiKey`，
+ * 実行要求を受けると入力の `video`，共有する `youtubeClient`，
  * SDK が要求ごとに提供する `ctx.mcpReq.signal` を {@link getVideoInfo} へ渡す．
  * 文字列以外の入力は SDK のスキーマ検証で拒否し，動画形式の検証と取得は `getVideoInfo` に委譲する．
  * Tool 実行の応答は `getVideoInfo` が生成し，成功時は構造化データとテキスト，失敗時はエラーテキストを返す．
@@ -34,13 +35,16 @@ const videoInfoInputSchema = z.object({
  * 返す待機関数は，接続を閉じてから呼ぶ．中止通知や終了期限の管理は行わない．
  *
  * @param server - Tool を登録する `McpServer` のインスタンス．
- * @param apiKey - 起動処理で空文字の検証と trim を済ませた YouTube Data API のキー．
- * この関数では再検証せず，Tool の実行関数に保持させる．
+ * @param youtubeClient - 起動時に API キーを設定した，共有する YouTube クライアント．
+ * 登録した Tool の実行関数に保持させ，要求ごとに同じインスタンスを渡す．
  * @returns 呼び出した時点で実行中の `getVideoInfo` が，成功・失敗にかかわらずすべて終了するまで待つ関数．
  * Tool の実行結果は，後の MCP 要求に対して `getVideoInfo` が返す．
  * @throws 同名の Tool が `server` に登録済みの場合，SDK が `Error` を投げる．
  */
-export const registerGetVideoInfo = (server: McpServer, apiKey: string): (() => Promise<void>) => {
+export const registerGetVideoInfo = (
+  server: McpServer,
+  youtubeClient: youtube_v3.Youtube,
+): (() => Promise<void>) => {
   const pendingCalls = new Set<ReturnType<typeof getVideoInfo>>()
 
   server.registerTool(
@@ -58,7 +62,7 @@ export const registerGetVideoInfo = (server: McpServer, apiKey: string): (() => 
       // 接続終了などで中止済みなら，新たな取得処理を始めない．
       ctx.mcpReq.signal.throwIfAborted()
 
-      const pending = getVideoInfo(video, apiKey, ctx.mcpReq.signal)
+      const pending = getVideoInfo(video, youtubeClient, ctx.mcpReq.signal)
       pendingCalls.add(pending)
 
       try {

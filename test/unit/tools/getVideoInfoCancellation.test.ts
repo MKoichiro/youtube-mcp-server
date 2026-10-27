@@ -1,7 +1,9 @@
+import type { youtube_v3 } from '@googleapis/youtube'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { logger } from '#src/logging/index'
 import { getVideoInfo } from '#src/tools/getVideoInfo'
+import { createYoutubeClient } from '#src/youtube/createYoutubeClient'
 import { fetchVideoResponseBody } from '#src/youtube/fetchVideoResponseBody'
 import { normalizeVideoId } from '#src/youtube/normalizeVideoId'
 import { parseVideoInfo } from '#src/youtube/parseVideoInfo'
@@ -31,9 +33,15 @@ const fetchVideoResponseBodyMock = vi.mocked(fetchVideoResponseBody)
 const parseVideoInfoMock = vi.mocked(parseVideoInfo)
 
 const responseData = { items: [{ id: YTF.VIDEO_ID.DEFAULT }] }
+let youtubeClient: youtube_v3.Youtube
 
 beforeEach(() => {
   vi.resetAllMocks()
+  youtubeClient = createYoutubeClient(YTF.API_KEY.DUMMY)
+  // 取得関数は mock にするが，SDK へ直接進む誤実装でも実通信を始めない．
+  vi.spyOn(youtubeClient.videos, 'list').mockImplementation(() => {
+    throw new Error('Unexpected SDK request')
+  })
   normalizeVideoIdMock.mockReturnValue({
     ok: true,
     data: YTF.VIDEO_ID.DEFAULT,
@@ -70,9 +78,9 @@ describe('getVideoInfo cancellation', () => {
     const reason = 'private-cancellation-reason'
     controller.abort(reason)
 
-    await expect(
-      getVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY, controller.signal),
-    ).rejects.toBe(reason)
+    await expect(getVideoInfo(YTF.VIDEO_ID.DEFAULT, youtubeClient, controller.signal)).rejects.toBe(
+      reason,
+    )
 
     expect(normalizeVideoIdMock).not.toHaveBeenCalled()
     expect(fetchVideoResponseBodyMock).not.toHaveBeenCalled()
@@ -93,14 +101,17 @@ describe('getVideoInfo cancellation', () => {
     })
     fetchVideoResponseBodyMock.mockReturnValue(pendingFetch)
 
-    const pending = getVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY, controller.signal)
+    const pending = getVideoInfo(YTF.VIDEO_ID.DEFAULT, youtubeClient, controller.signal)
     const rejected = expect(pending).rejects.toBe(reason)
 
     expect(fetchVideoResponseBodyMock).toHaveBeenCalledExactlyOnceWith(
       YTF.VIDEO_ID.DEFAULT,
-      YTF.API_KEY.DUMMY,
+      youtubeClient,
       controller.signal,
     )
+
+    expect(fetchVideoResponseBodyMock.mock.calls[0]?.[1]).toBe(youtubeClient)
+    expect(fetchVideoResponseBodyMock.mock.calls[0]?.[2]).toBe(controller.signal)
 
     controller.abort(reason)
 
@@ -119,11 +130,17 @@ describe('getVideoInfo cancellation', () => {
       return Promise.resolve({ ok: true, data: responseData })
     })
 
-    await expect(
-      getVideoInfo(YTF.VIDEO_ID.DEFAULT, YTF.API_KEY.DUMMY, controller.signal),
-    ).rejects.toBe(reason)
+    await expect(getVideoInfo(YTF.VIDEO_ID.DEFAULT, youtubeClient, controller.signal)).rejects.toBe(
+      reason,
+    )
 
-    expect(fetchVideoResponseBodyMock).toHaveBeenCalledOnce()
+    expect(fetchVideoResponseBodyMock).toHaveBeenCalledExactlyOnceWith(
+      YTF.VIDEO_ID.DEFAULT,
+      youtubeClient,
+      controller.signal,
+    )
+    expect(fetchVideoResponseBodyMock.mock.calls[0]?.[1]).toBe(youtubeClient)
+    expect(fetchVideoResponseBodyMock.mock.calls[0]?.[2]).toBe(controller.signal)
     expect(parseVideoInfoMock).not.toHaveBeenCalled()
     expectCancelled()
   })

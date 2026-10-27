@@ -14,11 +14,11 @@ export const registerGetVideoInfoSuite = {
     },
     serverApiKey: {
       id: 'integration.registerGetVideoInfo.serverApiKey',
-      title: 'passes the video, server API key, and request signal to the handler',
+      title: 'passes the video, shared YouTube client, and request signal to the handler',
       condition:
         'The client calls the registered tool with a valid video and a client-supplied apiKey property.',
       expectedResult:
-        'The handler receives the video, server-configured API key, and SDK request signal exactly once, and its successful structured content and JSON text are returned.',
+        'The handler receives the video, identical server-configured YouTube client, and an AbortSignal exactly once; client-supplied apiKey is ignored, and successful structured content and JSON text are returned.',
     },
     invalidInputType: {
       id: 'integration.registerGetVideoInfo.invalidInputType',
@@ -47,7 +47,7 @@ export const registerGetVideoInfoSuite = {
       condition:
         'The client supplies an empty string as the video and the handler returns a video validation failure.',
       expectedResult:
-        'String schema validation allows the call, the handler receives the empty string and configured API key exactly once, and its error reaches the client.',
+        'String schema validation allows the call, the handler receives the empty string and identical shared YouTube client exactly once, and its error reaches the client.',
     },
     cancelledBeforeHandler: {
       id: 'integration.registerGetVideoInfo.cancelledBeforeHandler',
