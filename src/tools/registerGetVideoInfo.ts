@@ -15,7 +15,13 @@ import { getVideoInfo } from './getVideoInfo.ts'
  * API キーはサーバー設定から渡すため，MCP クライアント向けの入力には含めない．
  */
 const videoInfoInputSchema = z.object({
-  video: z.string().describe('A YouTube watch URL, youtu.be URL, or 11-character video ID.'),
+  video: z
+    .string()
+    .describe(
+      'An 11-character YouTube video ID or a supported watch, Shorts, live, embed, ' +
+        'legacy /v/, or youtu.be URL. Mobile watch URLs, YouTube Music watch URLs, ' +
+        'and youtube-nocookie.com embed URLs are also supported.',
+    ),
 })
 
 /**
@@ -51,7 +57,9 @@ export const registerGetVideoInfo = (
     'get-video-info',
     {
       title: 'Get YouTube video information',
-      description: 'Get metadata for a public YouTube video from a video URL or video ID.',
+      description:
+        'Get metadata for a public YouTube video from an 11-character ID or a supported ' +
+        'watch, Shorts, live, embed, legacy /v/, or youtu.be URL.',
       inputSchema: videoInfoInputSchema,
       outputSchema: videoInfoSchema,
       annotations: {

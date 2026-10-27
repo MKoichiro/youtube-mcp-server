@@ -1,14 +1,14 @@
 # youtube-mcp-server
 
 公開 YouTube 動画の基本情報を MCP クライアントから取得する，TypeScript 製の MCP サーバーです．
-v0.0.1 では，`get-video-info` Tool を stdio（標準入出力）経由で提供します．
+`get-video-info` Tool を stdio（標準入出力）経由で提供します．
 YouTube Data API v3 へのアクセスには，公式 SDK の `@googleapis/youtube` を使用します．
 
 ## 現在の機能
 
 ### get-video-info
 
-入力フィールド `video` に，通常の動画 URL，短縮 URL，動画 ID のいずれかを指定します．
+入力フィールド `video` に，対応する YouTube 動画 URL または 11 文字の動画 ID を指定します．
 
 ```json
 {
@@ -16,7 +16,8 @@ YouTube Data API v3 へのアクセスには，公式 SDK の `@googleapis/youtu
 }
 ```
 
-`video` には `https://youtu.be/dQw4w9WgXcQ` や `dQw4w9WgXcQ` も指定できます．
+`video` には `https://youtu.be/dQw4w9WgXcQ`，
+`https://www.youtube.com/shorts/dQw4w9WgXcQ`，`dQw4w9WgXcQ` なども指定できます．
 再生開始時刻など，動画 ID の取得に不要なクエリやフラグメントは無視します．
 
 成功時は，次の情報を `structuredContent` として返します．
@@ -46,18 +47,33 @@ API 側の未提供と空の候補一覧は区別せず，動画に画像が存�
 UTC の ISO 8601 文字列という値の形式と，取得できない場合の `null` は維持します．
 YouTube API の公開日時は，`Z` または `+09:00` のような時差を含む日時だけを受理し，UTC へ変換します．
 日付だけ・時差のない日時・存在しない日付は，API 応答不正のエラーにします．
-これは API 応答の受理範囲の変更であり，MCP クライアントが指定する動画 URL・ID の受理範囲は変わりません．
+この日時検証は API 応答に適用し，入力 URL・ID の検証とは分けて行います．
 
 不正入力や取得失敗は，エラー説明と `isError: true` を含む Tool 実行結果として返します．
 YouTube API への通信と応答本文の読み取りには 10 秒のタイムアウトを設定し，自動リトライは行いません．
 
 ### 対応範囲
 
-- 公開動画の基本情報取得を対象とします．
-- 通常 URL は `youtube.com`・`www.youtube.com` の `/watch?v=...` に対応します．
-- 短縮 URL は `youtu.be`・`www.youtu.be` に対応します．
-- URL のプロトコルは HTTP または HTTPS です．
-- Shorts URL，embed URL，その他のホスト・特殊な URL 形式には対応していません．
+公開動画の基本情報取得を対象とします．
+動画 ID 単独，または次の表に示すホストとパスの組合せを受け付けます．
+`ID` は ASCII 英数字・`_`・`-` からなる 11 文字です．
+URL のプロトコルは HTTP または HTTPS を指定してください．
+
+| ホスト                                             | 対応するパス                                                           |
+| -------------------------------------------------- | ---------------------------------------------------------------------- |
+| `youtube.com`・`www.youtube.com`・`m.youtube.com`  | `/watch?v=ID`，`/shorts/ID`，`/live/ID`，`/embed/ID`，旧形式の `/v/ID` |
+| `music.youtube.com`                                | `/watch?v=ID`                                                          |
+| `youtu.be`・`www.youtu.be`                         | `/ID`                                                                  |
+| `youtube-nocookie.com`・`www.youtube-nocookie.com` | `/embed/ID`                                                            |
+
+同じ動画 ID であれば，対応するどの形式でも同じ動画の基本情報を取得します．
+`watch?v=ID&list=...` は `v` の動画 1 件を対象とし，時刻・再生リストなどの追加情報は取得条件にしません．
+URL の受理は動画情報の取得成功を保証するものではなく，取得できるかは YouTube API の応答で判定します．
+
+- 表にないホストやパス，動画 ID の後ろに余分なパスを付けた URL は受け付けません．
+- `/embed/videoseries`・`/embed/live_stream` は単一動画を指定しないため，受け付けません．
+- `/embed/watch?v=ID`・`/live/watch?v=ID`・`/shorts/watch?v=ID` のような混合形式は受け付けません．
+- チャンネル・プレイリスト・クリップの URL，`attribution_link`・`redirect` のような別 URL を内包する形式は対象外です．
 - 動画検索，字幕取得，動画内容の要約・映像解析，OAuth によるアカウント連携は未実装です．
 - 説明文の文字数制限とサムネイルの返却量制御は，初版以降の対応予定です．
 

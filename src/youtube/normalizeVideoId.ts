@@ -5,12 +5,17 @@ import { failure, success } from '#src/result/index'
 import { YC } from './constants.ts'
 
 // ホスト名と video ID の取得方法の対応表．
-const URL_FORMAT_BY_HOST: ReadonlyMap<string, 'watch' | 'shortened'> = new Map([
-  ['youtube.com', 'watch'],
-  ['www.youtube.com', 'watch'],
-  ['youtu.be', 'shortened'],
-  ['www.youtu.be', 'shortened'],
-])
+const URL_FORMAT_BY_HOST: ReadonlyMap<string, 'youtube' | 'watch' | 'shortened' | 'embed'> =
+  new Map([
+    ['youtube.com', 'youtube'],
+    ['www.youtube.com', 'youtube'],
+    ['m.youtube.com', 'youtube'],
+    ['music.youtube.com', 'watch'],
+    ['youtu.be', 'shortened'],
+    ['www.youtu.be', 'shortened'],
+    ['youtube-nocookie.com', 'embed'],
+    ['www.youtube-nocookie.com', 'embed'],
+  ])
 
 /**
  * YouTube 動画 URL または動画 ID を検証し，動画 ID を返す．
@@ -19,19 +24,23 @@ const URL_FORMAT_BY_HOST: ReadonlyMap<string, 'watch' | 'shortened'> = new Map([
  * 次の入力形式に対応する．
  *
  * - 動画 ID：ASCII 英数字，`_`，`-` からなる 11 文字．
- * - 通常 URL：`https://youtube.com/watch?v=...`（`www.youtube.com` も可）．
- * - 短縮 URL：`https://youtu.be/...`（`www.youtu.be` も可）．
+ * - youtube.com・www.youtube.com・m.youtube.com：watch・Shorts・live・embed・v URL．
+ * - music.youtube.com：watch URL．
+ * - youtu.be・www.youtu.be：短縮 URL．
+ * - youtube-nocookie.com・www.youtube-nocookie.com：embed URL．
  *
- * URL は HTTP または HTTPS に限り，通常 URL はパスが `/watch` の場合だけ受け付ける．
- * 通常 URL の `v` または短縮 URL のパスから ID を取り出し，形式を再検証する．
+ * URL は HTTP または HTTPS に限る．
+ * watch URL は /watch の v パラメーター，短縮 URL はパスから ID を取り出す．
+ * その他は /shorts/ID・/live/ID・/embed/ID・/v/ID の形に完全一致する場合だけ取り出す．
+ * /embed/videoseries と /embed/live_stream は単一動画を指定しないため受け付けない．
  * 動画 ID の取得に不要なクエリやフラグメントは無視する．
- * Shorts URL や `/embed/` の URL には対応しない．
+ * パスから得た ID 候補への独自の URL デコードや，入力への trim は行わない．
  *
- * 形式の不備は，URL・プロトコル・ホスト・パス・ID の分類に応じた失敗の `Result` で返す．
+ * 形式の不備は，URL・プロトコル・ホスト・パス・ID の分類に応じた失敗の Result で返す．
  * 通信とログ出力は行わず，動画の実在・公開状態は確認しない．
  *
  * @param video - 対応する YouTube 動画 URL または動画 ID．
- * @returns 成功時は `data` に動画 ID，失敗時は `error` に `AppError` を持つ `Result`．
+ * @returns 成功時は data に動画 ID，失敗時は error に AppError を持つ Result．
  *
  * @example
  * ```ts
@@ -63,6 +72,22 @@ export const normalizeVideoId = (video: string): Result<string> => {
         return url.pathname === '/watch' ? url.searchParams.get('v') : null
       case 'shortened':
         return url.pathname.slice(1)
+      case 'youtube':
+      case 'embed': {
+        if (urlFormat === 'youtube' && url.pathname === '/watch') {
+          return url.searchParams.get('v')
+        }
+
+        // 単一動画の ID ではなく，プレイリストやチャンネルを指定する埋め込み形式．
+        if (url.pathname === '/embed/videoseries' || url.pathname === '/embed/live_stream') {
+          return null
+        }
+
+        const pattern =
+          urlFormat === 'youtube' ? /^\/(?:shorts|live|embed|v)\/([^/]+)$/ : /^\/embed\/([^/]+)$/
+
+        return url.pathname.match(pattern)?.[1] ?? null
+      }
     }
   })()
 

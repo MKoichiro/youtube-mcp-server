@@ -44,6 +44,14 @@ export const normalizeVideoIdSuite = {
           label: 'www.youtube.com',
           condition: 'The URL uses www.youtube.com as its host.',
         },
+        mobile: {
+          label: 'm.youtube.com',
+          condition: 'The URL uses m.youtube.com as its host.',
+        },
+        music: {
+          label: 'music.youtube.com',
+          condition: 'The URL uses music.youtube.com as its host.',
+        },
       },
     },
     shortHost: {
@@ -96,6 +104,30 @@ export const normalizeVideoIdSuite = {
           label: 'time on a shortened URL',
           condition: 'A shortened URL contains the time parameter.',
         },
+        shorts: {
+          label: 'a Shorts URL',
+          condition: 'A time query and a different v value do not replace the ID in the URL path.',
+        },
+        live: {
+          label: 'a mobile live URL',
+          condition: 'A time query and a different v value do not replace the ID in the URL path.',
+        },
+        embed: {
+          label: 'an embed URL',
+          condition: 'A time query and a different v value do not replace the ID in the URL path.',
+        },
+        legacy: {
+          label: 'a legacy video URL',
+          condition: 'A time query and a different v value do not replace the ID in the URL path.',
+        },
+        nocookie: {
+          label: 'a privacy-enhanced embed URL',
+          condition: 'A time query and a different v value do not replace the ID in the URL path.',
+        },
+        music: {
+          label: 'a YouTube Music watch URL',
+          condition: 'The time parameter precedes v on music.youtube.com.',
+        },
       },
     },
     fragment: {
@@ -111,6 +143,125 @@ export const normalizeVideoIdSuite = {
         short: {
           label: 'shortened URL',
           condition: 'A shortened URL contains the fragment.',
+        },
+        shorts: {
+          label: 'a Shorts URL',
+          condition: 'The video URL contains a playback-time fragment.',
+        },
+        live: {
+          label: 'a mobile live URL',
+          condition: 'The video URL contains a playback-time fragment.',
+        },
+        embed: {
+          label: 'an embed URL',
+          condition: 'The video URL contains a playback-time fragment.',
+        },
+        legacy: {
+          label: 'a legacy video URL',
+          condition: 'The video URL contains a playback-time fragment.',
+        },
+        nocookie: {
+          label: 'a privacy-enhanced embed URL',
+          condition: 'The video URL contains a playback-time fragment.',
+        },
+        music: {
+          label: 'a YouTube Music watch URL',
+          condition: 'The music watch URL contains a playback-time fragment.',
+        },
+      },
+    },
+    pathHost: {
+      id: 'unit.normalizeVideoId.pathHost',
+      title: 'extracts IDs from supported path and host combinations',
+      condition: 'The URL uses an explicitly supported hostname and video path over HTTP or HTTPS.',
+      expectedResult: 'Returns only the complete video ID for both protocols.',
+      patterns: {
+        bareShorts: {
+          label: 'youtube.com/shorts/ID',
+          condition: 'The host is youtube.com and the path is /shorts/ID.',
+        },
+        wwwShorts: {
+          label: 'www.youtube.com/shorts/ID',
+          condition: 'The host is www.youtube.com and the path is /shorts/ID.',
+        },
+        mobileShorts: {
+          label: 'm.youtube.com/shorts/ID',
+          condition: 'The host is m.youtube.com and the path is /shorts/ID.',
+        },
+        bareLive: {
+          label: 'youtube.com/live/ID',
+          condition: 'The host is youtube.com and the path is /live/ID.',
+        },
+        wwwLive: {
+          label: 'www.youtube.com/live/ID',
+          condition: 'The host is www.youtube.com and the path is /live/ID.',
+        },
+        mobileLive: {
+          label: 'm.youtube.com/live/ID',
+          condition: 'The host is m.youtube.com and the path is /live/ID.',
+        },
+        bareEmbed: {
+          label: 'youtube.com/embed/ID',
+          condition: 'The host is youtube.com and the path is /embed/ID.',
+        },
+        wwwEmbed: {
+          label: 'www.youtube.com/embed/ID',
+          condition: 'The host is www.youtube.com and the path is /embed/ID.',
+        },
+        mobileEmbed: {
+          label: 'm.youtube.com/embed/ID',
+          condition: 'The host is m.youtube.com and the path is /embed/ID.',
+        },
+        bareLegacy: {
+          label: 'youtube.com/v/ID',
+          condition: 'The host is youtube.com and the path is /v/ID.',
+        },
+        wwwLegacy: {
+          label: 'www.youtube.com/v/ID',
+          condition: 'The host is www.youtube.com and the path is /v/ID.',
+        },
+        mobileLegacy: {
+          label: 'm.youtube.com/v/ID',
+          condition: 'The host is m.youtube.com and the path is /v/ID.',
+        },
+        nocookieBareEmbed: {
+          label: 'youtube-nocookie.com/embed/ID',
+          condition: 'The host is youtube-nocookie.com and the path is /embed/ID.',
+        },
+        nocookieWwwEmbed: {
+          label: 'www.youtube-nocookie.com/embed/ID',
+          condition: 'The host is www.youtube-nocookie.com and the path is /embed/ID.',
+        },
+      },
+    },
+    firstVideoQuery: {
+      id: 'unit.normalizeVideoId.firstVideoQuery',
+      title: 'uses the first v value in a watch URL',
+      condition: 'The first v value is valid and the second is invalid.',
+      expectedResult: 'Returns success with the first video ID.',
+    },
+    reservedNameAsId: {
+      id: 'unit.normalizeVideoId.reservedNameAsId',
+      title: 'limits reserved embed names to embed paths',
+      condition:
+        'An embed-reserved name is supplied as a syntactically valid ID outside an embed path.',
+      expectedResult: 'Returns success without adding a global blacklist for video IDs.',
+      patterns: {
+        directPlaylist: {
+          label: 'a direct videoseries ID',
+          condition: 'The plain ID is videoseries.',
+        },
+        directLive: {
+          label: 'a direct live_stream ID',
+          condition: 'The plain ID is live_stream.',
+        },
+        watchPlaylist: {
+          label: 'videoseries in a watch query',
+          condition: 'The watch URL has v=videoseries.',
+        },
+        shortLive: {
+          label: 'live_stream in a shortened URL',
+          condition: 'The shortened URL has live_stream as its path.',
         },
       },
     },
@@ -171,20 +322,12 @@ export const normalizeVideoIdSuite = {
     unsupportedPath: {
       id: 'unit.normalizeVideoId.unsupportedPath',
       title: 'rejects unsupported YouTube URL paths',
-      condition: 'The URL uses a path outside the supported watch format.',
+      condition: 'The URL uses a path outside the supported video URL formats.',
       expectedResult: 'Returns a failure result with a non-empty error message.',
       patterns: {
         idAsPath: {
           label: 'an ID directly in the path',
           condition: 'The video ID appears directly after the host.',
-        },
-        shorts: {
-          label: 'a Shorts path',
-          condition: 'The URL uses the shorts path.',
-        },
-        embed: {
-          label: 'an embed path',
-          condition: 'The URL uses the embed path.',
         },
       },
     },
@@ -268,6 +411,165 @@ export const normalizeVideoIdSuite = {
       condition: 'The shortened URL has an extra segment after the video ID.',
       expectedResult: 'Returns a failure result with a non-empty error message.',
     },
+    unsupportedUrlFormat: {
+      id: 'unit.normalizeVideoId.unsupportedUrlFormat',
+      title: 'rejects unsupported host and path combinations',
+      condition: 'The input uses a recognized YouTube hostname.',
+      expectedResult:
+        'Returns INPUT_UNSUPPORTED_URL (2004) without accepting another ID from the query.',
+      patterns: {
+        shortsMissingId: {
+          label: 'a Shorts path without an ID',
+          condition: 'A Shorts path has no ID.',
+        },
+        liveMissingId: {
+          label: 'a live path without an ID',
+          condition: 'A live path has no ID.',
+        },
+        embedMissingId: {
+          label: 'an embed path without an ID',
+          condition: 'An embed path has no ID.',
+        },
+        legacyMissingId: {
+          label: 'a legacy path without an ID',
+          condition: 'A legacy path has no ID.',
+        },
+        shortsTrailingSlash: {
+          label: 'a trailing slash after a Shorts ID',
+          condition: 'A Shorts path has a trailing slash.',
+        },
+        embedExtraPath: {
+          label: 'an extra segment after an embed ID',
+          condition: 'An embed path has an extra segment.',
+        },
+        lookalikePrefix: {
+          label: 'a path beginning with live',
+          condition: 'An 11-character path starts with live but is not /live/ID.',
+        },
+        nestedWatch: {
+          label: 'a nested watch path',
+          condition: 'A nested watch path has a valid v query.',
+        },
+        watchSuffix: {
+          label: 'a watch path with a suffix',
+          condition: 'A watch-like path has a valid v query.',
+        },
+        musicShorts: {
+          label: 'a Shorts path on the music host',
+          condition: 'The music host uses a Shorts path.',
+        },
+        musicLive: {
+          label: 'a live path on the music host',
+          condition: 'The music host uses a live path.',
+        },
+        musicEmbed: {
+          label: 'an embed path on the music host',
+          condition: 'The music host uses an embed path.',
+        },
+        musicLegacy: {
+          label: 'a legacy path on the music host',
+          condition: 'The music host uses a legacy path.',
+        },
+        musicWatchTrailingSlash: {
+          label: 'a trailing slash on a music watch path',
+          condition: 'The music watch path has a trailing slash.',
+        },
+        nocookieWatch: {
+          label: 'a watch path on a privacy-enhanced host',
+          condition: 'The privacy-enhanced host uses a watch path.',
+        },
+        nocookieShorts: {
+          label: 'a Shorts path on a privacy-enhanced host',
+          condition: 'The privacy-enhanced host uses a Shorts path.',
+        },
+        nocookieLive: {
+          label: 'a live path on a privacy-enhanced host',
+          condition: 'The privacy-enhanced host uses a live path.',
+        },
+        nocookieLegacy: {
+          label: 'a legacy path on a privacy-enhanced host',
+          condition: 'The privacy-enhanced host uses a legacy path.',
+        },
+        clip: {
+          label: 'a clip URL',
+          condition: 'The URL specifies a clip rather than a video ID.',
+        },
+        playlist: {
+          label: 'a playlist URL',
+          condition: 'The URL specifies a playlist.',
+        },
+        attribution: {
+          label: 'an attribution link',
+          condition: 'The URL wraps a watch URL in an attribution link.',
+        },
+        redirect: {
+          label: 'a redirect link',
+          condition: 'The URL wraps a watch URL in a redirect link.',
+        },
+      },
+    },
+    invalidPathVideoId: {
+      id: 'unit.normalizeVideoId.invalidPathVideoId',
+      title: 'rejects invalid IDs extracted from supported paths',
+      condition: 'The input uses a recognized YouTube hostname.',
+      expectedResult:
+        'Returns INPUT_INVALID_VIDEO_ID (2005) without accepting another ID from the query.',
+      patterns: {
+        shortsShortId: {
+          label: 'a short ID in a Shorts path',
+          condition: 'A Shorts ID has fewer than 11 characters.',
+        },
+        liveLongId: {
+          label: 'a long ID in a live path',
+          condition: 'A live ID has more than 11 characters.',
+        },
+        embedCharacters: {
+          label: 'a disallowed character in an embed ID',
+          condition: 'An embed ID contains a disallowed character.',
+        },
+        legacyShortId: {
+          label: 'a short ID in a legacy path',
+          condition: 'A legacy path contains an invalid ID.',
+        },
+        encodedId: {
+          label: 'a percent-encoded ID',
+          condition: 'The embed ID contains a percent-encoded letter.',
+        },
+        nocookieShortId: {
+          label: 'a short ID in a privacy-enhanced embed',
+          condition: 'A privacy-enhanced embed contains an invalid ID.',
+        },
+        mixedShortsWatch: {
+          label: 'watch inside a Shorts path',
+          condition: 'A Shorts path contains watch and a valid v query.',
+        },
+        mixedLiveWatch: {
+          label: 'watch inside a live path',
+          condition: 'A live path contains watch and a valid v query.',
+        },
+        mixedEmbedWatch: {
+          label: 'watch inside an embed path',
+          condition: 'An embed path contains watch and a valid v query.',
+        },
+      },
+    },
+    reservedEmbedPath: {
+      id: 'unit.normalizeVideoId.reservedEmbedPath',
+      title: 'rejects reserved non-video embed paths',
+      condition:
+        'A supported ordinary or privacy-enhanced embed host uses a reserved 11-character path.',
+      expectedResult: 'Returns INPUT_UNSUPPORTED_URL (2004) on every supported embed host.',
+      patterns: {
+        playlist: {
+          label: 'a playlist embed',
+          condition: 'The path is /embed/videoseries with a list query.',
+        },
+        channelLive: {
+          label: 'a channel live embed',
+          condition: 'The path is /embed/live_stream with a channel query.',
+        },
+      },
+    },
     errorClassification: {
       id: 'unit.normalizeVideoId.errorClassification',
       title: 'classifies invalid inputs without publishing them',
@@ -275,6 +577,48 @@ export const normalizeVideoIdSuite = {
       expectedResult:
         'Returns the expected error name/code at info level, empty params, and a message excluding the input.',
       patterns: {
+        plainIdWhitespace: {
+          label: 'whitespace around a plain ID',
+          condition: 'A plain ID contains surrounding whitespace.',
+          expectedResult:
+            'Returns INPUT_INVALID_VIDEO (2001) at info level without publishing the input.',
+        },
+        unlistedSubdomain: {
+          label: 'an unlisted YouTube subdomain',
+          condition: 'An unlisted YouTube subdomain is supplied.',
+          expectedResult:
+            'Returns INPUT_UNSUPPORTED_HOST (2003) at info level without publishing the input.',
+        },
+        musicLookalikeHost: {
+          label: 'a lookalike music host',
+          condition: 'A lookalike hostname begins with music.youtube.com.',
+          expectedResult:
+            'Returns INPUT_UNSUPPORTED_HOST (2003) at info level without publishing the input.',
+        },
+        nocookieLookalikeHost: {
+          label: 'a lookalike privacy-enhanced host',
+          condition: 'A lookalike hostname begins with youtube-nocookie.com.',
+          expectedResult:
+            'Returns INPUT_UNSUPPORTED_HOST (2003) at info level without publishing the input.',
+        },
+        emptyFirstVideoQuery: {
+          label: 'an empty first v value',
+          condition: 'The first v value is empty and the second is valid.',
+          expectedResult:
+            'Returns INPUT_INVALID_VIDEO_ID (2005) at info level without publishing the input.',
+        },
+        musicMissingQuery: {
+          label: 'a missing v value on the music host',
+          condition: 'A music watch URL has no v query.',
+          expectedResult:
+            'Returns INPUT_UNSUPPORTED_URL (2004) at info level without publishing the input.',
+        },
+        musicEmptyQuery: {
+          label: 'an empty v value on the music host',
+          condition: 'A music watch URL has an empty v query.',
+          expectedResult:
+            'Returns INPUT_INVALID_VIDEO_ID (2005) at info level without publishing the input.',
+        },
         invalidInput: {
           label: 'unparseable input',
           condition: 'The input is private text that cannot be parsed as a URL.',
@@ -298,18 +642,6 @@ export const normalizeVideoIdSuite = {
           condition: 'youtube.com appears as user information before a private host.',
           expectedResult:
             'Returns INPUT_UNSUPPORTED_HOST (2003) at info level without publishing the input.',
-        },
-        mobileHost: {
-          label: 'mobile YouTube hostname',
-          condition: 'The URL uses m.youtube.com.',
-          expectedResult:
-            'Returns INPUT_UNSUPPORTED_HOST (2003) at info level without publishing the input.',
-        },
-        shortsPath: {
-          label: 'a Shorts path',
-          condition: 'The URL uses the shorts path.',
-          expectedResult:
-            'Returns INPUT_UNSUPPORTED_URL (2004) at info level without publishing the input.',
         },
         missingVideoQuery: {
           label: 'a missing v parameter',
