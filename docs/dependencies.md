@@ -24,12 +24,14 @@
 
 | パッケージ                     | 一般的な役割                                       | 本プロジェクトでの利用箇所・目的                                                                                                                                                                                                                    | 関連コマンド   |
 | ------------------------------ | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `@modelcontextprotocol/server` | MCP サーバーの構築とプロトコル処理                 | `src/index.ts` のサーバー生成・stdio 接続，`src/tools/registerGetVideoInfo.ts` の Tool 登録と入出力検証，`src/tools/getVideoInfo.ts` の応答型                                                                                                       | `start`，`dev` |
+| `@googleapis/youtube`          | YouTube Data API v3 の公式クライアント             | `src/youtube/createYoutubeClient.ts` で API キーを設定し，`src/youtube/fetchVideoResponseBody.ts` で動画情報を要求する．クエリーのエンコードと HTTP 通信は SDK に任せる                                                                             | `start`，`dev` |
+| `@modelcontextprotocol/server` | MCP サーバーの構築とプロトコル処理                 | `src/runStdioServer.ts` のサーバー生成・stdio 接続，`src/tools/registerGetVideoInfo.ts` の Tool 登録と入出力検証，`src/tools/getVideoInfo.ts` の応答型                                                                                              | `start`，`dev` |
 | `pino`                         | JSON 形式の構造化ログの出力                        | `lib/logger/loggerManager.ts` で，設定されたログを `stderr` へ非同期出力する．出力先と終了処理も同モジュールで管理する                                                                                                                              | `start`，`dev` |
 | `zod`                          | データの形式・検証規則の定義，検証・変換，型の導出 | `src/youtube/singleVideoResponseSchema.ts` の API 応答の検証・変換，`src/youtube/types.ts` の型導出，`src/tools/registerGetVideoInfo.ts` の入出力定義，`src/logging/config.ts` のログ設定の検証，`src/formatValidationIssues.ts` の検証エラーの整形 | `start`，`dev` |
 
-YouTube Data API への通信には Node.js 標準の `fetch` を使います．
-`.env` の読み込みには Node.js の `--env-file` を使うため，どちらも専用の npm パッケージは導入していません．
+API キーは `runStdioServer` が環境変数から読み取り，検証と前後の空白除去を済ませてからクライアント生成関数へ渡します．
+SDK から受け取った応答の検証・変換とエラー分類は，`src/youtube/` のアプリ処理が担当します．
+`.env` の読み込みには Node.js の `--env-file` を使い，専用の npm パッケージは導入していません．
 
 ## 開発時依存
 

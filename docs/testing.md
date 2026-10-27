@@ -30,6 +30,21 @@ E2E ではサーバーの子プロセスへ開発条件を渡さず，`#src`・`
 `#test`・`#scripts` は常にソースを指すため，E2E の準備処理でも同じ参照名を使えます．
 `npm test` と `npm run test:e2e` は E2E に必要なビルドを先に実行し，`npm run test:watch` は単体・結合テストを実行します．
 
+動画情報を取得する E2E では，親プロセスがローカル HTTP サーバーを起動します．
+子プロセスの [startStdioServer.ts](../test/fixtures/startStdioServer.ts) は，
+`#src/runStdioServer` からビルド済みの起動関数を読み，その HTTP サーバーへ接続するクライアント生成関数を渡します．
+生成関数は SDK の公開設定 `rootUrl` を指定し，本番と同じ SDK の通信実装を使います．
+API キーの検証，Tool 登録，stdio 接続，終了処理は製品コードが担当します．
+
+通常の動画応答は [youtubeVideoHttpServer.ts](../test/fixtures/youtubeVideoHttpServer.ts) が返します．
+[concurrentYoutubeHttpServer.ts](../test/fixtures/concurrentYoutubeHttpServer.ts) は 2 件の要求が届くまで応答を保留し，
+処理の重なりとログ文脈の分離を確認できるようにします．
+これらは `globalThis.fetch` を差し替えず，実際に届いた HTTP 要求へ応答します．
+
+通常入口の配線も確認するため，`dist/src/index.js` 自体を起動する設定エラー試験と，
+ダミー API キーによる正常起動・Tool 一覧取得・終了の試験を残します．
+この正常起動の試験では動画取得を要求せず，YouTube へ通信しません．
+
 ESLint の依存方向と構文別の禁止規則は，
 [test/integration/config/eslint.test.ts](../test/integration/config/eslint.test.ts) で検証します．
 実際の `eslint.config.mjs` を使い，仮想ファイルの配置とソース文字列を `ESLint.lintText` へ渡します．
