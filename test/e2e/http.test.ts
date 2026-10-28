@@ -1,0 +1,235 @@
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/client/stdio'
+import { describe, expect, it } from 'vitest'
+
+import { SERVER_INFO } from '#src/serverInfo'
+import { httpSuite } from '#test/cases/e2e/http'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { parseHttpRecords, startHttpProcess } from '#test/fixtures/httpProcess'
+import { YTF } from '#test/fixtures/youtube'
+import { createYoutubeVideoHttpServer } from '#test/fixtures/youtubeVideoHttpServer'
+
+const cases = httpSuite.cases
+const entrypoint = fileURLToPath(new URL('../../dist/src/index.js', import.meta.url))
+const requestOptions = { timeout: 3_000 }
+
+/** 実際の共通入口を起動し，設定検証だけで終了するケースの出力を回収する． */
+const runEntrypoint = (args: string[], env: NodeJS.ProcessEnv = {}) =>
+  spawnSync(process.execPath, ['--enable-source-maps', entrypoint, ...args], {
+    env: {
+      ...getDefaultEnvironment(),
+      NODE_OPTIONS: '',
+      LOG_LEVEL: 'info',
+      YOUTUBE_API_KEY: YTF.API_KEY.DUMMY,
+      ...env,
+    },
+    encoding: 'utf8',
+    timeout: 15_000,
+  })
+
+describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
+  // CLI の誤りは設定読み取りやサーバー起動より前に拒否し，stdout を汚さない．
+  it.each(
+    caseRows(cases.invalidArguments, {
+      unknown: ['--unknown'],
+      missing: ['--transport'],
+      invalid: ['--transport', 'smtp'],
+      positional: ['http'],
+    }),
+  )('$name', ({ data: args }) => {
+    const result = runEntrypoint(args)
+    const records = parseHttpRecords(result.stderr)
+
+    expect(result.error).toBeUndefined()
+    expect(result.status).toBe(1)
+    expect(result.signal).toBeNull()
+    expect(result.stdout).toBe('')
+    expect(records).toEqual([
+      expect.objectContaining({ event: 'server.startup_failed', reason: 'invalid_arguments' }),
+    ])
+    expect(records[0]).not.toHaveProperty('error')
+    expect(result.stderr).not.toContain(YTF.API_KEY.DUMMY)
+  })
+
+  // HTTP の設定エラーは番号を維持し，待受を始めずにログを終了する．
+  it.each(
+    caseRows(cases.invalidConfiguration, {
+      apiKey: { env: { YOUTUBE_API_KEY: undefined }, code: 1001, fieldName: undefined },
+      port: { env: { HTTP_PORT: '0' }, code: 1002, fieldName: 'HTTP_PORT' },
+      hosts: {
+        env: { HTTP_ALLOWED_HOSTS: 'https://invalid.example' },
+        code: 1002,
+        fieldName: 'HTTP_ALLOWED_HOSTS',
+      },
+      origins: {
+        env: { HTTP_ALLOWED_ORIGINS: '*' },
+        code: 1002,
+        fieldName: 'HTTP_ALLOWED_ORIGINS',
+      },
+    }),
+  )('$name', ({ data: { env, code, fieldName } }) => {
+    const result = runEntrypoint(['--transport', 'http'], env)
+    const records = parseHttpRecords(result.stderr)
+
+    expect(result.error).toBeUndefined()
+    expect(result.status).toBe(1)
+    expect(result.signal).toBeNull()
+    expect(result.stdout).toBe('')
+    expect(records.map((record) => record.event)).toEqual([
+      'server.startup_failed',
+      'server.stopping',
+    ])
+    expect(records[0]).toMatchObject({ error: { code } })
+    if (fieldName !== undefined) {
+      expect(records[0]).toMatchObject({ variables: { fieldName } })
+    }
+    expect(result.stderr).not.toContain(YTF.API_KEY.DUMMY)
+  })
+
+  // 占有中の実ポートへ通常 CLI を起動し，Node の開始失敗が runner の 9003 に届く．
+  it(caseTitle(cases.occupiedPort), async () => {
+    const listener = await createYoutubeVideoHttpServer()
+    try {
+      const result = runEntrypoint(['--transport', 'http'], {
+        HTTP_PORT: new URL(listener.rootUrl).port,
+      })
+      const records = parseHttpRecords(result.stderr)
+
+      expect(result.error).toBeUndefined()
+      expect(result.status).toBe(1)
+      expect(result.signal).toBeNull()
+      expect(result.stdout).toBe('')
+      expect(records.map((record) => record.event)).toEqual([
+        'server.starting',
+        'server.startup_failed',
+        'server.stopping',
+      ])
+      expect(records[1]).toMatchObject({
+        error: {
+          name: 'HTTP_SERVER_ERROR',
+          code: 9003,
+          message: 'An HTTP server error occurred.',
+          externalCause: { code: 'EADDRINUSE' },
+        },
+      })
+      expect(records[2]).toMatchObject({ reason: 'http_server_error', exitCode: 1 })
+      expect(result.stderr).not.toContain(YTF.API_KEY.DUMMY)
+    } finally {
+      await listener.close()
+    }
+  })
+
+  // 既定の stdio 回帰は既存 server.test.ts が担当し，ここでは明示選択を確認する．
+  it(caseTitle(cases.explicitStdio), async () => {
+    const client = new Client({ name: 'explicit-stdio-e2e', version: '1.0.0' })
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: ['--enable-source-maps', entrypoint, '--transport', 'stdio'],
+      env: {
+        YOUTUBE_API_KEY: YTF.API_KEY.DUMMY,
+        HTTP_PORT: 'invalid',
+        HTTP_ALLOWED_HOSTS: '*',
+        HTTP_ALLOWED_ORIGINS: '*',
+      },
+      stderr: 'pipe',
+    })
+    try {
+      await client.connect(transport, { timeout: 15_000 })
+      const result = await client.listTools(undefined, requestOptions)
+      expect(result.tools.map((tool) => tool.name)).toContain('get-video-info')
+    } finally {
+      try {
+        await client.close()
+      } finally {
+        await transport.close()
+      }
+    }
+  })
+
+  // 通常入口の CLI 選択と HTTP runner の配線を，実際の MCP 接続で確認する．
+  it(caseTitle(cases.commonEntrypoint), async () => {
+    const server = startHttpProcess()
+    const client = new Client({ name: 'http-entrypoint-e2e', version: '1.0.0' })
+    try {
+      const endpoint = await server.endpoint()
+      await client.connect(new StreamableHTTPClientTransport(endpoint), { timeout: 15_000 })
+      const result = await client.listTools(undefined, requestOptions)
+      const tool = result.tools.find((entry) => entry.name === 'get-video-info')
+
+      expect(client.getServerVersion()).toMatchObject(SERVER_INFO)
+      expect(tool?.inputSchema).toMatchObject({
+        type: 'object',
+        required: ['video'],
+        properties: { video: { type: 'string' } },
+      })
+      expect(tool?.outputSchema).toMatchObject({ type: 'object' })
+      const records = await server.waitForRecords('server.started', 1)
+      expect(records[0]).toMatchObject({ variables: { port: Number(endpoint.port) } })
+      expect(server.stdout).toBe('')
+      await client.close()
+      server.child.kill('SIGTERM')
+      expect(await server.waitForExit()).toEqual({ code: 143, signal: null })
+    } finally {
+      try {
+        await client.close()
+      } finally {
+        await server.dispose()
+      }
+    }
+  })
+
+  // データ取得では実 SDK をローカル HTTP へ向け，外部 YouTube には接続しない．
+  it(caseTitle(cases.videoInformation), async () => {
+    const youtubeServer = await createYoutubeVideoHttpServer()
+    const server = startHttpProcess({ mode: 'youtube', rootUrl: youtubeServer.rootUrl })
+    const client = new Client({ name: 'http-video-e2e', version: '1.0.0' })
+    try {
+      await client.connect(new StreamableHTTPClientTransport(await server.endpoint()), {
+        timeout: 15_000,
+      })
+      await client.listTools(undefined, requestOptions)
+      const result = await client.callTool(
+        {
+          name: 'get-video-info',
+          arguments: { video: `https://www.youtube.com/shorts/${YTF.VIDEO_ID.DEFAULT}` },
+        },
+        requestOptions,
+      )
+      const expected = {
+        videoId: YTF.VIDEO_ID.DEFAULT,
+        title: 'E2E video',
+        channelId: 'test-channel-id',
+        channelTitle: 'E2E channel',
+        description: 'E2E description.',
+        publishedAt: '2026-01-02T03:04:05.000Z',
+        durationSeconds: 90,
+        thumbnails: [{ url: 'https://example.com/default.jpg', width: 120, height: 90 }],
+        normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
+      }
+      expect(result.isError).toBe(false)
+      expect(result.structuredContent).toEqual(expected)
+      expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(expected) }])
+      expect(youtubeServer.requests).toHaveLength(1)
+      expect(youtubeServer.requests[0]?.url.searchParams.get('key')).toBe(YTF.API_KEY.DUMMY)
+      expect(await server.waitForRecords('tool.completed', 1)).toEqual([
+        expect.objectContaining({ outcome: 'success' }),
+      ])
+      expect(server.stdout).toBe('')
+      expect(server.stderr).not.toContain(YTF.API_KEY.DUMMY)
+      expect(server.stderr).not.toContain('E2E description.')
+      await client.close()
+      server.child.kill('SIGTERM')
+      expect(await server.waitForExit()).toEqual({ code: 143, signal: null })
+    } finally {
+      try {
+        await client.close()
+      } finally {
+        await server.dispose()
+        await youtubeServer.close()
+      }
+    }
+  })
+})

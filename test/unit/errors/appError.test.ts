@@ -115,11 +115,52 @@ describe('AppError', () => {
     expect(Object.hasOwn(error, 'cause')).toBe(false)
   })
 
+  // 設定エラーには対象項目名だけを渡し，公開文と診断情報へ設定値を持ち込まない．
+  it.each(
+    caseRows(cases.httpConfigurationFields, {
+      port: 'HTTP_PORT',
+      hosts: 'HTTP_ALLOWED_HOSTS',
+      origins: 'HTTP_ALLOWED_ORIGINS',
+    } as const),
+  )('$name', ({ data: fieldName }) => {
+    const error = new AppError('CONFIG_INVALID_HTTP_CONFIG', { params: { fieldName } })
+
+    expect(error.name).toBe('CONFIG_INVALID_HTTP_CONFIG')
+    expect(error.code).toBe(1002)
+    expect(error.level).toBe('error')
+    expect(error.message).toBe('Invalid HTTP server configuration.')
+    expect(error.params).toEqual({ fieldName })
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+    expect(error.cause).toBeUndefined()
+  })
+
+  // HTTP サーバーの元例外は診断用に保持し，公開文と params へは転記しない．
+  it(caseTitle(cases.httpServerCause), () => {
+    const cause = new Error('private HTTP listener address')
+    const causeStack = cause.stack
+    const error = new AppError('HTTP_SERVER_ERROR', { cause })
+
+    expect(error.name).toBe('HTTP_SERVER_ERROR')
+    expect(error.code).toBe(9003)
+    expect(error.level).toBe('error')
+    expect(error.message).toBe('An HTTP server error occurred.')
+    expect(error.params).toEqual({})
+    expect(error.cause).toBe(cause)
+    expect(cause.message).toBe('private HTTP listener address')
+    expect(cause.stack).toBe(causeStack)
+    expect(error.message).not.toContain(cause.message)
+  })
+
   // 現在の各分類について，公開番号と推奨レベルの対応を実装のカタログから独立して確認する．
   // 設定・入力・API/解析・予期しない障害は，番号帯と記録レベルが異なる．
   it.each(
     caseRows(cases.classification, {
       missingApiKey: { args: ['CONFIG_MISSING_API_KEY'], code: 1001, level: 'error' },
+      invalidHttpConfig: {
+        args: ['CONFIG_INVALID_HTTP_CONFIG', { params: { fieldName: 'HTTP_PORT' } }],
+        code: 1002,
+        level: 'error',
+      },
       invalidVideo: { args: ['INPUT_INVALID_VIDEO'], code: 2001, level: 'info' },
       unsupportedProtocol: { args: ['INPUT_UNSUPPORTED_PROTOCOL'], code: 2002, level: 'info' },
       unsupportedHost: { args: ['INPUT_UNSUPPORTED_HOST'], code: 2003, level: 'info' },
@@ -141,6 +182,7 @@ describe('AppError', () => {
       invalidResponse: { args: ['YOUTUBE_RESPONSE_INVALID'], code: 3006, level: 'error' },
       unexpectedError: { args: ['UNEXPECTED_ERROR'], code: 9001, level: 'error' },
       mcpRuntimeError: { args: ['MCP_RUNTIME_ERROR'], code: 9002, level: 'error' },
+      httpServerError: { args: ['HTTP_SERVER_ERROR'], code: 9003, level: 'error' },
     } satisfies Record<
       string,
       { args: AppErrorArgs; code: number; level: 'info' | 'warn' | 'error' }

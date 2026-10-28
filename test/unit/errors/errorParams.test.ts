@@ -36,6 +36,62 @@ describe('Application error parameter types', () => {
     expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
   })
 
+  it(caseTitle(cases.httpConfigurationParameters), () => {
+    type ValidArgs =
+      | ['CONFIG_INVALID_HTTP_CONFIG', { params: { fieldName: 'HTTP_PORT' } }]
+      | ['CONFIG_INVALID_HTTP_CONFIG', { params: { fieldName: 'HTTP_ALLOWED_HOSTS' } }]
+      | ['CONFIG_INVALID_HTTP_CONFIG', { params: { fieldName: 'HTTP_ALLOWED_ORIGINS' } }]
+
+    type InvalidArgs =
+      | ['CONFIG_INVALID_HTTP_CONFIG']
+      | ['CONFIG_INVALID_HTTP_CONFIG', undefined]
+      | ['CONFIG_INVALID_HTTP_CONFIG', { cause: unknown }]
+      | ['CONFIG_INVALID_HTTP_CONFIG', { params: undefined }]
+      | ['CONFIG_INVALID_HTTP_CONFIG', { params: null }]
+      | ['CONFIG_INVALID_HTTP_CONFIG', { params: string }]
+      | ['CONFIG_INVALID_HTTP_CONFIG', { params: Record<string, never> }]
+      | ['CONFIG_INVALID_HTTP_CONFIG', { params: { fieldName: undefined } }]
+      | ['CONFIG_INVALID_HTTP_CONFIG', { params: { fieldName: null } }]
+      | ['CONFIG_INVALID_HTTP_CONFIG', { params: { fieldName: number } }]
+      | ['CONFIG_INVALID_HTTP_CONFIG', { params: { fieldName: string } }]
+      | ['CONFIG_INVALID_HTTP_CONFIG', { params: { fieldName: 'YOUTUBE_API_KEY' } }]
+
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+    expectTypeOf<AppErrorOptions<'CONFIG_INVALID_HTTP_CONFIG'>>().toEqualTypeOf<
+      { readonly cause?: unknown } & {
+        readonly params: {
+          readonly fieldName: 'HTTP_PORT' | 'HTTP_ALLOWED_HOSTS' | 'HTTP_ALLOWED_ORIGINS'
+        }
+      }
+    >()
+  })
+
+  it(caseTitle(cases.httpServerParameters), () => {
+    type ValidArgs =
+      | ['HTTP_SERVER_ERROR']
+      | ['HTTP_SERVER_ERROR', undefined]
+      | ['HTTP_SERVER_ERROR', Record<string, never>]
+      | ['HTTP_SERVER_ERROR', { cause: unknown }]
+      | ['HTTP_SERVER_ERROR', { cause: undefined }]
+
+    type InvalidArgs =
+      | ['HTTP_SERVER_ERROR', { params: Record<string, never> }]
+      | ['HTTP_SERVER_ERROR', { params: undefined }]
+      | ['HTTP_SERVER_ERROR', { params: null }]
+      | ['HTTP_SERVER_ERROR', { params: { fieldName: 'HTTP_PORT' } }]
+
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+    expectTypeOf<AppErrorOptions<'HTTP_SERVER_ERROR'>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params?: never }
+    >()
+  })
+
   it(caseTitle(cases.optionalParameters), () => {
     type ValidArgs =
       | ['YOUTUBE_RESPONSE_INVALID']

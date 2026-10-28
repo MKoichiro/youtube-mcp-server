@@ -12,6 +12,22 @@ export const errorParamsSuite = {
       expectedResult:
         'HTTP errors require a numeric httpStatus and timeout errors require a numeric timeoutMs.',
     },
+    httpConfigurationParameters: {
+      id: 'unit.error-params.httpConfigurationParameters',
+      title: 'requires one of the three HTTP configuration field names',
+      condition:
+        'CONFIG_INVALID_HTTP_CONFIG argument types use each supported fieldName or omit params, omit fieldName, or supply an invalid type or name.',
+      expectedResult:
+        'Both creation signatures require params with one of the three field names, and the options type preserves the required readonly fields.',
+    },
+    httpServerParameters: {
+      id: 'unit.error-params.httpServerParameters',
+      title: 'allows an optional HTTP server cause and rejects parameters',
+      condition:
+        'HTTP_SERVER_ERROR argument types omit options, supply a cause, or supply params including explicit undefined and null.',
+      expectedResult:
+        'Both creation signatures accept omitted options and arbitrary causes, while the options type and both signatures reject params.',
+    },
     optionalParameters: {
       id: 'unit.error-params.optionalParameters',
       title: 'allows omitted response diagnostics and validates their supplied shape',

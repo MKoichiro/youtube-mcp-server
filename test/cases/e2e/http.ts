@@ -1,0 +1,76 @@
+import type { CaseSuite } from '#test/cases/types'
+
+/** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
+export const httpSuite = {
+  testFile: 'test/e2e/http.test.ts',
+  cases: {
+    invalidArguments: {
+      id: 'e2e.http.invalidArguments',
+      title: 'rejects invalid CLI arguments before starting a transport',
+      condition: 'The built common entrypoint receives invalid startup arguments.',
+      expectedResult:
+        'The process exits with code 1 and empty stdout, recording invalid_arguments without starting a server.',
+      patterns: {
+        unknown: { label: 'unknown option', condition: 'An unknown option is supplied.' },
+        missing: { label: 'missing transport value', condition: '--transport has no value.' },
+        invalid: {
+          label: 'unsupported transport',
+          condition: 'The transport value is unsupported.',
+        },
+        positional: {
+          label: 'positional argument',
+          condition: 'A positional argument is supplied.',
+        },
+      },
+    },
+    invalidConfiguration: {
+      id: 'e2e.http.invalidConfiguration',
+      title: 'rejects invalid HTTP startup configuration',
+      condition: 'The built common entrypoint selects HTTP with an invalid environment setting.',
+      expectedResult:
+        'The process exits with code 1 and empty stdout, records the expected configuration error, and does not start listening.',
+      patterns: {
+        apiKey: { label: 'missing API key', condition: 'YOUTUBE_API_KEY is absent.' },
+        port: {
+          label: 'zero port',
+          condition: 'HTTP_PORT is zero; ephemeral ports are not an environment feature.',
+        },
+        hosts: { label: 'invalid host allowlist', condition: 'HTTP_ALLOWED_HOSTS contains a URL.' },
+        origins: {
+          label: 'invalid origin allowlist',
+          condition: 'HTTP_ALLOWED_ORIGINS contains a wildcard.',
+        },
+      },
+    },
+    occupiedPort: {
+      id: 'e2e.http.occupiedPort',
+      title: 'classifies a real listening failure at the common HTTP entrypoint',
+      condition:
+        'A local listener keeps its port bound while the built common entrypoint tries to start HTTP on that same port.',
+      expectedResult:
+        'Startup fails with HTTP_SERVER_ERROR 9003 and EADDRINUSE diagnostics, then stops with reason http_server_error and code 1; stdout and the API key remain absent while the cause code remains available for diagnostics.',
+    },
+    explicitStdio: {
+      id: 'e2e.http.explicitStdio',
+      title: 'selects stdio explicitly without validating HTTP settings',
+      condition: 'The common entrypoint receives --transport stdio and invalid HTTP settings.',
+      expectedResult: 'The real MCP client connects and lists get-video-info over stdio.',
+    },
+    commonEntrypoint: {
+      id: 'e2e.http.commonEntrypoint',
+      title: 'selects HTTP through the common entrypoint and publishes tools',
+      condition:
+        'The built common entrypoint receives --transport http; a fixture replaces only the listening port with an OS-assigned port.',
+      expectedResult:
+        'The real HTTP MCP client sees the server identity and tool schemas, server.started reports the actual port, and stdout stays empty.',
+    },
+    videoInformation: {
+      id: 'e2e.http.videoInformation',
+      title: 'returns video metadata through HTTP and the real YouTube SDK',
+      condition:
+        'A real HTTP MCP client calls get-video-info; the injected SDK client targets a local YouTube fixture.',
+      expectedResult:
+        'The response contains normalized metadata and matching JSON text, the SDK sends the trimmed API key, and stdout and private metadata remain absent from logs.',
+    },
+  },
+} as const satisfies CaseSuite

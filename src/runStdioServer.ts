@@ -1,3 +1,4 @@
+import { readConfig } from './config.ts'
 import { AppError, ERROR_NAMES as EN } from './errors/index.ts'
 import { abortLogging, logger, shutdownLogging } from './logging/index.ts'
 import { createMcpServer } from './server/createMcpServer.ts'
@@ -79,13 +80,13 @@ export const runStdioServer = (
   }
 
   // API キーの取得と検証
-  const apiKey = process.env.YOUTUBE_API_KEY?.trim()
-  if (!apiKey) {
-    logger.error('server.startup_failed', { error: new AppError(EN.CONFIG_MISSING_API_KEY) })
+  const config = readConfig('stdio')
+  if (config.ok === false) {
+    logger.error('server.startup_failed', { error: config.error })
     stop('configuration_error')
     return
   }
-  const youtubeClient = createClient(apiKey)
+  const youtubeClient = createClient(config.data.youtubeApiKey)
 
   // シグナルハンドラの登録
   process.on('SIGINT', () => stop('sigint'))
