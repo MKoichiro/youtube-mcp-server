@@ -15,7 +15,7 @@
     "youtube-mcp-server/lib/errors/createAppErrorClass.ts:AppError",
     "youtube-mcp-server/src/errors/index.ts:AppErrorClass",
   ],
-  // 既定の言語に，README の環境変数設定例で使う dotenv を加える．
+  // 既定の言語に，環境変数設定例の dotenv と構成図の mermaid を加える．
   "highlightLanguages": [
     "bash",
     "console",
@@ -29,6 +29,7 @@
     "tsx",
     "typescript",
     "dotenv",
+    "mermaid",
   ],
   // HTML ドキュメントの生成専用ディレクトリ．
   "out": "docs/api",
