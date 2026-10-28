@@ -14,7 +14,8 @@
 一つの npm パッケージとして管理し，`#lib`・`#src` の import エイリアスで基盤とアプリを参照します．
 
 設定は担当する機能の近くへ置きます．
-ログの環境設定は `src/logging/config.ts`，終了コードは利用する `src/runStdioServer.ts` の非公開定数とします．
+API キーと HTTP の環境設定は `src/config.ts`，ログの環境設定は `src/logging/config.ts` に置きます．
+終了コードと 1 秒の共通終了期限は，利用する `runStdioServer`・`runHttpServer` が管理します．
 `src/formatValidationIssues.ts` は，Zod の問題一覧をアプリの表示用パスと詳細の形式へ接続する処理です．
 
 | ファイル                            | 担当                                                                             |
@@ -36,13 +37,62 @@
 | `src/serverInfo.ts`                 | MCP とログが共有するサーバー名とバージョン                                       |
 | `src/tools/registerGetVideoInfo.ts` | get-video-info の定義・登録，実行中の処理の追跡と終了待ち                        |
 | `src/tools/getVideoInfo.ts`         | 動画情報の取得処理，完了ログ，MCP 応答への変換                                   |
-| `src/index.ts`                      | 既定のクライアント生成関数を使い，`runStdioServer` を呼ぶ stdio の起動入口       |
+| `src/index.ts`                      | `--transport stdio\|http` を検証し，対応する起動関数を呼ぶ共通 CLI               |
+| `src/config.ts`                     | API キーと選択した transport の設定を検証し，`Result<AppConfig>` で返す          |
+| `src/server/createMcpServer.ts`     | 共通 Tool の登録，MCP インスタンスの生成と終了管理への登録                       |
+| `src/server/lifecycle.ts`           | MCP の接続終了と実行中 Tool の後始末を追跡する                                   |
+| `src/transport/stdio.ts`            | SDK の `serveStdio` へ接続し，EOF を起動関数へ通知する                           |
+| `src/transport/http.ts`             | loopback 待受，Host／Origin・path の検査，SDK との接続，HTTP 資源の終了          |
+| `src/runHttpServer.ts`              | HTTP 用設定と共有依存の生成，待受開始，シグナル，終了コードと共通期限            |
 | `src/runStdioServer.ts`             | API キーの確認，起動，障害通知，終了コード，接続・Tool・ログの終了順序と共通期限 |
 
-`runStdioServer` はプロセスの起動時に一度呼び，API キーを検証してから YouTube クライアントを一度生成します．
-生成したクライアントは `registerGetVideoInfo` へ渡し，各 Tool 呼び出しで共有します．
-引数を省略すると `createYoutubeClient` を使い，E2E ではローカル HTTP サーバーへ接続する生成関数を渡します．
+`src/index.ts` は Node.js の `parseArgs` で起動引数を検査します．
+`--transport` の省略時と `stdio` 指定時は `runStdioServer`，`http` 指定時は `runHttpServer` を一度呼びます．
+未知のオプション・余分な位置引数・不正な値ではサーバーを生成せず，固定の利用案内を `stderr` へ記録して終了します．
+
+両起動関数は `readConfig` で API キーを検証してから YouTube クライアントを一度生成します．
+生成したクライアントは `createMcpServer` から `registerGetVideoInfo` へ渡し，各 Tool 呼び出しで共有します．
+`runStdioServer` と `runHttpServer` は，クライアント生成関数を省略すると `createYoutubeClient` を使います．
+E2E ではローカル HTTP サーバーへ接続する生成関数を渡します．
 この引数による差し替えはテストの組立てに使い，利用者向けの環境設定には通信先の指定を追加しません．
+
+## 接続方式と終了管理
+
+`createMcpServer` は SDK が必要とする接続・要求ごとに新しい `McpServer` を生成します．
+Tool は両方式で同じ定義を登録し，HTTP では個別要求の終了後も待受を続けます．
+`createMcpServerLifecycle` は生成済みインスタンスと，接続・Tool の終了を待つ Promise を保持します．
+SDK の `onclose` が先に呼ばれても，Tool の後始末が完了するまで追跡対象から除外しません．
+
+次の図は，起動関数が設定読取・クライアント生成・transport 起動を呼ぶ関係と，
+transport が接続・要求ごとに `createMcpServer` を呼ぶ関係を表します．
+`src/index.ts` は選択した経路だけを実行します．
+
+```mermaid
+flowchart TD
+  I["index.ts：起動引数"] --> S["runStdioServer"]
+  I --> H["runHttpServer"]
+  S --> C["readConfig・YouTube クライアント生成"]
+  H --> C
+  S --> ST["startStdioServer"]
+  H --> HT["startHttpServer"]
+  ST --> F["createMcpServer：共通 Tool を登録"]
+  HT --> F
+  F --> L["lifecycle：接続と Tool の終了を追跡"]
+```
+
+HTTP は Node.js の `http.Server` で `127.0.0.1` に待ち受けます．
+Host／Origin の検査後，`/mcp` の要求を `toNodeHandler` から `createMcpHandler` へ渡します．
+SDK が本文の上限・プロトコル検証・JSON／SSE 応答を扱い，アプリは独自の JSON-RPC parser を持ちません．
+`HttpServerHandle.port` は実際に待ち受けた port を返します．
+内部テストでは `port: 0` により空き port を選べますが，利用者の `HTTP_PORT=0` は設定エラーです．
+
+停止時は各起動関数が最初の停止理由と終了コードを保持し，1 秒の期限を一度設定します．
+`lifecycle.close()` と transport の終了を並行して開始し，全接続・Tool の後始末後に `shutdownLogging()` を呼びます．
+HTTP の起動中は開始待ちも中止し，開始 Promise が解決または拒否されるまで待ちます．
+期限を超える場合は HTTP 接続の強制切断，ログの打切り，プロセス終了へ進みます．
+`lifecycle` や transport は独自の終了期限を追加せず，プロセスの終了方針を起動関数へ集約します．
+通常の HTTP 要求の拒否・切断はその要求だけを終了し，待受自体の障害とは区別します．
+設定と HTTP の上限は [README の HTTP 起動](../README.md#streamable-http-で起動する場合) を参照してください．
 
 ## import と実行時の解決
 
@@ -64,13 +114,13 @@ ESLint は，`lib/` から `#src/*`・`#test/*`・`#scripts/*`，
 例えば `#src/logging/index` の解決先は，開発時には `src/logging/index.ts`，本番実行時には `dist/src/logging/index.js` です．
 `#test`・`#scripts` はビルド対象外のため，どちらの条件でも `.ts` のソースを指します．
 
-| 実行経路                                                               | 解決条件                                                                                                  |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| 型チェック・ビルド・TypeDoc                                            | `tsconfig.json` の `customConditions: ['development']` でソースを解析する                                 |
-| `npm run dev`・`npm run test:cases:check`・`npm run test:cases:export` | tsx に `--conditions=development` を渡し，ソースを実行する                                                |
-| Vitest のテスト・登録情報の収集                                        | `vitest.config.mjs` の `ssr.resolve.conditions` で `development` と Node 用の条件を有効にし，ソースを読む |
-| ログの結合テスト用子プロセス                                           | Node.js に `--conditions=development` を渡し，ソースを実行する                                            |
-| `npm start`・Inspector・E2E のサーバー子プロセス                       | `development` 条件を付けず，ビルド済み JavaScript を実行する                                              |
+| 実行経路                                                                                   | 解決条件                                                                                                  |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| 型チェック・ビルド・TypeDoc                                                                | `tsconfig.json` の `customConditions: ['development']` でソースを解析する                                 |
+| `npm run dev`・`npm run dev:http`・`npm run test:cases:check`・`npm run test:cases:export` | tsx に `--conditions=development` を渡し，ソースを実行する                                                |
+| Vitest のテスト・登録情報の収集                                                            | `vitest.config.mjs` の `ssr.resolve.conditions` で `development` と Node 用の条件を有効にし，ソースを読む |
+| ログの結合テスト用子プロセス                                                               | Node.js に `--conditions=development` を渡し，ソースを実行する                                            |
+| `npm start`・`npm run start:http`・Inspector・E2E のサーバー子プロセス                     | `development` 条件を付けず，ビルド済み JavaScript を実行する                                              |
 
 `--conditions=development` は，`imports` の `development` 分岐を選ぶための Node.js の起動オプションです．
 環境全体の `NODE_OPTIONS` に常設せず，開発用の起動コマンドに限定します．

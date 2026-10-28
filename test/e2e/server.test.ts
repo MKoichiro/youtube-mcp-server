@@ -237,13 +237,19 @@ describe('MCP server over stdio', () => {
 })
 
 describe('MCP server startup', { timeout: 20_000 }, () => {
-  // 通常入口の組立てを，API を呼ばない MCP 接続・能力確認・一覧取得・終了で確認する．
+  // 不正な HTTP 設定があっても，通常の stdio 入口で接続・一覧取得・終了ができる．
   it(caseTitle(cases.normalEntrypoint), async () => {
     const client = new Client({ name: 'youtube-mcp-entrypoint-test', version: '1.0.0' })
     const transport = new StdioClientTransport({
       command: process.execPath,
       args: ['--enable-source-maps', serverPath],
-      env: { YOUTUBE_API_KEY: YTF.API_KEY.DUMMY, LOG_LEVEL: 'debug' },
+      env: {
+        YOUTUBE_API_KEY: YTF.API_KEY.DUMMY,
+        LOG_LEVEL: 'debug',
+        HTTP_PORT: 'not-a-port',
+        HTTP_ALLOWED_HOSTS: 'https://invalid.example',
+        HTTP_ALLOWED_ORIGINS: '*',
+      },
       stderr: 'pipe',
     })
     let stderr = ''
@@ -312,6 +318,7 @@ describe('MCP server startup', { timeout: 20_000 }, () => {
       expect(result.error).toBeUndefined()
       expect(result.status).toBe(1)
       expect(result.stdout).toBe('')
+      // エラーの先頭フレームは設定の検証元，ログの source は記録した起動処理を指す．
       expect(parseRecords(result.stderr)).toEqual([
         expect.objectContaining({
           event: 'server.startup_failed',
@@ -321,7 +328,9 @@ describe('MCP server startup', { timeout: 20_000 }, () => {
           error: expect.objectContaining({
             name: 'CONFIG_MISSING_API_KEY',
             code: 1001,
-            stack: expect.stringContaining('src/runStdioServer.ts:') as unknown,
+            stack: expect.stringMatching(
+              /^[^\n]*\n\s+at [^\n]*\bsrc\/config\.ts:\d+:\d+\)?(?:\n|$)/,
+            ) as unknown,
           }) as unknown,
         }),
         expect.objectContaining({ event: 'server.stopping', exitCode: 1 }),

@@ -21,9 +21,11 @@
   },
   "scripts": {
     "dev": "tsx watch --conditions=development src/index.ts",
+    "dev:http": "tsx watch --conditions=development src/index.ts --transport http",
     "clean": "rm -rf dist",
     "build": "npm run clean && tsc -p tsconfig.build.json",
     "start": "node --enable-source-maps dist/src/index.js",
+    "start:http": "node --enable-source-maps dist/src/index.js --transport http",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix --max-warnings=0",
@@ -63,6 +65,7 @@
   },
   "dependencies": {
     "@googleapis/youtube": "40.0.2",
+    "@modelcontextprotocol/node": "2.1.1",
     "@modelcontextprotocol/server": "2.3.1",
     "pino": "10.4.0",
     "zod": "4.6.7"

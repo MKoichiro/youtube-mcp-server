@@ -2,6 +2,7 @@ import type { CaseCatalog } from './types.ts'
 import { caseCatalogSuite } from './unit/cases/catalog.ts'
 import { caseCheckSuite } from './unit/cases/check.ts'
 import { caseRenderSuite } from './unit/cases/render.ts'
+import { configSuite } from './unit/config.ts'
 import { appErrorSuite } from './unit/errors/appError.ts'
 import { errorParamsSuite } from './unit/errors/errorParams.ts'
 import { formatValidationIssuesSuite } from './unit/formatValidationIssues.ts'
@@ -28,6 +29,7 @@ import { thumbnailsSchemaSuite } from './unit/youtube/thumbnailsSchema.ts'
 
 /** 単体テストの説明定義を，一覧の出力順に集約する． */
 export const unitCases = {
+  config: configSuite,
   message: messageSuite,
   summarizeCause: summarizeCauseSuite,
   redactLogLine: redactLogLineSuite,

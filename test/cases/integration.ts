@@ -5,6 +5,7 @@ import { createMcpServerSuite } from './integration/server/createMcpServer.ts'
 import { getVideoInfoSuite } from './integration/tools/getVideoInfo.ts'
 import { getVideoInfoCancellationSuite } from './integration/tools/getVideoInfoCancellation.ts'
 import { registerGetVideoInfoSuite } from './integration/tools/registerGetVideoInfo.ts'
+import { httpTransportSuite } from './integration/transport/http.ts'
 import { youtubeClientSuite } from './integration/youtube/youtubeClient.ts'
 import type { CaseCatalog } from './types.ts'
 
@@ -17,5 +18,6 @@ export const integrationCases = {
   createMcpServer: createMcpServerSuite,
   getVideoInfo: getVideoInfoSuite,
   registerGetVideoInfo: registerGetVideoInfoSuite,
+  httpTransport: httpTransportSuite,
   youtubeClient: youtubeClientSuite,
 } as const satisfies CaseCatalog

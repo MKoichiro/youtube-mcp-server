@@ -22,14 +22,18 @@
 `package.json` の `dependencies` に対応します．
 関連コマンドは，サーバーを起動して各機能を利用する経路を示しています．
 
-| パッケージ                     | 一般的な役割                                       | 本プロジェクトでの利用箇所・目的                                                                                                                                                                                                                    | 関連コマンド   |
-| ------------------------------ | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `@googleapis/youtube`          | YouTube Data API v3 の公式クライアント             | `src/youtube/createYoutubeClient.ts` で API キーを設定し，`src/youtube/fetchVideoResponseBody.ts` で動画情報を要求する．クエリーのエンコードと HTTP 通信は SDK に任せる                                                                             | `start`，`dev` |
-| `@modelcontextprotocol/server` | MCP サーバーの構築とプロトコル処理                 | `src/runStdioServer.ts` のサーバー生成・stdio 接続，`src/tools/registerGetVideoInfo.ts` の Tool 登録と入出力検証，`src/tools/getVideoInfo.ts` の応答型                                                                                              | `start`，`dev` |
-| `pino`                         | JSON 形式の構造化ログの出力                        | `lib/logger/loggerManager.ts` で，設定されたログを `stderr` へ非同期出力する．出力先と終了処理も同モジュールで管理する                                                                                                                              | `start`，`dev` |
-| `zod`                          | データの形式・検証規則の定義，検証・変換，型の導出 | `src/youtube/singleVideoResponseSchema.ts` の API 応答の検証・変換，`src/youtube/types.ts` の型導出，`src/tools/registerGetVideoInfo.ts` の入出力定義，`src/logging/config.ts` のログ設定の検証，`src/formatValidationIssues.ts` の検証エラーの整形 | `start`，`dev` |
+| パッケージ                     | 一般的な役割                                            | 本プロジェクトでの利用箇所・目的                                                                                                                                                                                                                    | 関連コマンド                             |
+| ------------------------------ | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `@googleapis/youtube`          | YouTube Data API v3 の公式クライアント                  | `src/youtube/createYoutubeClient.ts` で API キーを設定し，`src/youtube/fetchVideoResponseBody.ts` で動画情報を要求する．クエリーのエンコードと HTTP 通信は SDK に任せる                                                                             | `start`，`dev`，`start:http`，`dev:http` |
+| `@modelcontextprotocol/server` | MCP サーバーの構築とプロトコル処理                      | `src/server/createMcpServer.ts` の生成，`src/transport/` の stdio・HTTP handler，`src/tools/registerGetVideoInfo.ts` の Tool 登録と入出力検証                                                                                                       | `start`，`dev`，`start:http`，`dev:http` |
+| `@modelcontextprotocol/node`   | Node.js HTTP と MCP SDK の Web Request／Response の接続 | `src/transport/http.ts` の `toNodeHandler`，Host／Origin の検査．本文上限と切断 signal を SDK へ接続する                                                                                                                                            | `start:http`，`dev:http`                 |
+| `pino`                         | JSON 形式の構造化ログの出力                             | `lib/logger/loggerManager.ts` で，設定されたログを `stderr` へ非同期出力する．出力先と終了処理も同モジュールで管理する                                                                                                                              | `start`，`dev`，`start:http`，`dev:http` |
+| `zod`                          | データの形式・検証規則の定義，検証・変換，型の導出      | `src/youtube/singleVideoResponseSchema.ts` の API 応答の検証・変換，`src/youtube/types.ts` の型導出，`src/tools/registerGetVideoInfo.ts` の入出力定義，`src/logging/config.ts` のログ設定の検証，`src/formatValidationIssues.ts` の検証エラーの整形 | `start`，`dev`，`start:http`，`dev:http` |
 
-API キーは `runStdioServer` が環境変数から読み取り，検証と前後の空白除去を済ませてからクライアント生成関数へ渡します．
+API キーは `runStdioServer` と `runHttpServer` が `readConfig` を通して読み取ります．
+検証と前後の空白除去後に，クライアント生成関数へ渡します．
+`@modelcontextprotocol/node` は内部で `hono` と `@hono/node-server` を使いますが，アプリはそれらを直接設定しません．
+更新時は Node adapter の peer dependency と，使用中の server SDK の互換範囲も確認します．
 SDK から受け取った応答の検証・変換とエラー分類は，`src/youtube/` のアプリ処理が担当します．
 `.env` の読み込みには Node.js の `--env-file` を使い，専用の npm パッケージは導入していません．
 

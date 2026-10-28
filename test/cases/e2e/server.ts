@@ -44,18 +44,18 @@ export const serverSuite = {
     },
     normalEntrypoint: {
       id: 'e2e.server.normalEntrypoint',
-      title: 'connects to the normal built entrypoint and closes without an API call',
+      title: 'ignores invalid HTTP settings when the normal stdio entrypoint starts and closes',
       condition:
-        'The client starts dist/src/index.js directly with a dummy API key, checks capabilities, lists tools, and closes the connection without calling a tool.',
+        'The client starts dist/src/index.js directly with a dummy API key and invalid HTTP_PORT, HTTP_ALLOWED_HOSTS, and HTTP_ALLOWED_ORIGINS settings, checks capabilities, lists tools, and closes without calling a tool.',
       expectedResult:
-        'Server metadata and the tools capability are available, get-video-info is listed, closure is observed, and only startup and connection_closed shutdown with exitCode 0 are logged.',
+        'Invalid HTTP settings do not prevent stdio startup: server metadata and the tools capability are available, get-video-info is listed, closure is observed, and only startup and connection_closed shutdown with exitCode 0 are logged.',
     },
     missingApiKey: {
       id: 'e2e.server.missingApiKey',
       title: 'rejects an unusable API key at startup',
       condition: 'The built server process is launched without a usable YOUTUBE_API_KEY setting.',
       expectedResult:
-        'Process creation succeeds, but configuration validation aborts server startup with exit code 1 and empty stdout; stderr records CONFIG_MISSING_API_KEY with code 1001 followed by server.stopping.',
+        'Process creation succeeds, but configuration validation aborts server startup with exit code 1 and empty stdout; stderr records CONFIG_MISSING_API_KEY with code 1001, its first stack frame in src/config.ts, and the log source in src/runStdioServer.ts, followed by server.stopping.',
       patterns: {
         missing: {
           label: 'missing API key',

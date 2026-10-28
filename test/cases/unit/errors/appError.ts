@@ -89,6 +89,35 @@ export const appErrorSuite = {
       expectedResult:
         'The classification and fixed message are retained, params is empty, and cause is absent.',
     },
+    httpConfigurationFields: {
+      id: 'unit.errors.httpConfigurationFields',
+      title: 'retains each HTTP configuration field with a fixed public error',
+      condition:
+        'CONFIG_INVALID_HTTP_CONFIG is constructed with only a fieldName parameter and no cause.',
+      expectedResult:
+        'The error exposes code 1002, level error, the fixed message, only the supplied fieldName parameter, and no own cause.',
+      patterns: {
+        port: {
+          label: 'HTTP_PORT',
+          condition: 'The fieldName is HTTP_PORT.',
+        },
+        hosts: {
+          label: 'HTTP_ALLOWED_HOSTS',
+          condition: 'The fieldName is HTTP_ALLOWED_HOSTS.',
+        },
+        origins: {
+          label: 'HTTP_ALLOWED_ORIGINS',
+          condition: 'The fieldName is HTTP_ALLOWED_ORIGINS.',
+        },
+      },
+    },
+    httpServerCause: {
+      id: 'unit.errors.httpServerCause',
+      title: 'retains the HTTP server cause separately from the fixed public error',
+      condition: 'HTTP_SERVER_ERROR wraps an Error containing a private HTTP listener address.',
+      expectedResult:
+        'The error exposes code 9003, level error, the fixed message and empty params, while preserving the original cause and stack.',
+    },
     classification: {
       id: 'unit.errors.classification',
       title: 'exposes the configured error code and level',
@@ -101,6 +130,11 @@ export const appErrorSuite = {
           label: 'CONFIG_MISSING_API_KEY',
           condition: 'The name is CONFIG_MISSING_API_KEY.',
           expectedResult: 'The code is 1001 and level is error.',
+        },
+        invalidHttpConfig: {
+          label: 'CONFIG_INVALID_HTTP_CONFIG',
+          condition: 'The name is CONFIG_INVALID_HTTP_CONFIG.',
+          expectedResult: 'The code is 1002 and level is error.',
         },
         invalidVideo: {
           label: 'INPUT_INVALID_VIDEO',
@@ -166,6 +200,11 @@ export const appErrorSuite = {
           label: 'MCP_RUNTIME_ERROR',
           condition: 'The name is MCP_RUNTIME_ERROR.',
           expectedResult: 'The code is 9002 and level is error.',
+        },
+        httpServerError: {
+          label: 'HTTP_SERVER_ERROR',
+          condition: 'The name is HTTP_SERVER_ERROR.',
+          expectedResult: 'The code is 9003 and level is error.',
         },
       },
     },

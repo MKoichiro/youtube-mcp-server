@@ -35,6 +35,8 @@ E2E ではサーバーの子プロセスへ開発条件を渡さず，`#src`・`
 `#src/runStdioServer` からビルド済みの起動関数を読み，その HTTP サーバーへ接続するクライアント生成関数を渡します．
 生成関数は SDK の公開設定 `rootUrl` を指定し，本番と同じ SDK の通信実装を使います．
 API キーの検証，Tool 登録，stdio 接続，終了処理は製品コードが担当します．
+HTTP の取得試験では [httpBootstrap.ts](../test/fixtures/httpBootstrap.ts) から，
+ビルド済みの `runHttpServer` へ試験用クライアント生成関数を渡し，同じ取得処理を通します．
 
 通常の動画応答は [youtubeVideoHttpServer.ts](../test/fixtures/youtubeVideoHttpServer.ts) が返します．
 [concurrentYoutubeHttpServer.ts](../test/fixtures/concurrentYoutubeHttpServer.ts) は 2 件の要求が届くまで応答を保留し，
@@ -44,6 +46,25 @@ API キーの検証，Tool 登録，stdio 接続，終了処理は製品コー�
 通常入口の配線も確認するため，`dist/src/index.js` 自体を起動する設定エラー試験と，
 ダミー API キーによる正常起動・Tool 一覧取得・終了の試験を残します．
 この正常起動の試験では動画取得を要求せず，YouTube へ通信しません．
+HTTP も同じ `dist/src/index.js --transport http` を使い，CLI の選択・不正引数と HTTP 設定を検証します．
+
+HTTP の試験範囲は次のように分けます．
+新しいテストにも既存と同じ固定 ID と対応するケース定義を用意します．
+
+| 配置                                              | 確認する境界                                                                 |
+| ------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `test/unit/config.test.ts`                        | API キー，stdio における HTTP 設定の無視，port と hostname 一覧の検証・変換  |
+| `test/unit/server/lifecycle.test.ts`              | 明示 close と SDK の onclose，重複終了，Tool の後始末待機                    |
+| `test/integration/server/createMcpServer.test.ts` | 共通 Tool の登録と，別インスタンスの生成・停止                               |
+| `test/integration/transport/http.test.ts`         | 実 HTTP の Host／Origin・path・本文上限，新旧 protocol，切断の分離・起動中止 |
+| `test/e2e/http.test.ts`                           | 共通 CLI からの HTTP 起動，Tool の一覧・入出力，設定・引数の不正             |
+| `test/e2e/httpShutdown.test.ts`                   | 子プロセスの SIGINT／SIGTERM，終了コードの保持，実行中要求の中止と終了期限   |
+
+transport の結合テストは `startHttpServer` に内部設定の `port: 0` を渡し，
+返された `HttpServerHandle.port` から実際の接続先を取得します．
+これは衝突を避けるテスト用の組立てであり，環境変数 `HTTP_PORT=0` を許可する変更ではありません．
+子プロセス・HTTP 接続・fixture はテスト終了時に閉じ，固定時間の待機だけで後始末の完了を判定しないようにします．
+自動試験のローカル接続は，実 YouTube API・Inspector・外部 proxy 経由の接続成功を示すものではありません．
 
 ESLint の依存方向と構文別の禁止規則は，
 [test/integration/config/eslint.test.ts](../test/integration/config/eslint.test.ts) で検証します．

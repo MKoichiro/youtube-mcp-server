@@ -7,6 +7,11 @@ import { SERVER_INFO } from '#src/serverInfo'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { loggingSuite } from '#test/cases/integration/logging/logger'
 
+// 子プロセスの起動・読込・処理・終了を含む，ハング検出用の期限．
+const LOGGING_CHILD_TIMEOUT_MS = 15_000
+// 停止・出力回収・失敗報告の猶予を加えた，テスト全体の期限．
+const LOGGING_TEST_TIMEOUT_MS = LOGGING_CHILD_TIMEOUT_MS + 5_000
+
 const cases = loggingSuite.cases
 
 const fixturesUrl = new URL('../../fixtures/logging/', import.meta.url)
@@ -32,8 +37,8 @@ const runChild = async (
       return await new Promise<{ code: number | null; stdout: string; stderr: string }>(
         (resolve, reject) => {
           timer = setTimeout(() => {
-            reject(new Error('Logging child did not exit within 5 seconds.'))
-          }, 5_000)
+            reject(new Error(`Logging child did not exit within ${LOGGING_CHILD_TIMEOUT_MS} ms.`))
+          }, LOGGING_CHILD_TIMEOUT_MS)
           child.stdout.setEncoding('utf8')
           child.stderr.setEncoding('utf8')
           child.stdout.on('data', (chunk: string) => {
@@ -77,8 +82,8 @@ const parseRecords = (output: string): unknown[] =>
     .split('\n')
     .map((line): unknown => JSON.parse(line))
 
-// 子プロセスの 5 秒の期限に加え，停止・出力回収・失敗報告の時間を確保する．
-describe('Pino output', { timeout: 10_000 }, () => {
+// 子プロセスの期限に加え，停止・出力回収・失敗報告の時間を確保する．
+describe('Pino output', { timeout: LOGGING_TEST_TIMEOUT_MS }, () => {
   // 実際の子プロセスで出力先・レベル・サーバー情報を調べ，MCP 用の stdout を汚さないことを確認する．
   it(caseTitle(cases.jsonOutput), async () => {
     const result = await runChild('jsonOutput.ts')

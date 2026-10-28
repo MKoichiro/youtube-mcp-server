@@ -1,7 +1,8 @@
 # youtube-mcp-server
 
 公開 YouTube 動画の基本情報を MCP クライアントから取得する，TypeScript 製の MCP サーバーです．
-`get-video-info` Tool を stdio（標準入出力）経由で提供します．
+`get-video-info` Tool を stdio（標準入出力）または Streamable HTTP 経由で提供します．
+引数を省略した場合は stdio で起動します．
 YouTube Data API v3 へのアクセスには，公式 SDK の `@googleapis/youtube` を使用します．
 
 ## 現在の機能
@@ -104,13 +105,14 @@ npm run check
 実際の動画情報を取得するには，Google Cloud のプロジェクトで YouTube Data API v3 を有効化し，API キーを作成します．
 手順は [YouTube Data API の公式ガイド](https://developers.google.com/youtube/v3/getting-started) を参照してください．
 
-リポジトリのルートに `.env` を作成し，自分の API キーを設定します．
+[.env.example](.env.example) をリポジトリルートの `.env` へコピーし，自分の API キーを設定します．
+この例にはログと HTTP の設定も含めています．
 
 ```dotenv
-YOUTUBE_API_KEY=YOUR_API_KEY
+YOUTUBE_API_KEY=replace_with_your_api_key
 ```
 
-`YOUR_API_KEY` は実際のキーへ置き換えてください．
+`replace_with_your_api_key` は実際のキーへ置き換えてください．
 `.env` は Git の管理対象外です．
 実際のキーを README やソースコードへ記載しないでください．
 `YOUTUBE_API_KEY` が未設定または空白のみの場合，サーバーは `stderr` に設定エラーを出し，終了コード `1` で終了します．
@@ -147,8 +149,57 @@ node --env-file=.env --enable-source-maps dist/src/index.js
 このサーバーは MCP クライアントとの stdio 通信を待つため，単独起動しても対話用の画面やプロンプトは表示しません．
 `stdout` は MCP 通信に，`stderr` は JSON 形式の構造化ログに使用します．
 
-`npm start` と `npm run dev` は `.env` を自動では読み込みません．
-これらを使う場合は，起動元の環境変数に `YOUTUBE_API_KEY` を設定してください．
+`npm start`，`npm run dev`，`npm run start:http`，`npm run dev:http` は `.env` を自動では読み込みません．
+これらを使う場合は，起動元の環境変数に `YOUTUBE_API_KEY` などを設定してください．
+
+### Streamable HTTP で起動する場合
+
+stdio と同じ入口に `--transport http` を指定します．
+サーバーは `127.0.0.1` のみに待ち受け，既定の接続先は `http://127.0.0.1:3000/mcp` です．
+
+```bash
+npm run build
+node --env-file=.env --enable-source-maps dist/src/index.js --transport http
+```
+
+`--transport` は `stdio` または `http` を選び，省略時は `stdio` になります．
+一つのプロセスでは選択した方式だけを起動します．
+不正な値，未知のオプション，余分な位置引数は，`stderr` へ `reason: 'invalid_arguments'` を記録し，終了コード `1` で終了します．
+
+環境変数を設定済みなら，`npm run start:http` でビルド済みサーバーを起動できます．
+`npm run dev:http` は TypeScript の変更を監視して再起動します．
+どちらも起動前のビルドや `.env` の読み込みは行いません．
+HTTP の起動完了は `stderr` の `server.started` で確認し，クライアントには接続先 URL を指定してください．
+Inspector を使う場合も，HTTP サーバーを別に起動し，Streamable HTTP の接続先へこの URL を指定します．
+終了時は `Ctrl+C` を押します．
+
+| 環境変数               | 未設定時                    | 設定内容                               |
+| ---------------------- | --------------------------- | -------------------------------------- |
+| `HTTP_PORT`            | `3000`                      | 十進数字による `1`〜`65535` の整数     |
+| `HTTP_ALLOWED_HOSTS`   | `localhost,127.0.0.1,[::1]` | 受信 Host の hostname を許可する一覧   |
+| `HTTP_ALLOWED_ORIGINS` | `localhost,127.0.0.1,[::1]` | 受信 Origin の hostname を許可する一覧 |
+
+一覧は comma 区切りで指定し，各要素の前後の空白を除去して小文字へ揃え，重複を除きます．
+明示した一覧は既定値を置き換えます．
+未設定と空文字は区別し，空文字・空要素・ワイルドカード・非 ASCII 文字・URL・port 付きの設定は拒否します．
+例えば Origin の許可には `example.com` を指定し，`https://example.com:443` は指定しません．
+IPv6 は `[::1]` のような角括弧付きの正規形を使います．
+両一覧は hostname 単位で検査し，同じ hostname の scheme や port の違いは制限しません．
+Origin が付かない要求は許可し，付く場合は一覧と照合します．
+HTTP 設定の不正は `1002`，API キーの不足は `1001` の設定エラーで終了します．
+stdio では HTTP 設定を読み取りません．
+
+`/mcp` 以外は `404`，不許可の Host／Origin は `403` で拒否します．
+要求本文の上限は 4 MiB，headers の上限は 16 KiB です．
+headers の受信期限は 60 秒，要求全体の受信期限は 300 秒，応答後の keep-alive 待機は 5 秒です．
+これらは HTTP の受信・接続の設定であり，YouTube API の 10 秒タイムアウトとは別です．
+HTTP 要求一つの失敗や切断でサーバー全体を止めず，次の要求を受け付けます．
+
+外部クライアントから接続する場合は，同じマシンで HTTPS proxy／tunnel を用意し，アクセス制御を設定してください．
+Host／Origin の許可設定は利用者認証ではありません．
+実際に届く Host と Origin の hostname を一覧へ設定し，外部接続と切断伝播を個別に確認する必要があります．
+任意の外部クライアントや proxy との互換性は，自動テストだけでは確認できません．
+`0.0.0.0` への待受変更や，Docker の通常の port 公開による接続は提供していません．
 
 ## ログとエラー応答
 
@@ -160,7 +211,8 @@ Tool の実行関数 `getVideoInfo` は，完了時に `tool.completed` を 1 �
 成功時は `info`，失敗時はエラーの分類に対応する `info`・`warn`・`error` を使います．
 Tool の開始と YouTube API の開始・完了を確認する場合は，`LOG_LEVEL=debug` を設定します．
 API キーの設定を確認できた場合は `server.starting`，終了処理の開始時には `server.stopping` を `info` で記録します．
-設定不足は `server.startup_failed`，MCP の実行時障害は `mcp.runtime_failed` を `error` で記録します．
+設定・起動の失敗は `server.startup_failed`，MCP の実行時障害は `mcp.runtime_failed` を `error` で記録します．
+HTTP の待受完了は `server.started`，開始後の HTTP サーバー障害は `server.runtime_failed` で記録します．
 設定した最低レベル未満のログは出力しません．
 
 同じ Tool 呼び出しのログには，同じ `logContextId` と `toolName` が付きます．
@@ -180,7 +232,7 @@ API キーの設定を確認できた場合は `server.starting`，終了処理�
 | `event`・`msg`                                | 出来事の識別名と，整形したログの説明                                                                        |
 | `logContextId`・`toolName`                    | Tool 呼び出しごとの UUID と Tool 名．Tool の処理内で付ける                                                  |
 | `outcome`・`durationMs`                       | 成否と所要時間（ミリ秒）．Tool/API の完了ログで付ける                                                       |
-| `reason`・`exitCode`                          | 終了理由と終了コード．`server.stopping` で付ける                                                            |
+| `reason`・`exitCode`                          | 終了理由と終了コード．`server.stopping` と起動引数不正時に付ける                                            |
 | `source.file`・`source.line`・`source.column` | `logger` のメソッドを呼んだファイルと，1 始まりの行・列．呼び出し位置を取得できなければ `source` 全体を省略 |
 | `source.function`                             | `logger` のメソッドを呼んだ関数名．関数名が不明なら空文字                                                   |
 | `stack`                                       | `logger` のメソッドを呼んだ時点の呼び出し経路                                                               |
@@ -221,7 +273,8 @@ Access to the YouTube API was denied. Check the server API configuration and per
 接続・Tool・ログの終了待ちには，終了要求時に設定した共通の 1 秒期限を適用します．
 この期限はイベントループが動作することを前提とし，CPU 占有などによる遅延を含む厳密な終了時間は保証しません．
 ログの保存成功は Tool の応答条件にしません．
-通常の接続終了は終了コード `0`，設定不足は `1`，SIGINT は `130`，SIGTERM は `143` です．
+stdio の通常の接続終了は終了コード `0`，設定・起動失敗は `1`，SIGINT は `130`，SIGTERM は `143` です．
+HTTP は個別要求の終了でプロセスを終了せず，待受障害は終了コード `1` で停止します．
 既に非ゼロの終了コードが設定されている場合は，その値を優先します．
 
 内部の責務分担と，エラー生成・ログ記録 API の使い方は [実装構成とエラー・ログ API](docs/architecture.md) を参照してください．
@@ -234,15 +287,15 @@ Access to the YouTube API was denied. Check the server API configuration and per
 npm test
 ```
 
-| 種類 | 配置                | 確認する範囲                                                                  |
-| ---- | ------------------- | ----------------------------------------------------------------------------- |
-| 単体 | `test/unit/`        | 各関数の正常系・異常系                                                        |
-| 結合 | `test/integration/` | Tool の処理から正規化・取得・解析・応答生成までの連携                         |
-| E2E  | `test/e2e/`         | 別プロセスのサーバー起動，stdio 接続，Tool の公開・実行，起動エラー，終了処理 |
+| 種類 | 配置                | 確認する範囲                                                                     |
+| ---- | ------------------- | -------------------------------------------------------------------------------- |
+| 単体 | `test/unit/`        | 各関数の正常系・異常系                                                           |
+| 結合 | `test/integration/` | Tool と SDK の連携，共通生成・終了管理，HTTP の受付・拒否・切断                  |
+| E2E  | `test/e2e/`         | 別プロセスの起動，stdio・HTTP 接続，Tool の公開・実行，CLI・設定エラー，終了処理 |
 
 自動テストでは YouTube API の応答をテスト用データへ置き換えます．
 E2E の通常起動・設定エラーの試験では，ビルド済みの `dist/src/index.js` を起動します．
-動画情報を取得する試験では，試験用の起動ファイルからビルド済みの `runStdioServer` を呼び，
+動画情報を取得する試験では，試験用の起動ファイルからビルド済みの `runStdioServer` または `runHttpServer` を呼び，
 ローカル HTTP サーバーへ接続する SDK クライアントの生成関数を渡します．
 同じ起動・終了処理を通して，MCP の要求・応答，接続終了，シグナル受信時の終了を確認します．
 実際の YouTube API との疎通は，Inspector による確認で補います．
@@ -262,7 +315,8 @@ TypeDoc が `docs/api/` へコピーしたテストファイルは，実行対�
 
 | コマンド                    | 用途                                                                       |
 | --------------------------- | -------------------------------------------------------------------------- |
-| `npm run dev`               | TypeScript を変更監視付きで実行．終了は `Ctrl+C`                           |
+| `npm run dev`               | stdio の TypeScript を変更監視付きで実行．終了は `Ctrl+C`                  |
+| `npm run dev:http`          | HTTP の TypeScript を変更監視付きで実行．終了は `Ctrl+C`                   |
 | `npm run typecheck`         | JavaScript を生成せず型チェック                                            |
 | `npm run lint`              | ESLint の検査                                                              |
 | `npm run lint:fix`          | ESLint で自動修正できる問題を修正                                          |
@@ -277,7 +331,8 @@ TypeDoc が `docs/api/` へコピーしたテストファイルは，実行対�
 | `npm run test:cases:export` | ケースの説明一覧を Markdown・CSV で生成                                    |
 | `npm run clean`             | `dist` を削除                                                              |
 | `npm run build`             | 古い `dist` を削除し，実行用 JavaScript を生成                             |
-| `npm start`                 | `dist/src/index.js` を実行                                                 |
+| `npm start`                 | ビルド済みサーバーを stdio で起動                                          |
+| `npm run start:http`        | ビルド済みサーバーを HTTP で起動                                           |
 | `npm run inspect`           | ビルド後，MCP Inspector を起動                                             |
 | `npm run check`             | 型・lint・整形・綴り・ビルド・全テスト・ケース照合・API ドキュメントを検査 |
 | `npm run docs:build`        | TypeDoc で API ドキュメントを生成・検証                                    |

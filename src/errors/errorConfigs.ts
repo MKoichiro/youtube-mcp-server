@@ -1,6 +1,9 @@
 import type { ErrorDefinition } from '#lib/errors/createAppErrorClass'
 import type { LogLevel } from '#src/logging/config'
 
+/** HTTP 設定エラーで，問題のある環境変数を示す名前． */
+export type HttpConfigField = 'HTTP_PORT' | 'HTTP_ALLOWED_HOSTS' | 'HTTP_ALLOWED_ORIGINS'
+
 /**
  * エラー分類ごとの補足値．
  *
@@ -13,6 +16,9 @@ import type { LogLevel } from '#src/logging/config'
  */
 export type ErrorParams = {
   CONFIG_MISSING_API_KEY: undefined
+  CONFIG_INVALID_HTTP_CONFIG: {
+    readonly fieldName: HttpConfigField
+  }
   INPUT_INVALID_VIDEO: undefined
   INPUT_UNSUPPORTED_PROTOCOL: undefined
   INPUT_UNSUPPORTED_HOST: undefined
@@ -64,6 +70,7 @@ export type ErrorParams = {
 
   UNEXPECTED_ERROR: undefined
   MCP_RUNTIME_ERROR: undefined
+  HTTP_SERVER_ERROR: undefined
 }
 
 /**
@@ -94,6 +101,11 @@ export const errorConfigs = {
     code: 1001,
     level: 'error',
     message: 'The YOUTUBE_API_KEY environment variable is required.',
+  },
+  CONFIG_INVALID_HTTP_CONFIG: {
+    code: 1002,
+    level: 'error',
+    message: 'Invalid HTTP server configuration.',
   },
   INPUT_INVALID_VIDEO: {
     code: 2001,
@@ -194,6 +206,11 @@ export const errorConfigs = {
     code: 9002,
     level: 'error',
     message: 'An MCP runtime error occurred.',
+  },
+  HTTP_SERVER_ERROR: {
+    code: 9003,
+    level: 'error',
+    message: 'An HTTP server error occurred.',
   },
 } as const satisfies Record<keyof ErrorParams, ErrorDefinition<LogLevel>>
 
