@@ -68,6 +68,11 @@ export type LogFields = {
  * @remarks
  * 記録する項目をここで選び，LogFields 全体をそのまま展開しない．
  * event・source・最上位の stack は基盤側が追加する．
+ *
+ * @param event - ログの出来事を示す識別子．message と error がない場合の本文にも使う．
+ * @param fields - 記録するアプリ固有の情報．省略時は空のオブジェクト．
+ * @param context - Tool 呼び出しを識別する情報．省略時は関連項目を付けない．
+ * @returns 本文と，基盤へ渡すフィールドを持つ一件分のデータ．
  */
 export const formatRecord = (
   event: string,

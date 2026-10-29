@@ -19,6 +19,8 @@ import type { VideoInfo } from './types.ts'
  * 入力値や Zod のエラーオブジェクト全体を params・cause にコピーしない．
  *
  * items が空の場合は応答自体の不正ではなく，VIDEO_UNAVAILABLE とする．
+ * 応答 ID の形式は検証するが，要求 ID を受け取らないため一致確認は行わない．
+ * 要求 ID と応答 ID の一致は getVideoInfo が成功結果を受け取った後に確認する．
  *
  * @param data - JSON として読み取った，未検証の YouTube API レスポンス．
  * @returns 正規化した動画情報，または分類済みの失敗．

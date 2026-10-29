@@ -7,7 +7,15 @@ import { createYoutubeClient } from '#src/youtube/createYoutubeClient'
 
 import { createProcessShutdown } from './processShutdown.ts'
 
-/** stdio の接続と Tool の終了を管理する runner を生成する． */
+/**
+ * stdio の接続と Tool の終了を管理する runner を生成する．
+ *
+ * @remarks
+ * `start` は共有クライアントを受け取って stdio 接続を開始する．
+ * 接続終了時は `connection_closed` を理由にプロセスの停止を開始する．
+ *
+ * @returns 起動する `start` と，停止要求・完了待機を行う `shutdown`．
+ */
 export const createStdioRunner = () => {
   let handle: ReturnType<typeof startStdioServer> | null = null
   const handledErrors = new WeakSet<Error>()

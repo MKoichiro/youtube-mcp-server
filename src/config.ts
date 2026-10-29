@@ -1,18 +1,24 @@
 import { ERROR_NAMES as EN } from './errors/index.ts'
 import { failure, type Result, success } from './result/index.ts'
 
+/** HTTP の待受と，要求の Host・Origin を検証する設定． */
 export interface HttpConfig {
+  /** 待受ポート．readConfig は 1〜65535 の整数を受理する． */
   port: number
+  /** Host に許可する hostname の一覧．scheme と port は含まない． */
   allowedHostnames: readonly string[]
+  /** Origin に許可する hostname の一覧．Origin がない要求は許可する． */
   allowedOriginHostnames: readonly string[]
 }
 
+/** HTTP 環境変数が未設定の場合に使う既定値． */
 export const httpConfig: HttpConfig = {
   port: 3000,
   allowedHostnames: ['localhost', '127.0.0.1', '[::1]'],
   allowedOriginHostnames: ['localhost', '127.0.0.1', '[::1]'],
 }
 
+/** 選択した接続方式と，共有する API キー・方式固有の設定． */
 export type AppConfig =
   | {
       transport: 'stdio'
@@ -62,6 +68,18 @@ const readHostnames = (
   return success([...new Set(hostnames)])
 }
 
+/**
+ * 接続方式に必要な環境変数を検証し，起動設定を返す．
+ *
+ * @remarks
+ * 両方式で API キーの前後の空白を除去し，未設定または空の場合は失敗する．
+ * HTTP では port と Host・Origin の許可 hostname を検証し，未設定の場合は {@link httpConfig} の既定値を使う．
+ * stdio では HTTP の環境変数を読み取らない．API キーの実際の有効性は確認しない．
+ *
+ * @param transport - 起動する接続方式．
+ * @param env - 読み取る環境変数．省略時は呼び出し時の process.env．
+ * @returns 成功時は方式ごとの設定，失敗時は設定エラーを持つ Result．
+ */
 export const readConfig = (
   transport: 'stdio' | 'http',
   env: Readonly<NodeJS.ProcessEnv> = process.env,

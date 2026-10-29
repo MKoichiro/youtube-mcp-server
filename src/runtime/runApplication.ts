@@ -6,7 +6,20 @@ import { createYoutubeClient } from '#src/youtube/createYoutubeClient'
 import { createHttpRunner } from './runHttpServer.ts'
 import { createStdioRunner } from './runStdioServer.ts'
 
-/** 設定と共有クライアントを準備し，一つの接続方式を起動する． */
+/**
+ * 設定と共有クライアントを準備し，選択した接続方式を起動する．
+ *
+ * @remarks
+ * プロセスの入口から一度だけ呼ぶ．設定・クライアントの生成後にシグナルを登録する．
+ * 設定失敗はログ記録後に停止を開始する．HTTP のクライアント生成失敗も同様に扱う．
+ * stdio のクライアント生成で生じた同期例外は捕捉しない．
+ *
+ * @param transport - 起動する接続方式．
+ * @param createClient - 検証・trim 済み API キーから共有クライアントを生成する関数．
+ * 省略時は `createYoutubeClient` を使う．
+ * @returns 起動または停止処理の開始後に戻る．HTTP の待受開始と停止の完了は待たない．
+ * @throws stdio のクライアント生成が同期的に失敗した場合．
+ */
 export const runApplication = (
   transport: 'stdio' | 'http',
   createClient: typeof createYoutubeClient = createYoutubeClient,

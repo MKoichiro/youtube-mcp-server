@@ -13,7 +13,14 @@ export type McpToolResultLike = {
 /**
  * 指定した文言を含む MCP エラー応答を確認する．
  *
+ * @remarks
+ * isError が true で，structuredContent が未定義であることを確認する．
+ * content が文字列の text を持つテキストブロック 1 件であることも確認する．
+ *
+ * @param result - MCP Tool の応答．
+ * @param messagePart - エラーテキストに含まれることを確認する文言．
  * @returns ログなどの追加検証に使う，実際のエラーテキスト全文．
+ * @throws 応答の形式や文言が条件を満たさない場合にアサーションが失敗する．
  */
 export const expectMcpErrorContaining = (
   result: McpToolResultLike,

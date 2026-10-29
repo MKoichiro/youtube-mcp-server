@@ -17,6 +17,12 @@ export type { Logger, LogRecord, LoggingOptions, LoggingConfig } from './types.t
  *
  * config.formatRecord が，アプリ固有の入力を出力用の項目へ変換する．
  * 基盤側は，ログイベント名・呼び出し位置・呼び出し時のスタックを追加する．
+ * 出力先は初回のログ呼び出し時に初期化し，設定・出力・整形の失敗はアプリへ伝えない．
+ *
+ * shutdownLogging は新規受付を止め，出力先の終了を待つ．
+ * 出力障害や abortLogging によっても待機が終了するため，全件の出力は保証しない．
+ * abortLogging は新規受付を止め，未出力ログの破棄を試みる．
+ * どちらも停止後の記録や再初期化を行わない．
  *
  * @param config - レベル一覧，設定取得関数，ログ一件分の変換関数．
  * @returns ロガーと，そのロガーに対応する終了・中断関数．

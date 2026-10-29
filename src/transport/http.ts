@@ -14,19 +14,28 @@ const MAX_REQUEST_BODY_SIZE = 4 * 1024 * 1024
 export interface HttpServerHandle {
   /** 待受に使用している実際の port． */
   readonly port: number
+  /** 受付停止と MCP handler の終了を開始し，完了まで待つ．重複呼出しは同じ Promise を返す． */
   close(): Promise<void>
+  /** 受付停止を開始し，実行中の HTTP 接続を強制的に閉じる． */
   forceClose(): void
 }
 
 /** 起動中止と，要求・サーバー障害の通知先． */
 export interface HttpServerOptions {
+  /** 起動中止と，新規要求の受付停止を通知する signal． */
   shutdownSignal: AbortSignal
+  /** 個別要求や MCP handler の障害を記録する関数． */
   reportError: ReportError
+  /** 待受開始後のサーバー障害と，強制終了時の close 失敗を通知する関数． */
   onServerError: ReportError
 }
 
 /**
  * loopback の /mcp で Streamable HTTP の待受を開始する．
+ *
+ * @remarks
+ * `127.0.0.1` に bind し，Host・Origin と要求本文の上限を検査する．
+ * 個別要求の障害は `reportError`，待受開始後のサーバー障害は `onServerError` へ通知する．
  *
  * @param factory - 要求に対応する MCP インスタンスを生成する関数．
  * @param config - 検証済みの HTTP 設定．
