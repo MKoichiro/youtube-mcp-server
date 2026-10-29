@@ -315,6 +315,34 @@ describe('getVideoInfo integration', () => {
     })
   })
 
+  // 対応不正：形式が正しくても，要求した動画と異なる ID を成功として返さない．
+  it(caseTitle(cases.mismatchedVideoId), async () => {
+    const responseVideoId = 'abcdefghijk'
+    const responseTitle = 'Different video title'
+    const { server, youtubeClient } = await startJsonFixture({
+      items: [{ id: responseVideoId, snippet: { title: responseTitle } }],
+    })
+
+    const result = await getVideoInfo(video, youtubeClient)
+
+    expectFailure(result, 'Invalid YouTube API response. [3006]', {
+      name: 'YOUTUBE_RESPONSE_INVALID',
+      code: 3006,
+      params: {
+        details: [{ path: '$.items.0.id', message: 'Video ID does not match the request' }],
+      },
+    })
+    expect(server.requests).toHaveLength(1)
+    expect(server.requests[0]?.url.searchParams.getAll('id')).toEqual([YTF.VIDEO_ID.DEFAULT])
+
+    // 失敗応答と全レベルのログは，要求・応答 ID や応答の動画情報を含まない．
+    const calls = Object.values(logger).flatMap((method) => vi.mocked(method).mock.calls)
+    const visible = JSON.stringify({ result, calls })
+    expect(visible).not.toContain(YTF.VIDEO_ID.DEFAULT)
+    expect(visible).not.toContain(responseVideoId)
+    expect(visible).not.toContain(responseTitle)
+  })
+
   // 一括検証：別項目と同じ項目の複数の問題を，1 件の完了ログへすべて引き継ぐ．
   it(caseTitle(cases.allValidationDetails), async () => {
     const { youtubeClient } = await startJsonFixture({

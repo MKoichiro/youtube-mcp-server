@@ -13,6 +13,7 @@ import { parseVideoInfo } from '#src/youtube/parseVideoInfo'
  * @remarks
  * normalizeVideoId・fetchVideoResponseBody・parseVideoInfo を順に呼ぶ．
  * 失敗した段階で後続処理を中止し，元の AppError から失敗応答を作る．
+ * API 応答の動画 ID が要求した ID と異なる場合も，応答不正として失敗する．
  * 成功時は，検証・変換済みの動画情報を structuredContent と JSON テキストに含める．
  *
  * 想定外の例外は，JSON テキスト生成中の例外も含めて捕捉し，
@@ -95,6 +96,17 @@ export const getVideoInfo = (
         return completeFailure(parseResult.error)
       }
       const output = parseResult.data
+
+      // API 応答の ID は形式だけでなく，要求した動画との対応も確認する．
+      if (output.videoId !== normalizeResult.data) {
+        return completeFailure(
+          new AppError(EN.YOUTUBE_RESPONSE_INVALID, {
+            params: {
+              details: [{ path: '$.items.0.id', message: 'Video ID does not match the request' }],
+            },
+          }),
+        )
+      }
 
       // JSON テキスト生成まで成功してから，成功応答を確定する．
       result = {
