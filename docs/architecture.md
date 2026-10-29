@@ -165,9 +165,9 @@ import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure } from '#src/result/index'
 
 const result = failure(EN.YOUTUBE_HTTP_ERROR, {
-  params: { httpStatus: 403 },
+  params: { httpStatus: 404 },
 })
-// result.error.message は 'YouTube API returned HTTP 403.'．
+// result.error.message は 'YouTube API returned HTTP 404.'．
 // この生成だけでは throw せず，ログも記録しない．
 ```
 
@@ -247,7 +247,8 @@ withLogContext('get-video-info', async () => {
 そのため，検出処理や記録を依頼した処理の位置から確認できます．
 
 `params` には公開可能な値だけを渡し，API キー，入力動画 URL，動画情報，API レスポンス本文を入れません．
-YouTube 応答の JSON 構文エラーも，取得処理は元例外を `cause` にそのまま保持します．
+YouTube API の HTTP 成功応答の JSON 構文エラーは，取得処理が元例外を `cause` に保持します．
+HTTP 非成功応答の本文解析が失敗した場合は，元例外を `cause` に付けず，HTTP ステータスによる分類を維持します．
 本文断片を含む可能性がある元例外のメッセージは，ロガーが原因の要約を作る際に出力対象から外します．
 元の `AppError` と `cause` は変更せず，メモリー上に保持する情報とログへ出す情報を分けます．
 出力項目，原因の要約，伏字化の範囲，ログ欠落の条件は [README のログとエラー応答](../README.md#ログとエラー応答) を参照してください．
