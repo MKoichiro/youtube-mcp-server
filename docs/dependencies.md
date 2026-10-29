@@ -30,7 +30,7 @@
 | `pino`                         | JSON 形式の構造化ログの出力                             | `lib/logger/loggerManager.ts` で，設定されたログを `stderr` へ非同期出力する．出力先と終了処理も同モジュールで管理する                                                                                                                              | `start`，`dev`，`start:http`，`dev:http` |
 | `zod`                          | データの形式・検証規則の定義，検証・変換，型の導出      | `src/youtube/singleVideoResponseSchema.ts` の API 応答の検証・変換，`src/youtube/types.ts` の型導出，`src/tools/registerGetVideoInfo.ts` の入出力定義，`src/logging/config.ts` のログ設定の検証，`src/formatValidationIssues.ts` の検証エラーの整形 | `start`，`dev`，`start:http`，`dev:http` |
 
-API キーは `runStdioServer` と `runHttpServer` が `readConfig` を通して読み取ります．
+API キーは `runApplication` が選択した方式の `readConfig` を通して読み取ります．
 検証と前後の空白除去後に，クライアント生成関数へ渡します．
 `@modelcontextprotocol/node` は内部で `hono` と `@hono/node-server` を使いますが，アプリはそれらを直接設定しません．
 更新時は Node adapter の peer dependency と，使用中の server SDK の互換範囲も確認します．

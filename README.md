@@ -37,6 +37,8 @@ YouTube Data API v3 へのアクセスには，公式 SDK の `@googleapis/youtu
 | `normalizedVideoUrl` | 動画 ID から生成した標準形式の YouTube 動画 URL                    |
 
 動画 ID は必須です．
+YouTube API の応答に含まれる動画 ID が要求した動画 ID と一致しない場合は，
+応答不正としてエラー番号 `3006` を返します．
 タイトルなどの取得できない値は `null` として返します．
 `thumbnails` は必ず配列で返し，この応答に含めるサムネイル候補がなければ空配列 `[]` にします．
 API 側の未提供と空の候補一覧は区別せず，動画に画像が存在しないことまでは表しません．
@@ -116,6 +118,113 @@ YOUTUBE_API_KEY=replace_with_your_api_key
 `.env` は Git の管理対象外です．
 実際のキーを README やソースコードへ記載しないでください．
 `YOUTUBE_API_KEY` が未設定または空白のみの場合，サーバーは `stderr` に設定エラーを出し，終了コード `1` で終了します．
+
+## MCP クライアントへの登録
+
+この節では，リポジトリを取得し，Node.js 24 と依存を準備した環境で stdio サーバーを登録します．
+先に「初回セットアップ」と「API キーの設定」を完了し，リポジトリのルートで `npm run build` を実行してください．
+登録は一度行えば，接続時のサーバー起動を MCP クライアントが担当します．
+ここでは，設定ファイルを編集する方法と，Codex の登録コマンドを使う方法を示します．
+設定の形式や登録コマンドはクライアントによって異なるため，使用するクライアントに対応する方法を選んでください．
+
+### 設定ファイルで登録する場合
+
+次は，Claude Desktop などの `mcpServers` 形式に対応するクライアントの設定例です．
+`/path/to/youtube-mcp-server` をリポジトリの絶対パスに置き換え，既存の設定へ `youtube` を追加してください．
+
+```json
+{
+  "mcpServers": {
+    "youtube": {
+      "command": "node",
+      "args": [
+        "--env-file=/path/to/youtube-mcp-server/.env",
+        "--enable-source-maps",
+        "/path/to/youtube-mcp-server/dist/src/index.js"
+      ]
+    }
+  }
+}
+```
+
+`command` はサーバーを起動する Node.js，`args` は Node.js へ渡す引数です．
+`--env-file` で API キーなどを読み込み，`--enable-source-maps` でエラーの位置を TypeScript に対応付けます．
+`.env` と `index.js` は，クライアントが実行される環境から参照できる絶対パスを指定してください．
+クライアントが `node` を見つけられない場合は，その環境の Node.js の絶対パスを `command` に指定します．
+
+設定ファイルの場所や形式はクライアントの手順を確認してください．
+例えば Claude Desktop と VS Code は設定形式が異なります．
+Claude Desktop の設定と確認方法は [MCP SDK のガイド](https://py.sdk.modelcontextprotocol.io/get-started/real-host/) を参照してください．
+Windows 側のクライアントから WSL 内の Node.js や `/home/...` のパスをそのまま使えるとは限りません．
+クライアントとサーバーの実行環境を揃え，その環境で参照可能なパスを指定してください．
+
+### 登録コマンドを使う場合：Codex
+
+Codex のコマンドラインが同じ WSL 環境にあり，`node` が利用できる場合は，
+リポジトリのルートで次のコマンドを実行して登録できます．
+
+```bash
+codex mcp add youtube -- "$(command -v node)" "--env-file=$(pwd)/.env" --enable-source-maps "$(pwd)/dist/src/index.js"
+```
+
+`codex mcp add youtube` は `youtube` という名前で登録し，`--` より後ろはサーバーの起動コマンドです．
+`command -v node` は Node.js のパス，`pwd` は現在のディレクトリの絶対パスを取得します．
+`.env` から API キーを読み込むため，コマンドにキーの値を記入する必要はありません．
+`node --version` で，登録前に Node.js 24 を利用できることを確認してください．
+
+登録内容は次のコマンドで確認できます．
+
+```bash
+codex mcp list
+```
+
+これは設定の一覧を表示するコマンドです．
+接続と Tool の実行はクライアント側で別途確認してください．
+登録名 `youtube` を既に使用している場合は，別の名前を選んでください．
+
+### npm 公開後の登録について
+
+npm 公開後は，ビルド済みサーバーの代わりに `npx` を起動コマンドとして指定できます．
+次の例は `@bird-at-nemo/youtube-mcp-server` の `0.1.0` が公開されてから利用する予定です．
+現在，公開 npm での利用は確認できていないため，これらを実行せず，上記のリポジトリからの登録方法を使用してください．
+公開後に実際の配布物と対象クライアントで検証します．
+
+設定ファイルで登録する場合は，例えば次のように `npx` とパッケージ名を指定します．
+`replace_with_your_api_key` は自分の API キーに置き換えてください．
+
+```json
+{
+  "mcpServers": {
+    "youtube": {
+      "command": "npx",
+      "args": ["-y", "@bird-at-nemo/youtube-mcp-server@0.1.0"],
+      "env": {
+        "YOUTUBE_API_KEY": "replace_with_your_api_key",
+        "NODE_OPTIONS": "--enable-source-maps"
+      }
+    }
+  }
+}
+```
+
+`-y` は必要なパッケージの取得確認を省略し，`@0.1.0` はサーバーパッケージの版を指定します．
+`env` は起動するサーバーへ API キーと Node.js のオプションを渡します．
+`npx` を実行する環境には Node.js 24 と npm が必要です．
+
+Codex の登録コマンドを使う場合は，公開後に次のように登録できます．
+API キーの入力は画面に表示されません．
+
+```bash
+read -r -s -p 'YouTube API キー: ' youtube_mcp_api_key
+printf '\n'
+codex mcp add youtube --env "YOUTUBE_API_KEY=$youtube_mcp_api_key" --env NODE_OPTIONS=--enable-source-maps -- npx -y @bird-at-nemo/youtube-mcp-server@0.1.0
+unset youtube_mcp_api_key
+```
+
+`read -r -s` は入力されたキーをシェル変数へ受け取り，`-s` により入力を表示しません．
+`--env` はサーバー起動時の環境変数として登録し，`unset` はシェル変数を削除します．
+API キーは Codex の設定に保存されます．
+既に `youtube` を登録している場合は，別の登録名を選んでください．
 
 ## MCP Inspector で動作確認
 
@@ -295,7 +404,7 @@ npm test
 
 自動テストでは YouTube API の応答をテスト用データへ置き換えます．
 E2E の通常起動・設定エラーの試験では，ビルド済みの `dist/src/index.js` を起動します．
-動画情報を取得する試験では，試験用の起動ファイルからビルド済みの `runStdioServer` または `runHttpServer` を呼び，
+動画情報を取得する試験では，試験用の起動ファイルからビルド済みの `runApplication` を呼び，
 ローカル HTTP サーバーへ接続する SDK クライアントの生成関数を渡します．
 同じ起動・終了処理を通して，MCP の要求・応答，接続終了，シグナル受信時の終了を確認します．
 実際の YouTube API との疎通は，Inspector による確認で補います．

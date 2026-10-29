@@ -1,0 +1,126 @@
+import type { AppConfig } from '#src/config'
+import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
+import { logger } from '#src/logging/index'
+import { createMcpServer } from '#src/server/createMcpServer'
+import { createMcpServerLifecycle } from '#src/server/lifecycle'
+import { type HttpServerHandle, startHttpServer } from '#src/transport/http'
+import { createYoutubeClient } from '#src/youtube/createYoutubeClient'
+
+import { createProcessShutdown } from './processShutdown.ts'
+
+type FailureName =
+  typeof EN.UNEXPECTED_ERROR | typeof EN.MCP_RUNTIME_ERROR | typeof EN.HTTP_SERVER_ERROR
+
+/** HTTP の待受・接続・Tool の終了を管理する runner を生成する． */
+export const createHttpRunner = () => {
+  let handle: HttpServerHandle | undefined
+  let pendingStartup: Promise<void> = Promise.resolve()
+
+  const startupController = new AbortController()
+  const startupAbortReason = new Error('HTTP startup was stopped.')
+  const handledErrors = new WeakSet<Error>()
+
+  const recordFailure = (event: string, name: FailureName, cause: unknown): void => {
+    if (cause instanceof Error) {
+      if (handledErrors.has(cause)) {
+        return
+      }
+      handledErrors.add(cause)
+    }
+    logger.error(event, { error: new AppError(name, { cause }) })
+  }
+
+  // 一要求の障害は記録するが，プロセス全体の停止理由にはしない．
+  const reportError = (cause: unknown): void => {
+    recordFailure('mcp.runtime_failed', EN.MCP_RUNTIME_ERROR, cause)
+  }
+
+  const reportHttpError = (cause: unknown): void => {
+    recordFailure('server.runtime_failed', EN.HTTP_SERVER_ERROR, cause)
+  }
+
+  const lifecycle = createMcpServerLifecycle(reportError)
+  const shutdown = createProcessShutdown<
+    'configuration_error' | 'startup_error' | 'http_server_error' | 'sigint' | 'sigterm'
+  >({
+    reportError,
+    beginCleanup: () => {
+      // 新規 MCP 生成と起動待ちを止め，接続の終了も並行して進める．
+      const pendingLifecycle = lifecycle.close()
+      startupController.abort(startupAbortReason)
+      const pendingTransport = Promise.resolve()
+        .then(() => handle?.close())
+        .catch(reportHttpError)
+      return [pendingLifecycle, pendingTransport, pendingStartup]
+    },
+    onDeadline: () => {
+      handle?.forceClose()
+    },
+  })
+
+  const start = (
+    youtubeClient: ReturnType<typeof createYoutubeClient>,
+    config: AppConfig,
+  ): void => {
+    if (config.transport !== 'http') {
+      throw new Error('Expected HTTP configuration.')
+    }
+    logger.info('server.starting')
+
+    // 参照を代入してから起動するため，同期的な停止通知でも起動 Promise を待てる．
+    pendingStartup = Promise.resolve()
+      .then(async () => {
+        if (shutdown.stopping) {
+          return
+        }
+
+        const started = await startHttpServer(
+          () => createMcpServer(youtubeClient, lifecycle, reportError),
+          config.http,
+          {
+            shutdownSignal: startupController.signal,
+            reportError,
+            onServerError: (cause) => {
+              reportHttpError(cause)
+              void shutdown.stop('http_server_error')
+            },
+          },
+        )
+
+        handle = started
+        if (shutdown.stopping) {
+          // 停止要求の後に待受が成功した場合も，返された資源を必ず閉じる．
+          await started.close()
+          return
+        }
+
+        logger.info('server.started', {
+          params: { host: '127.0.0.1', port: started.port, path: '/mcp' },
+        })
+      })
+      .catch((cause: unknown) => {
+        const abortedByStop =
+          shutdown.stopping &&
+          startupController.signal.aborted &&
+          (cause === startupAbortReason ||
+            (cause instanceof Error &&
+              cause.name === 'AbortError' &&
+              cause.cause === startupAbortReason))
+
+        if (abortedByStop) {
+          return
+        }
+
+        // 開始失敗と，停止後に得た handle の close 失敗を区別する．
+        recordFailure(
+          handle === undefined ? 'server.startup_failed' : 'server.runtime_failed',
+          EN.HTTP_SERVER_ERROR,
+          cause,
+        )
+        // pendingStartup を待つ終了処理を，pendingStartup 自身から待たない．
+        void shutdown.stop('http_server_error')
+      })
+  }
+
+  return { shutdown, start }
+}

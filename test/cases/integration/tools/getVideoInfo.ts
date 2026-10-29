@@ -130,6 +130,14 @@ export const getVideoInfoSuite = {
       expectedResult:
         'Request completion is logged as successful, while one tool failure reports YOUTUBE_RESPONSE_INVALID with code 3006.',
     },
+    mismatchedVideoId: {
+      id: 'integration.getVideoInfo.mismatchedVideoId',
+      title: 'rejects an API response for a different video ID',
+      condition:
+        'The real SDK receives a valid video response whose ID differs from the requested video ID.',
+      expectedResult:
+        'The tool returns response error 3006 and logs a fixed mismatch detail without exposing either ID or video metadata.',
+    },
     allValidationDetails: {
       id: 'integration.getVideoInfo.allValidationDetails',
       title: 'logs all validation details while returning one fixed MCP error',

@@ -47,14 +47,14 @@ if (sdkMode === 'http') {
   }
   const { youtube } = await import('@googleapis/youtube')
   // 子プロセスに development 条件は付けず，同じビルド済み起動処理を使う．
-  const { runStdioServer } = await import('#src/runStdioServer')
-  runStdioServer((apiKey) => youtube({ version: 'v3', auth: apiKey, rootUrl }))
+  const { runApplication } = await import('#src/runtime/runApplication')
+  runApplication('stdio', (apiKey) => youtube({ version: 'v3', auth: apiKey, rootUrl }))
 } else if (sdkMode === 'delayed' || sdkMode === 'stalled') {
   const send = process.send?.bind(process)
   if (send === undefined) {
     throw new Error('Expected an IPC channel for pending SDK requests.')
   }
-  const { runStdioServer } = await import('#src/runStdioServer')
+  const { runApplication } = await import('#src/runtime/runApplication')
   const { createYoutubeClient } = await import('#src/youtube/createYoutubeClient')
   const expectedRequests = sdkMode === 'delayed' ? 2 : 1
   let requestCount = 0
@@ -64,7 +64,7 @@ if (sdkMode === 'http') {
     options: StreamMethodOptions,
   ) => Promise<{ status: number; data: Readable | string }>
 
-  runStdioServer((apiKey) => {
+  runApplication('stdio', (apiKey) => {
     const client = createYoutubeClient(apiKey)
     // 同じ client の stream 呼出しだけを制御する型の参照．SDK 内部の設定は変更しない．
     const videos: { list: StreamList } = client.videos

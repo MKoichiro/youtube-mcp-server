@@ -49,14 +49,14 @@ if (stalled) {
 
 if (mode !== 'entrypoint') {
   // development 条件なしの #src はビルド済みのコードを参照する．
-  const { runHttpServer } = await import('#src/runHttpServer')
+  const { runApplication } = await import('#src/runtime/runApplication')
   if (mode === 'youtube') {
     const rootUrl = process.env.HTTP_FIXTURE_ROOT_URL
     if (rootUrl === undefined || new URL(rootUrl).hostname !== '127.0.0.1') {
       throw new Error('Expected a loopback YouTube fixture URL.')
     }
     const { youtube } = await import('@googleapis/youtube')
-    runHttpServer((apiKey) => youtube({ version: 'v3', auth: apiKey, rootUrl }))
+    runApplication('http', (apiKey) => youtube({ version: 'v3', auth: apiKey, rootUrl }))
   } else if (controlled || stalled) {
     const { createYoutubeClient } = await import('#src/youtube/createYoutubeClient')
     const pending = new Map<number, (reason: Error) => void>()
@@ -90,7 +90,7 @@ if (mode !== 'entrypoint') {
       options: StreamMethodOptions,
     ) => Promise<{ status: number; data: Readable | string }>
 
-    runHttpServer((apiKey) => {
+    runApplication('http', (apiKey) => {
       const client = createYoutubeClient(apiKey)
       const videos: { list: StreamList } = client.videos
       videos.list = (_params, options) => {

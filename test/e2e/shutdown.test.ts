@@ -264,15 +264,15 @@ describe('server shutdown', { timeout: 20_000 }, () => {
     ])
     expect(parseRecords(result.stderr)[2]).toMatchObject({
       source: {
-        file: expect.stringMatching(/(?:^|\/)src\/runStdioServer\.ts$/) as unknown,
+        file: expect.stringMatching(/(?:^|\/)src\/runtime\/runStdioServer\.ts$/) as unknown,
         line: expect.any(Number) as unknown,
         column: expect.any(Number) as unknown,
       },
-      stack: expect.stringContaining('src/runStdioServer.ts:') as unknown,
+      stack: expect.stringContaining('src/runtime/runStdioServer.ts:') as unknown,
       error: {
         name: 'MCP_RUNTIME_ERROR',
         code: 9002,
-        stack: expect.stringContaining('src/runStdioServer.ts:') as unknown,
+        stack: expect.stringContaining('src/runtime/runStdioServer.ts:') as unknown,
         externalCause: { name: 'Error' },
       },
     })

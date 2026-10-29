@@ -1,6 +1,6 @@
 import { youtube } from '@googleapis/youtube'
 
-import { runStdioServer } from '#src/runStdioServer'
+import { runApplication } from '#src/runtime/runApplication'
 
 // development 条件を付けずに起動し，#src はビルド済みの dist/src を参照する．
 const rootUrl = process.argv[2]
@@ -13,4 +13,4 @@ if (endpoint.protocol !== 'http:' || endpoint.hostname !== '127.0.0.1') {
 }
 
 // API キーの検証・trim・サーバー生成・終了処理は，本番と同じ起動関数が担当する．
-runStdioServer((apiKey) => youtube({ version: 'v3', auth: apiKey, rootUrl }))
+runApplication('stdio', (apiKey) => youtube({ version: 'v3', auth: apiKey, rootUrl }))

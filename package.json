@@ -1,7 +1,13 @@
 {
-  "name": "youtube-mcp-server",
-  "version": "0.0.1",
-  "private": true,
+  "name": "@bird-at-nemo/youtube-mcp-server",
+  "version": "0.1.0",
+  "private": false,
+  "bin": {
+    "youtube-mcp-server": "dist/src/index.js"
+  },
+  "files": [
+    "dist"
+  ],
   "description": "TypeScript project foundation for a YouTube MCP server",
   "type": "module",
   "imports": {
@@ -24,6 +30,7 @@
     "dev:http": "tsx watch --conditions=development src/index.ts --transport http",
     "clean": "rm -rf dist",
     "build": "npm run clean && tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
     "start": "node --enable-source-maps dist/src/index.js",
     "start:http": "node --enable-source-maps dist/src/index.js --transport http",
     "typecheck": "tsc --noEmit -p tsconfig.json",
