@@ -114,12 +114,14 @@ URL の受理は動画情報の取得成功を保証するものではなく，�
 ## 環境
 
 - Ubuntu on WSL2 / Bash
-- Node.js 24 系（具体的なバージョンは `mise.toml`）
+- Node.js 24 系（リポジトリでの開発時の固定版は `mise.toml`）
 - npm（Node.js に同梱）
 
 ## 初回セットアップ
 
-リポジトリを取得し，リポジトリのルートで次のコマンドを実行します．
+公開 npm 版を利用する場合は，[npm 配布版の登録](#npm-配布版を-npx-で登録する場合)へ進んでください．
+以下は，リポジトリから利用・開発する場合の手順です．
+リポジトリを取得し，そのルートで次のコマンドを実行します．
 
 ```bash
 mise trust
@@ -138,7 +140,10 @@ npm run check
 実際の動画情報を取得するには，Google Cloud のプロジェクトで YouTube Data API v3 を有効化し，API キーを作成します．
 手順は [YouTube Data API の公式ガイド](https://developers.google.com/youtube/v3/getting-started) を参照してください．
 
-[.env.example](.env.example) をリポジトリルートの `.env` へコピーし，自分の API キーを設定します．
+npm 配布版では，MCP クライアントの環境変数設定へ `YOUTUBE_API_KEY` を保存します．
+設定例は [npm 配布版の登録](#npm-配布版を-npx-で登録する場合)を参照してください．
+
+リポジトリから起動する場合は，[.env.example](.env.example) をルートの `.env` へコピーし，自分の API キーを設定します．
 この例にはログと HTTP の設定も含めています．
 
 ```dotenv
@@ -152,8 +157,10 @@ YOUTUBE_API_KEY=replace_with_your_api_key
 
 ## MCP クライアントへの登録
 
-この節では，リポジトリを取得し，Node.js 24 と依存を準備した環境で stdio サーバーを登録します．
-先に「初回セットアップ」と「API キーの設定」を完了し，リポジトリのルートで `npm run build` を実行してください．
+stdio サーバーは，リポジトリでビルドしたものと，公開 npm 配布版のどちらも登録できます．
+公開 npm 版を使う場合は，[npm 配布版の登録](#npm-配布版を-npx-で登録する場合)を参照してください．
+リポジトリから起動する場合は，先に「初回セットアップ」と「API キーの設定」を完了し，
+リポジトリのルートで `npm run build` を実行してください．
 登録は一度行えば，接続時のサーバー起動を MCP クライアントが担当します．
 ここでは，設定ファイルを編集する方法と，Codex の登録コマンドを使う方法を示します．
 設定の形式や登録コマンドはクライアントによって異なるため，使用するクライアントに対応する方法を選んでください．
@@ -213,14 +220,26 @@ codex mcp list
 接続と Tool の実行はクライアント側で別途確認してください．
 登録名 `youtube` を既に使用している場合は，別の名前を選んでください．
 
-### npm 公開後の登録について
+### npm 配布版を npx で登録する場合
 
-npm 公開後は，ビルド済みサーバーの代わりに `npx` を起動コマンドとして指定できます．
-次の例は `@bird-at-nemo/youtube-mcp-server` の `0.1.0` が公開されてから利用する予定です．
-現在，公開 npm での利用は確認できていないため，これらを実行せず，上記のリポジトリからの登録方法を使用してください．
-公開後に実際の配布物と対象クライアントで検証します．
+公開 npm パッケージ `@bird-at-nemo/youtube-mcp-server@0.1.0` を，`npx` で起動できます．
+リポジトリの取得，`npm ci`，ビルド，`.env` の作成は不要です．
+API キーの取得方法は [API キーの設定](#api-キーの設定)を参照してください．
+MCP クライアントに起動方法と API キーを保存すると，接続時にクライアントが stdio サーバーを起動します．
 
-設定ファイルで登録する場合は，例えば次のように `npx` とパッケージ名を指定します．
+クライアントが `npx` を実行する環境には，Node.js 24 系と npm が必要です．
+ターミナルと MCP クライアントでは PATH が異なる場合があるため，クライアントからも Node.js 24 が使われることを確認してください．
+初回のパッケージ取得にはネットワーク接続が必要です．
+
+起動コマンド・引数・環境変数を UI で入力できるクライアントでは，次の内容を保存します．
+
+| 設定項目                    | 値                                             |
+| --------------------------- | ---------------------------------------------- |
+| 起動コマンド                | `npx`                                          |
+| 引数（順番どおりの 2 項目） | `-y`，`@bird-at-nemo/youtube-mcp-server@0.1.0` |
+| 環境変数                    | `YOUTUBE_API_KEY` に自分の API キーを設定      |
+
+`mcpServers` 形式に対応するクライアントの設定ファイルでは，次のように `npx` とパッケージ名を指定します．
 `replace_with_your_api_key` は自分の API キーに置き換えてください．
 
 ```json
@@ -230,8 +249,7 @@ npm 公開後は，ビルド済みサーバーの代わりに `npx` を起動コ
       "command": "npx",
       "args": ["-y", "@bird-at-nemo/youtube-mcp-server@0.1.0"],
       "env": {
-        "YOUTUBE_API_KEY": "replace_with_your_api_key",
-        "NODE_OPTIONS": "--enable-source-maps"
+        "YOUTUBE_API_KEY": "replace_with_your_api_key"
       }
     }
   }
@@ -239,16 +257,17 @@ npm 公開後は，ビルド済みサーバーの代わりに `npx` を起動コ
 ```
 
 `-y` は必要なパッケージの取得確認を省略し，`@0.1.0` はサーバーパッケージの版を指定します．
-`env` は起動するサーバーへ API キーと Node.js のオプションを渡します．
-`npx` を実行する環境には Node.js 24 と npm が必要です．
+`env` は起動するサーバーへ API キーを渡します．
+スタック内の位置を元の TypeScript に対応付けたい場合は，
+任意で環境変数 `NODE_OPTIONS` に `--enable-source-maps` を追加できます．
 
-Codex の登録コマンドを使う場合は，公開後に次のように登録できます．
+Codex の登録コマンドを使う場合は，次のように登録できます．
 API キーの入力は画面に表示されません．
 
 ```bash
 read -r -s -p 'YouTube API キー: ' youtube_mcp_api_key
 printf '\n'
-codex mcp add youtube --env "YOUTUBE_API_KEY=$youtube_mcp_api_key" --env NODE_OPTIONS=--enable-source-maps -- npx -y @bird-at-nemo/youtube-mcp-server@0.1.0
+codex mcp add youtube --env "YOUTUBE_API_KEY=$youtube_mcp_api_key" -- npx -y @bird-at-nemo/youtube-mcp-server@0.1.0
 unset youtube_mcp_api_key
 ```
 
@@ -257,9 +276,12 @@ unset youtube_mcp_api_key
 API キーは Codex の設定に保存されます．
 既に `youtube` を登録している場合は，別の登録名を選んでください．
 
+登録後はクライアントから接続し，`get-video-info` に公開動画の URL または ID を渡して，動画情報が返ることを確認してください．
+
 ## MCP Inspector で動作確認
 
-API キーを設定した後，次を実行します．
+以下は，リポジトリから起動するサーバーの確認手順です．
+「初回セットアップ」と「API キーの設定」を完了した後，次を実行します．
 
 ```bash
 npm run inspect
