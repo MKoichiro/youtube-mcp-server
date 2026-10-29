@@ -9,7 +9,9 @@ YouTube Data API v3 へのアクセスには，公式 SDK の `@googleapis/youtu
 
 ### get-video-info
 
-入力フィールド `video` に，対応する YouTube 動画 URL または 11 文字の動画 ID を指定します．
+MCP の初期化応答に示すサーバー名は `@bird-at-nemo/youtube-mcp-server`，バージョンは `0.1.0` です．
+`get-video-info` は公開動画の情報を読む Tool として `readOnlyHint: true` を公開します．
+入力オブジェクトには，対応する YouTube 動画 URL または 11 文字の動画 ID を，必須の文字列フィールド `video` に指定します．
 
 ```json
 {
@@ -21,20 +23,49 @@ YouTube Data API v3 へのアクセスには，公式 SDK の `@googleapis/youtu
 `https://www.youtube.com/shorts/dQw4w9WgXcQ`，`dQw4w9WgXcQ` なども指定できます．
 再生開始時刻など，動画 ID の取得に不要なクエリやフラグメントは無視します．
 
-成功時は，次の情報を `structuredContent` として返します．
-同じ内容を JSON 文字列にしたテキストを，`content` にも含めます．
+成功時の Tool 結果は `isError: false` で，動画情報を `structuredContent` に返します．
+`content` にも，同じ動画情報を JSON 文字列にしたテキストを 1 件含めます．
+`structuredContent` は次のすべてのキーを必ず持ち，`undefined` やキーの欠落ではなく，項目に応じて `null` または `[]` を使います．
 
-| フィールド           | 内容                                                               |
-| -------------------- | ------------------------------------------------------------------ |
-| `videoId`            | 動画 ID                                                            |
-| `title`              | タイトル                                                           |
-| `channelId`          | チャンネル ID                                                      |
-| `channelTitle`       | チャンネル名                                                       |
-| `description`        | 説明文                                                             |
-| `publishedAt`        | 公開日時を表す ISO 8601 形式の文字列                               |
-| `durationSeconds`    | 動画時間の総秒数                                                   |
-| `thumbnails`         | 必須の配列．候補がなければ `[]`．各要素は `url`，`width`，`height` |
-| `normalizedVideoUrl` | 動画 ID から生成した標準形式の YouTube 動画 URL                    |
+| フィールド           | 型                  | 内容                                                |
+| -------------------- | ------------------- | --------------------------------------------------- |
+| `videoId`            | 文字列              | 要求した動画の 11 文字の ID                         |
+| `title`              | 文字列または `null` | タイトル．取得できなければ `null`                   |
+| `channelId`          | 文字列または `null` | チャンネル ID．取得できなければ `null`              |
+| `channelTitle`       | 文字列または `null` | チャンネル名．取得できなければ `null`               |
+| `description`        | 文字列または `null` | 説明文．取得できなければ `null`                     |
+| `publishedAt`        | 文字列または `null` | UTC の ISO 8601 日時．取得できなければ `null`       |
+| `durationSeconds`    | 整数または `null`   | 総秒数．非負の安全な整数，または未取得を表す `null` |
+| `thumbnails`         | 配列                | サムネイル候補．候補がなければ `[]`                 |
+| `normalizedVideoUrl` | 文字列              | 動画 ID から生成した標準形式の YouTube 動画 URL     |
+
+`thumbnails` の各要素は，空でない文字列の `url`，整数または `null` の `width`・`height` をすべて含みます．
+幅と高さはピクセル単位の非負の安全な整数です．
+`url` の構文や到達可能性は検証しません．
+次は取得した値を例示する Tool 結果で，動画の実際の情報を示すものではありません．
+
+```json
+{
+  "isError": false,
+  "structuredContent": {
+    "videoId": "dQw4w9WgXcQ",
+    "title": "Example title",
+    "channelId": null,
+    "channelTitle": null,
+    "description": null,
+    "publishedAt": null,
+    "durationSeconds": null,
+    "thumbnails": [],
+    "normalizedVideoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+  },
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"videoId\":\"dQw4w9WgXcQ\",\"title\":\"Example title\",\"channelId\":null,\"channelTitle\":null,\"description\":null,\"publishedAt\":null,\"durationSeconds\":null,\"thumbnails\":[],\"normalizedVideoUrl\":\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\"}"
+    }
+  ]
+}
+```
 
 動画 ID は必須です．
 YouTube API の応答に含まれる動画 ID が要求した動画 ID と一致しない場合は，
@@ -363,10 +394,37 @@ HTTP の待受完了は `server.started`，開始後の HTTP サーバー障害�
 Access to the YouTube API was denied. Check the server API configuration and permissions. [3009]
 ```
 
+`get-video-info` の通常の失敗で返す番号と原因は次のとおりです．
+
+| 番号   | 主な原因                                                             |
+| ------ | -------------------------------------------------------------------- |
+| `2001` | 動画 ID に一致せず，URL としても解析できない                         |
+| `2002` | URL のプロトコルが HTTP・HTTPS 以外                                  |
+| `2003` | 対応していない URL ホスト                                            |
+| `2004` | 対応していない URL パス，または watch URL に v パラメーターがない    |
+| `2005` | URL から取り出した動画 ID が 11 文字の形式に合わない                 |
+| `3001` | YouTube API 通信または HTTP 成功応答本文の読み取り中の期限切れ       |
+| `3002` | YouTube API への通信失敗                                             |
+| `3003` | 他の HTTP エラーに分類されない YouTube API の HTTP 非成功応答        |
+| `3004` | 成功した HTTP 応答の本文読み取りまたは JSON 解析の失敗               |
+| `3005` | YouTube API が要求した動画の情報を返さなかった                       |
+| `3006` | YouTube API の応答構造・値が不正，または応答の動画 ID が要求と不一致 |
+| `3007` | YouTube API の利用枠（quota）超過                                    |
+| `3008` | YouTube API の認証失敗                                               |
+| `3009` | YouTube API へのアクセス権限不足または利用設定の不備                 |
+| `3010` | YouTube API のサーバー側エラー（HTTP 5xx）                           |
+| `3011` | YouTube API の要求頻度制限                                           |
+| `9001` | Tool 処理中の想定外のエラー                                          |
+
+YouTube API の HTTP 非成功応答では，本文の読み取り・解析が失敗または期限切れになっても，HTTP ステータスによる分類を維持します．
+
+`1001`・`1002` はサーバー起動時の設定エラー，`9002`・`9003` は MCP／HTTP の障害としてログに記録する番号です．
+上の Tool の失敗応答とは区別します．
 数値コードは v1.0.0 で確定するまで暫定とします．
 
 `video` の欠落や文字列以外の入力は，`getVideoInfo` の実行前に MCP SDK が拒否します．
 この場合は SDK の入力検証エラーを返し，アプリケーションのエラー番号は付けません．
+要求の中止や接続切断は通常の失敗応答へ変換せず，中止を SDK へ伝えます．
 
 ロガーの初期化時に `YOUTUBE_API_KEY` を読み取り，前後の空白を除去した値が空でなければ，
 出力 JSON の文字列値に含まれる完全一致部分を `[Redacted]` に置き換えます．

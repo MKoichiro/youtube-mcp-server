@@ -3,8 +3,11 @@ import { YTF } from '#test/fixtures/youtube'
 
 /** 正常系の動画 URL を生成するための指定． */
 export type VideoUrlOptions = {
+  /** 動画 ID．省略時は YTF.VIDEO_ID.DEFAULT を使う． */
   videoId?: string
+  /** URL の形式．省略時は watch を使う． */
   format?: 'watch' | 'shortened'
+  /** 開始位置の秒数．指定時は t クエリに追加する． */
   startAtSeconds?: number
 }
 

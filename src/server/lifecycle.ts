@@ -8,12 +8,30 @@ export type ReportError = (cause: unknown) => void
 
 /** MCP インスタンスと Tool の終了待機を管理する． */
 export interface McpServerLifecycle {
+  /** `close` が呼ばれ，新規登録を受け付けなくなったかを示す． */
   readonly stopping: boolean
+  /**
+   * MCP インスタンスと，接続終了後に実行中 Tool を待つ関数を登録する．
+   *
+   * @param server - 追跡する MCP インスタンス．
+   * @param waitForTools - このインスタンスの Tool の終了を待つ関数．
+   * @throws 停止開始後に登録しようとした場合．
+   */
   track(server: McpServer, waitForTools: WaitForTools): void
+  /**
+   * 新規登録を同期的に止め，追跡中の接続と Tool の終了を待つ．
+   * SDK が接続終了を先に通知した場合も，その後始末を待つ．
+   * 重複呼出しでは同じ Promise を返す．
+   */
   close(): Promise<void>
 }
 
-/** 接続方式やプロセス終了に依存しない，MCP の終了管理を生成する． */
+/**
+ * 接続方式やプロセス終了に依存しない，MCP の終了管理を生成する．
+ *
+ * @param reportError - 接続または Tool の終了失敗を記録する関数．例外を送出しない．
+ * @returns MCP インスタンスの登録と終了待機を行う管理オブジェクト．
+ */
 export const createMcpServerLifecycle = (reportError: ReportError): McpServerLifecycle => {
   const activeServers = new Set<McpServer>()
   const pendingCloses = new Set<Promise<void>>()

@@ -13,11 +13,17 @@ export const EXIT_CODES = {
   sigterm: 143,
 } as const
 
+/** 終了コード表に定義された，プロセス停止の理由． */
 export type ShutdownReason = keyof typeof EXIT_CODES
 
 /** プロセスの停止状態と停止要求． */
 export interface ProcessShutdown<Reason extends ShutdownReason> {
+  /** 最初の停止要求を受け付けた時点から true になる． */
   readonly stopping: boolean
+  /**
+   * 後始末を同期的に開始し，その完了とログ終了を待つ．
+   * 重複要求は最初の理由を保持し，同じ Promise を返す．
+   */
   readonly stop: (reason: Reason) => Promise<void>
 }
 
@@ -27,7 +33,7 @@ export interface ProcessShutdownOptions<Reason extends ShutdownReason> {
   readonly beginCleanup: () => readonly Promise<void>[]
   /** 後始末の拒否を記録する．例外を送出しない． */
   readonly reportError: (cause: unknown) => void
-  /** 既定の停止ログを変更する場合の通知先．例外を送出しない． */
+  /** 省略時は `server.stopping` を記録する．指定時は代わりに呼び，例外を送出しない． */
   readonly onStopping?: (reason: Reason, exitCode: number) => void
   /** 期限切れ時にログの中断とプロセス終了より先に実行する． */
   readonly onDeadline?: () => void
@@ -38,7 +44,7 @@ export interface ProcessShutdownOptions<Reason extends ShutdownReason> {
  *
  * @remarks
  * 最初の要求の理由と，既存の非ゼロ終了コードを保持する．
- * beginCleanup は同期的に呼び，返されたすべての Promise の完了後にログを終了する．
+ * beginCleanup は同期的に呼び，返された Promise の完了と失敗の記録後にログを終了する．
  * 期限タイマーは unref し，期限までプロセスが残ればログを中断して終了する．
  * 接続方式固有の起動中止や強制切断は callback が担当する．
  *

@@ -11,7 +11,17 @@ import { createProcessShutdown } from './processShutdown.ts'
 type FailureName =
   typeof EN.UNEXPECTED_ERROR | typeof EN.MCP_RUNTIME_ERROR | typeof EN.HTTP_SERVER_ERROR
 
-/** HTTP の待受・接続・Tool の終了を管理する runner を生成する． */
+/**
+ * HTTP の待受・接続・Tool の終了を管理する runner を生成する．
+ *
+ * @remarks
+ * `start` はクライアントと HTTP 設定を受け取り，待受開始を予約して戻る．
+ * HTTP 以外の設定を渡すと同期的に例外を送出する．
+ * 起動中の停止は待受開始を中止し，停止後に得た handle も閉じる．
+ * 待受の障害ではプロセスの停止を開始するが，個別要求の障害では停止しない．
+ *
+ * @returns 起動する `start` と，停止要求・完了待機を行う `shutdown`．
+ */
 export const createHttpRunner = () => {
   let handle: HttpServerHandle | undefined
   let pendingStartup: Promise<void> = Promise.resolve()

@@ -65,6 +65,8 @@ const thumbnailSchema = z.object(
  * @remarks
  * 一覧全体の null・undefined・空オブジェクトは [] にする．
  * 各候補の null は許容せず，1 件でも不正なら一覧全体を失敗とする．
+ * 各候補は空でない url を必須とし，width・height の欠損・null は null にそろえる．
+ * 寸法は非負の安全な整数を受け付け，URL の構文や到達可能性は検証しない．
  * 候補名は取り除き，Object.values の列挙順を保持する．
  */
 export const thumbnailsSchema = z
@@ -78,13 +80,7 @@ export const thumbnailsSchema = z
   // 配列化してから各候補を検証する．相対パスは [0, 'width'] などになる．
   .pipe(z.array(thumbnailSchema))
 
-/**
- * 日・時間・分・秒を非負整数で指定する期間表現．
- *
- * P・PT だけの入力や，P1DT のように T の後ろが空の入力は拒否する．
- * 年・月・週，小数，符号，小文字，空白は受理しない．
- * 分・秒を 59 以下に制限せず，PT90M や PT90S も受理する．
- */
+/** 日・時間・分・秒を非負整数で指定する期間表現の形式． */
 const ISO_8601_DURATION_REGEX =
   /^P(?=\d|T\d)(?:(\d+)D)?(?:T(?=\d)(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/
 
@@ -92,7 +88,10 @@ const ISO_8601_DURATION_REGEX =
  * 期間表現を検証し，非負の安全な整数である総秒数へ変換する．
  *
  * @remarks
- * 型検証・形式検証・換算値の範囲検証を，一つのスキーマに接続する．
+ * 日・時間・分・秒を非負整数で指定する形式を受け付ける．
+ * P・PT だけの入力や，P1DT のように T の後ろが空の入力は拒否する．
+ * 年・月・週，小数，符号，小文字，空白は受理しない．
+ * 分・秒を 59 以下に制限せず，PT1M30S は 90 秒，PT90M は 5400 秒へ変換する．
  * null・undefined は未提供として保持する．空文字列は形式不正とする．
  *
  * 形式に合わない場合は，変換処理で説明を登録して終了する．
@@ -200,6 +199,7 @@ const youtubeVideoItemSchema = z
  * YouTube API のレスポンス全体を検証し，動画情報または null を返す．
  *
  * @remarks
+ * items は必須の配列で，1 件なら動画 ID の形式と各項目を検証し，VideoInfo へ変換する．
  * items が 0 件の応答も，API の正常な応答として受理する．
  * この場合の null を parseVideoInfo が VIDEO_UNAVAILABLE に分類する．
  * 2 件以上は応答不正とする．
