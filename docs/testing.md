@@ -32,11 +32,11 @@ E2E ではサーバーの子プロセスへ開発条件を渡さず，`#src`・`
 
 動画情報を取得する E2E では，親プロセスがローカル HTTP サーバーを起動します．
 子プロセスの [startStdioServer.ts](../test/fixtures/startStdioServer.ts) は，
-`#src/runStdioServer` からビルド済みの起動関数を読み，その HTTP サーバーへ接続するクライアント生成関数を渡します．
+`#src/runtime/runApplication` からビルド済みの起動関数を読み，その HTTP サーバーへ接続するクライアント生成関数を渡します．
 生成関数は SDK の公開設定 `rootUrl` を指定し，本番と同じ SDK の通信実装を使います．
 API キーの検証，Tool 登録，stdio 接続，終了処理は製品コードが担当します．
 HTTP の取得試験では [httpBootstrap.ts](../test/fixtures/httpBootstrap.ts) から，
-ビルド済みの `runHttpServer` へ試験用クライアント生成関数を渡し，同じ取得処理を通します．
+ビルド済みの `runApplication` に HTTP を選択して試験用クライアント生成関数を渡し，同じ取得処理を通します．
 
 通常の動画応答は [youtubeVideoHttpServer.ts](../test/fixtures/youtubeVideoHttpServer.ts) が返します．
 [concurrentYoutubeHttpServer.ts](../test/fixtures/concurrentYoutubeHttpServer.ts) は 2 件の要求が届くまで応答を保留し，
@@ -54,6 +54,8 @@ HTTP の試験範囲は次のように分けます．
 | 配置                                              | 確認する境界                                                                 |
 | ------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `test/unit/config.test.ts`                        | API キー，stdio における HTTP 設定の無視，port と hostname 一覧の検証・変換  |
+| `test/unit/runtime/processShutdown.test.ts`       | 共通終了理由，期限，停止の再入と後始末・ログの終了待機                       |
+| `test/integration/runtime/runHttpServer.test.ts`  | HTTP 起動中の停止と起動後に返る handle の後始末                              |
 | `test/unit/server/lifecycle.test.ts`              | 明示 close と SDK の onclose，重複終了，Tool の後始末待機                    |
 | `test/integration/server/createMcpServer.test.ts` | 共通 Tool の登録と，別インスタンスの生成・停止                               |
 | `test/integration/transport/http.test.ts`         | 実 HTTP の Host／Origin・path・本文上限，新旧 protocol，切断の分離・起動中止 |

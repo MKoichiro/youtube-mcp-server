@@ -323,7 +323,7 @@ describe('MCP server startup', { timeout: 20_000 }, () => {
         expect.objectContaining({
           event: 'server.startup_failed',
           source: expect.objectContaining({
-            file: expect.stringMatching(/(?:^|\/)src\/runStdioServer\.ts$/) as unknown,
+            file: expect.stringMatching(/(?:^|\/)src\/runtime\/runApplication\.ts$/) as unknown,
           }) as unknown,
           error: expect.objectContaining({
             name: 'CONFIG_MISSING_API_KEY',

@@ -55,7 +55,7 @@ export const serverSuite = {
       title: 'rejects an unusable API key at startup',
       condition: 'The built server process is launched without a usable YOUTUBE_API_KEY setting.',
       expectedResult:
-        'Process creation succeeds, but configuration validation aborts server startup with exit code 1 and empty stdout; stderr records CONFIG_MISSING_API_KEY with code 1001, its first stack frame in src/config.ts, and the log source in src/runStdioServer.ts, followed by server.stopping.',
+        'Process creation succeeds, but configuration validation aborts server startup with exit code 1 and empty stdout; stderr records CONFIG_MISSING_API_KEY with code 1001, its first stack frame in src/config.ts, and the log source in src/runtime/runApplication.ts, followed by server.stopping.',
       patterns: {
         missing: {
           label: 'missing API key',

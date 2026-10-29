@@ -15,44 +15,48 @@
 
 設定は担当する機能の近くへ置きます．
 API キーと HTTP の環境設定は `src/config.ts`，ログの環境設定は `src/logging/config.ts` に置きます．
-終了コードと 1 秒の共通終了期限は，利用する `runStdioServer`・`runHttpServer` が管理します．
+終了理由ごとの既定コード，終了コードの決定と 1 秒の共通終了期限は `src/runtime/processShutdown.ts` が管理します．
+`runApplication` は設定とクライアントを用意し，シグナルの登録と接続方式ごとの起動を担当します．
 `src/formatValidationIssues.ts` は，Zod の問題一覧をアプリの表示用パスと詳細の形式へ接続する処理です．
 
-| ファイル                            | 担当                                                                             |
-| ----------------------------------- | -------------------------------------------------------------------------------- |
-| `lib/message.ts`                    | 名前付き変数の展開と，共通型 `MessageParams`                                     |
-| `lib/result/index.ts`               | 汎用の `Result<T, E>` と，既存の成功値・失敗値を包む関数                         |
-| `lib/errors/createAppErrorClass.ts` | エラー定義を受け，本文・原因・生成位置を保持するクラスを生成                     |
-| `lib/logger/index.ts`・`types.ts`   | ログレベル一覧からのメソッド生成，型，呼び出し位置・スタックの取得               |
-| `lib/logger/loggerManager.ts`       | Pino と stderr の初期化・終了管理，伏字処理の接続                                |
-| `lib/logger/redactLogLine.ts`       | JSON の文字列値に含まれる指定値の伏字化                                          |
-| `lib/logger/summarizeCause.ts`      | 原因を名前・コード・値の種類に限定して要約                                       |
-| `src/logging/config.ts`             | レベル一覧，Zod による環境設定の検証，サーバー情報と出力設定                     |
-| `src/logging/index.ts`              | 共有ロガーの組立て，Tool の非同期コンテキストの管理・受け渡し                    |
-| `src/logging/formatRecord.ts`       | ログ本文と出力項目の選別・整形                                                   |
-| `src/errors/errorConfigs.ts`        | エラー分類ごとの番号・推奨ログレベル・テンプレートと名前の定数                   |
-| `src/errors/index.ts`               | アプリ用の `AppError` と分類別の生成引数型，エラー名の定数・型を公開             |
-| `src/result/index.ts`               | アプリ用の `Result<T>` と `success`・`failure` を公開                            |
-| `src/formatValidationIssues.ts`     | Zod の問題を，表示用のパスと説明の一覧へ変換                                     |
-| `src/serverInfo.ts`                 | MCP とログが共有するサーバー名とバージョン                                       |
-| `src/tools/registerGetVideoInfo.ts` | get-video-info の定義・登録，実行中の処理の追跡と終了待ち                        |
-| `src/tools/getVideoInfo.ts`         | 動画情報の取得処理，完了ログ，MCP 応答への変換                                   |
-| `src/index.ts`                      | `--transport stdio\|http` を検証し，対応する起動関数を呼ぶ共通 CLI               |
-| `src/config.ts`                     | API キーと選択した transport の設定を検証し，`Result<AppConfig>` で返す          |
-| `src/server/createMcpServer.ts`     | 共通 Tool の登録，MCP インスタンスの生成と終了管理への登録                       |
-| `src/server/lifecycle.ts`           | MCP の接続終了と実行中 Tool の後始末を追跡する                                   |
-| `src/transport/stdio.ts`            | SDK の `serveStdio` へ接続し，EOF を起動関数へ通知する                           |
-| `src/transport/http.ts`             | loopback 待受，Host／Origin・path の検査，SDK との接続，HTTP 資源の終了          |
-| `src/runHttpServer.ts`              | HTTP 用設定と共有依存の生成，待受開始，シグナル，終了コードと共通期限            |
-| `src/runStdioServer.ts`             | API キーの確認，起動，障害通知，終了コード，接続・Tool・ログの終了順序と共通期限 |
+| ファイル                            | 担当                                                                    |
+| ----------------------------------- | ----------------------------------------------------------------------- |
+| `lib/message.ts`                    | 名前付き変数の展開と，共通型 `MessageParams`                            |
+| `lib/result/index.ts`               | 汎用の `Result<T, E>` と，既存の成功値・失敗値を包む関数                |
+| `lib/errors/createAppErrorClass.ts` | エラー定義を受け，本文・原因・生成位置を保持するクラスを生成            |
+| `lib/logger/index.ts`・`types.ts`   | ログレベル一覧からのメソッド生成，型，呼び出し位置・スタックの取得      |
+| `lib/logger/loggerManager.ts`       | Pino と stderr の初期化・終了管理，伏字処理の接続                       |
+| `lib/logger/redactLogLine.ts`       | JSON の文字列値に含まれる指定値の伏字化                                 |
+| `lib/logger/summarizeCause.ts`      | 原因を名前・コード・値の種類に限定して要約                              |
+| `src/logging/config.ts`             | レベル一覧，Zod による環境設定の検証，サーバー情報と出力設定            |
+| `src/logging/index.ts`              | 共有ロガーの組立て，Tool の非同期コンテキストの管理・受け渡し           |
+| `src/logging/formatRecord.ts`       | ログ本文と出力項目の選別・整形                                          |
+| `src/errors/errorConfigs.ts`        | エラー分類ごとの番号・推奨ログレベル・テンプレートと名前の定数          |
+| `src/errors/index.ts`               | アプリ用の `AppError` と分類別の生成引数型，エラー名の定数・型を公開    |
+| `src/result/index.ts`               | アプリ用の `Result<T>` と `success`・`failure` を公開                   |
+| `src/formatValidationIssues.ts`     | Zod の問題を，表示用のパスと説明の一覧へ変換                            |
+| `src/serverInfo.ts`                 | MCP とログが共有するサーバー名とバージョン                              |
+| `src/tools/registerGetVideoInfo.ts` | get-video-info の定義・登録，実行中の処理の追跡と終了待ち               |
+| `src/tools/getVideoInfo.ts`         | 動画情報の取得処理，完了ログ，MCP 応答への変換                          |
+| `src/index.ts`                      | `--transport stdio\|http` を検証し，対応する起動関数を呼ぶ共通 CLI      |
+| `src/config.ts`                     | API キーと選択した transport の設定を検証し，`Result<AppConfig>` で返す |
+| `src/server/createMcpServer.ts`     | 共通 Tool の登録，MCP インスタンスの生成と終了管理への登録              |
+| `src/server/lifecycle.ts`           | MCP の接続終了と実行中 Tool の後始末を追跡する                          |
+| `src/runtime/processShutdown.ts`    | プロセスの終了理由・コード・期限と後始末・ログ終了を管理する            |
+| `src/runtime/runApplication.ts`     | 設定とクライアントの生成，シグナル登録，起動処理の選択                  |
+| `src/transport/stdio.ts`            | SDK の `serveStdio` へ接続し，EOF を起動関数へ通知する                  |
+| `src/transport/http.ts`             | loopback 待受，Host／Origin・path の検査，SDK との接続，HTTP 資源の終了 |
+| `src/runtime/runHttpServer.ts`      | HTTP 待受開始と HTTP 固有の後始末                                       |
+| `src/runtime/runStdioServer.ts`     | stdio の起動，障害通知と stdio 固有の後始末                             |
 
 `src/index.ts` は Node.js の `parseArgs` で起動引数を検査します．
-`--transport` の省略時と `stdio` 指定時は `runStdioServer`，`http` 指定時は `runHttpServer` を一度呼びます．
+`--transport` の省略時と `stdio` 指定時は stdio，`http` 指定時は HTTP を選択して `runApplication` を呼びます．
 未知のオプション・余分な位置引数・不正な値ではサーバーを生成せず，固定の利用案内を `stderr` へ記録して終了します．
+この引数エラーも `createProcessShutdown` の期限とログ終了を使いますが，`server.stopping` は記録しません．
 
-両起動関数は `readConfig` で API キーを検証してから YouTube クライアントを一度生成します．
+`runApplication` は選択した方式の `readConfig` で API キーを検証してから YouTube クライアントを一度生成します．
 生成したクライアントは `createMcpServer` から `registerGetVideoInfo` へ渡し，各 Tool 呼び出しで共有します．
-`runStdioServer` と `runHttpServer` は，クライアント生成関数を省略すると `createYoutubeClient` を使います．
+`runApplication` は，クライアント生成関数を省略すると `createYoutubeClient` を使います．
 E2E ではローカル HTTP サーバーへ接続する生成関数を渡します．
 この引数による差し替えはテストの組立てに使い，利用者向けの環境設定には通信先の指定を追加しません．
 
@@ -63,16 +67,17 @@ Tool は両方式で同じ定義を登録し，HTTP では個別要求の終了�
 `createMcpServerLifecycle` は生成済みインスタンスと，接続・Tool の終了を待つ Promise を保持します．
 SDK の `onclose` が先に呼ばれても，Tool の後始末が完了するまで追跡対象から除外しません．
 
-次の図は，起動関数が設定読取・クライアント生成・transport 起動を呼ぶ関係と，
-transport が接続・要求ごとに `createMcpServer` を呼ぶ関係を表します．
-`src/index.ts` は選択した経路だけを実行します．
+次の図の矢印は，起動処理の呼び出しとデータの受け渡しを表します．
+`runApplication` は選択した接続方式だけを起動し，transport は接続・要求ごとに `createMcpServer` を呼びます．
 
 ```mermaid
 flowchart TD
-  I["index.ts：起動引数"] --> S["runStdioServer"]
-  I --> H["runHttpServer"]
-  S --> C["readConfig・YouTube クライアント生成"]
-  H --> C
+  I["index.ts：起動引数"] --> A["runApplication"]
+  A --> C["readConfig・YouTube クライアント生成"]
+  A --> S["createStdioRunner"]
+  A --> H["createHttpRunner"]
+  S --> PS["createProcessShutdown：プロセス終了管理"]
+  H --> PS
   S --> ST["startStdioServer"]
   H --> HT["startHttpServer"]
   ST --> F["createMcpServer：共通 Tool を登録"]
@@ -86,11 +91,14 @@ SDK が本文の上限・プロトコル検証・JSON／SSE 応答を扱い，�
 `HttpServerHandle.port` は実際に待ち受けた port を返します．
 内部テストでは `port: 0` により空き port を選べますが，利用者の `HTTP_PORT=0` は設定エラーです．
 
-停止時は各起動関数が最初の停止理由と終了コードを保持し，1 秒の期限を一度設定します．
-`lifecycle.close()` と transport の終了を並行して開始し，全接続・Tool の後始末後に `shutdownLogging()` を呼びます．
-HTTP の起動中は開始待ちも中止し，開始 Promise が解決または拒否されるまで待ちます．
-期限を超える場合は HTTP 接続の強制切断，ログの打切り，プロセス終了へ進みます．
-`lifecycle` や transport は独自の終了期限を追加せず，プロセスの終了方針を起動関数へ集約します．
+終了管理には接続方式に応じた後始末を渡し，終了理由ごとの既定コードは共通の定義から選びます．
+停止要求を受けると `createProcessShutdown` が最初の理由を保持し，既存の非ゼロ終了コードを優先して，1 秒の期限を一度設定します．
+後始末を開始する関数は同期的に呼び出し，`lifecycle.close()` と transport の終了を並行して開始します．
+`createProcessShutdown` は，渡されたすべての後始末が完了してから `shutdownLogging()` を呼びます．
+HTTP の後始末は起動中の待機を中止し，停止要求時の起動 Promise が解決または拒否されるまで待ちます．
+期限を超える場合は HTTP の強制切断を試みた後，ログの打切りとプロセス終了へ進みます．
+stdio では期限時の HTTP 接続切断は行いません．
+`lifecycle` や transport は独自の終了期限を追加せず，共通の終了方針は `createProcessShutdown` が管理します．
 通常の HTTP 要求の拒否・切断はその要求だけを終了し，待受自体の障害とは区別します．
 設定と HTTP の上限は [README の HTTP 起動](../README.md#streamable-http-で起動する場合) を参照してください．
 

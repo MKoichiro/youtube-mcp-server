@@ -1,0 +1,50 @@
+import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
+import { logger } from '#src/logging/index'
+import { createMcpServer } from '#src/server/createMcpServer'
+import { createMcpServerLifecycle } from '#src/server/lifecycle'
+import { startStdioServer } from '#src/transport/stdio'
+import { createYoutubeClient } from '#src/youtube/createYoutubeClient'
+
+import { createProcessShutdown } from './processShutdown.ts'
+
+/** stdio の接続と Tool の終了を管理する runner を生成する． */
+export const createStdioRunner = () => {
+  let handle: ReturnType<typeof startStdioServer> | null = null
+  const handledErrors = new WeakSet<Error>()
+
+  /** 同一の Error の重複を除き，実行時の障害を記録する． */
+  const reportError = (cause: unknown): void => {
+    // transport と server の両方へ通知された同一例外をまとめる．
+    if (cause instanceof Error) {
+      if (handledErrors.has(cause)) {
+        return
+      }
+      handledErrors.add(cause)
+    }
+    logger.error('mcp.runtime_failed', { error: new AppError(EN.MCP_RUNTIME_ERROR, { cause }) })
+  }
+
+  const lifecycle = createMcpServerLifecycle(reportError)
+  const shutdown = createProcessShutdown<
+    'configuration_error' | 'connection_closed' | 'sigint' | 'sigterm'
+  >({
+    reportError,
+    beginCleanup: () => {
+      // 新規生成を止め，MCP 側と stdio 側の終了を並行して始める．
+      const pendingLifecycle = lifecycle.close()
+      const pendingTransport = Promise.resolve().then(() => handle?.close())
+      return [pendingLifecycle, pendingTransport]
+    },
+  })
+
+  const start = (youtubeClient: ReturnType<typeof createYoutubeClient>): void => {
+    logger.info('server.starting')
+    handle = startStdioServer(
+      () => createMcpServer(youtubeClient, lifecycle, reportError),
+      () => void shutdown.stop('connection_closed'),
+      reportError,
+    )
+  }
+
+  return { shutdown, start }
+}
