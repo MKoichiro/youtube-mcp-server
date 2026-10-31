@@ -1,0 +1,18 @@
+# 依存の更新を週 1 回確認し，Pull Request を作成する．
+version: 2
+updates:
+  # package.json と package-lock.json の依存を更新する．
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # 開発用の依存は 1 件の Pull Request へまとめ，確認の負担を抑える．
+    groups:
+      development-dependencies:
+        dependency-type: development
+
+  # ワークフローが使う actions の版を更新する．
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
