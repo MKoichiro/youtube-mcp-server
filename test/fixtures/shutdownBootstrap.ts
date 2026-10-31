@@ -12,6 +12,18 @@ if (process.env.SHUTDOWN_TEST_KEEP_ALIVE === '1') {
   setInterval(() => {}, 10_000)
 }
 
+// 親プロセスが起動を確認してから signal を送り，起動後の未捕捉の失敗を発生させる．
+const uncaughtFailure = process.env.SHUTDOWN_TEST_UNCAUGHT_FAILURE
+if (uncaughtFailure === 'exception' || uncaughtFailure === 'rejection') {
+  process.once('SIGUSR2', () => {
+    const cause = new Error('private-uncaught-failure')
+    if (uncaughtFailure === 'exception') {
+      throw cause
+    }
+    void Promise.reject(cause)
+  })
+}
+
 if (process.env.SHUTDOWN_TEST_DELAYED_CLOSE_FAILURE === '1') {
   const { McpServer } = await import('@modelcontextprotocol/server')
   const repeatShutdown = process.env.SHUTDOWN_TEST_REPEAT_SHUTDOWN === '1'
@@ -37,6 +49,15 @@ if (process.env.SHUTDOWN_TEST_DELAYED_CLOSE_FAILURE === '1') {
     })
     throw new Error('Delayed close failure')
   }
+}
+
+// クライアント生成の失敗を，接続方式ごとに同じ起動処理で確認する．
+const clientFailure = process.env.SHUTDOWN_TEST_CLIENT_FAILURE
+if (clientFailure === 'stdio' || clientFailure === 'http') {
+  const { runApplication } = await import('#src/runtime/runApplication')
+  runApplication(clientFailure, () => {
+    throw new Error('private-client-failure')
+  })
 }
 
 const sdkMode = process.env.SHUTDOWN_TEST_SDK_MODE

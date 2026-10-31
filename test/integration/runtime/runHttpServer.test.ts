@@ -40,6 +40,7 @@ let handle: HttpServerHandle
 let closeHandle: () => Promise<void>
 let forceCloseHandle: () => void
 let signalListeners: { signal: 'SIGINT' | 'SIGTERM'; listener: NodeJS.SignalsListener }[]
+let processListeners: Parameters<typeof process.removeListener>[]
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -53,18 +54,25 @@ beforeEach(() => {
   closeGate = createGate<void>()
   closeHandle = vi.fn(() => closeGate.promise)
   forceCloseHandle = vi.fn()
-  handle = { port: 3000, close: closeHandle, forceClose: forceCloseHandle }
+  handle = {
+    host: '127.0.0.1',
+    port: 3000,
+    path: '/mcp',
+    close: closeHandle,
+    forceClose: forceCloseHandle,
+  }
   signalListeners = []
+  processListeners = []
   vi.mocked(startHttpServer).mockReturnValue(startGate.promise)
 })
 
 afterEach(async () => {
-  // 途中で assertion が失敗しても，保留した起動・終了と signal listener を回収する．
+  // 途中で assertion が失敗しても，保留した起動・終了と process の listener を回収する．
   startGate.resolve(handle)
   closeGate.resolve()
   await vi.advanceTimersByTimeAsync(0)
-  for (const { signal, listener } of signalListeners) {
-    process.removeListener(signal, listener)
+  for (const [event, listener] of processListeners) {
+    process.removeListener(event, listener)
   }
   vi.clearAllTimers()
   vi.useRealTimers()
@@ -73,11 +81,12 @@ afterEach(async () => {
   process.exitCode = originalExitCode
 })
 
-/** 実 runner が登録した signal handler だけを回収し，OS への signal 送信を避ける． */
+/** 実 runner が登録した handler を回収し，signal handler を直接呼んで OS への送信を避ける． */
 const startRunner = async (): Promise<{ signal: AbortSignal; stop: () => void }> => {
   const on = vi.spyOn(process, 'on')
   runApplication('http')
   for (const [signal, listener] of on.mock.calls) {
+    processListeners.push([signal, listener])
     if (signal === 'SIGINT' || signal === 'SIGTERM') {
       signalListeners.push({ signal, listener: listener as NodeJS.SignalsListener })
     }

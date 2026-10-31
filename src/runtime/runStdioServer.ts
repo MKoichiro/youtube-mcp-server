@@ -1,10 +1,12 @@
+import type { youtube_v3 } from '@googleapis/youtube'
+
 import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 import { logger } from '#src/logging/index'
 import { createMcpServer } from '#src/server/createMcpServer'
 import { createMcpServerLifecycle } from '#src/server/lifecycle'
 import { startStdioServer } from '#src/transport/stdio'
-import { createYoutubeClient } from '#src/youtube/createYoutubeClient'
 
+import { createDuplicateErrorCheck } from './createDuplicateErrorCheck.ts'
 import { createProcessShutdown } from './processShutdown.ts'
 
 /**
@@ -18,23 +20,25 @@ import { createProcessShutdown } from './processShutdown.ts'
  */
 export const createStdioRunner = () => {
   let handle: ReturnType<typeof startStdioServer> | null = null
-  const handledErrors = new WeakSet<Error>()
+  const isDuplicateError = createDuplicateErrorCheck()
 
   /** 同一の Error の重複を除き，実行時の障害を記録する． */
   const reportError = (cause: unknown): void => {
     // transport と server の両方へ通知された同一例外をまとめる．
-    if (cause instanceof Error) {
-      if (handledErrors.has(cause)) {
-        return
-      }
-      handledErrors.add(cause)
+    if (isDuplicateError(cause)) {
+      return
     }
     logger.error('mcp.runtime_failed', { error: new AppError(EN.MCP_RUNTIME_ERROR, { cause }) })
   }
 
   const lifecycle = createMcpServerLifecycle(reportError)
   const shutdown = createProcessShutdown<
-    'configuration_error' | 'connection_closed' | 'sigint' | 'sigterm'
+    | 'configuration_error'
+    | 'startup_error'
+    | 'connection_closed'
+    | 'unexpected_error'
+    | 'sigint'
+    | 'sigterm'
   >({
     reportError,
     beginCleanup: () => {
@@ -45,7 +49,7 @@ export const createStdioRunner = () => {
     },
   })
 
-  const start = (youtubeClient: ReturnType<typeof createYoutubeClient>): void => {
+  const start = (youtubeClient: youtube_v3.Youtube): void => {
     logger.info('server.starting')
     handle = startStdioServer(
       () => createMcpServer(youtubeClient, lifecycle, reportError),

@@ -1,11 +1,13 @@
-import type { AppConfig } from '#src/config'
+import type { youtube_v3 } from '@googleapis/youtube'
+
+import type { HttpAppConfig } from '#src/config'
 import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 import { logger } from '#src/logging/index'
 import { createMcpServer } from '#src/server/createMcpServer'
 import { createMcpServerLifecycle } from '#src/server/lifecycle'
 import { type HttpServerHandle, startHttpServer } from '#src/transport/http'
-import { createYoutubeClient } from '#src/youtube/createYoutubeClient'
 
+import { createDuplicateErrorCheck } from './createDuplicateErrorCheck.ts'
 import { createProcessShutdown } from './processShutdown.ts'
 
 type FailureName =
@@ -16,7 +18,6 @@ type FailureName =
  *
  * @remarks
  * `start` はクライアントと HTTP 設定を受け取り，待受開始を予約して戻る．
- * HTTP 以外の設定を渡すと同期的に例外を送出する．
  * 起動中の停止は待受開始を中止し，停止後に得た handle も閉じる．
  * 待受の障害ではプロセスの停止を開始するが，個別要求の障害では停止しない．
  *
@@ -28,14 +29,11 @@ export const createHttpRunner = () => {
 
   const startupController = new AbortController()
   const startupAbortReason = new Error('HTTP startup was stopped.')
-  const handledErrors = new WeakSet<Error>()
+  const isDuplicateError = createDuplicateErrorCheck()
 
   const recordFailure = (event: string, name: FailureName, cause: unknown): void => {
-    if (cause instanceof Error) {
-      if (handledErrors.has(cause)) {
-        return
-      }
-      handledErrors.add(cause)
+    if (isDuplicateError(cause)) {
+      return
     }
     logger.error(event, { error: new AppError(name, { cause }) })
   }
@@ -51,7 +49,12 @@ export const createHttpRunner = () => {
 
   const lifecycle = createMcpServerLifecycle(reportError)
   const shutdown = createProcessShutdown<
-    'configuration_error' | 'startup_error' | 'http_server_error' | 'sigint' | 'sigterm'
+    | 'configuration_error'
+    | 'startup_error'
+    | 'http_server_error'
+    | 'unexpected_error'
+    | 'sigint'
+    | 'sigterm'
   >({
     reportError,
     beginCleanup: () => {
@@ -68,13 +71,7 @@ export const createHttpRunner = () => {
     },
   })
 
-  const start = (
-    youtubeClient: ReturnType<typeof createYoutubeClient>,
-    config: AppConfig,
-  ): void => {
-    if (config.transport !== 'http') {
-      throw new Error('Expected HTTP configuration.')
-    }
+  const start = (youtubeClient: youtube_v3.Youtube, config: HttpAppConfig): void => {
     logger.info('server.starting')
 
     // 参照を代入してから起動するため，同期的な停止通知でも起動 Promise を待てる．
@@ -105,7 +102,7 @@ export const createHttpRunner = () => {
         }
 
         logger.info('server.started', {
-          params: { host: '127.0.0.1', port: started.port, path: '/mcp' },
+          params: { host: started.host, port: started.port, path: started.path },
         })
       })
       .catch((cause: unknown) => {

@@ -167,7 +167,9 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
       })
       expect(tool?.outputSchema).toMatchObject({ type: 'object' })
       const records = await server.waitForRecords('server.started', 1)
-      expect(records[0]).toMatchObject({ variables: { port: Number(endpoint.port) } })
+      expect(records[0]).toMatchObject({
+        variables: { host: '127.0.0.1', port: Number(endpoint.port), path: '/mcp' },
+      })
       expect(server.stdout).toBe('')
       await client.close()
       server.child.kill('SIGTERM')

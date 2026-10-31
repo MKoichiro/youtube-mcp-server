@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
@@ -406,5 +407,98 @@ describe('server shutdown', { timeout: 20_000 }, () => {
     expect(stopping).toEqual([
       expect.objectContaining({ reason: 'connection_closed', exitCode: 0 }),
     ])
+  })
+
+  // 起動失敗：接続方式によらず，クライアント生成の失敗を構造化ログへ記録して停止する．
+  it.each(
+    caseRows(cases.clientCreationFailure, {
+      stdio: 'stdio',
+      http: 'http',
+    } as const),
+  )('$name', async ({ data: transport }) => {
+    const child = spawn(process.execPath, ['--enable-source-maps', fileURLToPath(fixtureUrl)], {
+      cwd: projectRoot,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: {
+        ...process.env,
+        NODE_OPTIONS: '',
+        LOG_LEVEL: 'info',
+        YOUTUBE_API_KEY: 'test-api-key',
+        SHUTDOWN_TEST_CLIENT_FAILURE: transport,
+      },
+    })
+    const hangTimer = setTimeout(() => child.kill('SIGKILL'), 4_000)
+    let stderr = ''
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+      stderr += chunk
+    })
+
+    const [code, signal] = (await once(child, 'close')) as [number | null, NodeJS.Signals | null]
+    clearTimeout(hangTimer)
+
+    expect(code).toBe(1)
+    expect(signal).toBeNull()
+    const records = parseRecords(stderr)
+    expect(records.map((record) => record.event)).toEqual([
+      'server.startup_failed',
+      'server.stopping',
+    ])
+    expect(records[0]).toMatchObject({
+      error: { name: 'UNEXPECTED_ERROR', code: 9001, externalCause: { name: 'Error' } },
+    })
+    expect(records[1]).toMatchObject({ reason: 'startup_error', exitCode: 1 })
+    expect(stderr).not.toContain('private-client-failure')
+  })
+
+  // 未捕捉の失敗：原因の詳細を出力せずに構造化ログへ記録し，共通の終了処理で停止する．
+  it.each(
+    caseRows(cases.uncaughtFailure, {
+      exception: 'exception',
+      rejection: 'rejection',
+    } as const),
+  )('$name', async ({ data: failure }) => {
+    const child = spawn(
+      process.execPath,
+      ['--enable-source-maps', '--import', fixtureUrl, fileURLToPath(serverUrl)],
+      {
+        cwd: projectRoot,
+        stdio: ['pipe', 'pipe', 'pipe'],
+        env: {
+          ...process.env,
+          NODE_OPTIONS: '',
+          LOG_LEVEL: 'info',
+          YOUTUBE_API_KEY: 'test-api-key',
+          SHUTDOWN_TEST_UNCAUGHT_FAILURE: failure,
+        },
+      },
+    )
+    const hangTimer = setTimeout(() => child.kill('SIGKILL'), 4_000)
+    let stderr = ''
+    let signaled = false
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+      stderr += chunk
+      // 起動ログの出力後は，未捕捉の失敗を記録する処理が登録済み．
+      if (!signaled && stderr.includes('"event":"server.starting"')) {
+        signaled = true
+        child.kill('SIGUSR2')
+      }
+    })
+
+    const [code, signal] = (await once(child, 'close')) as [number | null, NodeJS.Signals | null]
+    clearTimeout(hangTimer)
+
+    expect(code).toBe(1)
+    expect(signal).toBeNull()
+    const records = parseRecords(stderr)
+    expect(records.map((record) => record.event)).toEqual([
+      'server.starting',
+      'server.runtime_failed',
+      'server.stopping',
+    ])
+    expect(records[1]).toMatchObject({
+      error: { name: 'UNEXPECTED_ERROR', code: 9001, externalCause: { name: 'Error' } },
+    })
+    expect(records[2]).toMatchObject({ reason: 'unexpected_error', exitCode: 1 })
+    expect(stderr).not.toContain('private-uncaught-failure')
   })
 })

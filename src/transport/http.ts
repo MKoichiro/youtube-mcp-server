@@ -8,12 +8,21 @@ import type { HttpConfig } from '#src/config'
 import type { ReportError } from '#src/server/lifecycle'
 
 const HOST = '127.0.0.1'
+const MCP_PATH = '/mcp'
 const MAX_REQUEST_BODY_SIZE = 4 * 1024 * 1024
+const MAX_HEADER_SIZE = 16 * 1024
+const HEADERS_TIMEOUT_MS = 60_000
+const REQUEST_TIMEOUT_MS = 300_000
+const KEEP_ALIVE_TIMEOUT_MS = 5_000
 
 /** HTTP 待受と MCP handler の終了操作． */
 export interface HttpServerHandle {
+  /** 待受に使用している host． */
+  readonly host: string
   /** 待受に使用している実際の port． */
   readonly port: number
+  /** MCP の要求を受け付ける path． */
+  readonly path: string
   /** 受付停止と MCP handler の終了を開始し，完了まで待つ．重複呼出しは同じ Promise を返す． */
   close(): Promise<void>
   /** 受付停止を開始し，実行中の HTTP 接続を強制的に閉じる． */
@@ -118,10 +127,10 @@ export const startHttpServer = async (
 
     const server = createServer(
       {
-        maxHeaderSize: 16 * 1024,
-        headersTimeout: 60_000,
-        requestTimeout: 300_000,
-        keepAliveTimeout: 5_000,
+        maxHeaderSize: MAX_HEADER_SIZE,
+        headersTimeout: HEADERS_TIMEOUT_MS,
+        requestTimeout: REQUEST_TIMEOUT_MS,
+        keepAliveTimeout: KEEP_ALIVE_TIMEOUT_MS,
       },
       (request, response) => {
         void (async () => {
@@ -145,7 +154,7 @@ export const startHttpServer = async (
             return
           }
 
-          if (pathname !== '/mcp') {
+          if (pathname !== MCP_PATH) {
             response.writeHead(404)
             response.end()
             return
@@ -195,7 +204,7 @@ export const startHttpServer = async (
     if (address === null || typeof address === 'string') {
       throw new Error('Expected a TCP listening address.')
     }
-    return { port: address.port, close, forceClose }
+    return { host: HOST, port: address.port, path: MCP_PATH, close, forceClose }
   } catch (cause) {
     // listen が同期的に失敗した場合も，イベント待機を残さない．
     waitingController.abort()

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { readConfig } from '#src/config'
+import { readHttpConfig, readStdioConfig } from '#src/config'
 import { AppError, ERROR_NAMES as EN, type ErrorName, type ErrorParams } from '#src/errors/index'
 import type { Result } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
@@ -15,6 +15,10 @@ const defaultHttp = {
   allowedHostnames: ['localhost', '127.0.0.1', '[::1]'],
   allowedOriginHostnames: ['localhost', '127.0.0.1', '[::1]'],
 }
+
+/** 接続方式を変えて同じ検証を確認するテストで，対応する読み取り関数を選ぶ． */
+const readConfigFor = (transport: 'stdio' | 'http', env: NodeJS.ProcessEnv) =>
+  transport === 'http' ? readHttpConfig(env) : readStdioConfig(env)
 
 const expectConfigError = (
   result: Result<unknown>,
@@ -34,7 +38,7 @@ const expectConfigError = (
   expect(result.error.cause).toBeUndefined()
 }
 
-describe('readConfig', () => {
+describe('readStdioConfig and readHttpConfig', () => {
   it.each(
     caseRows(cases.missingApiKey, {
       stdioUnset: { transport: 'stdio', value: undefined },
@@ -46,7 +50,7 @@ describe('readConfig', () => {
     } as const),
   )('$name', ({ data: { transport, value } }) => {
     expectConfigError(
-      readConfig(transport, {
+      readConfigFor(transport, {
         YOUTUBE_API_KEY: value,
         HTTP_PORT: 'invalid',
         HTTP_ALLOWED_HOSTS: '',
@@ -64,12 +68,14 @@ describe('readConfig', () => {
       http: 'http',
     } as const),
   )('$name', ({ data: transport }) => {
-    const result = readConfig(transport, Object.freeze({ YOUTUBE_API_KEY: ' \t test-api-key \n' }))
+    const result = readConfigFor(
+      transport,
+      Object.freeze({ YOUTUBE_API_KEY: ' \t test-api-key \n' }),
+    )
 
     expect(result).toEqual({
       ok: true,
       data: {
-        transport,
         youtubeApiKey: apiKey,
         ...(transport === 'http' ? { http: defaultHttp } : {}),
       },
@@ -78,19 +84,19 @@ describe('readConfig', () => {
 
   it(caseTitle(cases.stdioIgnoresHttp), () => {
     expect(
-      readConfig('stdio', {
+      readStdioConfig({
         YOUTUBE_API_KEY: apiKey,
         HTTP_PORT: 'invalid',
         HTTP_ALLOWED_HOSTS: 'https://private-settings.example/path',
         HTTP_ALLOWED_ORIGINS: '',
       }),
-    ).toEqual({ ok: true, data: { transport: 'stdio', youtubeApiKey: apiKey } })
+    ).toEqual({ ok: true, data: { youtubeApiKey: apiKey } })
   })
 
   it(caseTitle(cases.httpDefaults), () => {
-    expect(readConfig('http', { YOUTUBE_API_KEY: apiKey })).toEqual({
+    expect(readHttpConfig({ YOUTUBE_API_KEY: apiKey })).toEqual({
       ok: true,
-      data: { transport: 'http', youtubeApiKey: apiKey, http: defaultHttp },
+      data: { youtubeApiKey: apiKey, http: defaultHttp },
     })
   })
 
@@ -103,10 +109,9 @@ describe('readConfig', () => {
       whitespace: { value: ' \t8080\n ', expected: 8080 },
     }),
   )('$name', ({ data: { value, expected } }) => {
-    expect(readConfig('http', { YOUTUBE_API_KEY: apiKey, HTTP_PORT: value })).toEqual({
+    expect(readHttpConfig({ YOUTUBE_API_KEY: apiKey, HTTP_PORT: value })).toEqual({
       ok: true,
       data: {
-        transport: 'http',
         youtubeApiKey: apiKey,
         http: { ...defaultHttp, port: expected },
       },
@@ -130,7 +135,7 @@ describe('readConfig', () => {
     }),
   )('$name', ({ data: value }) => {
     expectConfigError(
-      readConfig('http', { YOUTUBE_API_KEY: apiKey, HTTP_PORT: value }),
+      readHttpConfig({ YOUTUBE_API_KEY: apiKey, HTTP_PORT: value }),
       EN.CONFIG_INVALID_HTTP_CONFIG,
       1002,
       { fieldName: 'HTTP_PORT' },
@@ -162,10 +167,9 @@ describe('readConfig', () => {
         },
       }),
     )('$name', ({ data: { value, expected } }) => {
-      expect(readConfig('http', { YOUTUBE_API_KEY: apiKey, [fieldName]: value })).toEqual({
+      expect(readHttpConfig({ YOUTUBE_API_KEY: apiKey, [fieldName]: value })).toEqual({
         ok: true,
         data: {
-          transport: 'http',
           youtubeApiKey: apiKey,
           http: { ...defaultHttp, [property]: expected },
         },
@@ -204,7 +208,7 @@ describe('readConfig', () => {
       }),
     )('$name', ({ data: value }) => {
       expectConfigError(
-        readConfig('http', { YOUTUBE_API_KEY: apiKey, [fieldName]: value }),
+        readHttpConfig({ YOUTUBE_API_KEY: apiKey, [fieldName]: value }),
         EN.CONFIG_INVALID_HTTP_CONFIG,
         1002,
         { fieldName },

@@ -140,5 +140,39 @@ export const shutdownSuite = {
       expectedResult:
         'SIGINT receipt is acknowledged, but only one stopping record is emitted with the original connection_closed reason and exit code 0.',
     },
+    clientCreationFailure: {
+      id: 'e2e.shutdown.clientCreationFailure',
+      title: 'records a client creation failure and stops',
+      condition: 'Creating the shared YouTube client throws during startup.',
+      expectedResult:
+        'The process exits with code 1, records UNEXPECTED_ERROR and a stopping record with reason startup_error, and never prints the external error message.',
+      patterns: {
+        stdio: {
+          label: 'stdio',
+          condition: 'The stdio transport is selected.',
+        },
+        http: {
+          label: 'HTTP',
+          condition: 'The HTTP transport is selected.',
+        },
+      },
+    },
+    uncaughtFailure: {
+      id: 'e2e.shutdown.uncaughtFailure',
+      title: 'records an uncaught failure and stops through the shared shutdown',
+      condition: 'A failure that no code handles occurs after startup.',
+      expectedResult:
+        'The process exits with code 1, records UNEXPECTED_ERROR and a stopping record with reason unexpected_error, and never prints the external error message.',
+      patterns: {
+        exception: {
+          label: 'uncaught exception',
+          condition: 'A signal handler throws an Error.',
+        },
+        rejection: {
+          label: 'unhandled rejection',
+          condition: 'A Promise rejects with an Error and has no handler.',
+        },
+      },
+    },
   },
 } as const satisfies CaseSuite

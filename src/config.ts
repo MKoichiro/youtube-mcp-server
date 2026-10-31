@@ -3,7 +3,7 @@ import { failure, type Result, success } from './result/index.ts'
 
 /** HTTP の待受と，要求の Host・Origin を検証する設定． */
 export interface HttpConfig {
-  /** 待受ポート．readConfig は 1〜65535 の整数を受理する． */
+  /** 待受ポート．readHttpConfig は 1〜65535 の整数を受理する． */
   port: number
   /** Host に許可する hostname の一覧．scheme と port は含まない． */
   allowedHostnames: readonly string[]
@@ -12,23 +12,23 @@ export interface HttpConfig {
 }
 
 /** HTTP 環境変数が未設定の場合に使う既定値． */
-export const httpConfig: HttpConfig = {
+export const DEFAULT_HTTP_CONFIG: HttpConfig = {
   port: 3000,
   allowedHostnames: ['localhost', '127.0.0.1', '[::1]'],
   allowedOriginHostnames: ['localhost', '127.0.0.1', '[::1]'],
 }
 
-/** 選択した接続方式と，共有する API キー・方式固有の設定． */
-export type AppConfig =
-  | {
-      transport: 'stdio'
-      youtubeApiKey: string
-    }
-  | {
-      transport: 'http'
-      youtubeApiKey: string
-      http: HttpConfig
-    }
+/** stdio の起動に必要な設定． */
+export interface StdioAppConfig {
+  /** 前後の空白を除去した YouTube API キー． */
+  youtubeApiKey: string
+}
+
+/** HTTP の起動に必要な設定． */
+export interface HttpAppConfig extends StdioAppConfig {
+  /** HTTP の待受と要求の検証に使う設定． */
+  http: HttpConfig
+}
 
 /** 一つの環境変数から，検証・正規化したホスト名一覧を作る． */
 const readHostnames = (
@@ -68,33 +68,50 @@ const readHostnames = (
   return success([...new Set(hostnames)])
 }
 
+/** 両方式で必要な API キーを検証し，前後の空白を除去して返す． */
+const readYoutubeApiKey = (env: Readonly<NodeJS.ProcessEnv>): Result<string> => {
+  const youtubeApiKey = env.YOUTUBE_API_KEY?.trim()
+  return youtubeApiKey ? success(youtubeApiKey) : failure(EN.CONFIG_MISSING_API_KEY)
+}
+
 /**
- * 接続方式に必要な環境変数を検証し，起動設定を返す．
+ * stdio に必要な環境変数を検証し，起動設定を返す．
  *
  * @remarks
- * 両方式で API キーの前後の空白を除去し，未設定または空の場合は失敗する．
- * HTTP では port と Host・Origin の許可 hostname を検証し，未設定の場合は {@link httpConfig} の既定値を使う．
- * stdio では HTTP の環境変数を読み取らない．API キーの実際の有効性は確認しない．
+ * API キーの前後の空白を除去し，未設定または空の場合は失敗する．
+ * HTTP の環境変数は読み取らない．API キーの実際の有効性は確認しない．
  *
- * @param transport - 起動する接続方式．
  * @param env - 読み取る環境変数．省略時は呼び出し時の process.env．
- * @returns 成功時は方式ごとの設定，失敗時は設定エラーを持つ Result．
+ * @returns 成功時は起動設定，失敗時は設定エラーを持つ Result．
  */
-export const readConfig = (
-  transport: 'stdio' | 'http',
+export const readStdioConfig = (
   env: Readonly<NodeJS.ProcessEnv> = process.env,
-): Result<AppConfig> => {
-  const youtubeApiKey = env.YOUTUBE_API_KEY?.trim()
-  if (!youtubeApiKey) {
-    return failure(EN.CONFIG_MISSING_API_KEY)
-  }
+): Result<StdioAppConfig> => {
+  const youtubeApiKey = readYoutubeApiKey(env)
+  return youtubeApiKey.ok ? success({ youtubeApiKey: youtubeApiKey.data }) : youtubeApiKey
+}
 
-  if (transport === 'stdio') {
-    return success({ transport: 'stdio', youtubeApiKey })
+/**
+ * HTTP に必要な環境変数を検証し，起動設定を返す．
+ *
+ * @remarks
+ * API キーの前後の空白を除去し，未設定または空の場合は失敗する．
+ * port と Host・Origin の許可 hostname を検証し，未設定の場合は {@link DEFAULT_HTTP_CONFIG} の既定値を使う．
+ * API キーの実際の有効性は確認しない．
+ *
+ * @param env - 読み取る環境変数．省略時は呼び出し時の process.env．
+ * @returns 成功時は起動設定，失敗時は設定エラーを持つ Result．
+ */
+export const readHttpConfig = (
+  env: Readonly<NodeJS.ProcessEnv> = process.env,
+): Result<HttpAppConfig> => {
+  const youtubeApiKey = readYoutubeApiKey(env)
+  if (!youtubeApiKey.ok) {
+    return youtubeApiKey
   }
 
   // 未設定の場合だけ既定値を使う．空文字は検証で拒否する．
-  const portText = env.HTTP_PORT?.trim() ?? String(httpConfig.port)
+  const portText = env.HTTP_PORT?.trim() ?? String(DEFAULT_HTTP_CONFIG.port)
   const port = Number(portText)
 
   if (!/^[0-9]+$/.test(portText) || port < 1 || port > 65535) {
@@ -106,7 +123,7 @@ export const readConfig = (
   const allowedHostnames = readHostnames(
     'HTTP_ALLOWED_HOSTS',
     env.HTTP_ALLOWED_HOSTS,
-    httpConfig.allowedHostnames,
+    DEFAULT_HTTP_CONFIG.allowedHostnames,
   )
   if (allowedHostnames.ok === false) {
     return allowedHostnames
@@ -115,15 +132,14 @@ export const readConfig = (
   const allowedOriginHostnames = readHostnames(
     'HTTP_ALLOWED_ORIGINS',
     env.HTTP_ALLOWED_ORIGINS,
-    httpConfig.allowedOriginHostnames,
+    DEFAULT_HTTP_CONFIG.allowedOriginHostnames,
   )
   if (allowedOriginHostnames.ok === false) {
     return allowedOriginHostnames
   }
 
   return success({
-    transport: 'http',
-    youtubeApiKey,
+    youtubeApiKey: youtubeApiKey.data,
     http: {
       port,
       allowedHostnames: allowedHostnames.data,
