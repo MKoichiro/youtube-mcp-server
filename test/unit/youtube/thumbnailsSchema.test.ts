@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { thumbnailsSchema } from '#src/youtube/singleVideoResponseSchema'
+import { thumbnailsSchema } from '#src/youtube/videoValueSchemas'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { thumbnailsSchemaSuite } from '#test/cases/unit/youtube/thumbnailsSchema'
 import { createApiThumbnails } from '#test/helpers/youtube'
@@ -10,7 +10,7 @@ const cases = thumbnailsSchemaSuite.cases
 const url = 'https://example.com/default.jpg'
 
 // safeParse の失敗を確認し，検証する相対パスと説明だけを取り出す．
-// AppError への変換とレスポンス全体からのパスは，parseVideoInfo のテストで確認する．
+// AppError への変換とレスポンス全体からのパスは，parseVideosResponse のテストで確認する．
 const expectFailure = (thumbnailsField: unknown) => {
   const result = thumbnailsSchema.safeParse(thumbnailsField)
 

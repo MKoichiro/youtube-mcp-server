@@ -3,18 +3,36 @@ import type { CallToolResult } from '@modelcontextprotocol/server'
 
 import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 import { logger, withLogContext } from '#src/logging/index'
+import type { Result } from '#src/result/index'
 import { fetchVideoResponseBody } from '#src/youtube/fetchVideoResponseBody'
 import { normalizeVideoId } from '#src/youtube/normalizeVideoId'
-import { parseVideoInfo } from '#src/youtube/parseVideoInfo'
+import { parseVideosResponse } from '#src/youtube/parseVideosResponse'
+import type { VideoInfo } from '#src/youtube/types'
+
+import type { GetVideoInfoInput } from './getVideoInfo/inputSchema.ts'
+import type { VideoResultItem } from './getVideoInfo/outputSchema.ts'
+
+/** 入力単位の失敗を，公開用の番号とメッセージだけを持つ結果の要素へ変換する． */
+const createFailedItem = (input: string, { code, message }: AppError): VideoResultItem => ({
+  input,
+  result: null,
+  error: { code, message },
+})
 
 /**
- * YouTube 動画情報を取得し，通常の成功・失敗を MCP Tool の実行結果として返す．
+ * 複数の YouTube 動画情報を取得し，通常の成功・失敗を MCP Tool の実行結果として返す．
  *
  * @remarks
- * normalizeVideoId・fetchVideoResponseBody・parseVideoInfo を順に呼ぶ．
- * 失敗した段階で後続処理を中止し，元の AppError から失敗応答を作る．
- * API 応答の動画 ID が要求した ID と異なる場合も，応答不正として失敗する．
- * 成功時は，検証・変換済みの動画情報を structuredContent と JSON テキストに含める．
+ * 入力ごとに normalizeVideoId を呼び，fetchVideoResponseBody・parseVideosResponse を順に呼ぶ．
+ * URL／ID の形式不正は入力単位の失敗として結果へ含め，正常な入力の取得を続ける．
+ * 正常な入力の動画 ID は初出順に重複を除き，一回の API 要求で取得する．
+ * 全件が形式不正なら API を呼ばず，同じ形式の結果を返す．
+ *
+ * 結果は入力の順序・件数・重複を保つ．API 応答に含まれない動画は，result と error を null とする．
+ * 成功時は，VideoResultItem の配列を structuredContent と JSON テキストに含める．
+ * 取得の失敗と API 応答全体の不正は要求全体の失敗とし，元の AppError から失敗応答を作る．
+ * API 応答に要求外の ID や重複した ID がある場合も，応答全体の不正として失敗する．
+ * ID 以外の項目が不正な動画は，その動画の入力の失敗として結果へ含める．
  *
  * 想定外の例外は，JSON テキスト生成中の例外も含めて捕捉し，
  * UNEXPECTED_ERROR の cause に保持する．
@@ -26,12 +44,14 @@ import { parseVideoInfo } from '#src/youtube/parseVideoInfo'
  *
  * withLogContext で要求ごとのログコンテキストを設定する．
  * 開始は debug，完了は成功時に info，失敗時に AppError.level で一度記録する．
+ * 入力単位の失敗や欠落した動画を含む結果も，成功として記録する．
+ * 動画単位の応答不正は，位置と固定の説明を warn で動画ごとに一度記録する．
  * 中止時は info で outcome: cancelled を一度記録する．
  * API キー・入力 URL・動画情報・中止理由をログ項目として直接渡さない．
  *
  * Tool と入出力スキーマの登録は registerGetVideoInfo が担当する．
  *
- * @param video - 対応する YouTube 動画 URL または動画 ID．
+ * @param videos - 検証済みの入力．各要素の video は，対応する YouTube 動画 URL または動画 ID．
  * @param youtubeClient - 起動時に API キーを設定した，共有する YouTube クライアント．
  * MCP クライアントの入力には含めず，サーバー側から渡す．
  * @param requestSignal - 要求の中止を知らせる signal．MCP の実行経路では SDK から渡す．
@@ -39,7 +59,7 @@ import { parseVideoInfo } from '#src/youtube/parseVideoInfo'
  * @throws 要求の中止を確認した場合，requestSignal.reason で Promise が拒否される．
  */
 export const getVideoInfo = (
-  video: string,
+  videos: GetVideoInfoInput['videos'],
   youtubeClient: youtube_v3.Youtube,
   requestSignal?: AbortSignal,
 ): Promise<CallToolResult> =>
@@ -69,44 +89,64 @@ export const getVideoInfo = (
       // 開始前に中止されている場合は，正規化や通信を始めない．
       requestSignal?.throwIfAborted()
 
-      // 正規化された動画 ID を取得．
-      const normalizeResult = normalizeVideoId(video)
-      if (!normalizeResult.ok) {
-        return completeFailure(normalizeResult.error)
+      // 入力と正規化結果を対にする．形式不正の入力があっても後続の入力を処理する．
+      const normalizedInputs = videos.map(({ video }) => ({
+        input: video,
+        normalized: normalizeVideoId(video),
+      }))
+
+      // 形式が正しい動画 ID だけを，初出順に重複を除いて取得対象にする．
+      const videoIds = [
+        ...new Set(
+          normalizedInputs.flatMap(({ normalized }) => (normalized.ok ? [normalized.data] : [])),
+        ),
+      ]
+
+      // 全件が形式不正なら API を呼ばず，空の Map のまま結果の組立てへ進む．
+      let videoResults: ReadonlyMap<string, Result<VideoInfo>> = new Map()
+      if (videoIds.length > 0) {
+        // 動画 ID で API から動画情報を取得．
+        const fetchResult = await fetchVideoResponseBody(videoIds, youtubeClient, requestSignal)
+
+        // API 取得が完了していても，Tool が再開するまでに中止される場合がある．
+        // その場合は，取得結果の解析や MCP 応答の生成へ進まない．
+        requestSignal?.throwIfAborted()
+
+        if (!fetchResult.ok) {
+          return completeFailure(fetchResult.error)
+        }
+
+        // 取得した動画情報（unknown 型）を検証し，要求した動画 ID との対応を確認する．
+        const parseResult = parseVideosResponse(fetchResult.data, videoIds)
+        if (!parseResult.ok) {
+          return completeFailure(parseResult.error)
+        }
+        videoResults = parseResult.data
+
+        // 要素の error は公開用の番号だけなので，検証の詳細はログへ残す．
+        for (const videoResult of videoResults.values()) {
+          if (!videoResult.ok) {
+            logger.warn('youtube.response.item_invalid', { error: videoResult.error })
+          }
+        }
       }
 
-      // 動画 ID で API から動画情報を取得．
-      const fetchResult = await fetchVideoResponseBody(
-        normalizeResult.data,
-        youtubeClient,
-        requestSignal,
-      )
+      // API 応答の順序に依存せず，元の入力の順序・件数・重複を保って結果を組み立てる．
+      const output = normalizedInputs.map(({ input, normalized }): VideoResultItem => {
+        if (!normalized.ok) {
+          return createFailedItem(input, normalized.error)
+        }
 
-      // API 取得が完了していても，Tool が再開するまでに中止される場合がある．
-      // その場合は，取得結果の解析や MCP 応答の生成へ進まない．
-      requestSignal?.throwIfAborted()
+        // API が返さなかった動画は，入力単位の失敗と区別して error を null にする．
+        const videoResult = videoResults.get(normalized.data)
+        if (videoResult === undefined) {
+          return { input, result: null, error: null }
+        }
 
-      if (!fetchResult.ok) {
-        return completeFailure(fetchResult.error)
-      }
-
-      // 取得した動画情報（unknown 型）を検証し MCP Tool の成功応答用の形式へ変換．
-      const parseResult = parseVideoInfo(fetchResult.data)
-      if (!parseResult.ok) {
-        return completeFailure(parseResult.error)
-      }
-      const output = parseResult.data
-
-      // API 応答の ID は形式だけでなく，要求した動画との対応も確認する．
-      if (output.videoId !== normalizeResult.data) {
-        return completeFailure(
-          new AppError(EN.YOUTUBE_RESPONSE_INVALID, {
-            params: {
-              details: [{ path: '$.items.0.id', message: 'Video ID does not match the request' }],
-            },
-          }),
-        )
-      }
+        return videoResult.ok
+          ? { input, result: videoResult.data, error: null }
+          : createFailedItem(input, videoResult.error)
+      })
 
       // JSON テキスト生成まで成功してから，成功応答を確定する．
       result = {

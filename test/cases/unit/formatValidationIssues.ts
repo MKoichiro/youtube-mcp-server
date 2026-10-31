@@ -47,6 +47,12 @@ export const formatValidationIssuesSuite = {
       condition: 'An issue has an empty path.',
       expectedResult: 'The detail path is "$".',
     },
+    basePathDetails: {
+      id: 'unit.validation.basePathDetails',
+      title: 'prefixes issue paths with the location of a partly validated value',
+      condition: 'A value inside a larger response is validated separately.',
+      expectedResult: 'The detail path starts from the response root, not the validated value.',
+    },
     emptyDetails: {
       id: 'unit.validation.emptyDetails',
       title: 'returns an empty array when there are no issues',

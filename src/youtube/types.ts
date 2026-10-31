@@ -3,7 +3,7 @@ import type { z } from 'zod'
 import type { videoInfoSchema } from './videoInfoSchema.ts'
 
 /**
- * parseVideoInfo が YouTube API の応答から検証・変換して返す動画情報の形．
+ * parseVideosResponse が YouTube API の応答から検証・変換して返す動画情報の形．
  *
  * @remarks
  * {@link videoInfoSchema} から型を導出し，API 応答の変換関数の戻り値をこの型で確認する．

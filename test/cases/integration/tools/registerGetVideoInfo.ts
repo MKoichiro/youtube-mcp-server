@@ -10,34 +10,64 @@ export const registerGetVideoInfoSuite = {
       condition:
         'An MCP client lists tools after registration against the real SDK and an in-memory transport.',
       expectedResult:
-        'Exactly one read-only tool exposes only the required video input and all required output fields, including publishedAt without publishedDate; no API key is published and no handler runs.',
+        'Exactly one read-only tool exposes only the required videos input with its count limits and descriptions, and an array of items with required input, result, and error fields; the result publishes all required video fields, no API key is published, and no handler runs.',
     },
     serverApiKey: {
       id: 'integration.registerGetVideoInfo.serverApiKey',
-      title: 'passes the video, shared YouTube client, and request signal to the handler',
-      condition:
-        'The client calls the registered tool with a valid video and a client-supplied apiKey property.',
+      title: 'passes the videos, shared YouTube client, and request signal to the handler',
+      condition: 'The client calls the registered tool with a valid videos array.',
       expectedResult:
-        'The handler receives the video, identical server-configured YouTube client, and an AbortSignal exactly once; client-supplied apiKey is ignored, and successful structured content and JSON text are returned.',
+        'The handler receives the videos, identical server-configured YouTube client, and an AbortSignal exactly once, and successful structured content and JSON text are returned.',
     },
     invalidInputType: {
       id: 'integration.registerGetVideoInfo.invalidInputType',
       title: 'rejects invalid video input before calling the handler',
-      condition:
-        'A client supplies an argument object that does not satisfy the required string video input.',
+      condition: 'A client supplies an argument object that does not satisfy the videos input.',
       expectedResult: 'The SDK returns an input validation error without invoking the handler.',
       patterns: {
         missingVideo: {
           label: 'missing video',
-          condition: 'The arguments object has no video property.',
+          condition: 'A videos element has no video property.',
         },
         numericVideo: {
           label: 'numeric video',
-          condition: 'The video property is a number.',
+          condition: 'The video property of an element is a number.',
         },
         nullVideo: {
           label: 'null video',
-          condition: 'The video property is null.',
+          condition: 'The video property of an element is null.',
+        },
+        singleVideo: {
+          label: 'single video input',
+          condition: 'The arguments use the previous single video property.',
+        },
+        emptyVideos: {
+          label: 'empty videos',
+          condition: 'The videos array has no elements.',
+        },
+        clientApiKey: {
+          label: 'client API key',
+          condition: 'The arguments contain an additional apiKey property.',
+        },
+        tooManyVideos: {
+          label: 'too many videos',
+          condition: 'The videos array has 51 elements.',
+        },
+      },
+    },
+    acceptedVideoCounts: {
+      id: 'integration.registerGetVideoInfo.acceptedVideoCounts',
+      title: 'accepts the minimum and maximum number of videos',
+      condition: 'A client supplies a videos array at a count boundary.',
+      expectedResult: 'The handler receives the unchanged videos array exactly once.',
+      patterns: {
+        minimum: {
+          label: 'one video',
+          condition: 'The videos array has one element.',
+        },
+        maximum: {
+          label: 'fifty videos',
+          condition: 'The videos array has 50 elements.',
         },
       },
     },
@@ -87,6 +117,18 @@ export const registerGetVideoInfoSuite = {
         fractionalThumbnailHeight: {
           label: 'fractional thumbnail height',
           condition: 'A thumbnail height is 1.5.',
+        },
+        resultAndError: {
+          label: 'result and error',
+          condition: 'One item has both video information and an input error.',
+        },
+        missingError: {
+          label: 'missing error',
+          condition: 'One item omits the error property.',
+        },
+        nonIntegerErrorCode: {
+          label: 'non-integer error code',
+          condition: 'An input error code is 2001.5.',
         },
       },
     },

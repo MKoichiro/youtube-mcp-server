@@ -161,6 +161,7 @@ export const errorConfigs = {
     message: 'Failed to read the YouTube API response body or parse it as JSON.',
   },
   VIDEO_UNAVAILABLE: {
+    // 動画の欠落は結果の result: null で返すため発行しない．公開済みの番号は別の意味へ再利用しない．
     code: 3005,
     level: 'info',
     message: 'The YouTube API returned no information for the requested video.',

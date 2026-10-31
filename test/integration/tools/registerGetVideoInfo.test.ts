@@ -29,6 +29,13 @@ const output = {
   thumbnails: [],
   normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
 }
+const videos = [{ video: YTF.VIDEO_ID.DEFAULT }]
+const results = [{ input: YTF.VIDEO_ID.DEFAULT, result: output, error: null }]
+
+/** 動画情報を，一つの入力に対応する結果の配列へ包む． */
+const withResult = (value: unknown): unknown[] => [
+  { input: YTF.VIDEO_ID.DEFAULT, result: value, error: null },
+]
 
 let youtubeClient: youtube_v3.Youtube
 let client: Client
@@ -45,8 +52,8 @@ beforeEach(async () => {
   })
   getVideoInfoMock.mockResolvedValue({
     isError: false,
-    structuredContent: output,
-    content: [{ type: 'text', text: JSON.stringify(output) }],
+    structuredContent: results,
+    content: [{ type: 'text', text: JSON.stringify(results) }],
   })
   client = new Client({ name: 'tool-registration-test', version: '1.0.0' })
   server = new McpServer(SERVER_INFO)
@@ -71,7 +78,7 @@ afterEach(async () => {
 })
 
 describe('registerGetVideoInfo', () => {
-  // 登録だけでは取得しない．入力には video だけを公開し，サーバー設定の API キーを要求しない．
+  // 登録だけでは取得しない．入力には videos だけを公開し，サーバー設定の API キーを要求しない．
   it(caseTitle(cases.toolDefinition), async () => {
     const { tools } = await client.listTools()
 
@@ -82,46 +89,82 @@ describe('registerGetVideoInfo', () => {
       annotations: { readOnlyHint: true },
       inputSchema: {
         type: 'object',
-        required: ['video'],
-        properties: { video: { type: 'string' } },
+        required: ['videos'],
+        properties: {
+          videos: {
+            type: 'array',
+            minItems: 1,
+            maxItems: 50,
+            description: expect.stringContaining('1 to 50') as unknown,
+            items: {
+              properties: {
+                video: {
+                  type: 'string',
+                  description: expect.stringContaining('youtube-nocookie.com') as unknown,
+                },
+              },
+            },
+          },
+        },
       },
+      // 旧プロトコルでは，SDK が配列の出力スキーマを result キーのオブジェクトへ包む．
       outputSchema: {
         type: 'object',
-        required: Object.keys(output),
+        required: ['result'],
+        properties: {
+          result: {
+            type: 'array',
+            items: {
+              anyOf: [
+                {
+                  required: ['input', 'result', 'error'],
+                  properties: { result: { required: Object.keys(output) } },
+                },
+                { required: ['input', 'result', 'error'] },
+              ],
+            },
+          },
+        },
       },
     })
-    expect(Object.keys(tools[0]?.inputSchema.properties ?? {})).toEqual(['video'])
-    expect(Object.keys(tools[0]?.outputSchema?.properties ?? {})).toEqual(Object.keys(output))
+    expect(Object.keys(tools[0]?.inputSchema.properties ?? {})).toEqual(['videos'])
+    expect(tools[0]?.description).toContain('1 to 50 inputs')
     expect(JSON.stringify(tools)).not.toContain(YTF.API_KEY.DUMMY)
     expect(getVideoInfoMock).not.toHaveBeenCalled()
   })
 
-  // クライアントの video，共有 YouTube クライアント，SDK の signal を実行関数へ渡す．
+  // クライアントの videos，共有 YouTube クライアント，SDK の signal を実行関数へ渡す．
   it(caseTitle(cases.serverApiKey), async () => {
     const result = await client.callTool({
       name: 'get-video-info',
-      arguments: { video: YTF.VIDEO_ID.DEFAULT, apiKey: 'client-supplied-key' },
+      arguments: { videos },
     })
 
     expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
-      YTF.VIDEO_ID.DEFAULT,
+      videos,
       youtubeClient,
       expect.any(AbortSignal) as unknown,
     )
     expect(getVideoInfoMock.mock.calls[0]?.[1]).toBe(youtubeClient)
     expect(result).toMatchObject({
       isError: false,
-      structuredContent: output,
-      content: [{ type: 'text', text: JSON.stringify(output) }],
+      structuredContent: { result: results },
+      content: [{ type: 'text', text: JSON.stringify(results) }],
     })
   })
 
-  // 入力型：欠落・数値・null は文字列の契約に反するため，取得処理へ届く前に拒否する．
+  // 入力型：契約に反する引数は，取得処理へ届く前に拒否する．
   it.each(
     caseRows(cases.invalidInputType, {
-      missingVideo: { arguments: {} },
-      numericVideo: { arguments: { video: 123 } },
-      nullVideo: { arguments: { video: null } },
+      missingVideo: { arguments: { videos: [{}] } },
+      numericVideo: { arguments: { videos: [{ video: 123 }] } },
+      nullVideo: { arguments: { videos: [{ video: null }] } },
+      singleVideo: { arguments: { video: YTF.VIDEO_ID.DEFAULT } },
+      emptyVideos: { arguments: { videos: [] } },
+      clientApiKey: { arguments: { videos, apiKey: 'client-supplied-key' } },
+      tooManyVideos: {
+        arguments: { videos: Array.from({ length: 51 }, () => videos[0]) },
+      },
     }),
   )('$name', async ({ data: { arguments: args } }) => {
     const result = await client.callTool({ name: 'get-video-info', arguments: args })
@@ -130,15 +173,34 @@ describe('registerGetVideoInfo', () => {
     expect(getVideoInfoMock).not.toHaveBeenCalled()
   })
 
+  // 件数の境界：下限と上限の件数は入力検証を通し，そのまま実行関数へ渡す．
+  it.each(caseRows(cases.acceptedVideoCounts, { minimum: 1, maximum: 50 }))(
+    '$name',
+    async ({ data: count }) => {
+      const inputs = Array.from({ length: count }, () => ({ video: YTF.VIDEO_ID.DEFAULT }))
+
+      await client.callTool({ name: 'get-video-info', arguments: { videos: inputs } })
+
+      expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
+        inputs,
+        youtubeClient,
+        expect.any(AbortSignal) as unknown,
+      )
+    },
+  )
+
   // 入力値：空文字は文字列型の検証を通し，URL・ID の妥当性は getVideoInfo に委ねる．
   it(caseTitle(cases.emptyVideo), async () => {
     const failure = { isError: true, content: [{ type: 'text' as const, text: 'Invalid video' }] }
     getVideoInfoMock.mockResolvedValue(failure)
 
-    const result = await client.callTool({ name: 'get-video-info', arguments: { video: '' } })
+    const result = await client.callTool({
+      name: 'get-video-info',
+      arguments: { videos: [{ video: '' }] },
+    })
 
     expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
-      '',
+      [{ video: '' }],
       youtubeClient,
       expect.any(AbortSignal) as unknown,
     )
@@ -157,16 +219,18 @@ describe('registerGetVideoInfo', () => {
       resumeValidation = resolve
     })
     registeredTool.update({
-      paramsSchema: z.object({ video: z.string() }).refine(async () => {
-        markValidationStarted()
-        await validationResumed
-        return true
-      }),
+      paramsSchema: z
+        .object({ videos: z.array(z.object({ video: z.string() })) })
+        .refine(async () => {
+          markValidationStarted()
+          await validationResumed
+          return true
+        }),
     })
 
     const pending = client.callTool({
       name: 'get-video-info',
-      arguments: { video: YTF.VIDEO_ID.DEFAULT },
+      arguments: { videos },
     })
     const rejected = expect(pending).rejects.toBeDefined()
 
@@ -187,21 +251,40 @@ describe('registerGetVideoInfo', () => {
   // 出力型：null を許す項目もキーは必須であり，整数・非負という制約を SDK に伝える．
   it.each(
     caseRows(cases.invalidOutput, {
-      missingFields: { value: { videoId: YTF.VIDEO_ID.DEFAULT } },
-      nullThumbnails: { value: { ...output, thumbnails: null } },
-      negativeDuration: { value: { ...output, durationSeconds: -1 } },
-      fractionalDuration: { value: { ...output, durationSeconds: 1.5 } },
+      missingFields: { value: withResult({ videoId: YTF.VIDEO_ID.DEFAULT }) },
+      nullThumbnails: { value: withResult({ ...output, thumbnails: null }) },
+      negativeDuration: { value: withResult({ ...output, durationSeconds: -1 }) },
+      fractionalDuration: { value: withResult({ ...output, durationSeconds: 1.5 }) },
       negativeThumbnailWidth: {
-        value: {
+        value: withResult({
           ...output,
           thumbnails: [{ url: 'https://example.com/image.jpg', width: -1, height: 0 }],
-        },
+        }),
       },
       fractionalThumbnailHeight: {
-        value: {
+        value: withResult({
           ...output,
           thumbnails: [{ url: 'https://example.com/image.jpg', width: 0, height: 1.5 }],
-        },
+        }),
+      },
+      resultAndError: {
+        value: [
+          {
+            input: YTF.VIDEO_ID.DEFAULT,
+            result: output,
+            error: { code: 2001, message: 'Invalid video' },
+          },
+        ],
+      },
+      missingError: { value: [{ input: YTF.VIDEO_ID.DEFAULT, result: output }] },
+      nonIntegerErrorCode: {
+        value: [
+          {
+            input: YTF.VIDEO_ID.DEFAULT,
+            result: null,
+            error: { code: 2001.5, message: 'Invalid video' },
+          },
+        ],
       },
     }),
   )('$name', async ({ data: { value } }) => {
@@ -213,7 +296,7 @@ describe('registerGetVideoInfo', () => {
 
     const result = await client.callTool({
       name: 'get-video-info',
-      arguments: { video: YTF.VIDEO_ID.DEFAULT },
+      arguments: { videos },
     })
 
     expectMcpErrorContaining(result, 'Output validation error:')
@@ -221,11 +304,11 @@ describe('registerGetVideoInfo', () => {
 
   // 境界値：0 秒・0 ピクセルと取得不能な null は，負数と区別して成功応答として許可する．
   it(caseTitle(cases.zeroAndNullableOutput), async () => {
-    const value = {
+    const value = withResult({
       ...output,
       durationSeconds: 0,
       thumbnails: [{ url: 'https://example.com/image.jpg', width: 0, height: null }],
-    }
+    })
     getVideoInfoMock.mockResolvedValue({
       isError: false,
       structuredContent: value,
@@ -234,10 +317,10 @@ describe('registerGetVideoInfo', () => {
 
     const result = await client.callTool({
       name: 'get-video-info',
-      arguments: { video: YTF.VIDEO_ID.DEFAULT },
+      arguments: { videos },
     })
 
     expect(result.isError).toBe(false)
-    expect(result.structuredContent).toEqual(value)
+    expect(result.structuredContent).toEqual({ result: value })
   })
 })

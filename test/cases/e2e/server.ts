@@ -10,7 +10,7 @@ export const serverSuite = {
       condition:
         'A client connects over stdio to the built startup function through the test-only client factory and lists its tools.',
       expectedResult:
-        'Server metadata and the startup log match package.json, and get-video-info exposes a required string video input and an object output schema.',
+        'Server metadata and the startup log match package.json, and get-video-info exposes a required videos array input and an object output schema.',
     },
     videoInformation: {
       id: 'e2e.server.videoInformation',
@@ -19,6 +19,14 @@ export const serverSuite = {
         'A client sends a shortened URL through MCP; the child uses the real YouTube SDK against a deterministic HTTP fixture owned by the parent.',
       expectedResult:
         'The client receives normalized metadata and matching JSON text; info logs contain startup and successful tool completion with context and source, without API keys or fetched descriptions; one HTTP request contains the API key after startup trimming.',
+    },
+    multipleVideos: {
+      id: 'e2e.server.multipleVideos',
+      title: 'returns input-ordered items for several videos through MCP',
+      condition:
+        'A client requests a duplicated valid ID, an invalid string, and a video the API omits in one call.',
+      expectedResult:
+        'One API request sends the two unique IDs, and the four items follow the input order with video information, input error 2001, or a null result.',
     },
     invalidInputType: {
       id: 'e2e.server.invalidInputType',
@@ -33,7 +41,7 @@ export const serverSuite = {
       condition:
         'A client sends an invalid video string and then a valid ID over the same connection.',
       expectedResult:
-        'The first request returns input error 2001, and the second succeeds with the requested video ID.',
+        'The first request returns an item with input error 2001 without an API request, and the second succeeds with the requested video ID.',
     },
     httpFailure: {
       id: 'e2e.server.httpFailure',

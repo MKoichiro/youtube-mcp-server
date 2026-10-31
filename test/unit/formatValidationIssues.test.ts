@@ -53,6 +53,16 @@ describe('formatValidationIssues', () => {
     expect(formatValidationIssues(error)).toEqual([{ path: '$', message: 'Expected an object' }])
   })
 
+  it(caseTitle(cases.basePathDetails), () => {
+    const error = new z.ZodError([
+      { code: 'custom', path: ['snippet', 'title'], message: 'Expected a string or null' },
+    ])
+
+    expect(formatValidationIssues(error, ['items', 1])).toEqual([
+      { path: '$.items.1.snippet.title', message: 'Expected a string or null' },
+    ])
+  })
+
   it(caseTitle(cases.emptyDetails), () => {
     expect(formatValidationIssues(new z.ZodError([]))).toEqual([])
   })

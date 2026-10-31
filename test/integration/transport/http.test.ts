@@ -87,7 +87,7 @@ const connect = async (
 
 const callVideo = (client: Client): ReturnType<Client['callTool']> => {
   const pending = client.callTool(
-    { name: 'get-video-info', arguments: { video: YTF.VIDEO_ID.DEFAULT } },
+    { name: 'get-video-info', arguments: { videos: [{ video: YTF.VIDEO_ID.DEFAULT }] } },
     requestOptions,
   )
   pendingCalls.push(pending)
@@ -147,28 +147,38 @@ describe('HTTP transport', () => {
       annotations: { readOnlyHint: true },
       inputSchema: {
         type: 'object',
-        required: ['video'],
-        properties: { video: { type: 'string' } },
+        required: ['videos'],
+        properties: { videos: { type: 'array' } },
       },
-      outputSchema: { type: 'object' },
+      // 旧プロトコルでは，SDK が配列の出力スキーマを result キーのオブジェクトへ包む．
+      outputSchema: { type: protocol === 'modern' ? 'array' : 'object' },
     })
     expect(youtubeServer.requests).toHaveLength(0)
 
     const result = await callVideo(client)
     expect(result.isError).toBe(false)
-    expect(result.structuredContent).toMatchObject({
-      videoId: YTF.VIDEO_ID.DEFAULT,
-      title: 'E2E video',
-      publishedAt: '2026-01-02T03:04:05.000Z',
-      durationSeconds: 90,
-      normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
-    })
-    expect(result.content).toEqual([
-      { type: 'text', text: JSON.stringify(result.structuredContent) },
+    // テキストは両プロトコルとも結果の配列で，構造化結果だけが包装の有無で異なる．
+    const items =
+      protocol === 'modern'
+        ? result.structuredContent
+        : (result.structuredContent as { result: unknown }).result
+    expect(items).toMatchObject([
+      {
+        input: YTF.VIDEO_ID.DEFAULT,
+        error: null,
+        result: {
+          videoId: YTF.VIDEO_ID.DEFAULT,
+          title: 'E2E video',
+          publishedAt: '2026-01-02T03:04:05.000Z',
+          durationSeconds: 90,
+          normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
+        },
+      },
     ])
+    expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(items) }])
 
     const failure = await client.callTool(
-      { name: 'get-video-info', arguments: { video: YTF.VIDEO_ID.HTTP_403 } },
+      { name: 'get-video-info', arguments: { videos: [{ video: YTF.VIDEO_ID.HTTP_403 }] } },
       requestOptions,
     )
     expectMcpErrorContaining(failure, '[3009]')

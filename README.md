@@ -11,11 +11,19 @@ YouTube Data API v3 へのアクセスには，公式 SDK の `@googleapis/youtu
 
 MCP の初期化応答に示すサーバー名は `@bird-at-nemo/youtube-mcp-server`，バージョンは `0.1.0` です．
 `get-video-info` は公開動画の情報を読む Tool として `readOnlyHint: true` を公開します．
-入力オブジェクトには，対応する YouTube 動画 URL または 11 文字の動画 ID を，必須の文字列フィールド `video` に指定します．
+この節は，このリポジトリの現在の実装を説明します．
+公開 npm 版の `0.1.0` は，文字列フィールド `video` で動画を 1 件だけ受け取る旧形式です．
+
+入力オブジェクトの必須フィールド `videos` に，1〜50 件の配列を指定します．
+各要素の `video` には，対応する YouTube 動画 URL または 11 文字の動画 ID を文字列で指定します．
+1 件だけ取得する場合も配列で指定します．
 
 ```json
 {
-  "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+  "videos": [
+    { "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ" },
+    { "video": "https://youtu.be/abcdefghijk" }
+  ]
 }
 ```
 
@@ -23,9 +31,38 @@ MCP の初期化応答に示すサーバー名は `@bird-at-nemo/youtube-mcp-ser
 `https://www.youtube.com/shorts/dQw4w9WgXcQ`，`dQw4w9WgXcQ` なども指定できます．
 再生開始時刻など，動画 ID の取得に不要なクエリやフラグメントは無視します．
 
-成功時の Tool 結果は `isError: false` で，動画情報を `structuredContent` に返します．
-`content` にも，同じ動画情報を JSON 文字列にしたテキストを 1 件含めます．
-`structuredContent` は次のすべてのキーを必ず持ち，`undefined` やキーの欠落ではなく，項目に応じて `null` または `[]` を使います．
+成功時の Tool 結果は `isError: false` で，入力の順序・件数・重複を保った結果の配列を返します．
+`content` には，同じ配列を JSON 文字列にしたテキストを 1 件含めます．
+`structuredContent` の形は，MCP のプロトコル版によって次のように異なります．
+
+| プロトコル版 | `structuredContent`        |
+| ------------ | -------------------------- |
+| `2026-07-28` | 結果の配列                 |
+| `2025-11-25` | `{ "result": 結果の配列 }` |
+
+`2025-11-25` の `result` は MCP SDK が付ける包装で，配列の各要素が持つ `result` とは階層が異なります．
+配列の各要素は，`input`・`result`・`error` のすべてのキーを必ず持ちます．
+
+| フィールド | 型                        | 内容                                                                    |
+| ---------- | ------------------------- | ----------------------------------------------------------------------- |
+| `input`    | 文字列                    | 入力の `video` に指定した文字列そのもの                                 |
+| `result`   | オブジェクトまたは `null` | 動画情報．取得できなければ `null`                                       |
+| `error`    | オブジェクトまたは `null` | 入力単位の失敗を表す数値の `code` と文字列の `message`．なければ `null` |
+
+`result` と `error` の組合せで，入力ごとの状態を区別します．
+
+| 入力の状態                           | `result` | `error`             |
+| ------------------------------------ | -------- | ------------------- |
+| 動画情報を取得できた                 | 動画情報 | `null`              |
+| YouTube API が動画を返さなかった     | `null`   | `null`              |
+| URL／ID の形式が不正                 | `null`   | `code` と `message` |
+| YouTube API が返した動画の項目が不正 | `null`   | `code` と `message` |
+
+`error` の `code` は形式不正なら 2001〜2005，動画の項目が不正なら 3006 で，[エラー番号の一覧](#エラー応答)に対応します．
+`message` は固定の説明文で，入力の URL や ID を含みません．
+
+要素の `result` が持つ動画情報は，次のすべてのキーを必ず持ちます．
+`undefined` やキーの欠落ではなく，項目に応じて `null` または `[]` を使います．
 
 | フィールド           | 型                  | 内容                                                |
 | -------------------- | ------------------- | --------------------------------------------------- |
@@ -42,34 +79,57 @@ MCP の初期化応答に示すサーバー名は `@bird-at-nemo/youtube-mcp-ser
 `thumbnails` の各要素は，空でない文字列の `url`，整数または `null` の `width`・`height` をすべて含みます．
 幅と高さはピクセル単位の非負の安全な整数です．
 `url` の構文や到達可能性は検証しません．
-次は取得した値を例示する Tool 結果で，動画の実際の情報を示すものではありません．
+次は 3 件の入力に対する `2026-07-28` の Tool 結果の例で，動画の実際の情報を示すものではありません．
+1 件目は取得成功，2 件目は YouTube API が返さなかった動画，3 件目は形式不正の入力です．
 
 ```json
 {
   "isError": false,
-  "structuredContent": {
-    "videoId": "dQw4w9WgXcQ",
-    "title": "Example title",
-    "channelId": null,
-    "channelTitle": null,
-    "description": null,
-    "publishedAt": null,
-    "durationSeconds": null,
-    "thumbnails": [],
-    "normalizedVideoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-  },
+  "structuredContent": [
+    {
+      "input": "dQw4w9WgXcQ",
+      "result": {
+        "videoId": "dQw4w9WgXcQ",
+        "title": "Example title",
+        "channelId": null,
+        "channelTitle": null,
+        "description": null,
+        "publishedAt": null,
+        "durationSeconds": null,
+        "thumbnails": [],
+        "normalizedVideoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+      },
+      "error": null
+    },
+    {
+      "input": "https://youtu.be/bbbbbbbbbbb",
+      "result": null,
+      "error": null
+    },
+    {
+      "input": "not-a-video",
+      "result": null,
+      "error": {
+        "code": 2001,
+        "message": "Expected a YouTube video URL or an 11-character video ID."
+      }
+    }
+  ],
   "content": [
     {
       "type": "text",
-      "text": "{\"videoId\":\"dQw4w9WgXcQ\",\"title\":\"Example title\",\"channelId\":null,\"channelTitle\":null,\"description\":null,\"publishedAt\":null,\"durationSeconds\":null,\"thumbnails\":[],\"normalizedVideoUrl\":\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\"}"
+      "text": "[{\"input\":\"dQw4w9WgXcQ\",\"result\":{\"videoId\":\"dQw4w9WgXcQ\",\"title\":\"Example title\",\"channelId\":null,\"channelTitle\":null,\"description\":null,\"publishedAt\":null,\"durationSeconds\":null,\"thumbnails\":[],\"normalizedVideoUrl\":\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\"},\"error\":null},{\"input\":\"https://youtu.be/bbbbbbbbbbb\",\"result\":null,\"error\":null},{\"input\":\"not-a-video\",\"result\":null,\"error\":{\"code\":2001,\"message\":\"Expected a YouTube video URL or an 11-character video ID.\"}}]"
     }
   ]
 }
 ```
 
-動画 ID は必須です．
-YouTube API の応答に含まれる動画 ID が要求した動画 ID と一致しない場合は，
-応答不正としてエラー番号 `3006` を返します．
+形式が正しい入力の動画 ID は，重複を除いて一回の YouTube API 要求でまとめて取得します．
+同じ動画を複数の入力で指定した場合も，結果は入力ごとに返します．
+全件が形式不正の場合は YouTube API を呼ばず，同じ形式の配列を返します．
+YouTube API の応答に要求していない動画 ID や重複した動画 ID が含まれる場合は，
+応答全体の不正としてエラー番号 `3006` を返します．
+動画 ID は正しく，他の項目が不正な動画は，その入力の `error` だけを `3006` にして他の結果を返します．
 タイトルなどの取得できない値は `null` として返します．
 `thumbnails` は必ず配列で返し，この応答に含めるサムネイル候補がなければ空配列 `[]` にします．
 API 側の未提供と空の候補一覧は区別せず，動画に画像が存在しないことまでは表しません．
@@ -83,7 +143,9 @@ YouTube API の公開日時は，`Z` または `+09:00` のような時差を含
 日付だけ・時差のない日時・存在しない日付は，API 応答不正のエラーにします．
 この日時検証は API 応答に適用し，入力 URL・ID の検証とは分けて行います．
 
-不正入力や取得失敗は，エラー説明と `isError: true` を含む Tool 実行結果として返します．
+URL／ID の形式不正は，要求全体の失敗ではなく，該当する入力の `error` として返します．
+YouTube API の通信の失敗と応答全体の不正は，形式不正の入力が混在していても要求全体の失敗とし，
+エラー説明と `isError: true` を含む Tool 実行結果として返します．
 YouTube API への通信と応答本文の読み取りには 10 秒のタイムアウトを設定し，自動リトライは行いません．
 
 ### 対応範囲
@@ -291,7 +353,7 @@ npm run inspect
 
 1. ターミナルに表示された URL をブラウザーで開き，stdio サーバーに接続します．
 2. Tool の一覧を取得し，`get-video-info` が表示されることを確認します．
-3. `video` に公開動画の URL または ID を入力して実行します．
+3. `videos` に，`{ "video": "公開動画の URL または ID" }` を要素とする配列を入力して実行します．
 4. 動画情報が返ることを確認します．
 
 終了時は接続を閉じ，ターミナルで `Ctrl+C` を押します．
@@ -417,6 +479,8 @@ Access to the YouTube API was denied. Check the server API configuration and per
 ```
 
 `get-video-info` の通常の失敗で返す番号と原因は次のとおりです．
+`2001`〜`2005` は入力ごとの `error` の `code` として返し，`3001` 以降は要求全体の失敗として返します．
+`3006` は，動画単位の項目の不正なら入力ごとの `error`，応答全体の不正なら要求全体の失敗として返します．
 
 | 番号   | 主な原因                                                             |
 | ------ | -------------------------------------------------------------------- |
@@ -429,8 +493,8 @@ Access to the YouTube API was denied. Check the server API configuration and per
 | `3002` | YouTube API への通信失敗                                             |
 | `3003` | 他の HTTP エラーに分類されない YouTube API の HTTP 非成功応答        |
 | `3004` | 成功した HTTP 応答の本文読み取りまたは JSON 解析の失敗               |
-| `3005` | YouTube API が要求した動画の情報を返さなかった                       |
-| `3006` | YouTube API の応答構造・値が不正，または応答の動画 ID が要求と不一致 |
+| `3005` | 現在は返さない．動画を返さなかった場合は `result: null` とする       |
+| `3006` | YouTube API の応答構造・値が不正，または要求外・重複の動画 ID を含む |
 | `3007` | YouTube API の利用枠（quota）超過                                    |
 | `3008` | YouTube API の認証失敗                                               |
 | `3009` | YouTube API へのアクセス権限不足または利用設定の不備                 |
@@ -444,7 +508,8 @@ YouTube API の HTTP 非成功応答では，本文の読み取り・解析が�
 上の Tool の失敗応答とは区別します．
 数値コードは v1.0.0 で確定するまで暫定とします．
 
-`video` の欠落や文字列以外の入力は，`getVideoInfo` の実行前に MCP SDK が拒否します．
+`videos` の欠落，0 件または 51 件以上の配列，`video` の欠落や文字列以外の値，定義にないキーは，
+`getVideoInfo` の実行前に MCP SDK が拒否します．
 この場合は SDK の入力検証エラーを返し，アプリケーションのエラー番号は付けません．
 要求の中止や接続切断は通常の失敗応答へ変換せず，中止を SDK へ伝えます．
 
