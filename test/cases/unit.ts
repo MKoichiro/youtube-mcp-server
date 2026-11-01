@@ -20,6 +20,8 @@ import { createDuplicateErrorCheckSuite } from './unit/runtime/createDuplicateEr
 import { processShutdownSuite } from './unit/runtime/processShutdown.ts'
 import { mcpServerLifecycleSuite } from './unit/server/lifecycle.ts'
 import { getVideoInfoSuite } from './unit/tools/getVideoInfo.ts'
+import { createVideosRequestSuite } from './unit/tools/getVideoInfo/createVideosRequest.ts'
+import { resolveVideoOptionsSuite } from './unit/tools/getVideoInfo/resolveVideoOptions.ts'
 import { getVideoInfoCancellationSuite } from './unit/tools/getVideoInfoCancellation.ts'
 import { durationSchemaSuite } from './unit/youtube/durationSchema.ts'
 import { fetchVideoResponseBodySuite } from './unit/youtube/fetchVideoResponseBody.ts'
@@ -53,6 +55,8 @@ export const unitCases = {
   fetchVideoResponseBody: fetchVideoResponseBodySuite,
   mapYoutubeApiError: mapYoutubeApiErrorSuite,
   normalizeVideoId: normalizeVideoIdSuite,
+  resolveVideoOptions: resolveVideoOptionsSuite,
+  createVideosRequest: createVideosRequestSuite,
   parseVideosResponse: parseVideosResponseSuite,
   thumbnailsSchema: thumbnailsSchemaSuite,
   fetchVideoResponseBodyCancellation: fetchVideoResponseBodyCancellationSuite,

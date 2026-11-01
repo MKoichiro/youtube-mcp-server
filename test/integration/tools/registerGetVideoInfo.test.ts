@@ -127,7 +127,7 @@ describe('registerGetVideoInfo', () => {
         },
       },
     })
-    expect(Object.keys(tools[0]?.inputSchema.properties ?? {})).toEqual(['videos'])
+    expect(Object.keys(tools[0]?.inputSchema.properties ?? {})).toEqual(['videos', 'globalOptions'])
     expect(tools[0]?.description).toContain('1 to 50 inputs')
     expect(JSON.stringify(tools)).not.toContain(YTF.API_KEY.DUMMY)
     expect(getVideoInfoMock).not.toHaveBeenCalled()

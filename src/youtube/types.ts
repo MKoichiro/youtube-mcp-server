@@ -23,3 +23,15 @@ export type VideoInfo = z.output<typeof videoInfoSchema>
  * 幅と高さは非負の安全な整数，または未提供を表す `null` になる．
  */
 export type Thumbnail = VideoInfo['thumbnails'][number]
+
+/** 一回の動画取得で必要な，正規化済み ID と API の取得条件． */
+export type VideosRequest = {
+  /** 1 件以上の正規化・重複除去済み動画 ID．入力ごとの対応は Tool 側で別に保持する． */
+  readonly videoIds: readonly string[]
+  /** タイトル・説明文の希望言語．省略時は動画の既定言語を取得する． */
+  readonly language?: string
+  /** 取得対象の入力が一つでも説明文を必要とする場合に true．文字数制限は取得後に適用する． */
+  readonly includeDescription: boolean
+  /** 取得対象の入力が一つでもタグを必要とする場合に true． */
+  readonly includeTags: boolean
+}
