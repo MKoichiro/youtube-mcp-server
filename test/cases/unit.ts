@@ -16,6 +16,7 @@ import { loggingConfigSuite } from './unit/logging/config.ts'
 import { formatRecordSuite } from './unit/logging/formatRecord.ts'
 import { loggerSuite } from './unit/logging/logger.ts'
 import { resultSuite } from './unit/result/result.ts'
+import { createDuplicateErrorCheckSuite } from './unit/runtime/createDuplicateErrorCheck.ts'
 import { processShutdownSuite } from './unit/runtime/processShutdown.ts'
 import { mcpServerLifecycleSuite } from './unit/server/lifecycle.ts'
 import { getVideoInfoSuite } from './unit/tools/getVideoInfo.ts'
@@ -42,6 +43,7 @@ export const unitCases = {
   result: resultSuite,
   mcpServerLifecycle: mcpServerLifecycleSuite,
   processShutdown: processShutdownSuite,
+  createDuplicateErrorCheck: createDuplicateErrorCheckSuite,
   createLogging: createLoggingSuite,
   logger: loggerSuite,
   loggingConfig: loggingConfigSuite,

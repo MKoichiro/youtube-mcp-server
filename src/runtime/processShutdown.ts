@@ -8,6 +8,7 @@ export const EXIT_CODES = {
   configuration_error: 1,
   startup_error: 1,
   http_server_error: 1,
+  unexpected_error: 1,
   connection_closed: 0,
   sigint: 130,
   sigterm: 143,
