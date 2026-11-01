@@ -4,7 +4,13 @@
   "entryPoints": ["lib", "src", "test/helpers", "test/fixtures/youtube.ts"],
   "entryPointStrategy": "expand",
   // 実装・テスト・依存パッケージの説明を，API 文書内の HTML ページとして掲載する．
-  "projectDocuments": ["docs/architecture.md", "docs/testing.md", "docs/dependencies.md"],
+  "projectDocuments": [
+    "docs/architecture.md",
+    "docs/development.md",
+    "docs/logging.md",
+    "docs/testing.md",
+    "docs/dependencies.md",
+  ],
   // lib・src・test を含む型チェック用設定を使う．
   "tsconfig": "tsconfig.json",
   // HTML 生成中も含め，警告を失敗として扱う．
