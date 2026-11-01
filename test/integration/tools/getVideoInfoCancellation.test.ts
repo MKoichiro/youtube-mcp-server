@@ -106,7 +106,7 @@ describe('MCP request cancellation', () => {
     const pending = client.callTool(
       {
         name: 'get-video-info',
-        arguments: { video: YTF.VIDEO_ID.DEFAULT },
+        arguments: { videos: [{ video: YTF.VIDEO_ID.DEFAULT }] },
       },
       { signal: controller.signal },
     )

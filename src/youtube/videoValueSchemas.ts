@@ -1,20 +1,14 @@
 import { z } from 'zod'
 
-import { YC } from './constants.ts'
-import type { VideoInfo } from './types.ts'
-
-/** キー欠損・undefined・null を許容する文字列．空文字列は保持し，自動変換しない． */
-const nullishTextSchema = z.string({ error: 'Expected a string or null' }).nullish()
-
 /**
- * 公開日時の文字列を検証し，UTC の ISO 8601 文字列へ変換する．
+ * 日時の文字列を検証し，UTC の ISO 8601 文字列へ変換する．
  *
  * @remarks
  * 数値や Date オブジェクトは受理せず，文字列だけを new Date に渡す．
  * Z または ±HH:MM の時差を持つ ISO 8601 日時だけを受理し，存在しない日付は拒否する．
  * null・undefined は変換せず保持し，動画情報の組み立て時に null へそろえる．
  */
-const publishedAtSchema = z
+export const dateTimeSchema = z
   .string({ error: 'Expected a string or null' })
   // Date による日付の補正や，実行環境のタイムゾーンでの解釈を防ぐ．
   .pipe(z.iso.datetime({ offset: true, error: 'Expected a valid date string' }))
@@ -130,91 +124,3 @@ export const durationSchema = z
       .nonnegative({ error: 'Expected non-negative total seconds' }),
   )
   .nullish()
-
-/**
- * snippet の項目を検証し，公開日時とサムネイルを変換する．
- *
- * @remarks
- * thumbnails に部品スキーマを直接組み込む．
- * parseVideoInfo からサムネイルだけを別途 safeParse する必要はない．
- * snippet 自体と任意項目の欠損・undefined・null は許容する．
- */
-const youtubeSnippetSchema = z
-  .object(
-    {
-      title: nullishTextSchema,
-      channelId: nullishTextSchema,
-      channelTitle: nullishTextSchema,
-      description: nullishTextSchema,
-      publishedAt: publishedAtSchema,
-      thumbnails: thumbnailsSchema,
-    },
-    { error: 'Expected a snippet object or null' },
-  )
-  .nullish()
-
-/** contentDetails を検証し，duration の期間文字列を総秒数へ変換する． */
-const youtubeContentDetailsSchema = z
-  .object({ duration: durationSchema }, { error: 'Expected a contentDetails object or null' })
-  .nullish()
-
-/**
- * 動画要素を検証し，内部で使う動画情報へ変換する．
- *
- * @remarks
- * snippet・contentDetails に部品スキーマを直接組み込む．
- * 子スキーマの検証がすべて成功した場合だけ，最後の transform を実行する．
- * 入力を書き換えず，全フィールドを持つ新しいオブジェクトを作る．
- */
-const youtubeVideoItemSchema = z
-  .object(
-    {
-      id: z
-        .string({ error: 'Expected an 11-character video ID' })
-        .regex(YC.VIDEO_ID_REGEX, { error: 'Expected an 11-character video ID' }),
-      snippet: youtubeSnippetSchema,
-      contentDetails: youtubeContentDetailsSchema,
-    },
-    { error: 'Expected a video object' },
-  )
-  // 公開項目の意味は videoInfoSchema.ts に定義し，ここでは API の項目対応と欠損補完を行う．
-  .transform((item): VideoInfo => ({
-    videoId: item.id,
-    // ?? を使い，空文字列のテキストと 0 秒を欠損扱いにしない．
-    title: item.snippet?.title ?? null,
-    channelId: item.snippet?.channelId ?? null,
-    channelTitle: item.snippet?.channelTitle ?? null,
-    description: item.snippet?.description ?? null,
-    // publishedAt は部品スキーマで UTC の文字列へ変換済み．
-    publishedAt: item.snippet?.publishedAt ?? null,
-    // duration は部品スキーマで既に数値へ変換されている．
-    durationSeconds: item.contentDetails?.duration ?? null,
-    // snippet 自体が未提供なら thumbnailsSchema は実行されないため，ここで補完する．
-    thumbnails: item.snippet?.thumbnails ?? [],
-    // 検証済みの ID から，動画ページの正規 URL を生成する．
-    normalizedVideoUrl: `https://www.youtube.com/watch?v=${item.id}`,
-  }))
-
-/**
- * YouTube API のレスポンス全体を検証し，動画情報または null を返す．
- *
- * @remarks
- * items は必須の配列で，1 件なら動画 ID の形式と各項目を検証し，VideoInfo へ変換する．
- * items が 0 件の応答も，API の正常な応答として受理する．
- * この場合の null を parseVideoInfo が VIDEO_UNAVAILABLE に分類する．
- * 2 件以上は応答不正とする．
- *
- * 各項目の問題のパスは，このスキーマの入力を起点に Zod が組み立てる．
- * 親オブジェクトの型が不正なら，その内部の項目までは検証できない．
- * 同じオブジェクトの独立した別項目は，検証して問題を報告できる．
- */
-export const singleVideoResponseSchema = z
-  .object(
-    {
-      items: z
-        .array(youtubeVideoItemSchema, { error: 'Expected an array' })
-        .max(1, { error: 'Expected at most one video' }),
-    },
-    { error: 'Expected a response object' },
-  )
-  .transform(({ items }) => items[0] ?? null)

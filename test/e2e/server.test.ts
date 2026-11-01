@@ -98,8 +98,8 @@ describe('MCP server over stdio', () => {
       expect(tool).toBeDefined()
       expect(tool?.inputSchema).toMatchObject({
         type: 'object',
-        required: ['video'],
-        properties: { video: { type: 'string' } },
+        required: ['videos'],
+        properties: { videos: { type: 'array' } },
       })
       expect(tool?.outputSchema).toMatchObject({ type: 'object' })
       expect(youtubeServer?.requests).toHaveLength(0)
@@ -114,15 +114,16 @@ describe('MCP server over stdio', () => {
       // 一覧取得で，クライアントにも出力スキーマを認識させる．
       await client.listTools(undefined, requestOptions)
 
+      const video = createVideoUrl({ format: 'shortened', startAtSeconds: 90 })
       const result = await client.callTool(
         {
           name: 'get-video-info',
-          arguments: { video: createVideoUrl({ format: 'shortened', startAtSeconds: 90 }) },
+          arguments: { videos: [{ video }] },
         },
         requestOptions,
       )
 
-      const expected = {
+      const expectedVideoInfo = {
         videoId: YTF.VIDEO_ID.DEFAULT,
         title: 'E2E video',
         channelId: 'test-channel-id',
@@ -133,10 +134,12 @@ describe('MCP server over stdio', () => {
         thumbnails: [{ url: 'https://example.com/default.jpg', width: 120, height: 90 }],
         normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
       }
+      const expected = [{ input: video, result: expectedVideoInfo, error: null }]
 
       // isError が false になり，期待する動画情報が構造化データと同内容の JSON テキストで返る．
+      // 既定の接続では，SDK が配列の構造化データを result キーで包む．
       expect(result.isError).toBe(false)
-      expect(result.structuredContent).toEqual(expected)
+      expect(result.structuredContent).toEqual({ result: expected })
       expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(expected) }])
 
       // info では Tool の結果だけを記録し，API の途中経過や取得内容は含めない．
@@ -165,12 +168,56 @@ describe('MCP server over stdio', () => {
     10_000,
   )
 
+  // 複数動画：別プロセスのサーバーが，一回の API 要求で入力順の結果を返すことを確認する．
+  it(
+    caseTitle(cases.multipleVideos),
+    async () => {
+      const result = await client.callTool(
+        {
+          name: 'get-video-info',
+          arguments: {
+            videos: [
+              { video: YTF.VIDEO_ID.DEFAULT },
+              { video: 'not-a-valid-video' },
+              { video: YTF.VIDEO_ID.MISSING },
+              { video: YTF.VIDEO_ID.DEFAULT },
+            ],
+          },
+        },
+        requestOptions,
+      )
+
+      const { result: items } = result.structuredContent as {
+        result: {
+          input: string
+          result: { title: string } | null
+          error: { code: number } | null
+        }[]
+      }
+      expect(result.isError).toBe(false)
+      expect(
+        items.map((item) => [item.input, item.result?.title ?? null, item.error?.code ?? null]),
+      ).toEqual([
+        [YTF.VIDEO_ID.DEFAULT, 'E2E video', null],
+        ['not-a-valid-video', null, 2001],
+        [YTF.VIDEO_ID.MISSING, null, null],
+        [YTF.VIDEO_ID.DEFAULT, 'E2E video', null],
+      ])
+      expect(youtubeServer?.requests).toHaveLength(1)
+      expect(youtubeServer?.requests[0]?.url.searchParams.getAll('id')).toEqual([
+        YTF.VIDEO_ID.DEFAULT,
+        YTF.VIDEO_ID.MISSING,
+      ])
+    },
+    10_000,
+  )
+
   // 異常：video に数値を渡し，登録された入力スキーマによって文字列以外が拒否されることを確認する．
   it(
     caseTitle(cases.invalidInputType),
     async () => {
       const result = await client.callTool(
-        { name: 'get-video-info', arguments: { video: 123 } },
+        { name: 'get-video-info', arguments: { videos: [{ video: 123 }] } },
         requestOptions,
       )
 
@@ -186,22 +233,27 @@ describe('MCP server over stdio', () => {
     caseTitle(cases.continuesAfterInvalidVideo),
     async () => {
       const failed = await client.callTool(
-        { name: 'get-video-info', arguments: { video: 'not-a-valid-video' } },
+        { name: 'get-video-info', arguments: { videos: [{ video: 'not-a-valid-video' }] } },
         requestOptions,
       )
 
-      // 最初は入力エラーの番号を返し，続く呼び出しは成功して指定した動画 ID の情報が返る．
-      expectMcpErrorContaining(failed, '[2001]')
+      // 最初は要素に入力エラーの番号を返し，続く呼び出しは成功して指定した動画 ID の情報が返る．
+      expect(failed.isError).toBe(false)
+      expect(failed.structuredContent).toMatchObject({
+        result: [{ input: 'not-a-valid-video', result: null, error: { code: 2001 } }],
+      })
       expect(youtubeServer?.requests).toHaveLength(0)
 
       // 同じ接続・同じサーバープロセスを使い続ける．
       const recovered = await client.callTool(
-        { name: 'get-video-info', arguments: { video: YTF.VIDEO_ID.DEFAULT } },
+        { name: 'get-video-info', arguments: { videos: [{ video: YTF.VIDEO_ID.DEFAULT }] } },
         requestOptions,
       )
 
       expect(recovered.isError).toBe(false)
-      expect(recovered.structuredContent).toMatchObject({ videoId: YTF.VIDEO_ID.DEFAULT })
+      expect(recovered.structuredContent).toMatchObject({
+        result: [{ result: { videoId: YTF.VIDEO_ID.DEFAULT } }],
+      })
       expect(youtubeServer?.requests).toHaveLength(1)
     },
     10_000,
@@ -212,7 +264,7 @@ describe('MCP server over stdio', () => {
     caseTitle(cases.httpFailure),
     async () => {
       const result = await client.callTool(
-        { name: 'get-video-info', arguments: { video: YTF.VIDEO_ID.HTTP_403 } },
+        { name: 'get-video-info', arguments: { videos: [{ video: YTF.VIDEO_ID.HTTP_403 }] } },
         requestOptions,
       )
 
@@ -367,7 +419,10 @@ describe('MCP diagnostic context', () => {
         const results = await Promise.all(
           [1, 2].map(() =>
             client.callTool(
-              { name: 'get-video-info', arguments: { video: YTF.VIDEO_ID.DEFAULT } },
+              {
+                name: 'get-video-info',
+                arguments: { videos: [{ video: YTF.VIDEO_ID.DEFAULT }] },
+              },
               requestOptions,
             ),
           ),

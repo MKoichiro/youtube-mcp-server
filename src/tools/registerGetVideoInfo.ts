@@ -1,37 +1,22 @@
 import type { youtube_v3 } from '@googleapis/youtube'
 import type { McpServer } from '@modelcontextprotocol/server'
-import { z } from 'zod'
-
-import { videoInfoSchema } from '#src/youtube/videoInfoSchema'
 
 import { getVideoInfo } from './getVideoInfo.ts'
-
-/**
- * `get-video-info` が受け付ける，引数オブジェクトの形式．
- *
- * @remarks
- * `video` キーを必須の文字列として検証する．このスキーマでは空文字も許可する．
- * URL の対応範囲や動画 ID の形式は，実行時に `getVideoInfo` 内の `normalizeVideoId` が検証する．
- * API キーはサーバー設定から渡すため，MCP クライアント向けの入力には含めない．
- */
-const videoInfoInputSchema = z.object({
-  video: z
-    .string()
-    .describe(
-      'An 11-character YouTube video ID or a supported watch, Shorts, live, embed, ' +
-        'legacy /v/, or youtu.be URL. Mobile watch URLs, YouTube Music watch URLs, ' +
-        'and youtube-nocookie.com embed URLs are also supported.',
-    ),
-})
+import {
+  getVideoInfoInputSchema,
+  MAX_VIDEO_INPUTS,
+  MIN_VIDEO_INPUTS,
+} from './getVideoInfo/inputSchema.ts'
+import { getVideoInfoOutputSchema } from './getVideoInfo/outputSchema.ts'
 
 /**
  * `get-video-info` の入出力スキーマと実行関数を，MCP サーバーへ登録する．
  *
  * @remarks
  * `server` ごとに一度呼ぶ．Tool の説明と `readOnlyHint` を公開し，
- * 実行要求を受けると入力の `video`，共有する `youtubeClient`，
+ * 実行要求を受けると入力の `videos`，共有する `youtubeClient`，
  * SDK が要求ごとに提供する `ctx.mcpReq.signal` を {@link getVideoInfo} へ渡す．
- * 文字列以外の入力は SDK のスキーマ検証で拒否し，動画形式の検証と取得は `getVideoInfo` に委譲する．
+ * 配列の形式や件数が不正な入力は SDK のスキーマ検証で拒否し，動画形式の検証と取得は `getVideoInfo` に委譲する．
  * Tool 実行の応答は `getVideoInfo` が生成し，成功時は構造化データとテキスト，失敗時はエラーテキストを返す．
  * 要求のキャンセルや接続切断では，SDK が signal を中止する．
  * 実行開始前に中止済みなら，`getVideoInfo` を呼び出さずに中止理由を送出する．
@@ -58,19 +43,21 @@ export const registerGetVideoInfo = (
     {
       title: 'Get YouTube video information',
       description:
-        'Get metadata for a public YouTube video from an 11-character ID or a supported ' +
-        'watch, Shorts, live, embed, legacy /v/, or youtu.be URL.',
-      inputSchema: videoInfoInputSchema,
-      outputSchema: videoInfoSchema,
+        'Get metadata for public YouTube videos from 11-character IDs or supported ' +
+        'watch, Shorts, live, embed, legacy /v/, or youtu.be URLs. ' +
+        `Accepts ${MIN_VIDEO_INPUTS} to ${MAX_VIDEO_INPUTS} inputs and returns one result per input in the same order. ` +
+        'An input that failed has an error, and a video that YouTube did not return has a null result.',
+      inputSchema: getVideoInfoInputSchema,
+      outputSchema: getVideoInfoOutputSchema,
       annotations: {
         readOnlyHint: true,
       },
     },
-    async ({ video }, ctx) => {
+    async ({ videos }, ctx) => {
       // 接続終了などで中止済みなら，新たな取得処理を始めない．
       ctx.mcpReq.signal.throwIfAborted()
 
-      const pending = getVideoInfo(video, youtubeClient, ctx.mcpReq.signal)
+      const pending = getVideoInfo(videos, youtubeClient, ctx.mcpReq.signal)
       pendingCalls.add(pending)
 
       try {

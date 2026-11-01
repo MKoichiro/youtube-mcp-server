@@ -1,45 +1,45 @@
 import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
-export const parseVideoInfoSuite = {
-  testFile: 'test/unit/youtube/parseVideoInfo.test.ts',
+export const parseVideosResponseSuite = {
+  testFile: 'test/unit/youtube/parseVideosResponse.test.ts',
   cases: {
     completeResponse: {
       id: 'unit.parseVideoInfo.completeResponse',
       title: 'converts a complete response into video information',
-      condition: 'The response contains every supported video field.',
+      condition: 'The response contains all supported metadata fields.',
       expectedResult:
-        'Returns all text, two thumbnails, the normalized URL, a UTC ISO 8601 publication string, and 3723 duration seconds.',
+        'Returns a Map with all metadata, two thumbnails, a UTC timestamp, and 3723 duration seconds.',
     },
     optionalObjects: {
       id: 'unit.parseVideoInfo.optionalObjects',
       title: 'normalizes absent or empty optional objects',
-      condition: 'snippet and contentDetails are absent or empty.',
+      condition: 'All optional parent objects are absent or empty.',
       expectedResult:
         'Returns minimal video information with the video ID, normalized URL, null optional fields, and no thumbnails.',
       patterns: {
         missing: {
           label: 'missing objects',
-          condition: 'Neither snippet nor contentDetails is present.',
+          condition: 'None of the optional parent objects is present.',
         },
         undefined: {
           label: 'undefined objects',
-          condition: 'Both properties are explicitly undefined.',
+          condition: 'All optional parent properties are explicitly undefined.',
         },
         null: {
           label: 'null objects',
-          condition: 'Both properties are null.',
+          condition: 'All optional parent properties are null.',
         },
         empty: {
           label: 'empty objects',
-          condition: 'Both properties are empty objects.',
+          condition: 'All optional parent properties are empty objects.',
         },
       },
     },
     optionalFields: {
       id: 'unit.parseVideoInfo.optionalFields',
       title: 'normalizes nullish optional fields',
-      condition: 'All optional snippet fields and the duration are nullish.',
+      condition: 'All optional snippet and duration fields are nullish.',
       expectedResult:
         'Returns the same minimal video information with null fields and an empty thumbnail array.',
       patterns: {
@@ -108,10 +108,6 @@ export const parseVideoInfoSuite = {
         nonArrayItems: {
           label: 'non-array items',
           condition: 'The items property is an object rather than an array.',
-        },
-        multipleItems: {
-          label: 'multiple items',
-          condition: 'The items array contains two videos.',
         },
         nullVideo: {
           label: 'null video item',
@@ -451,17 +447,17 @@ export const parseVideoInfoSuite = {
     },
     unavailableVideo: {
       id: 'unit.parseVideoInfo.unavailableVideo',
-      title: 'distinguishes an unavailable video from an invalid response',
+      title: 'accepts an empty video collection while rejecting null items',
       condition: 'An empty items array is compared with a null items value.',
       expectedResult:
-        'The empty array produces VIDEO_UNAVAILABLE (3005) with empty params; null items produces YOUTUBE_RESPONSE_INVALID with an array issue at $.items.',
+        'The empty array now produces a successful empty Map instead of the former 3005; null items still produces YOUTUBE_RESPONSE_INVALID at $.items.',
     },
     privateResponseData: {
       id: 'unit.parseVideoInfo.privateResponseData',
       title: 'reports the invalid field without copying private response data',
       condition: 'The title is an array containing private response text.',
       expectedResult:
-        'Returns a string-or-null issue at $.items.0.snippet.title, excludes private text from message and params, and has no own cause.',
+        'The video result has a string-or-null issue at $.items.0.snippet.title, excludes private text from message and params, and has no own cause.',
     },
     unknownFields: {
       id: 'unit.parseVideoInfo.unknownFields',
@@ -530,11 +526,6 @@ export const parseVideoInfoSuite = {
           label: 'the response root',
           condition: 'The entire response is null.',
           expectedResult: 'Returns exactly one issue at $: Expected a response object.',
-        },
-        itemCount: {
-          label: 'the items collection',
-          condition: 'The items array contains two valid videos.',
-          expectedResult: 'Returns exactly one issue at $.items: Expected at most one video.',
         },
         videoItem: {
           label: 'the first video item',
@@ -636,11 +627,11 @@ export const parseVideoInfoSuite = {
     },
     multipleProblems: {
       id: 'unit.parseVideoInfo.multipleProblems',
-      title: 'reports problems across the video ID, snippet, thumbnails, and duration',
+      title: 'reports problems across the snippet, thumbnails, and duration of one video',
       condition:
-        'The response has simultaneous ID, title, date, thumbnail URL, thumbnail width, and duration problems.',
+        'One video has simultaneous title, date, thumbnail URL, thumbnail width, and duration problems.',
       expectedResult:
-        'Collects all seven expected issues, including two explanations for the width, regardless of issue order.',
+        'The video result collects all six expected issues, including two explanations for the width, regardless of issue order.',
     },
     parentAndSibling: {
       id: 'unit.parseVideoInfo.parentAndSibling',
@@ -651,18 +642,50 @@ export const parseVideoInfoSuite = {
       expectedResult:
         'Returns exactly two issues for snippet and duration without adding snippet child issues.',
     },
-    itemCountAndData: {
-      id: 'unit.parseVideoInfo.itemCountAndData',
-      title: 'reports only the item-count issue when the response exceeds the limit',
-      condition: 'The response contains two items and the first item has an invalid ID.',
-      expectedResult:
-        'Reports only the items-count issue; video elements are not validated after the size limit is exceeded.',
-    },
     getterExceptions: {
       id: 'unit.parseVideoInfo.getterExceptions',
       title: 'propagates property access errors without replacing them with validation failures',
       condition: 'Reading the top-level items property or a nested duration getter throws.',
       expectedResult: 'Propagates the exact original exception reference for both access points.',
+    },
+    batchMatching: {
+      id: 'unit.parseVideosResponse.batchMatching',
+      title: 'matches multiple returned videos by ID while preserving missing IDs',
+      condition:
+        'Two requested videos arrive in reverse order and a third requested video is absent.',
+      expectedResult:
+        'Returns two correctly keyed video entries and does not add an entry for the missing ID.',
+    },
+    idMismatch: {
+      id: 'unit.parseVideosResponse.idMismatch',
+      title: 'rejects response IDs that were not requested or appear more than once',
+      condition: 'The response contains a video ID that violates the request correspondence.',
+      expectedResult:
+        'Returns 3006 with the exact item ID path and a fixed explanation, without copying IDs or adding a cause.',
+      patterns: {
+        notRequested: {
+          label: 'video not requested',
+          condition: 'The returned ID is not in the request.',
+        },
+        duplicate: {
+          label: 'duplicate video',
+          condition: 'The second item repeats the first requested ID.',
+        },
+      },
+    },
+    multipleIdProblems: {
+      id: 'unit.parseVideosResponse.multipleIdProblems',
+      title: 'retains all request and duplicate ID violations',
+      condition: 'The same ID outside the request appears in both response entries.',
+      expectedResult:
+        'Returns three issues: both IDs are outside the request, and the second is also a duplicate.',
+    },
+    invalidLaterItem: {
+      id: 'unit.parseVideosResponse.invalidLaterItem',
+      title: 'keeps valid videos when a later video is malformed',
+      condition: 'The first requested video is valid and the second has a non-string title.',
+      expectedResult:
+        'The first video succeeds and the second has 3006 at its title without copying private text.',
     },
   },
 } as const satisfies CaseSuite

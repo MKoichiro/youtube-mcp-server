@@ -1,14 +1,14 @@
 import { z } from 'zod'
 
 /**
- * 検証・変換済みの動画情報について，内部型と MCP 出力で共有する項目を定義する．
+ * 検証・変換済みの動画情報について，MCP 出力の項目を定義する．
  *
  * @remarks
  * 全キーを必須とし，取得できない値は項目ごとに null または空配列で表す．
  * thumbnails は常に配列とし，この応答に含める候補がない場合は [] とする．
  * API 側の未提供と明示的な空一覧は区別せず，動画に画像が存在しないことまでは表さない．
- * YouTube API の応答の検証，欠損補完，日時・期間・サムネイルの変換は singleVideoResponseSchema.ts が担当する．
- * parseVideoInfo の成功値では，publishedAt は UTC の ISO 8601 文字列または null となる．
+ * YouTube API の応答の検証，欠損補完，日時・期間・サムネイルの変換は videosResponseSchema と parseVideosResponse が担当する．
+ * parseVideosResponse の各動画情報では，publishedAt は UTC の ISO 8601 文字列または null となる．
  * 日時・URL・ID は文字列として検証し，ここでは書式を追加検証しない．
  * サムネイル URL が空でないことの検証は API 応答の解析時に行う．
  * 秒数とサムネイルの寸法は，null または非負の安全な整数として検証する．
@@ -16,7 +16,7 @@ import { z } from 'zod'
  * アプリ側では，解析後にこのスキーマで再検証する処理を追加しない．
  */
 export const videoInfoSchema = z.object({
-  /** 動画 ID．parseVideoInfo の成功値では，検証済みの 11 文字． */
+  /** 動画 ID．parseVideosResponse の各動画情報では，検証済みの 11 文字． */
   videoId: z.string(),
   /** 動画タイトル．取得できない場合は null． */
   title: z.string().nullable(),

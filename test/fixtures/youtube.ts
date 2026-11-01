@@ -15,6 +15,9 @@ export const YTF = {
 
     /** HTTP 403 応答を模擬するテストシナリオに割り当てる動画 ID． */
     HTTP_403: 'aaaaaaaaaaa',
+
+    /** API の正常応答に含まれない動画を模擬するテストシナリオに割り当てる動画 ID． */
+    MISSING: 'bbbbbbbbbbb',
   },
 
   /** テスト用 URL の生成に使用するドメイン */

@@ -106,13 +106,27 @@ describe('createMcpServer', () => {
       annotations: { readOnlyHint: true },
       inputSchema: {
         type: 'object',
-        required: ['video'],
-        properties: { video: { type: 'string' } },
+        required: ['videos'],
+        properties: { videos: { type: 'array' } },
       },
-      outputSchema: { type: 'object', required: outputFields },
+      // 旧プロトコルでは，SDK が配列の出力スキーマを result キーのオブジェクトへ包む．
+      outputSchema: {
+        type: 'object',
+        required: ['result'],
+        properties: {
+          result: {
+            type: 'array',
+            items: {
+              anyOf: [
+                { properties: { result: { required: outputFields } } },
+                { required: ['input', 'result', 'error'] },
+              ],
+            },
+          },
+        },
+      },
     })
-    expect(Object.keys(tools[0]?.inputSchema.properties ?? {})).toEqual(['video'])
-    expect(Object.keys(tools[0]?.outputSchema?.properties ?? {})).toEqual(outputFields)
+    expect(Object.keys(tools[0]?.inputSchema.properties ?? {})).toEqual(['videos'])
     expect(JSON.stringify(tools)).not.toContain(YTF.API_KEY.DUMMY)
     expect(videos.list).not.toHaveBeenCalled()
     expect(reportError).not.toHaveBeenCalled()
@@ -166,7 +180,7 @@ describe('createMcpServer', () => {
 
     const pending = first.client.callTool({
       name: 'get-video-info',
-      arguments: { video: YTF.VIDEO_ID.DEFAULT },
+      arguments: { videos: [{ video: YTF.VIDEO_ID.DEFAULT }] },
     })
     pendingCalls.push(pending)
     void pending.catch(() => {})

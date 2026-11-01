@@ -8,7 +8,10 @@ import { YTF } from '#test/fixtures/youtube'
 import { createYoutubeHttpServer } from '#test/fixtures/youtubeHttpServer'
 
 const cases = httpShutdownSuite.cases
-const toolCall = { name: 'get-video-info', arguments: { video: YTF.VIDEO_ID.DEFAULT } }
+const toolCall = {
+  name: 'get-video-info',
+  arguments: { videos: [{ video: YTF.VIDEO_ID.DEFAULT }] },
+}
 
 // 実通信の到達・切断を待つ期限は，製品側の通信・終了期限と分ける．
 const REQUEST_START_TIMEOUT_MS = 5_000

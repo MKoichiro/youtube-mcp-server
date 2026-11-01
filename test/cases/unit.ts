@@ -25,7 +25,7 @@ import { fetchVideoResponseBodySuite } from './unit/youtube/fetchVideoResponseBo
 import { fetchVideoResponseBodyCancellationSuite } from './unit/youtube/fetchVideoResponseBodyCancellation.ts'
 import { mapYoutubeApiErrorSuite } from './unit/youtube/mapYoutubeApiError.ts'
 import { normalizeVideoIdSuite } from './unit/youtube/normalizeVideoId.ts'
-import { parseVideoInfoSuite } from './unit/youtube/parseVideoInfo.ts'
+import { parseVideosResponseSuite } from './unit/youtube/parseVideosResponse.ts'
 import { thumbnailsSchemaSuite } from './unit/youtube/thumbnailsSchema.ts'
 
 /** 単体テストの説明定義を，一覧の出力順に集約する． */
@@ -51,7 +51,7 @@ export const unitCases = {
   fetchVideoResponseBody: fetchVideoResponseBodySuite,
   mapYoutubeApiError: mapYoutubeApiErrorSuite,
   normalizeVideoId: normalizeVideoIdSuite,
-  parseVideoInfo: parseVideoInfoSuite,
+  parseVideosResponse: parseVideosResponseSuite,
   thumbnailsSchema: thumbnailsSchemaSuite,
   fetchVideoResponseBodyCancellation: fetchVideoResponseBodyCancellationSuite,
   getVideoInfoCancellation: getVideoInfoCancellationSuite,

@@ -14,9 +14,16 @@ export const fetchVideoResponseBodySuite = {
     requestParameters: {
       id: 'unit.fetchVideoInfo.requestParameters',
       title: 'calls videos.list with the expected parameters and stream options',
-      condition: 'A video ID and configured YouTube client are supplied.',
+      condition: 'A frozen array of two video IDs and a configured YouTube client are supplied.',
       expectedResult:
-        'Passes ID and part arrays, one AbortSignal, retry false, stream mode, and a status validator that accepts non-success responses.',
+        'Calls videos.list once with a copied ID array, the snippet and contentDetails parts, one AbortSignal, retry false, stream mode, and a status validator that accepts non-success responses.',
+    },
+    emptyVideoIds: {
+      id: 'unit.fetchVideoInfo.emptyVideoIds',
+      title: 'rejects an empty ID list before creating a deadline or calling the SDK',
+      condition: 'The video ID list is empty.',
+      expectedResult:
+        'Returns UNEXPECTED_ERROR (9001) with a RangeError cause, creates no timeout, makes no SDK call, and logs one failed completion.',
     },
     httpFailure: {
       id: 'unit.fetchVideoInfo.httpFailure',

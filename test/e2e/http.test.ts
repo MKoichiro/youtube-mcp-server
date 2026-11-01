@@ -162,8 +162,8 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
       expect(client.getServerVersion()).toMatchObject(SERVER_INFO)
       expect(tool?.inputSchema).toMatchObject({
         type: 'object',
-        required: ['video'],
-        properties: { video: { type: 'string' } },
+        required: ['videos'],
+        properties: { videos: { type: 'array' } },
       })
       expect(tool?.outputSchema).toMatchObject({ type: 'object' })
       const records = await server.waitForRecords('server.started', 1)
@@ -191,14 +191,15 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
         timeout: 15_000,
       })
       await client.listTools(undefined, requestOptions)
+      const video = `https://www.youtube.com/shorts/${YTF.VIDEO_ID.DEFAULT}`
       const result = await client.callTool(
         {
           name: 'get-video-info',
-          arguments: { video: `https://www.youtube.com/shorts/${YTF.VIDEO_ID.DEFAULT}` },
+          arguments: { videos: [{ video }] },
         },
         requestOptions,
       )
-      const expected = {
+      const expectedVideoInfo = {
         videoId: YTF.VIDEO_ID.DEFAULT,
         title: 'E2E video',
         channelId: 'test-channel-id',
@@ -209,8 +210,9 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
         thumbnails: [{ url: 'https://example.com/default.jpg', width: 120, height: 90 }],
         normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
       }
+      const expected = [{ input: video, result: expectedVideoInfo, error: null }]
       expect(result.isError).toBe(false)
-      expect(result.structuredContent).toEqual(expected)
+      expect(result.structuredContent).toEqual({ result: expected })
       expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(expected) }])
       expect(youtubeServer.requests).toHaveLength(1)
       expect(youtubeServer.requests[0]?.url.searchParams.get('key')).toBe(YTF.API_KEY.DUMMY)

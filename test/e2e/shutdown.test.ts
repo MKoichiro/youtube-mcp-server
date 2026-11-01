@@ -177,7 +177,10 @@ const runServer = async (
                 jsonrpc: '2.0',
                 id: index + 2,
                 method: 'tools/call',
-                params: { name: 'get-video-info', arguments: { video: YTF.VIDEO_ID.DEFAULT } },
+                params: {
+                  name: 'get-video-info',
+                  arguments: { videos: [{ video: YTF.VIDEO_ID.DEFAULT }] },
+                },
               }) + '\n',
             )
           }

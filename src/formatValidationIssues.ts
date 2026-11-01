@@ -47,14 +47,18 @@ export const formatIssuePath = (path: readonly PropertyKey[]): string => {
  * 入力の検証エラーは変更せず，新しい配列と各要素のオブジェクトを生成する．
  *
  * この関数は YouTube 固有のパスやエラー分類を持たない．
- * parseVideoInfo が渡す検証エラーでは，$ は API 応答全体を表す．
+ * parseVideosResponse が渡す検証エラーでは，$ は API 応答全体を表す．
  *
  * @param error - safeParse の失敗結果が持つ Zod の検証エラー．
+ * @param basePath - 部分的に検証した値の位置．各問題の位置の前に付ける．省略時は検証対象全体を起点とする．
  * @returns 各問題の位置を表す path と，説明を表す message の配列．
  */
-export const formatValidationIssues = (error: ZodError): { path: string; message: string }[] => {
+export const formatValidationIssues = (
+  error: ZodError,
+  basePath: readonly PropertyKey[] = [],
+): { path: string; message: string }[] => {
   return error.issues.map(({ path, message }) => ({
-    path: formatIssuePath(path),
+    path: formatIssuePath([...basePath, ...path]),
     message,
   }))
 }

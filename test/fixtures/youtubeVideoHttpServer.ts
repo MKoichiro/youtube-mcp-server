@@ -5,16 +5,24 @@ import { createApiThumbnails } from '#test/helpers/youtube'
 import { YTF } from './youtube.ts'
 import { createYoutubeHttpServer, type YoutubeHttpServer } from './youtubeHttpServer.ts'
 
-/** E2E で使う動画情報または HTTP 403 を，実 SDK からの HTTP 要求へ返す． */
+/**
+ * E2E で使う動画情報または HTTP 403 を，実 SDK からの HTTP 要求へ返す．
+ *
+ * @remarks
+ * 一回の要求で複数の id を受け付ける．HTTP_403 を含む要求は全体を 403 とする．
+ * MISSING は items へ含めず，API が動画を返さない場合を再現する．
+ * その他の未知の ID は，テストの誤りとして 400 を返す．
+ */
 export const respondWithYoutubeVideo: RequestListener = (request, response) => {
   const url = new URL(request.url ?? '/', 'http://127.0.0.1')
   const parts = url.searchParams.getAll('part').sort()
+  const videoIds = url.searchParams.getAll('id')
   if (
     request.method !== 'GET' ||
     url.pathname !== '/youtube/v3/videos' ||
     url.searchParams.getAll('key').length !== 1 ||
     url.searchParams.get('key') !== YTF.API_KEY.DUMMY ||
-    url.searchParams.getAll('id').length !== 1 ||
+    videoIds.length === 0 ||
     parts.length !== 2 ||
     parts[0] !== 'contentDetails' ||
     parts[1] !== 'snippet'
@@ -24,14 +32,15 @@ export const respondWithYoutubeVideo: RequestListener = (request, response) => {
     return
   }
 
-  const videoId = url.searchParams.get('id')
   // この ID は，このテスト内だけで HTTP エラーのシナリオに割り当てる．
-  if (videoId === YTF.VIDEO_ID.HTTP_403) {
+  if (videoIds.includes(YTF.VIDEO_ID.HTTP_403)) {
     response.writeHead(403, { 'content-type': 'application/json' })
     response.end('{}')
     return
   }
-  if (videoId !== YTF.VIDEO_ID.DEFAULT) {
+  if (
+    videoIds.some((videoId) => videoId !== YTF.VIDEO_ID.DEFAULT && videoId !== YTF.VIDEO_ID.MISSING)
+  ) {
     response.writeHead(400)
     response.end('Unexpected video ID in the E2E fixture.')
     return
@@ -40,8 +49,9 @@ export const respondWithYoutubeVideo: RequestListener = (request, response) => {
   response.writeHead(200, { 'content-type': 'application/json' })
   response.end(
     JSON.stringify({
-      items: [
-        {
+      items: videoIds
+        .filter((videoId) => videoId === YTF.VIDEO_ID.DEFAULT)
+        .map((videoId) => ({
           id: videoId,
           snippet: {
             title: 'E2E video',
@@ -56,8 +66,7 @@ export const respondWithYoutubeVideo: RequestListener = (request, response) => {
           contentDetails: {
             duration: 'PT1M30S',
           },
-        },
-      ],
+        })),
     }),
   )
 }

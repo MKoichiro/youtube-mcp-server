@@ -10,7 +10,7 @@ export const getVideoInfoSuite = {
       condition:
         'Normalization, fetching, and parsing succeed with complete video information and a UTC ISO 8601 publication string.',
       expectedResult:
-        'Structured and JSON text outputs match; fetching receives the same YouTube client with no request signal, each stage runs once, success is logged once, and parsed video information remains unchanged.',
+        'Structured and JSON text outputs contain one item with the input and video information; fetching receives the same YouTube client with no request signal, parsing receives the requested IDs, each stage runs once, success is logged once, and parsed video information remains unchanged.',
     },
     nullPublicationDate: {
       id: 'unit.getVideoInfo.nullPublicationDate',
@@ -20,10 +20,38 @@ export const getVideoInfoSuite = {
     },
     normalizationFailure: {
       id: 'unit.getVideoInfo.normalizationFailure',
-      title: 'returns an error without fetching or parsing when normalization fails',
-      condition: 'Input normalization returns INPUT_INVALID_VIDEO.',
+      title: 'returns input errors without fetching or parsing when every input is invalid',
+      condition: 'Input normalization returns INPUT_INVALID_VIDEO for the only input.',
       expectedResult:
-        'The public input error is returned and logged using the original error; fetching and parsing are skipped.',
+        'The item has a null result and the public code and message, the call completes successfully, and fetching and parsing are skipped.',
+    },
+    partialInputFailure: {
+      id: 'unit.getVideoInfo.partialInputFailure',
+      title: 'fetches valid inputs and keeps input order when some inputs are invalid',
+      condition:
+        'The middle of three inputs fails normalization and the parsed Map is in reverse order.',
+      expectedResult:
+        'Fetching and parsing receive only the two valid IDs, and the items follow the input order with one input error.',
+    },
+    duplicateInputs: {
+      id: 'unit.getVideoInfo.duplicateInputs',
+      title: 'fetches one ID for duplicate inputs and returns one item per input',
+      condition: 'A URL and an ID normalize to the same video.',
+      expectedResult:
+        'Fetching receives one ID, and both inputs receive the same video information.',
+    },
+    missingVideo: {
+      id: 'unit.getVideoInfo.missingVideo',
+      title: 'distinguishes a video missing from the API response from an input error',
+      condition: 'The parser succeeds with no entry for the requested ID.',
+      expectedResult: 'The item has null result and error, and the call completes successfully.',
+    },
+    invalidVideoResponse: {
+      id: 'unit.getVideoInfo.invalidVideoResponse',
+      title: 'keeps other results when one returned video is invalid',
+      condition: 'The parser fails one video that two inputs request and succeeds for another.',
+      expectedResult:
+        'Both inputs for the invalid video have error 3006, the other input succeeds, the call completes successfully, and the details are logged once.',
     },
     fetchFailure: {
       id: 'unit.getVideoInfo.fetchFailure',
@@ -31,6 +59,13 @@ export const getVideoInfoSuite = {
       condition: 'Fetching returns YOUTUBE_NETWORK_ERROR after successful normalization.',
       expectedResult:
         'The public network error is returned and logged using the original error; parsing is skipped.',
+    },
+    fetchFailureWithInvalidInput: {
+      id: 'unit.getVideoInfo.fetchFailureWithInvalidInput',
+      title: 'fails the whole request when fetching fails alongside an invalid input',
+      condition: 'One input is valid, another is invalid, and fetching returns an error.',
+      expectedResult:
+        'The public network error is returned without an item array after fetching only the valid ID.',
     },
     parseFailure: {
       id: 'unit.getVideoInfo.parseFailure',

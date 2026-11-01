@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { durationSchema } from '#src/youtube/singleVideoResponseSchema'
+import { durationSchema } from '#src/youtube/videoValueSchemas'
 import { caseRows } from '#test/cases/helpers'
 import { durationSchemaSuite } from '#test/cases/unit/youtube/durationSchema'
 
@@ -12,7 +12,7 @@ const invalidFormatMessage =
 const outOfRangeMessage = 'Expected total seconds to be a safe integer'
 
 // この部品スキーマは duration 自体を検証するため，問題の相対パスは常に [] になる．
-// AppError の分類とレスポンス全体からのパスは，parseVideoInfo のテストで確認する．
+// AppError の分類とレスポンス全体からのパスは，parseVideosResponse のテストで確認する．
 const expectFailure = (duration: unknown, message: string) => {
   const result = durationSchema.safeParse(duration)
 

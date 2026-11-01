@@ -8,18 +8,20 @@ import { logger } from '#src/logging/index'
 import type { Result } from '#src/result/index'
 import { failure, success } from '#src/result/index'
 
+import { createVideosListParams } from './createVideosListParams.ts'
 import { mapYoutubeApiError } from './mapYoutubeApiError.ts'
 
 /** API 通信と本文読み取りに共通で使うタイムアウト時間（ミリ秒）． */
 const REQUEST_TIMEOUT_MS = 10_000
 
 /**
- * YouTube Data API から動画情報を取得し，JSON として読み取った値を返す．
+ * 複数の動画情報を YouTube Data API から一回で取得し，JSON として読み取った値を返す．
  *
  * @remarks
- * `snippet` と `contentDetails` を要求し，通信と本文読み取りに共通の 10 秒タイムアウトを設定する．
+ * `createVideosListParams` が，動画 ID を API パラメーターへ変換する．
+ * 通信と本文読み取りに共通の 10 秒タイムアウトを設定する．
  * requestSignal がある場合は，要求の中止でも通信・本文読み取りを止める．
- * 成功した HTTP 応答の JSON をそのまま返し，構造検証と値の変換は `parseVideoInfo` に委ねる．
+ * 成功した HTTP 応答の JSON をそのまま返し，構造検証・動画 ID の照合・値の変換は行わない．
  * HTTP 非成功では本文も解析し，mapYoutubeApiError で分類する．
  * 非成功本文の読み取り・解析・期限切れでは，HTTP ステータスによる分類を維持する．
  * 通信・成功本文の読み取り・JSON 解析の失敗は，分類した AppError に原因を保持する．
@@ -33,7 +35,8 @@ const REQUEST_TIMEOUT_MS = 10_000
  * `withLogContext` のスコープ内では，`logger` が `logContextId` と `toolName` を付ける．
  * API キー・URL・応答本文・原因例外・中止理由をログ項目に渡さず，詳細ログは Tool 境界に委ねる．
  *
- * @param videoId - 正規化済みの YouTube 動画 ID．この関数では形式を再検証しない．
+ * @param videoIds - 1 件以上の正規化・重複除去済み動画 ID．
+ * ID の形式検証と重複除去は行わない．空の ID 配列は通信せず UNEXPECTED_ERROR として返す．
  * @param youtubeClient - 起動時に API キーを設定した，共有する YouTube クライアント．
  * @param requestSignal - 要求の中止を知らせる signal．省略時はタイムアウトだけを使う．
  * @returns 通常の完了では，成功時の `data` に構造未検証の JSON 値，
@@ -41,7 +44,7 @@ const REQUEST_TIMEOUT_MS = 10_000
  * @throws 要求の中止を確認した場合，requestSignal.reason で Promise が拒否される．
  */
 export const fetchVideoResponseBody = async (
-  videoId: string,
+  videoIds: readonly string[],
   youtubeClient: youtube_v3.Youtube,
   requestSignal?: AbortSignal,
 ): Promise<Result<unknown>> => {
@@ -69,6 +72,7 @@ export const fetchVideoResponseBody = async (
     // 開始前に中止されている場合は，HTTP 要求を送らない．
     requestSignal?.throwIfAborted()
 
+    const params = createVideosListParams(videoIds)
     const timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     // 通信と本文読み取りに同じ signal を使い，途中で期限を作り直さない．
     const signal =
@@ -76,16 +80,14 @@ export const fetchVideoResponseBody = async (
 
     // SDK の stream overload の戻り値から，応答の型を推論する．
     let response
+    // 全動画 ID を一回の SDK 要求で取得する．
     try {
-      response = await youtubeClient.videos.list(
-        { id: [videoId], part: ['snippet', 'contentDetails'] },
-        {
-          signal,
-          retry: false,
-          responseType: 'stream',
-          validateStatus: () => true,
-        },
-      )
+      response = await youtubeClient.videos.list(params, {
+        signal,
+        retry: false,
+        responseType: 'stream',
+        validateStatus: () => true,
+      })
     } catch (cause) {
       // 要求も中止されている場合は complete が例外を投げ，中止を優先する．
       return complete(
@@ -95,6 +97,7 @@ export const fetchVideoResponseBody = async (
       )
     }
 
+    // response.status に応じて結果をストリームで受け取る
     let result: Result<unknown>
     try {
       // ここで中止を確認した場合も，finally で受け取った本文を後始末する．
