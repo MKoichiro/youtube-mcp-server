@@ -6,12 +6,17 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 import { logger } from '#src/logging/index'
 import { createYoutubeClient } from '#src/youtube/createYoutubeClient'
 import { fetchVideoResponseBody } from '#src/youtube/fetchVideoResponseBody'
+import type { VideosRequest } from '#src/youtube/types'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { fetchVideoResponseBodyCancellationSuite } from '#test/cases/unit/youtube/fetchVideoResponseBodyCancellation'
 import { YTF } from '#test/fixtures/youtube'
 
 const cases = fetchVideoResponseBodyCancellationSuite.cases
-const videoIds = [YTF.VIDEO_ID.DEFAULT]
+const videosRequest: VideosRequest = {
+  videoIds: [YTF.VIDEO_ID.DEFAULT],
+  includeDescription: true,
+  includeTags: false,
+}
 
 vi.mock('#src/logging/index', () => ({
   logger: { debug: vi.fn() },
@@ -125,9 +130,9 @@ describe('fetchVideoResponseBody cancellation', () => {
     const reason = 'private-cancellation-reason'
     controller.abort(reason)
 
-    await expect(fetchVideoResponseBody(videoIds, youtubeClient, controller.signal)).rejects.toBe(
-      reason,
-    )
+    await expect(
+      fetchVideoResponseBody(videosRequest, youtubeClient, controller.signal),
+    ).rejects.toBe(reason)
 
     expect(listSpy).not.toHaveBeenCalled()
     expect(timeoutSpy).not.toHaveBeenCalled()
@@ -148,7 +153,7 @@ describe('fetchVideoResponseBody cancellation', () => {
   )('$name', async ({ data: { phase, reason } }) => {
     const controller = new AbortController()
     const ready = arrangePendingSdk(phase)
-    const pending = fetchVideoResponseBody(videoIds, youtubeClient, controller.signal)
+    const pending = fetchVideoResponseBody(videosRequest, youtubeClient, controller.signal)
     // 同期点を待つ間の拒否も回収し，成否と理由は中止後の expect で検証する．
     void pending.catch(() => {})
     const { signal, body } = await ready
@@ -174,7 +179,7 @@ describe('fetchVideoResponseBody cancellation', () => {
     const requestController = new AbortController()
     const timeoutError = new DOMException('Request timed out', 'TimeoutError')
     const ready = arrangePendingSdk(phase)
-    const pending = fetchVideoResponseBody(videoIds, youtubeClient, requestController.signal)
+    const pending = fetchVideoResponseBody(videosRequest, youtubeClient, requestController.signal)
     void pending.catch(() => {})
 
     const { signal, cause, body } = await ready
@@ -208,7 +213,7 @@ describe('fetchVideoResponseBody cancellation', () => {
     const requestController = new AbortController()
     const reason = 'private-cancellation-reason'
     const ready = arrangePendingSdk('request')
-    const pending = fetchVideoResponseBody(videoIds, youtubeClient, requestController.signal)
+    const pending = fetchVideoResponseBody(videosRequest, youtubeClient, requestController.signal)
     void pending.catch(() => {})
     await ready
 
@@ -241,9 +246,9 @@ describe('fetchVideoResponseBody cancellation', () => {
         }),
     )
 
-    await expect(fetchVideoResponseBody(videoIds, youtubeClient, controller.signal)).rejects.toBe(
-      reason,
-    )
+    await expect(
+      fetchVideoResponseBody(videosRequest, youtubeClient, controller.signal),
+    ).rejects.toBe(reason)
 
     expect(read).not.toHaveBeenCalled()
     expect(destroy).toHaveBeenCalledExactlyOnceWith()
@@ -258,9 +263,9 @@ describe('fetchVideoResponseBody cancellation', () => {
     body.once('end', () => controller.abort(reason))
     listSpy.mockResolvedValue({ status: 200, data: body })
 
-    await expect(fetchVideoResponseBody(videoIds, youtubeClient, controller.signal)).rejects.toBe(
-      reason,
-    )
+    await expect(
+      fetchVideoResponseBody(videosRequest, youtubeClient, controller.signal),
+    ).rejects.toBe(reason)
 
     expect(body.readableEnded).toBe(true)
     expect(body.destroyed).toBe(true)
@@ -271,7 +276,7 @@ describe('fetchVideoResponseBody cancellation', () => {
     const controller = new AbortController()
     const reason = new Error('cancelled during HTTP error body')
     const ready = arrangePendingSdk('body', 503)
-    const pending = fetchVideoResponseBody(videoIds, youtubeClient, controller.signal)
+    const pending = fetchVideoResponseBody(videosRequest, youtubeClient, controller.signal)
     void pending.catch(() => {})
     const { body } = await ready
 
@@ -286,7 +291,7 @@ describe('fetchVideoResponseBody cancellation', () => {
   it(caseTitle(cases.timeoutDuringHttpBody), async () => {
     const requestController = new AbortController()
     const ready = arrangePendingSdk('body', 503)
-    const pending = fetchVideoResponseBody(videoIds, youtubeClient, requestController.signal)
+    const pending = fetchVideoResponseBody(videosRequest, youtubeClient, requestController.signal)
     void pending.catch(() => {})
     const { body } = await ready
 
@@ -320,9 +325,9 @@ describe('fetchVideoResponseBody cancellation', () => {
     })
     listSpy.mockResolvedValue({ status: 503, data: body })
 
-    await expect(fetchVideoResponseBody(videoIds, youtubeClient, controller.signal)).rejects.toBe(
-      reason,
-    )
+    await expect(
+      fetchVideoResponseBody(videosRequest, youtubeClient, controller.signal),
+    ).rejects.toBe(reason)
 
     expect(body.readableEnded).toBe(true)
     expect(destroy).toHaveBeenCalledExactlyOnceWith()
@@ -340,7 +345,11 @@ describe('fetchVideoResponseBody cancellation', () => {
     })
     listSpy.mockResolvedValue({ status: 503, data: body })
 
-    const result = await fetchVideoResponseBody(videoIds, youtubeClient, requestController.signal)
+    const result = await fetchVideoResponseBody(
+      videosRequest,
+      youtubeClient,
+      requestController.signal,
+    )
 
     expect(result).toMatchObject({
       ok: false,
@@ -369,9 +378,9 @@ describe('fetchVideoResponseBody cancellation', () => {
     })
     listSpy.mockResolvedValue({ status: 200, data: body })
 
-    await expect(fetchVideoResponseBody(videoIds, youtubeClient, controller.signal)).rejects.toBe(
-      reason,
-    )
+    await expect(
+      fetchVideoResponseBody(videosRequest, youtubeClient, controller.signal),
+    ).rejects.toBe(reason)
 
     expect(body.readableEnded).toBe(true)
     expect(destroy).toHaveBeenCalledExactlyOnceWith()
@@ -388,7 +397,7 @@ describe('fetchVideoResponseBody cancellation', () => {
     const destroy = vi.spyOn(body, 'destroy')
     listSpy.mockResolvedValue({ status: 200, data: body })
 
-    const result = await fetchVideoResponseBody(videoIds, youtubeClient)
+    const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
 
     expect(result).toMatchObject({
       ok: false,
@@ -404,7 +413,7 @@ describe('fetchVideoResponseBody cancellation', () => {
     const cause = new DOMException('External operation aborted', 'AbortError')
     listSpy.mockRejectedValue(cause)
 
-    const result = await fetchVideoResponseBody(videoIds, youtubeClient, controller.signal)
+    const result = await fetchVideoResponseBody(videosRequest, youtubeClient, controller.signal)
 
     expect(result).toMatchObject({
       ok: false,

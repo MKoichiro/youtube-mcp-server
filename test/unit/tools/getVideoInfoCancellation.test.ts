@@ -7,6 +7,7 @@ import { createYoutubeClient } from '#src/youtube/createYoutubeClient'
 import { fetchVideoResponseBody } from '#src/youtube/fetchVideoResponseBody'
 import { normalizeVideoId } from '#src/youtube/normalizeVideoId'
 import { parseVideosResponse } from '#src/youtube/parseVideosResponse'
+import type { VideosRequest } from '#src/youtube/types'
 import { caseTitle } from '#test/cases/helpers'
 import { getVideoInfoCancellationSuite } from '#test/cases/unit/tools/getVideoInfoCancellation'
 import { YTF } from '#test/fixtures/youtube'
@@ -33,7 +34,11 @@ const fetchVideoResponseBodyMock = vi.mocked(fetchVideoResponseBody)
 const parseVideosResponseMock = vi.mocked(parseVideosResponse)
 
 const videos = [{ video: YTF.VIDEO_ID.DEFAULT }]
-const videoIds = [YTF.VIDEO_ID.DEFAULT]
+const videosRequest: VideosRequest = {
+  videoIds: [YTF.VIDEO_ID.DEFAULT],
+  includeDescription: true,
+  includeTags: false,
+}
 const responseData = { items: [{ id: YTF.VIDEO_ID.DEFAULT }] }
 let youtubeClient: youtube_v3.Youtube
 
@@ -77,7 +82,7 @@ describe('getVideoInfo cancellation', () => {
     const reason = 'private-cancellation-reason'
     controller.abort(reason)
 
-    await expect(getVideoInfo(videos, youtubeClient, controller.signal)).rejects.toBe(reason)
+    await expect(getVideoInfo({ videos }, youtubeClient, controller.signal)).rejects.toBe(reason)
 
     expect(normalizeVideoIdMock).not.toHaveBeenCalled()
     expect(fetchVideoResponseBodyMock).not.toHaveBeenCalled()
@@ -98,11 +103,11 @@ describe('getVideoInfo cancellation', () => {
     })
     fetchVideoResponseBodyMock.mockReturnValue(pendingFetch)
 
-    const pending = getVideoInfo(videos, youtubeClient, controller.signal)
+    const pending = getVideoInfo({ videos }, youtubeClient, controller.signal)
     const rejected = expect(pending).rejects.toBe(reason)
 
     expect(fetchVideoResponseBodyMock).toHaveBeenCalledExactlyOnceWith(
-      videoIds,
+      videosRequest,
       youtubeClient,
       controller.signal,
     )
@@ -127,10 +132,10 @@ describe('getVideoInfo cancellation', () => {
       return Promise.resolve({ ok: true, data: responseData })
     })
 
-    await expect(getVideoInfo(videos, youtubeClient, controller.signal)).rejects.toBe(reason)
+    await expect(getVideoInfo({ videos }, youtubeClient, controller.signal)).rejects.toBe(reason)
 
     expect(fetchVideoResponseBodyMock).toHaveBeenCalledExactlyOnceWith(
-      videoIds,
+      videosRequest,
       youtubeClient,
       controller.signal,
     )

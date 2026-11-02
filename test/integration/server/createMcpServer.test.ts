@@ -44,11 +44,11 @@ const outputFields = [
   'title',
   'channelId',
   'channelTitle',
-  'description',
   'publishedAt',
   'durationSeconds',
   'thumbnails',
   'normalizedVideoUrl',
+  'retrievedAt',
 ]
 
 let youtubeClient: youtube_v3.Youtube

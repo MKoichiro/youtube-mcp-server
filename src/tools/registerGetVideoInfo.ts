@@ -7,14 +7,14 @@ import {
   MAX_VIDEO_INPUTS,
   MIN_VIDEO_INPUTS,
 } from './getVideoInfo/inputSchema.ts'
-import { getVideoInfoOutputSchema } from './getVideoInfo/outputSchema.ts'
+import { getVideoInfoOutputSchema } from './getVideoInfo/structuredContentSchema.ts'
 
 /**
  * `get-video-info` の入出力スキーマと実行関数を，MCP サーバーへ登録する．
  *
  * @remarks
  * `server` ごとに一度呼ぶ．Tool の説明と `readOnlyHint` を公開し，
- * 実行要求を受けると入力の `videos`，共有する `youtubeClient`，
+ * 実行要求を受けると検証済みの入力，共有する `youtubeClient`，
  * SDK が要求ごとに提供する `ctx.mcpReq.signal` を {@link getVideoInfo} へ渡す．
  * 配列の形式や件数が不正な入力は SDK のスキーマ検証で拒否し，動画形式の検証と取得は `getVideoInfo` に委譲する．
  * Tool 実行の応答は `getVideoInfo` が生成し，成功時は構造化データとテキスト，失敗時はエラーテキストを返す．
@@ -53,11 +53,11 @@ export const registerGetVideoInfo = (
         readOnlyHint: true,
       },
     },
-    async ({ videos }, ctx) => {
+    async (input, ctx) => {
       // 接続終了などで中止済みなら，新たな取得処理を始めない．
       ctx.mcpReq.signal.throwIfAborted()
 
-      const pending = getVideoInfo(videos, youtubeClient, ctx.mcpReq.signal)
+      const pending = getVideoInfo(input, youtubeClient, ctx.mcpReq.signal)
       pendingCalls.add(pending)
 
       try {

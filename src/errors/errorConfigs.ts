@@ -68,6 +68,10 @@ export type ErrorParams = {
     readonly httpStatus: number
   }
 
+  YOUTUBE_LANGUAGE_REJECTED: {
+    readonly httpStatus: number
+  }
+
   UNEXPECTED_ERROR: undefined
   MCP_RUNTIME_ERROR: undefined
   HTTP_SERVER_ERROR: undefined
@@ -197,6 +201,11 @@ export const errorConfigs = {
     code: 3011,
     level: 'warn',
     message: 'The YouTube API request rate limit has been exceeded.',
+  },
+  YOUTUBE_LANGUAGE_REJECTED: {
+    code: 3012,
+    level: 'info',
+    message: 'YouTube rejected the requested language. Use another language code or omit language.',
   },
   UNEXPECTED_ERROR: {
     code: 9001,

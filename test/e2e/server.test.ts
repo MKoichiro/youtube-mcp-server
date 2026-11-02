@@ -129,10 +129,13 @@ describe('MCP server over stdio', () => {
         channelId: 'test-channel-id',
         channelTitle: 'E2E channel',
         description: 'E2E description.',
+        descriptionTruncated: false,
         publishedAt: '2026-01-02T03:04:05.000Z',
         durationSeconds: 90,
         thumbnails: [{ url: 'https://example.com/default.jpg', width: 120, height: 90 }],
         normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
+        // 別プロセスの現在時刻は固定できないので，文字列であることだけを確認する．
+        retrievedAt: expect.any(String) as unknown,
       }
       const expected = [{ input: video, result: expectedVideoInfo, error: null }]
 
@@ -140,7 +143,8 @@ describe('MCP server over stdio', () => {
       // 既定の接続では，SDK が配列の構造化データを result キーで包む．
       expect(result.isError).toBe(false)
       expect(result.structuredContent).toEqual({ result: expected })
-      expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(expected) }])
+      const { result: items } = result.structuredContent as { result: unknown }
+      expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(items) }])
 
       // info では Tool の結果だけを記録し，API の途中経過や取得内容は含めない．
       await expect.poll(() => parseRecords(stderr)).toHaveLength(2)

@@ -117,6 +117,23 @@ export const mapYoutubeApiErrorSuite = {
         },
       },
     },
+    languageReasons: {
+      id: 'unit.mapYoutubeApiError.languageReasons',
+      title: 'classifies each supported language reason from both error formats',
+      condition: 'HTTP 400 supplies the reason in error.errors or a valid Google ErrorInfo entry.',
+      expectedResult:
+        'Returns AppError YOUTUBE_LANGUAGE_REJECTED (3012, info), with only the HTTP status in params and no cause.',
+      patterns: {
+        invalidLanguage: {
+          label: 'invalidLanguage',
+          condition: 'The reason is invalidLanguage.',
+        },
+        unsupportedLanguageCode: {
+          label: 'unsupportedLanguageCode',
+          condition: 'The reason is unsupportedLanguageCode.',
+        },
+      },
+    },
     statusFallback: {
       id: 'unit.mapYoutubeApiError.statusFallback',
       title: 'classifies HTTP status when no usable reason is available',
@@ -193,6 +210,11 @@ export const mapYoutubeApiErrorSuite = {
           condition: 'HTTP 404 contains forbidden.',
           expectedResult: 'Returns YOUTUBE_HTTP_ERROR (3003).',
         },
+        languageOnForbidden: {
+          label: 'language reason on HTTP 403',
+          condition: 'HTTP 403 contains invalidLanguage.',
+          expectedResult: 'Returns YOUTUBE_PERMISSION_ERROR (3009).',
+        },
       },
     },
     reasonPriority: {
@@ -201,7 +223,7 @@ export const mapYoutubeApiErrorSuite = {
       condition:
         'Competing reasons are split across both formats and reversed for HTTP 400, 403, 429, and 503.',
       expectedResult:
-        'Server errors win first; applicable quota, rate, and authentication rules win over lower-priority reasons regardless of ordering.',
+        'Server errors win first; applicable quota, rate, authentication, and permission rules win over lower-priority reasons regardless of ordering.',
     },
     errorInfoMetadata: {
       id: 'unit.mapYoutubeApiError.errorInfoMetadata',
@@ -231,7 +253,7 @@ export const mapYoutubeApiErrorSuite = {
       id: 'unit.mapYoutubeApiError.publicErrorBoundary',
       title: 'keeps fixed public messages and excludes the original error payload',
       condition:
-        'All six HTTP classifications receive bodies containing a conflicting error.code, private messages, and unrelated secret fields.',
+        'All seven HTTP classifications receive bodies containing a conflicting error.code, private messages, and unrelated secret fields.',
       expectedResult:
         'Returns the expected fixed message, real HTTP status only in params, and no cause or private payload; the original body is unchanged.',
     },
@@ -239,7 +261,7 @@ export const mapYoutubeApiErrorSuite = {
       id: 'unit.mapYoutubeApiError.requiredStatusType',
       title: 'requires numeric httpStatus parameters for every added classification',
       condition:
-        'AppErrorArgs is checked for all five new names with valid, missing, null, undefined, and string parameters.',
+        'AppErrorArgs is checked for all six new names with valid, missing, null, undefined, and string parameters.',
       expectedResult:
         'Type checking accepts numeric httpStatus and rejects every omitted or incorrectly typed required parameter.',
     },

@@ -207,15 +207,19 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
         channelId: 'test-channel-id',
         channelTitle: 'E2E channel',
         description: 'E2E description.',
+        descriptionTruncated: false,
         publishedAt: '2026-01-02T03:04:05.000Z',
         durationSeconds: 90,
         thumbnails: [{ url: 'https://example.com/default.jpg', width: 120, height: 90 }],
         normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
+        // 別プロセスの現在時刻は固定できないので，文字列であることだけを確認する．
+        retrievedAt: expect.any(String) as unknown,
       }
       const expected = [{ input: video, result: expectedVideoInfo, error: null }]
       expect(result.isError).toBe(false)
       expect(result.structuredContent).toEqual({ result: expected })
-      expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(expected) }])
+      const { result: items } = result.structuredContent as { result: unknown }
+      expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(items) }])
       expect(youtubeServer.requests).toHaveLength(1)
       expect(youtubeServer.requests[0]?.url.searchParams.get('key')).toBe(YTF.API_KEY.DUMMY)
       expect(await server.waitForRecords('tool.completed', 1)).toEqual([

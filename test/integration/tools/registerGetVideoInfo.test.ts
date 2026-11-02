@@ -24,10 +24,12 @@ const output = {
   channelId: null,
   channelTitle: null,
   description: null,
+  descriptionTruncated: false,
   publishedAt: null,
   durationSeconds: null,
   thumbnails: [],
   normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
+  retrievedAt: '2026-10-30T00:00:00.000Z',
 }
 const videos = [{ video: YTF.VIDEO_ID.DEFAULT }]
 const results = [{ input: YTF.VIDEO_ID.DEFAULT, result: output, error: null }]
@@ -78,7 +80,7 @@ afterEach(async () => {
 })
 
 describe('registerGetVideoInfo', () => {
-  // 登録だけでは取得しない．入力には videos だけを公開し，サーバー設定の API キーを要求しない．
+  // 登録だけでは取得しない．入力には videos と globalOptions を公開し，サーバー設定の API キーを要求しない．
   it(caseTitle(cases.toolDefinition), async () => {
     const { tools } = await client.listTools()
 
@@ -105,6 +107,14 @@ describe('registerGetVideoInfo', () => {
               },
             },
           },
+          globalOptions: {
+            properties: {
+              language: {
+                type: 'string',
+                description: expect.stringContaining('BCP 47') as unknown,
+              },
+            },
+          },
         },
       },
       // 旧プロトコルでは，SDK が配列の出力スキーマを result キーのオブジェクトへ包む．
@@ -118,7 +128,21 @@ describe('registerGetVideoInfo', () => {
               anyOf: [
                 {
                   required: ['input', 'result', 'error'],
-                  properties: { result: { required: Object.keys(output) } },
+                  properties: {
+                    result: {
+                      required: [
+                        'videoId',
+                        'title',
+                        'channelId',
+                        'channelTitle',
+                        'publishedAt',
+                        'durationSeconds',
+                        'thumbnails',
+                        'normalizedVideoUrl',
+                        'retrievedAt',
+                      ],
+                    },
+                  },
                 },
                 { required: ['input', 'result', 'error'] },
               ],
@@ -141,7 +165,7 @@ describe('registerGetVideoInfo', () => {
     })
 
     expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
-      videos,
+      { videos },
       youtubeClient,
       expect.any(AbortSignal) as unknown,
     )
@@ -182,7 +206,7 @@ describe('registerGetVideoInfo', () => {
       await client.callTool({ name: 'get-video-info', arguments: { videos: inputs } })
 
       expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
-        inputs,
+        { videos: inputs },
         youtubeClient,
         expect.any(AbortSignal) as unknown,
       )
@@ -200,7 +224,7 @@ describe('registerGetVideoInfo', () => {
     })
 
     expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
-      [{ video: '' }],
+      { videos: [{ video: '' }] },
       youtubeClient,
       expect.any(AbortSignal) as unknown,
     )

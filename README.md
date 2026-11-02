@@ -465,6 +465,7 @@ Access to the YouTube API was denied. Check the server API configuration and per
 | `3009` | YouTube API へのアクセス権限不足または利用設定の不備                 |
 | `3010` | YouTube API のサーバー側エラー（HTTP 5xx）                           |
 | `3011` | YouTube API の要求頻度制限                                           |
+| `3012` | YouTube API が `language` の言語コードを拒否した                     |
 | `9001` | Tool 処理中の想定外のエラー                                          |
 
 YouTube API の HTTP 非成功応答では，本文の読み取り・解析が失敗または期限切れになっても，HTTP ステータスによる分類を維持します．

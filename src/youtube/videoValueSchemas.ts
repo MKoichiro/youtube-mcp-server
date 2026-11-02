@@ -91,6 +91,8 @@ const ISO_8601_DURATION_REGEX =
  * 形式に合わない場合は，変換処理で説明を登録して終了する．
  * 形式が正しい場合だけ，換算結果を後続の整数スキーマで検証する．
  * 形式不正と範囲不正の違いは，個別のエラーメッセージに残る．
+ *
+ * @see {@link https://developers.google.com/youtube/data/reference/rest/v3/videos#contentDetails.duration | contentDetails.duration の形式}
  */
 export const durationSchema = z
   .string({ error: 'Expected a string or null' })
