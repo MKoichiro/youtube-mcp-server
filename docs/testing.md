@@ -39,6 +39,7 @@ HTTP の取得試験では [httpBootstrap.ts](../test/fixtures/httpBootstrap.ts)
 ビルド済みの `runApplication` に HTTP を選択して試験用クライアント生成関数を渡し，同じ取得処理を通します．
 
 通常の動画応答は [youtubeVideoHttpServer.ts](../test/fixtures/youtubeVideoHttpServer.ts) が返します．
+`hl` が `ja` の要求には `snippet.localized` へ翻訳を入れ，それ以外は既定言語の内容を入れます．
 [concurrentYoutubeHttpServer.ts](../test/fixtures/concurrentYoutubeHttpServer.ts) は 2 件の要求が届くまで応答を保留し，
 処理の重なりとログ文脈の分離を確認できるようにします．
 これらは `globalThis.fetch` を差し替えず，実際に届いた HTTP 要求へ応答します．

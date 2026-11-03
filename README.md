@@ -13,6 +13,7 @@ MCP の初期化応答に示すサーバー名は `@bird-at-nemo/youtube-mcp-ser
 `get-video-info` は公開動画の情報を読む Tool として `readOnlyHint: true` を公開します．
 この節は，このリポジトリの現在の実装を説明します．
 公開 npm 版の `0.1.0` は，文字列フィールド `video` で動画を 1 件だけ受け取る旧形式です．
+違いは [`0.1.0` からの移行](#010-からの移行)を参照してください．
 
 入力オブジェクトの必須フィールド `videos` に，1〜50 件の配列を指定します．
 各要素の `video` には，対応する YouTube 動画 URL または 11 文字の動画 ID を文字列で指定します．
@@ -30,6 +31,44 @@ MCP の初期化応答に示すサーバー名は `@bird-at-nemo/youtube-mcp-ser
 `video` には `https://youtu.be/dQw4w9WgXcQ`，
 `https://www.youtube.com/shorts/dQw4w9WgXcQ`，`dQw4w9WgXcQ` なども指定できます．
 再生開始時刻など，動画 ID の取得に不要なクエリやフラグメントは無視します．
+
+各要素の `localOptions` と，全動画に共通の `globalOptions` で，返す内容を変更できます．
+どちらも省略でき，項目ごとに `localOptions`，`globalOptions`，既定値の順に適用します．
+
+| フィールド            | 指定できる場所                  | 型                | 既定値         | 内容                                          |
+| --------------------- | ------------------------------- | ----------------- | -------------- | --------------------------------------------- |
+| `descriptionMaxChars` | `localOptions`・`globalOptions` | `-1` 以上の整数   | `500`          | 説明文の文字数の上限．`0` は省略，`-1` は全文 |
+| `tags`                | `localOptions`・`globalOptions` | 真偽値            | `false`        | タグを返す場合は `true`                       |
+| `language`            | `globalOptions`                 | BCP 47 の言語タグ | 動画の既定言語 | タイトルと説明文の希望言語                    |
+
+次の例では，1 件目は説明文の全文とタグを返し，2 件目は説明文を 200 文字までに抑えます．
+どちらも，日本語の翻訳が登録されていれば翻訳を返します．
+
+```json
+{
+  "videos": [
+    {
+      "video": "dQw4w9WgXcQ",
+      "localOptions": { "descriptionMaxChars": -1, "tags": true }
+    },
+    { "video": "https://youtu.be/abcdefghijk" }
+  ],
+  "globalOptions": { "descriptionMaxChars": 200, "language": "ja" }
+}
+```
+
+文字数は，見た目の 1 文字に近い単位（書記素クラスタ）で数えます．
+空白と改行も数え，短縮しても末尾に省略記号は付けません．
+短縮した場合は `descriptionTruncated` が `true` になります．
+続きが必要な場合は，その動画を `descriptionMaxChars: -1` で取得し直します．
+これは新しい API 呼び出しになります．
+
+`language` には `ja`，`en-GB`，`zh-TW` のような言語タグを指定します．
+`en_US` のようにアンダースコアを使う形式は受け付けません．
+形式が正しくても，YouTube が対応しているとは限りません．
+翻訳が登録されていない動画は既定言語の文章を返し，サーバーによる自動翻訳は行いません．
+返した文章の言語を示すフィールドはないので，翻訳が使われたかどうかは応答から判別できません．
+YouTube が言語コードを拒否した場合は，要求全体がエラー番号 `3012` で失敗します．
 
 成功時の Tool 結果は `isError: false` で，入力の順序・件数・重複を保った結果の配列を返します．
 `content` には，同じ配列を JSON 文字列にしたテキストを 1 件含めます．
@@ -61,20 +100,26 @@ MCP の初期化応答に示すサーバー名は `@bird-at-nemo/youtube-mcp-ser
 `error` の `code` は形式不正なら 2001〜2005，動画の項目が不正なら 3006 で，[エラー番号の一覧](#エラー応答)に対応します．
 `message` は固定の説明文で，入力の URL や ID を含みません．
 
-要素の `result` が持つ動画情報は，次のすべてのキーを必ず持ちます．
-`undefined` やキーの欠落ではなく，項目に応じて `null` または `[]` を使います．
+要素の `result` が持つ動画情報は，次の表で任意とした 3 キーを除き，すべてのキーを必ず持ちます．
+必須のキーは，`undefined` やキーの欠落ではなく，項目に応じて `null` または `[]` を使います．
 
-| フィールド           | 型                  | 内容                                                |
-| -------------------- | ------------------- | --------------------------------------------------- |
-| `videoId`            | 文字列              | 要求した動画の 11 文字の ID                         |
-| `title`              | 文字列または `null` | タイトル．取得できなければ `null`                   |
-| `channelId`          | 文字列または `null` | チャンネル ID．取得できなければ `null`              |
-| `channelTitle`       | 文字列または `null` | チャンネル名．取得できなければ `null`               |
-| `description`        | 文字列または `null` | 説明文．取得できなければ `null`                     |
-| `publishedAt`        | 文字列または `null` | UTC の ISO 8601 日時．取得できなければ `null`       |
-| `durationSeconds`    | 整数または `null`   | 総秒数．非負の安全な整数，または未取得を表す `null` |
-| `thumbnails`         | 配列                | サムネイル候補．候補がなければ `[]`                 |
-| `normalizedVideoUrl` | 文字列              | 動画 ID から生成した標準形式の YouTube 動画 URL     |
+| フィールド             | 型                  | 内容                                                                               |
+| ---------------------- | ------------------- | ---------------------------------------------------------------------------------- |
+| `videoId`              | 文字列              | 要求した動画の 11 文字の ID                                                        |
+| `title`                | 文字列または `null` | タイトル．取得できなければ `null`                                                  |
+| `channelId`            | 文字列または `null` | チャンネル ID．取得できなければ `null`                                             |
+| `channelTitle`         | 文字列または `null` | チャンネル名．取得できなければ `null`                                              |
+| `publishedAt`          | 文字列または `null` | UTC の ISO 8601 日時．取得できなければ `null`                                      |
+| `durationSeconds`      | 整数または `null`   | 総秒数．非負の安全な整数，または未取得を表す `null`                                |
+| `thumbnails`           | 配列                | サムネイル候補．候補がなければ `[]`                                                |
+| `normalizedVideoUrl`   | 文字列              | 動画 ID から生成した標準形式の YouTube 動画 URL                                    |
+| `retrievedAt`          | 文字列              | API の応答を取得した UTC の ISO 8601 日時．動画の更新日時ではない                  |
+| `description`          | 文字列または `null` | 任意．説明文．取得できなければ `null`．`descriptionMaxChars` が `0` ならキーを省略 |
+| `descriptionTruncated` | 真偽値              | 任意．サーバーが説明文を短縮した場合だけ `true`                                    |
+| `tags`                 | 文字列の配列        | 任意．`tags` が `true` の入力だけキーを持つ．タグがなければ `[]`                   |
+
+`description` と `descriptionTruncated` は，両方を返すか両方を省略します．
+`description` が `null` なら，`descriptionTruncated` は `false` です．
 
 `thumbnails` の各要素は，空でない文字列の `url`，整数または `null` の `width`・`height` をすべて含みます．
 幅と高さはピクセル単位の非負の安全な整数です．
@@ -93,11 +138,13 @@ MCP の初期化応答に示すサーバー名は `@bird-at-nemo/youtube-mcp-ser
         "title": "Example title",
         "channelId": null,
         "channelTitle": null,
-        "description": null,
         "publishedAt": null,
         "durationSeconds": null,
+        "normalizedVideoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
         "thumbnails": [],
-        "normalizedVideoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        "description": null,
+        "descriptionTruncated": false,
+        "retrievedAt": "2026-10-30T00:00:00.000Z"
       },
       "error": null
     },
@@ -118,7 +165,7 @@ MCP の初期化応答に示すサーバー名は `@bird-at-nemo/youtube-mcp-ser
   "content": [
     {
       "type": "text",
-      "text": "[{\"input\":\"dQw4w9WgXcQ\",\"result\":{\"videoId\":\"dQw4w9WgXcQ\",\"title\":\"Example title\",\"channelId\":null,\"channelTitle\":null,\"description\":null,\"publishedAt\":null,\"durationSeconds\":null,\"thumbnails\":[],\"normalizedVideoUrl\":\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\"},\"error\":null},{\"input\":\"https://youtu.be/bbbbbbbbbbb\",\"result\":null,\"error\":null},{\"input\":\"not-a-video\",\"result\":null,\"error\":{\"code\":2001,\"message\":\"Expected a YouTube video URL or an 11-character video ID.\"}}]"
+      "text": "[{\"input\":\"dQw4w9WgXcQ\",\"result\":{\"videoId\":\"dQw4w9WgXcQ\",\"title\":\"Example title\",\"channelId\":null,\"channelTitle\":null,\"publishedAt\":null,\"durationSeconds\":null,\"normalizedVideoUrl\":\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\",\"thumbnails\":[],\"description\":null,\"descriptionTruncated\":false,\"retrievedAt\":\"2026-10-30T00:00:00.000Z\"},\"error\":null},{\"input\":\"https://youtu.be/bbbbbbbbbbb\",\"result\":null,\"error\":null},{\"input\":\"not-a-video\",\"result\":null,\"error\":{\"code\":2001,\"message\":\"Expected a YouTube video URL or an 11-character video ID.\"}}]"
     }
   ]
 }
@@ -134,7 +181,7 @@ YouTube API の応答に要求していない動画 ID や重複した動画 ID 
 `thumbnails` は必ず配列で返し，この応答に含めるサムネイル候補がなければ空配列 `[]` にします．
 API 側の未提供と空の候補一覧は区別せず，動画に画像が存在しないことまでは表しません．
 サムネイルの幅・高さが取得できない場合も，その値は `null` になります．
-説明文は全文，サムネイルは取得できた候補をすべて返します．
+サムネイルは取得できた候補をすべて返します．
 
 `v0.0.0` の公開日時キー `publishedDate` は，`v0.0.1` では `publishedAt` に変更しています．
 旧キーは返さないため，利用側の項目参照と応答スキーマを `publishedAt` へ更新してください．
@@ -147,6 +194,24 @@ URL／ID の形式不正は，要求全体の失敗ではなく，該当する�
 YouTube API の通信の失敗と応答全体の不正は，形式不正の入力が混在していても要求全体の失敗とし，
 エラー説明と `isError: true` を含む Tool 実行結果として返します．
 YouTube API への通信と応答本文の読み取りには 10 秒のタイムアウトを設定し，自動リトライは行いません．
+
+### `0.1.0` からの移行
+
+公開 npm 版の `0.1.0` と現在の実装では，入出力が次のように異なります．
+
+| 項目                   | `0.1.0`                            | 現在の実装                                                          |
+| ---------------------- | ---------------------------------- | ------------------------------------------------------------------- |
+| 入力                   | `{ "video": "..." }`               | `{ "videos": [{ "video": "..." }] }`．1 件でも配列で指定            |
+| 動画情報の位置         | `structuredContent` そのもの       | 配列の各要素の `result`                                             |
+| URL／ID の形式不正     | 要求全体が `isError: true`         | 該当する要素の `error`．他の入力の結果は返す                        |
+| 動画を取得できない場合 | 要求全体がエラー番号 `3005` で失敗 | 該当する要素の `result` と `error` が `null`                        |
+| 説明文                 | 全文                               | 既定で先頭 500 文字．全文は `globalOptions.descriptionMaxChars: -1` |
+| タグ                   | なし                               | `tags: true` の入力だけ返す                                         |
+| 取得日時               | なし                               | `retrievedAt` を常に返す                                            |
+
+旧形式の `{ "video": "..." }` は，入力検証エラーになります．
+`3005` は発行を終了しました．
+別の意味では再利用せず，動画を取得できない場合に新しい番号も割り当てません．
 
 ### 対応範囲
 
@@ -171,7 +236,7 @@ URL の受理は動画情報の取得成功を保証するものではなく，�
 - `/embed/watch?v=ID`・`/live/watch?v=ID`・`/shorts/watch?v=ID` のような混合形式は受け付けません．
 - チャンネル・プレイリスト・クリップの URL，`attribution_link`・`redirect` のような別 URL を内包する形式は対象外です．
 - 動画検索，字幕取得，動画内容の要約・映像解析，OAuth によるアカウント連携は未実装です．
-- 説明文の文字数制限とサムネイルの返却量制御は，初版以降の対応予定です．
+- サムネイルの返却量制御は，初版以降の対応予定です．
 
 ## 環境
 
@@ -476,6 +541,7 @@ YouTube API の HTTP 非成功応答では，本文の読み取り・解析が�
 
 `videos` の欠落，0 件または 51 件以上の配列，`video` の欠落や文字列以外の値，定義にないキーは，
 `getVideoInfo` の実行前に MCP SDK が拒否します．
+`-1` 未満または小数の `descriptionMaxChars`，形式が不正な `language` も同様です．
 この場合は SDK の入力検証エラーを返し，アプリケーションのエラー番号は付けません．
 要求の中止や接続切断は通常の失敗応答へ変換せず，中止を SDK へ伝えます．
 

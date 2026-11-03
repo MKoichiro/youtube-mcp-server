@@ -28,6 +28,7 @@ API キーと HTTP の環境設定は `src/config.ts`，ログの環境設定は
 | `lib/logger/loggerManager.ts`                       | Pino と stderr の初期化・終了管理，伏字処理の接続                       |
 | `lib/logger/redactLogLine.ts`                       | JSON の文字列値に含まれる指定値の伏字化                                 |
 | `lib/logger/summarizeCause.ts`                      | 原因を名前・コード・値の種類に限定して要約                              |
+| `lib/text/truncateText.ts`                          | 文字列を書記素クラスタ単位で切り詰める                                  |
 | `src/logging/config.ts`                             | レベル一覧，Zod による環境設定の検証，サーバー情報と出力設定            |
 | `src/logging/index.ts`                              | 共有ロガーの組立て，Tool の非同期コンテキストの管理・受け渡し           |
 | `src/logging/formatRecord.ts`                       | ログ本文と出力項目の選別・整形                                          |
@@ -38,12 +39,16 @@ API キーと HTTP の環境設定は `src/config.ts`，ログの環境設定は
 | `src/serverInfo.ts`                                 | MCP とログが共有するサーバー名とバージョン                              |
 | `src/tools/registerGetVideoInfo.ts`                 | get-video-info の定義・登録，実行中の処理の追跡と終了待ち               |
 | `src/tools/getVideoInfo.ts`                         | 入力ごとの正規化，一括取得，結果の組立て，完了ログ，MCP 応答への変換    |
-| `src/tools/getVideoInfo/inputSchema.ts`             | 入力スキーマ，件数の上下限，入力の型                                    |
+| `src/tools/getVideoInfo/inputSchema.ts`             | 入力スキーマ，件数の上下限，オプションの既定値，入力の型                |
 | `src/tools/getVideoInfo/structuredContentSchema.ts` | 動画情報と結果の配列の出力スキーマ，`VideoInfo`・`VideoResultItem` 型   |
+| `src/tools/getVideoInfo/resolveVideoOptions.ts`     | 個別設定・共通設定・既定値から，一つの入力の設定を確定                  |
+| `src/tools/getVideoInfo/createVideosRequest.ts`     | 動画 ID と確定済みの設定から，一回の取得条件 `VideosRequest` を作成     |
+| `src/tools/getVideoInfo/buildVideoResultItems.ts`   | 入力の順序・件数・重複を保った結果の配列を組み立てる                    |
+| `src/tools/getVideoInfo/projectVideoInfo.ts`        | 内部の動画情報へ入力の設定を適用し，公開する動画情報を作成              |
 | `src/youtube/constants.ts`                          | 入力と API 応答で共有する動画 ID の正規表現                             |
 | `src/youtube/createYoutubeClient.ts`                | API キーを設定した SDK クライアントの生成                               |
 | `src/youtube/normalizeVideoId.ts`                   | 動画 URL・ID の検証と，動画 ID への正規化                               |
-| `src/youtube/createVideosListParams.ts`             | 動画 ID から `videos.list` のパラメーターを作成                         |
+| `src/youtube/createVideosListParams.ts`             | 動画 ID と希望言語から `videos.list` のパラメーターを作成               |
 | `src/youtube/fetchVideoResponseBody.ts`             | 一回の API 要求，期限と中止の管理，本文の読取りと後始末                 |
 | `src/youtube/mapYoutubeApiError.ts`                 | HTTP 非成功応答を公開用のエラーへ分類                                   |
 | `src/youtube/videosResponseSchema.ts`               | API 応答の形と動画 ID の検証，動画ごとの項目の検証                      |
