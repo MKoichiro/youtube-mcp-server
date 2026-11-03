@@ -4,14 +4,14 @@ const SHUTDOWN_DEADLINE_MS = 1_000
 
 /** アプリが扱う終了理由と，既存の終了コードがない場合の既定値． */
 export const EXIT_CODES = {
-  invalid_arguments: 1,
-  configuration_error: 1,
-  startup_error: 1,
-  http_server_error: 1,
-  unexpected_error: 1,
-  connection_closed: 0,
-  sigint: 130,
-  sigterm: 143,
+  INVALID_ARGUMENTS: 1,
+  CONFIGURATION_ERROR: 1,
+  STARTUP_ERROR: 1,
+  HTTP_SERVER_ERROR: 1,
+  UNEXPECTED_ERROR: 1,
+  CONNECTION_CLOSED: 0,
+  SIGINT: 130,
+  SIGTERM: 143,
 } as const
 
 /** 終了コード表に定義された，プロセス停止の理由． */

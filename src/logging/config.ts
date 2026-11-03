@@ -50,8 +50,8 @@ export const readLoggingOptions = (
 
     // 共通項目に何を記録するかも，このアプリの方針として決める．
     base: {
-      name: SERVER_INFO.name,
-      serverVersion: SERVER_INFO.version,
+      name: SERVER_INFO.NAME,
+      serverVersion: SERVER_INFO.VERSION,
       pid: process.pid,
     },
 

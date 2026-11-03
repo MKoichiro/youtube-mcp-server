@@ -24,7 +24,7 @@ export const createMcpServer = (
     throw new Error('Cannot create an MCP server during shutdown.')
   }
 
-  const server = new McpServer(SERVER_INFO)
+  const server = new McpServer({ name: SERVER_INFO.NAME, version: SERVER_INFO.VERSION })
   server.server.onerror = reportError
   const waitForGetVideoInfo = registerGetVideoInfo(server, youtubeClient)
   lifecycle.track(server, waitForGetVideoInfo)

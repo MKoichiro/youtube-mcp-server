@@ -86,12 +86,15 @@ describe('MCP server over stdio', () => {
       const packageInfo = JSON.parse(
         readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
       ) as { name: string; version: string }
-      expect(SERVER_INFO).toEqual({ name: packageInfo.name, version: packageInfo.version })
-      expect(client.getServerVersion()).toMatchObject(SERVER_INFO)
+      expect(SERVER_INFO).toEqual({ NAME: packageInfo.name, VERSION: packageInfo.version })
+      expect(client.getServerVersion()).toMatchObject({
+        name: SERVER_INFO.NAME,
+        version: SERVER_INFO.VERSION,
+      })
       await expect.poll(() => parseRecords(stderr)).toHaveLength(1)
       expect(parseRecords(stderr)[0]).toMatchObject({
-        name: SERVER_INFO.name,
-        serverVersion: SERVER_INFO.version,
+        name: SERVER_INFO.NAME,
+        serverVersion: SERVER_INFO.VERSION,
       })
 
       const result = await client.listTools(undefined, requestOptions)
@@ -415,7 +418,10 @@ describe('MCP server startup', { timeout: 20_000 }, () => {
       })
 
       await client.connect(transport, { timeout: 15_000 })
-      expect(client.getServerVersion()).toMatchObject(SERVER_INFO)
+      expect(client.getServerVersion()).toMatchObject({
+        name: SERVER_INFO.NAME,
+        version: SERVER_INFO.VERSION,
+      })
       expect(client.getServerCapabilities()).toHaveProperty('tools')
       const result = await client.listTools(undefined, requestOptions)
       expect(result.tools.map((tool) => tool.name)).toContain('get-video-info')
@@ -427,7 +433,7 @@ describe('MCP server startup', { timeout: 20_000 }, () => {
         expect.objectContaining({ event: 'server.starting' }),
         expect.objectContaining({
           event: 'server.stopping',
-          reason: 'connection_closed',
+          reason: 'CONNECTION_CLOSED',
           exitCode: 0,
         }),
       ])

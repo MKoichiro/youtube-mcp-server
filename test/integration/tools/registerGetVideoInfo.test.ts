@@ -58,7 +58,7 @@ beforeEach(async () => {
     content: [{ type: 'text', text: JSON.stringify(results) }],
   })
   client = new Client({ name: 'tool-registration-test', version: '1.0.0' })
-  server = new McpServer(SERVER_INFO)
+  server = new McpServer({ name: SERVER_INFO.NAME, version: SERVER_INFO.VERSION })
   const registerTool = vi.spyOn(server, 'registerTool')
   waitForGetVideoInfo = registerGetVideoInfo(server, youtubeClient)
   const registration = registerTool.mock.results[0]

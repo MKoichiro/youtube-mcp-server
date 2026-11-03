@@ -234,9 +234,9 @@ describe('server shutdown', { timeout: 20_000 }, () => {
   // 正常終了：EOF と各シグナルを同じ終了経路へ接続し，最後のログを欠損させない．
   it.each(
     caseRows(cases.normalShutdown, {
-      eof: { trigger: 'eof', reason: 'connection_closed', code: 0 },
-      sigint: { trigger: 'SIGINT', reason: 'sigint', code: 130 },
-      sigterm: { trigger: 'SIGTERM', reason: 'sigterm', code: 143 },
+      eof: { trigger: 'eof', reason: 'CONNECTION_CLOSED', code: 0 },
+      sigint: { trigger: 'SIGINT', reason: 'SIGINT', code: 130 },
+      sigterm: { trigger: 'SIGTERM', reason: 'SIGTERM', code: 143 },
     } as const),
   )('$name', async ({ data: { trigger, reason, code } }) => {
     const result = await runServer(trigger)
@@ -389,7 +389,7 @@ describe('server shutdown', { timeout: 20_000 }, () => {
     expect(result.signal).toBeNull()
     expect(parseRecords(result.stderr)[1]).toMatchObject({
       event: 'server.stopping',
-      reason: trigger === 'eof' ? 'connection_closed' : 'sigterm',
+      reason: trigger === 'eof' ? 'CONNECTION_CLOSED' : 'SIGTERM',
       exitCode: 23,
     })
   })
@@ -405,7 +405,7 @@ describe('server shutdown', { timeout: 20_000 }, () => {
     expect(result.signal).toBeNull()
     expect(result.repeatedSignalReceived).toBe(true)
     expect(stopping).toEqual([
-      expect.objectContaining({ reason: 'connection_closed', exitCode: 0 }),
+      expect.objectContaining({ reason: 'CONNECTION_CLOSED', exitCode: 0 }),
     ])
   })
 
@@ -446,7 +446,7 @@ describe('server shutdown', { timeout: 20_000 }, () => {
     expect(records[0]).toMatchObject({
       error: { name: 'UNEXPECTED_ERROR', code: 9001, externalCause: { name: 'Error' } },
     })
-    expect(records[1]).toMatchObject({ reason: 'startup_error', exitCode: 1 })
+    expect(records[1]).toMatchObject({ reason: 'STARTUP_ERROR', exitCode: 1 })
     expect(stderr).not.toContain('private-client-failure')
   })
 
@@ -498,7 +498,7 @@ describe('server shutdown', { timeout: 20_000 }, () => {
     expect(records[1]).toMatchObject({
       error: { name: 'UNEXPECTED_ERROR', code: 9001, externalCause: { name: 'Error' } },
     })
-    expect(records[2]).toMatchObject({ reason: 'unexpected_error', exitCode: 1 })
+    expect(records[2]).toMatchObject({ reason: 'UNEXPECTED_ERROR', exitCode: 1 })
     expect(stderr).not.toContain('private-uncaught-failure')
   })
 })

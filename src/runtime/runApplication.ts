@@ -12,7 +12,7 @@ import { createStdioRunner } from './runStdioServer.ts'
 
 /** 接続方式によらず，起動処理が runner へ要求する停止の理由． */
 type LaunchStopReason =
-  'configuration_error' | 'startup_error' | 'unexpected_error' | 'sigint' | 'sigterm'
+  'CONFIGURATION_ERROR' | 'STARTUP_ERROR' | 'UNEXPECTED_ERROR' | 'SIGINT' | 'SIGTERM'
 
 /** 起動処理が使う，接続方式ごとの runner の操作． */
 type Runner<Config> = {
@@ -40,7 +40,7 @@ const launch = <Config extends { readonly youtubeApiKey: string }>(
 ): void => {
   if (!config.ok) {
     logger.error('server.startup_failed', { error: config.error })
-    void runner.shutdown.stop('configuration_error')
+    void runner.shutdown.stop('CONFIGURATION_ERROR')
     return
   }
 
@@ -49,18 +49,18 @@ const launch = <Config extends { readonly youtubeApiKey: string }>(
     youtubeClient = createClient(config.data.youtubeApiKey)
   } catch (cause) {
     logger.error('server.startup_failed', { error: new AppError(EN.UNEXPECTED_ERROR, { cause }) })
-    void runner.shutdown.stop('startup_error')
+    void runner.shutdown.stop('STARTUP_ERROR')
     return
   }
 
   // 設定とクライアント生成の成功後，一つの runner に対して一度だけ登録する．
-  process.on('SIGINT', () => void runner.shutdown.stop('sigint'))
-  process.on('SIGTERM', () => void runner.shutdown.stop('sigterm'))
+  process.on('SIGINT', () => void runner.shutdown.stop('SIGINT'))
+  process.on('SIGTERM', () => void runner.shutdown.stop('SIGTERM'))
 
   // 既定の処理では，伏字化されていない原因の全文が stderr へ出力される．
   const stopAfterUnexpectedFailure = (cause: unknown): void => {
     logger.error('server.runtime_failed', { error: new AppError(EN.UNEXPECTED_ERROR, { cause }) })
-    void runner.shutdown.stop('unexpected_error')
+    void runner.shutdown.stop('UNEXPECTED_ERROR')
   }
   process.on('uncaughtException', stopAfterUnexpectedFailure)
   process.on('unhandledRejection', stopAfterUnexpectedFailure)

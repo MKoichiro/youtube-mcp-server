@@ -38,7 +38,7 @@ const main = async (): Promise<void> => {
         })
       },
     })
-    await shutdown.stop('invalid_arguments')
+    await shutdown.stop('INVALID_ARGUMENTS')
     return
   }
 

@@ -49,12 +49,12 @@ export const createHttpRunner = () => {
 
   const lifecycle = createMcpServerLifecycle(reportError)
   const shutdown = createProcessShutdown<
-    | 'configuration_error'
-    | 'startup_error'
-    | 'http_server_error'
-    | 'unexpected_error'
-    | 'sigint'
-    | 'sigterm'
+    | 'CONFIGURATION_ERROR'
+    | 'STARTUP_ERROR'
+    | 'HTTP_SERVER_ERROR'
+    | 'UNEXPECTED_ERROR'
+    | 'SIGINT'
+    | 'SIGTERM'
   >({
     reportError,
     beginCleanup: () => {
@@ -89,7 +89,7 @@ export const createHttpRunner = () => {
             reportError,
             onServerError: (cause) => {
               reportHttpError(cause)
-              void shutdown.stop('http_server_error')
+              void shutdown.stop('HTTP_SERVER_ERROR')
             },
           },
         )
@@ -125,7 +125,7 @@ export const createHttpRunner = () => {
           cause,
         )
         // pendingStartup を待つ終了処理を，pendingStartup 自身から待たない．
-        void shutdown.stop('http_server_error')
+        void shutdown.stop('HTTP_SERVER_ERROR')
       })
   }
 

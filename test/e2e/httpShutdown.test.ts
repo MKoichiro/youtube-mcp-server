@@ -35,9 +35,9 @@ describe('HTTP server shutdown', { timeout: 20_000 }, () => {
   // 通常のシグナル終了と既存終了コードの保持を，実 CLI 入口から確認する．
   it.each(
     caseRows(cases.signals, {
-      sigint: { signal: 'SIGINT', reason: 'sigint', code: 130, exitCode: undefined },
-      sigterm: { signal: 'SIGTERM', reason: 'sigterm', code: 143, exitCode: undefined },
-      existingCode: { signal: 'SIGTERM', reason: 'sigterm', code: 23, exitCode: 23 },
+      sigint: { signal: 'SIGINT', reason: 'SIGINT', code: 130, exitCode: undefined },
+      sigterm: { signal: 'SIGTERM', reason: 'SIGTERM', code: 143, exitCode: undefined },
+      existingCode: { signal: 'SIGTERM', reason: 'SIGTERM', code: 23, exitCode: 23 },
     } as const),
   )('$name', async ({ data: { signal, reason, code, exitCode } }) => {
     const server = startHttpProcess(exitCode === undefined ? {} : { exitCode })
@@ -155,7 +155,7 @@ describe('HTTP server shutdown', { timeout: 20_000 }, () => {
 
       const records = parseHttpRecords(server.stderr)
       expect(records.filter((record) => record.event === 'server.stopping')).toEqual([
-        expect.objectContaining({ reason: 'sigterm', exitCode: 143 }),
+        expect.objectContaining({ reason: 'SIGTERM', exitCode: 143 }),
       ])
       const api = records.filter((record) => record.event === 'youtube.request.completed')
       const tools = records.filter((record) => record.event === 'tool.completed')

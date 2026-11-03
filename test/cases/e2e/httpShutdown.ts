@@ -33,7 +33,7 @@ export const httpShutdownSuite = {
       condition:
         'Two SDK promises remain pending after SIGTERM; SIGINT is acknowledged and the parent releases each cancelled request separately through IPC.',
       expectedResult:
-        'The process stays alive until both requests finish, both cancellation records survive, and only the original sigterm reason and code 143 are recorded.',
+        'The process stays alive until both requests finish, both cancellation records survive, and only the original SIGTERM reason and code 143 are recorded.',
     },
     forcedDeadline: {
       id: 'e2e.httpShutdown.forcedDeadline',

@@ -453,7 +453,7 @@ node --env-file=.env --enable-source-maps dist/src/index.js --transport http
 
 `--transport` は `stdio` または `http` を選び，省略時は `stdio` になります．
 一つのプロセスでは選択した方式だけを起動します．
-不正な値，未知のオプション，余分な位置引数は，`stderr` へ `reason: 'invalid_arguments'` を記録し，終了コード `1` で終了します．
+不正な値，未知のオプション，余分な位置引数は，`stderr` へ `reason: 'INVALID_ARGUMENTS'` を記録し，終了コード `1` で終了します．
 
 環境変数を設定済みなら，`npm run start:http` でビルド済みサーバーを起動できます．
 `npm run dev:http` は TypeScript の変更を監視して再起動します．

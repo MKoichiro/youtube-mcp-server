@@ -74,7 +74,7 @@ export const serverSuite = {
       condition:
         'The client starts dist/src/index.js directly with a dummy API key and invalid HTTP_PORT, HTTP_ALLOWED_HOSTS, and HTTP_ALLOWED_ORIGINS settings, checks capabilities, lists tools, and closes without calling a tool.',
       expectedResult:
-        'Invalid HTTP settings do not prevent stdio startup: server metadata and the tools capability are available, get-video-info is listed, closure is observed, and only startup and connection_closed shutdown with exitCode 0 are logged.',
+        'Invalid HTTP settings do not prevent stdio startup: server metadata and the tools capability are available, get-video-info is listed, closure is observed, and only startup and CONNECTION_CLOSED shutdown with exitCode 0 are logged.',
     },
     missingApiKey: {
       id: 'e2e.server.missingApiKey',

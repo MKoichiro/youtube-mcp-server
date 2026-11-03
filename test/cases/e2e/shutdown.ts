@@ -15,19 +15,19 @@ export const shutdownSuite = {
           label: 'EOF',
           condition: 'The client closes standard input.',
           expectedResult:
-            'The process exits with code 0, no signal termination, and empty stdout; stderr retains complete startup and stopping JSON records with reason connection_closed.',
+            'The process exits with code 0, no signal termination, and empty stdout; stderr retains complete startup and stopping JSON records with reason CONNECTION_CLOSED.',
         },
         sigint: {
           label: 'SIGINT',
           condition: 'The process receives SIGINT.',
           expectedResult:
-            'The process exits with code 130, no signal termination, and empty stdout; stderr retains complete startup and stopping JSON records with reason sigint.',
+            'The process exits with code 130, no signal termination, and empty stdout; stderr retains complete startup and stopping JSON records with reason SIGINT.',
         },
         sigterm: {
           label: 'SIGTERM',
           condition: 'The process receives SIGTERM.',
           expectedResult:
-            'The process exits with code 143, no signal termination, and empty stdout; stderr retains complete startup and stopping JSON records with reason sigterm.',
+            'The process exits with code 143, no signal termination, and empty stdout; stderr retains complete startup and stopping JSON records with reason SIGTERM.',
         },
       },
     },
@@ -122,13 +122,13 @@ export const shutdownSuite = {
           label: 'after EOF',
           condition: 'Standard input closes while exitCode is already 23.',
           expectedResult:
-            'The process exits with code 23 without signal termination; the stopping record preserves code 23 and reason connection_closed.',
+            'The process exits with code 23 without signal termination; the stopping record preserves code 23 and reason CONNECTION_CLOSED.',
         },
         sigterm: {
           label: 'after SIGTERM',
           condition: 'SIGTERM arrives while exitCode is already 23.',
           expectedResult:
-            'The process exits with code 23 without signal termination; the stopping record preserves code 23 and reason sigterm.',
+            'The process exits with code 23 without signal termination; the stopping record preserves code 23 and reason SIGTERM.',
         },
       },
     },
@@ -138,14 +138,14 @@ export const shutdownSuite = {
       condition:
         'EOF starts shutdown, close remains pending, and the process then receives SIGINT.',
       expectedResult:
-        'SIGINT receipt is acknowledged, but only one stopping record is emitted with the original connection_closed reason and exit code 0.',
+        'SIGINT receipt is acknowledged, but only one stopping record is emitted with the original CONNECTION_CLOSED reason and exit code 0.',
     },
     clientCreationFailure: {
       id: 'e2e.shutdown.clientCreationFailure',
       title: 'records a client creation failure and stops',
       condition: 'Creating the shared YouTube client throws during startup.',
       expectedResult:
-        'The process exits with code 1, records UNEXPECTED_ERROR and a stopping record with reason startup_error, and never prints the external error message.',
+        'The process exits with code 1, records UNEXPECTED_ERROR and a stopping record with reason STARTUP_ERROR, and never prints the external error message.',
       patterns: {
         stdio: {
           label: 'stdio',
@@ -162,7 +162,7 @@ export const shutdownSuite = {
       title: 'records an uncaught failure and stops through the shared shutdown',
       condition: 'A failure that no code handles occurs after startup.',
       expectedResult:
-        'The process exits with code 1, records UNEXPECTED_ERROR and a stopping record with reason unexpected_error, and never prints the external error message.',
+        'The process exits with code 1, records UNEXPECTED_ERROR and a stopping record with reason UNEXPECTED_ERROR, and never prints the external error message.',
       patterns: {
         exception: {
           label: 'uncaught exception',

@@ -92,8 +92,8 @@ describe('Pino output', { timeout: LOGGING_TEST_TIMEOUT_MS }, () => {
     const records = parseRecords(result.stderr)
     expect(records).toHaveLength(2)
     expect(records[0]).toMatchObject({
-      name: SERVER_INFO.name,
-      serverVersion: SERVER_INFO.version,
+      name: SERVER_INFO.NAME,
+      serverVersion: SERVER_INFO.VERSION,
       pid: expect.any(Number) as unknown,
       time: expect.any(Number) as unknown,
       level: 30,

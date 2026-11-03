@@ -9,7 +9,7 @@ export const httpSuite = {
       title: 'rejects invalid CLI arguments before starting a transport',
       condition: 'The built common entrypoint receives invalid startup arguments.',
       expectedResult:
-        'The process exits with code 1 and empty stdout, recording invalid_arguments without starting a server.',
+        'The process exits with code 1 and empty stdout, recording INVALID_ARGUMENTS without starting a server.',
       patterns: {
         unknown: { label: 'unknown option', condition: 'An unknown option is supplied.' },
         missing: { label: 'missing transport value', condition: '--transport has no value.' },
@@ -48,7 +48,7 @@ export const httpSuite = {
       condition:
         'A local listener keeps its port bound while the built common entrypoint tries to start HTTP on that same port.',
       expectedResult:
-        'Startup fails with HTTP_SERVER_ERROR 9003 and EADDRINUSE diagnostics, then stops with reason http_server_error and code 1; stdout and the API key remain absent while the cause code remains available for diagnostics.',
+        'Startup fails with HTTP_SERVER_ERROR 9003 and EADDRINUSE diagnostics, then stops with reason HTTP_SERVER_ERROR and code 1; stdout and the API key remain absent while the cause code remains available for diagnostics.',
     },
     explicitStdio: {
       id: 'e2e.http.explicitStdio',
