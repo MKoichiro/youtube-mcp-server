@@ -140,7 +140,10 @@ describe('HTTP transport', () => {
     const client = await connect(handle, protocol)
     const { tools } = await client.listTools(undefined, requestOptions)
 
-    expect(client.getServerVersion()).toEqual(SERVER_INFO)
+    expect(client.getServerVersion()).toEqual({
+      name: SERVER_INFO.NAME,
+      version: SERVER_INFO.VERSION,
+    })
     expect(tools).toHaveLength(1)
     expect(tools[0]).toMatchObject({
       name: 'get-video-info',

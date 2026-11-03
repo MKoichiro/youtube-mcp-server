@@ -98,7 +98,10 @@ describe('createMcpServer', () => {
     const { client } = await connectServer()
     const { tools } = await client.listTools()
 
-    expect(client.getServerVersion()).toEqual(SERVER_INFO)
+    expect(client.getServerVersion()).toEqual({
+      name: SERVER_INFO.NAME,
+      version: SERVER_INFO.VERSION,
+    })
     expect(tools).toHaveLength(1)
     expect(tools[0]).toMatchObject({
       name: 'get-video-info',

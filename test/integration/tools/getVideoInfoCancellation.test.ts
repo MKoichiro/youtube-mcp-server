@@ -46,7 +46,7 @@ beforeEach(async () => {
     name: 'tool-cancellation-test',
     version: '1.0.0',
   })
-  server = new McpServer(SERVER_INFO)
+  server = new McpServer({ name: SERVER_INFO.NAME, version: SERVER_INFO.VERSION })
   waitForGetVideoInfo = registerGetVideoInfo(server, youtubeClient)
 
   // クライアントとサーバーの SDK を，メモリ内の通信路で接続する．

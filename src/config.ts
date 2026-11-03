@@ -11,12 +11,17 @@ export interface HttpConfig {
   allowedOriginHostnames: readonly string[]
 }
 
-/** HTTP 環境変数が未設定の場合に使う既定値． */
-export const DEFAULT_HTTP_CONFIG: HttpConfig = {
-  port: 3000,
-  allowedHostnames: ['localhost', '127.0.0.1', '[::1]'],
-  allowedOriginHostnames: ['localhost', '127.0.0.1', '[::1]'],
-}
+/**
+ * HTTP 環境変数が未設定の場合に使う既定値．
+ *
+ * @remarks
+ * 各キーは {@link HttpConfig} の項目に対応する．例えば PORT は port の既定値である．
+ */
+export const DEFAULT_HTTP_CONFIG = {
+  PORT: 3000,
+  ALLOWED_HOSTNAMES: ['localhost', '127.0.0.1', '[::1]'],
+  ALLOWED_ORIGIN_HOSTNAMES: ['localhost', '127.0.0.1', '[::1]'],
+} as const
 
 /** stdio の起動に必要な設定． */
 export interface StdioAppConfig {
@@ -111,7 +116,7 @@ export const readHttpConfig = (
   }
 
   // 未設定の場合だけ既定値を使う．空文字は検証で拒否する．
-  const portText = env.HTTP_PORT?.trim() ?? String(DEFAULT_HTTP_CONFIG.port)
+  const portText = env.HTTP_PORT?.trim() ?? String(DEFAULT_HTTP_CONFIG.PORT)
   const port = Number(portText)
 
   if (!/^[0-9]+$/.test(portText) || port < 1 || port > 65535) {
@@ -123,7 +128,7 @@ export const readHttpConfig = (
   const allowedHostnames = readHostnames(
     'HTTP_ALLOWED_HOSTS',
     env.HTTP_ALLOWED_HOSTS,
-    DEFAULT_HTTP_CONFIG.allowedHostnames,
+    DEFAULT_HTTP_CONFIG.ALLOWED_HOSTNAMES,
   )
   if (allowedHostnames.ok === false) {
     return allowedHostnames
@@ -132,7 +137,7 @@ export const readHttpConfig = (
   const allowedOriginHostnames = readHostnames(
     'HTTP_ALLOWED_ORIGINS',
     env.HTTP_ALLOWED_ORIGINS,
-    DEFAULT_HTTP_CONFIG.allowedOriginHostnames,
+    DEFAULT_HTTP_CONFIG.ALLOWED_ORIGIN_HOSTNAMES,
   )
   if (allowedOriginHostnames.ok === false) {
     return allowedOriginHostnames

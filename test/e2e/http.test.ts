@@ -161,7 +161,10 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
       const result = await client.listTools(undefined, requestOptions)
       const tool = result.tools.find((entry) => entry.name === 'get-video-info')
 
-      expect(client.getServerVersion()).toMatchObject(SERVER_INFO)
+      expect(client.getServerVersion()).toMatchObject({
+        name: SERVER_INFO.NAME,
+        version: SERVER_INFO.VERSION,
+      })
       expect(tool?.inputSchema).toMatchObject({
         type: 'object',
         required: ['videos'],
