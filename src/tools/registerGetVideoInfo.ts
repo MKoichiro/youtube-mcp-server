@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 
 import { getVideoInfo } from './getVideoInfo.ts'
 import {
+  GET_VIDEO_INFO_DEFAULTS,
   getVideoInfoInputSchema,
   MAX_VIDEO_INPUTS,
   MIN_VIDEO_INPUTS,
@@ -46,7 +47,11 @@ export const registerGetVideoInfo = (
         'Get metadata for public YouTube videos from 11-character IDs or supported ' +
         'watch, Shorts, live, embed, legacy /v/, or youtu.be URLs. ' +
         `Accepts ${MIN_VIDEO_INPUTS} to ${MAX_VIDEO_INPUTS} inputs and returns one result per input in the same order. ` +
-        'An input that failed has an error, and a video that YouTube did not return has a null result.',
+        'An input that failed has an error, and a video that YouTube did not return has a null result. ' +
+        `Descriptions are limited to ${GET_VIDEO_INFO_DEFAULTS.DEFAULT_DESCRIPTION_MAX_CHARS} characters by default. ` +
+        'description and descriptionTruncated are returned together, and descriptionTruncated ' +
+        'is true only when the text was shortened. ' +
+        'To read the rest, request that video again with descriptionMaxChars set to -1.',
       inputSchema: getVideoInfoInputSchema,
       outputSchema: getVideoInfoOutputSchema,
       annotations: {

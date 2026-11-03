@@ -1,4 +1,5 @@
 import type { VideoGlobalOptions, VideoLocalOptions } from './inputSchema.ts'
+import { GET_VIDEO_INFO_DEFAULTS } from './inputSchema.ts'
 
 /** 動画 1 件に適用する，省略値を解決済みの説明文とタグの設定． */
 export type ResolvedVideoOptions = {
@@ -13,7 +14,7 @@ export type ResolvedVideoOptions = {
  *
  * @remarks
  * 項目ごとに，個別設定，共通設定，既定値の順で解決する．
- * descriptionMaxChars の既定値は 500，tags の既定値は false とする．
+ * 既定値は GET_VIDEO_INFO_DEFAULTS の値を使う．
  * 明示された 0・-1・false は指定値として採用し，undefined の場合だけ次の設定へ進む．
  * 入力は getVideoInfoInputSchema による検証後の値を受け取り，再検証しない．
  * 入力を変更せず，新しい設定オブジェクトを返す．通信・ログ出力は行わない．
@@ -29,6 +30,8 @@ export const resolveVideoOptions = (
   globalOptions?: VideoGlobalOptions,
 ): ResolvedVideoOptions => ({
   descriptionMaxChars:
-    localOptions?.descriptionMaxChars ?? globalOptions?.descriptionMaxChars ?? 500,
-  tags: localOptions?.tags ?? globalOptions?.tags ?? false,
+    localOptions?.descriptionMaxChars ??
+    globalOptions?.descriptionMaxChars ??
+    GET_VIDEO_INFO_DEFAULTS.DEFAULT_DESCRIPTION_MAX_CHARS,
+  tags: localOptions?.tags ?? globalOptions?.tags ?? GET_VIDEO_INFO_DEFAULTS.TAGS,
 })

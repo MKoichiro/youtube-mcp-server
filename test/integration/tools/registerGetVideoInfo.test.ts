@@ -83,6 +83,15 @@ describe('registerGetVideoInfo', () => {
   // 登録だけでは取得しない．入力には videos と globalOptions を公開し，サーバー設定の API キーを要求しない．
   it(caseTitle(cases.toolDefinition), async () => {
     const { tools } = await client.listTools()
+    // 個別設定と共通設定で共有する説明．既定値と特殊値を，クライアントが読める形で公開する．
+    const optionDescriptions = {
+      descriptionMaxChars: {
+        description: expect.stringContaining(
+          'Defaults to 500. Use -1 for the full text, or 0 to omit',
+        ) as unknown,
+      },
+      tags: { description: expect.stringContaining('Defaults to false') as unknown },
+    }
 
     expect(tools).toHaveLength(1)
     expect(tools[0]).toMatchObject({
@@ -104,11 +113,17 @@ describe('registerGetVideoInfo', () => {
                   type: 'string',
                   description: expect.stringContaining('youtube-nocookie.com') as unknown,
                 },
+                localOptions: {
+                  description: expect.stringContaining('overrides') as unknown,
+                  properties: optionDescriptions,
+                },
               },
             },
           },
           globalOptions: {
+            description: expect.stringContaining('overridden by localOptions') as unknown,
             properties: {
+              ...optionDescriptions,
               language: {
                 type: 'string',
                 description: expect.stringContaining('BCP 47') as unknown,
@@ -153,6 +168,9 @@ describe('registerGetVideoInfo', () => {
     })
     expect(Object.keys(tools[0]?.inputSchema.properties ?? {})).toEqual(['videos', 'globalOptions'])
     expect(tools[0]?.description).toContain('1 to 50 inputs')
+    expect(tools[0]?.description).toContain('limited to 500 characters by default')
+    expect(tools[0]?.description).toContain('descriptionTruncated is true only when')
+    expect(tools[0]?.description).toContain('descriptionMaxChars set to -1')
     expect(JSON.stringify(tools)).not.toContain(YTF.API_KEY.DUMMY)
     expect(getVideoInfoMock).not.toHaveBeenCalled()
   })

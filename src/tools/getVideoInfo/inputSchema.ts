@@ -12,6 +12,18 @@ export const MIN_VIDEO_INPUTS = 1
 export const MAX_VIDEO_INPUTS = 50
 
 /**
+ * 個別設定と共通設定のどちらでも省略された項目に適用する既定値．
+ *
+ * @remarks
+ * resolveVideoOptions が適用し，公開スキーマと Tool の説明の文面にも同じ値を使う．
+ * language は省略時に API へ送らないので，既定値を持たない．
+ */
+export const GET_VIDEO_INFO_DEFAULTS = {
+  DEFAULT_DESCRIPTION_MAX_CHARS: 500,
+  TAGS: false,
+} as const
+
+/**
  * 動画ごとに上書きできる設定．未知のキーを拒否する．
  *
  * @remarks
@@ -19,8 +31,18 @@ export const MAX_VIDEO_INPUTS = 50
  * 既定値は resolveVideoOptions が適用する．
  */
 export const videoLocalOptionsSchema = z.strictObject({
-  descriptionMaxChars: z.number().int().min(-1).optional(),
-  tags: z.boolean().optional(),
+  descriptionMaxChars: z
+    .int()
+    .min(-1)
+    .optional()
+    .describe(
+      `Maximum number of description characters to return. Defaults to ${GET_VIDEO_INFO_DEFAULTS.DEFAULT_DESCRIPTION_MAX_CHARS}. ` +
+        'Use -1 for the full text, or 0 to omit description and descriptionTruncated.',
+    ),
+  tags: z
+    .boolean()
+    .optional()
+    .describe(`Whether to return tags. Defaults to ${GET_VIDEO_INFO_DEFAULTS.TAGS}.`),
 })
 
 /**
@@ -80,7 +102,9 @@ export const getVideoInfoInputSchema = z.strictObject({
               'legacy /v/, or youtu.be URL. Mobile watch URLs, YouTube Music watch URLs, ' +
               'and youtube-nocookie.com embed URLs are also supported.',
           ),
-        localOptions: videoLocalOptionsSchema.optional(),
+        localOptions: videoLocalOptionsSchema
+          .optional()
+          .describe('Options for this video. Each one overrides the same option in globalOptions.'),
       }),
     )
     .min(MIN_VIDEO_INPUTS)
@@ -89,7 +113,9 @@ export const getVideoInfoInputSchema = z.strictObject({
       `Videos to look up, from ${MIN_VIDEO_INPUTS} to ${MAX_VIDEO_INPUTS} per call. ` +
         'Use an array even for a single video.',
     ),
-  globalOptions: videoGlobalOptionsSchema.optional(),
+  globalOptions: videoGlobalOptionsSchema
+    .optional()
+    .describe('Options for all videos, unless overridden by localOptions.'),
 })
 
 /** SDK が検証した，動画ごとの設定の型． */
