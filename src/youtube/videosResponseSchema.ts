@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
-import { YC } from './constants.ts'
+import { VIDEO_ID_REGEX } from '#src/videoId'
+
 import { dateTimeSchema, durationSchema, thumbnailsSchema } from './videoValueSchemas.ts'
 
 /** 未提供の文字列を許容し，空文字列はそのまま保持する． */
@@ -60,7 +61,7 @@ const videoItemSchema = z.looseObject(
   {
     id: z
       .string({ error: 'Expected an 11-character video ID' })
-      .regex(YC.VIDEO_ID_REGEX, { error: 'Expected an 11-character video ID' }),
+      .regex(VIDEO_ID_REGEX, { error: 'Expected an 11-character video ID' }),
   },
   { error: 'Expected a video object' },
 )

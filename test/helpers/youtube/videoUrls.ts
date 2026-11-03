@@ -1,4 +1,4 @@
-import { YC } from '#src/youtube/constants'
+import { VIDEO_ID_REGEX } from '#src/videoId'
 import { YTF } from '#test/fixtures/youtube'
 
 /** 正常系の動画 URL を生成するための指定． */
@@ -28,7 +28,7 @@ export type VideoUrlOptions = {
 export const createVideoUrl = (options: VideoUrlOptions = {}): string => {
   const { videoId = YTF.VIDEO_ID.DEFAULT, format = 'watch', startAtSeconds } = options
 
-  if (!YC.VIDEO_ID_REGEX.test(videoId)) {
+  if (!VIDEO_ID_REGEX.test(videoId)) {
     throw new TypeError('Invalid fixture video ID.')
   }
 

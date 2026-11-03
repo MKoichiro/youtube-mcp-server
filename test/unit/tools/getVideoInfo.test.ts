@@ -7,9 +7,9 @@ import { logger } from '#src/logging/index'
 import type { Result } from '#src/result/index'
 import { success } from '#src/result/index'
 import { getVideoInfo } from '#src/tools/getVideoInfo'
+import { normalizeVideoId } from '#src/videoId'
 import { createYoutubeClient } from '#src/youtube/createYoutubeClient'
 import { fetchVideoResponseBody } from '#src/youtube/fetchVideoResponseBody'
-import { normalizeVideoId } from '#src/youtube/normalizeVideoId'
 import { parseVideosResponse } from '#src/youtube/parseVideosResponse'
 import type { VideoMetadata, VideosRequest } from '#src/youtube/types'
 import { caseTitle } from '#test/cases/helpers'
@@ -26,7 +26,7 @@ vi.mock('#src/logging/index', async (importOriginal) => ({
 }))
 
 // 下位の正規化・取得・解析を置き換え，各段階の結果を Tool がどう返すかを分離して確認する．
-vi.mock('#src/youtube/normalizeVideoId')
+vi.mock('#src/videoId')
 vi.mock('#src/youtube/fetchVideoResponseBody')
 vi.mock('#src/youtube/parseVideosResponse')
 

@@ -2,7 +2,7 @@ import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
 export const normalizeVideoIdSuite = {
-  testFile: 'test/unit/youtube/normalizeVideoId.test.ts',
+  testFile: 'test/unit/normalizeVideoId.test.ts',
   cases: {
     directVideoId: {
       id: 'unit.normalizeVideoId.directVideoId',

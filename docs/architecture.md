@@ -37,6 +37,7 @@ API キーと HTTP の環境設定は `src/config.ts`，ログの環境設定は
 | `src/result/index.ts`                               | アプリ用の `Result<T>` と `success`・`failure` を公開                   |
 | `src/formatValidationIssues.ts`                     | Zod の問題を，表示用のパスと説明の一覧へ変換                            |
 | `src/serverInfo.ts`                                 | MCP とログが共有するサーバー名とバージョン                              |
+| `src/videoId.ts`                                    | 動画 URL・ID の検証と正規化，入力と API 応答で共有する ID の正規表現    |
 | `src/tools/registerGetVideoInfo.ts`                 | get-video-info の定義・登録，実行中の処理の追跡と終了待ち               |
 | `src/tools/getVideoInfo.ts`                         | 入力ごとの正規化，一括取得，結果の組立て，完了ログ，MCP 応答への変換    |
 | `src/tools/getVideoInfo/inputSchema.ts`             | 入力スキーマ，件数の上下限，オプションの既定値，入力の型                |
@@ -45,9 +46,7 @@ API キーと HTTP の環境設定は `src/config.ts`，ログの環境設定は
 | `src/tools/getVideoInfo/createVideosRequest.ts`     | 動画 ID と確定済みの設定から，一回の取得条件 `VideosRequest` を作成     |
 | `src/tools/getVideoInfo/buildVideoResultItems.ts`   | 入力の順序・件数・重複を保った結果の配列を組み立てる                    |
 | `src/tools/getVideoInfo/projectVideoInfo.ts`        | 内部の動画情報へ入力の設定を適用し，公開する動画情報を作成              |
-| `src/youtube/constants.ts`                          | 入力と API 応答で共有する動画 ID の正規表現                             |
 | `src/youtube/createYoutubeClient.ts`                | API キーを設定した SDK クライアントの生成                               |
-| `src/youtube/normalizeVideoId.ts`                   | 動画 URL・ID の検証と，動画 ID への正規化                               |
 | `src/youtube/createVideosListParams.ts`             | 動画 ID と希望言語から `videos.list` のパラメーターを作成               |
 | `src/youtube/fetchVideoResponseBody.ts`             | 一回の API 要求，期限と中止の管理，本文の読取りと後始末                 |
 | `src/youtube/mapYoutubeApiError.ts`                 | HTTP 非成功応答を公開用のエラーへ分類                                   |

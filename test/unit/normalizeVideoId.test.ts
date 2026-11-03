@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { normalizeVideoId } from '#src/youtube/normalizeVideoId'
+import { normalizeVideoId } from '#src/videoId'
 import { caseRows, caseTitle } from '#test/cases/helpers'
-import { normalizeVideoIdSuite } from '#test/cases/unit/youtube/normalizeVideoId'
+import { normalizeVideoIdSuite } from '#test/cases/unit/normalizeVideoId'
 import { YTF } from '#test/fixtures/youtube'
 import { expectFailureResult } from '#test/helpers/resultAssertions'
 

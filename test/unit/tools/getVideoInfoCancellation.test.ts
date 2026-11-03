@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { logger } from '#src/logging/index'
 import { getVideoInfo } from '#src/tools/getVideoInfo'
+import { normalizeVideoId } from '#src/videoId'
 import { createYoutubeClient } from '#src/youtube/createYoutubeClient'
 import { fetchVideoResponseBody } from '#src/youtube/fetchVideoResponseBody'
-import { normalizeVideoId } from '#src/youtube/normalizeVideoId'
 import { parseVideosResponse } from '#src/youtube/parseVideosResponse'
 import type { VideosRequest } from '#src/youtube/types'
 import { caseTitle } from '#test/cases/helpers'
@@ -25,7 +25,7 @@ vi.mock('#src/logging/index', async (importOriginal) => ({
   },
 }))
 
-vi.mock('#src/youtube/normalizeVideoId')
+vi.mock('#src/videoId')
 vi.mock('#src/youtube/fetchVideoResponseBody')
 vi.mock('#src/youtube/parseVideosResponse')
 

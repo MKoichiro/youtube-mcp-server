@@ -2,7 +2,17 @@ import { ERROR_NAMES as EN } from '#src/errors/index'
 import type { Result } from '#src/result/index'
 import { failure, success } from '#src/result/index'
 
-import { YC } from './constants.ts'
+/**
+ * 入力と API 応答の動画 ID に適用する正規表現．
+ *
+ * @remarks
+ * ASCII 英数字，ハイフン，アンダースコアからなる 11 文字を受け付ける．
+ * 動画の実在・公開状態は確認しない．
+ *
+ * @see {@link https://developers.google.com/google-ads/api/docs/account-management/linking-youtube | 動画 ID の長さの根拠}
+ * @see {@link https://github.com/yt-dlp/yt-dlp/blob/master/yt_dlp/extractor/youtube/_video.py | 許容文字の参考実装（YouTube の公式仕様ではない）}
+ */
+export const VIDEO_ID_REGEX = /^[a-zA-Z0-9_-]{11}$/
 
 // ホスト名と video ID の取得方法の対応表．
 const URL_FORMAT_BY_HOST: ReadonlyMap<string, 'youtube' | 'watch' | 'shortened' | 'embed'> =
@@ -49,7 +59,7 @@ const URL_FORMAT_BY_HOST: ReadonlyMap<string, 'youtube' | 'watch' | 'shortened' 
  * ```
  */
 export const normalizeVideoId = (video: string): Result<string> => {
-  if (YC.VIDEO_ID_REGEX.test(video)) {
+  if (VIDEO_ID_REGEX.test(video)) {
     return success(video)
   }
 
@@ -94,7 +104,7 @@ export const normalizeVideoId = (video: string): Result<string> => {
   if (videoId === null) {
     return failure(EN.INPUT_UNSUPPORTED_URL)
   }
-  if (!YC.VIDEO_ID_REGEX.test(videoId)) {
+  if (!VIDEO_ID_REGEX.test(videoId)) {
     return failure(EN.INPUT_INVALID_VIDEO_ID)
   }
 
