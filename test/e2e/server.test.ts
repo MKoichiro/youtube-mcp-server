@@ -163,11 +163,13 @@ describe('MCP server over stdio', () => {
         toolName: 'get-video-info',
         durationMs: expect.any(Number) as unknown,
         source: {
-          file: expect.stringMatching(/(?:^|\/)src\/tools\/getVideoInfo\.ts$/) as unknown,
+          file: expect.stringMatching(
+            /(?:^|\/)src\/tools\/getVideoInfo\/handleGetVideoInfo\.ts$/,
+          ) as unknown,
           line: expect.any(Number) as unknown,
           column: expect.any(Number) as unknown,
         },
-        stack: expect.stringContaining('src/tools/getVideoInfo.ts:') as unknown,
+        stack: expect.stringContaining('src/tools/getVideoInfo/handleGetVideoInfo.ts:') as unknown,
       })
       expect(stderr).not.toContain(YTF.API_KEY.DUMMY)
       expect(stderr).not.toContain('E2E description.')

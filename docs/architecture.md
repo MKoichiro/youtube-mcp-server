@@ -38,8 +38,8 @@ API キーと HTTP の環境設定は `src/config.ts`，ログの環境設定は
 | `src/formatValidationIssues.ts`                       | Zod の問題を，表示用のパスと説明の一覧へ変換                            |
 | `src/serverInfo.ts`                                   | MCP とログが共有するサーバー名とバージョン                              |
 | `src/videoId.ts`                                      | 動画 URL・ID の検証と正規化，入力と API 応答で共有する ID の正規表現    |
-| `src/tools/registerGetVideoInfo.ts`                   | get-video-info の定義・登録，実行中の処理の追跡と終了待ち               |
-| `src/tools/getVideoInfo.ts`                           | 入力ごとの正規化，一括取得，結果の組立て，完了ログ，MCP 応答への変換    |
+| `src/tools/getVideoInfo/registerGetVideoInfo.ts`      | get-video-info の定義・登録，実行中の処理の追跡と終了待ち               |
+| `src/tools/getVideoInfo/handleGetVideoInfo.ts`        | 入力ごとの正規化，一括取得，結果の組立て，完了ログ，MCP 応答への変換    |
 | `src/tools/getVideoInfo/inputSchema.ts`               | 入力スキーマ，件数の上下限，オプションの既定値，入力の型                |
 | `src/tools/getVideoInfo/structuredContentSchema.ts`   | 動画情報と結果の配列の出力スキーマ，`VideoInfo`・`VideoResultItem` 型   |
 | `src/tools/getVideoInfo/resolveVideoOptions.ts`       | 個別設定・共通設定・既定値から，一つの入力の設定を確定                  |
@@ -124,7 +124,7 @@ stdio では期限時の HTTP 接続切断は行いません．
 ## import と実行時の解決
 
 親ディレクトリをたどる `../` で始まる import は使わず，対象のルートディレクトリに応じたエイリアスで参照します．
-例えば `src/tools/getVideoInfo.ts` が共有ロガーを使う場合は，次のように書きます．
+例えば `src/tools/getVideoInfo/handleGetVideoInfo.ts` が共有ロガーを使う場合は，次のように書きます．
 
 ```ts
 import { logger } from '#src/logging/index'

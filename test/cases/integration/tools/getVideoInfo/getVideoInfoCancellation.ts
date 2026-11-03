@@ -2,7 +2,7 @@ import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
 export const getVideoInfoCancellationSuite = {
-  testFile: 'test/integration/tools/getVideoInfoCancellation.test.ts',
+  testFile: 'test/integration/tools/getVideoInfo/getVideoInfoCancellation.test.ts',
   cases: {
     propagation: {
       id: 'integration.getVideoInfoCancellation.propagation',

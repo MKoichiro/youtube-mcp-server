@@ -1,8 +1,8 @@
 import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
-export const getVideoInfoCancellationSuite = {
-  testFile: 'test/unit/tools/getVideoInfoCancellation.test.ts',
+export const handleGetVideoInfoCancellationSuite = {
+  testFile: 'test/unit/tools/getVideoInfo/handleGetVideoInfoCancellation.test.ts',
   cases: {
     preCancelled: {
       id: 'unit.getVideoInfoCancellation.preCancelled',

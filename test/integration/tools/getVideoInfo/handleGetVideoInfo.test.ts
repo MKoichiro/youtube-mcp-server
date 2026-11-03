@@ -7,16 +7,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MessageParams } from '#lib/message'
 import type { ErrorName } from '#src/errors/index'
 import { logger } from '#src/logging/index'
-import { getVideoInfo } from '#src/tools/getVideoInfo'
+import { handleGetVideoInfo } from '#src/tools/getVideoInfo/handleGetVideoInfo'
 import type { VideoResultItem } from '#src/tools/getVideoInfo/structuredContentSchema'
 import { caseRows, caseTitle } from '#test/cases/helpers'
-import { getVideoInfoSuite } from '#test/cases/integration/tools/getVideoInfo'
+import { handleGetVideoInfoSuite } from '#test/cases/integration/tools/getVideoInfo/handleGetVideoInfo'
 import { YTF } from '#test/fixtures/youtube'
 import { createYoutubeHttpServer, type YoutubeHttpServer } from '#test/fixtures/youtubeHttpServer'
 import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
 import { createApiThumbnails, createVideoUrl } from '#test/helpers/youtube'
 
-const cases = getVideoInfoSuite.cases
+const cases = handleGetVideoInfoSuite.cases
 
 // 記録先だけを置き換え，ログ文脈と YouTube の各処理は実物のまま接続する．
 vi.mock('#src/logging/index', async (importOriginal) => ({
@@ -103,7 +103,7 @@ const expectInputError = (result: CallToolResult, input: string, code: number): 
   })
 }
 
-describe('getVideoInfo integration', () => {
+describe('handleGetVideoInfo integration', () => {
   // 正常：動画 URL と API 応答を使い，動画情報の取得から MCP 応答への変換までを確認する．
   it(caseTitle(cases.successfulResponse), async () => {
     // 準備：YouTube API から返る JSON と同じ形のデータを用意する．
@@ -148,7 +148,7 @@ describe('getVideoInfo integration', () => {
     const expectedOutput = [{ input: video, result: expectedVideoInfo, error: null }]
 
     // 実行：内部の正規化・取得・解析関数も実際に動く．
-    const result = await getVideoInfo({ videos }, youtubeClient)
+    const result = await handleGetVideoInfo({ videos }, youtubeClient)
 
     // 確認：最終的な MCP の返却値を調べる．
     // 日時・再生秒数・URL を整えた動画情報を返し，正規化済み ID で API を 1 回呼び出し，エラーログは出さない．
@@ -194,8 +194,8 @@ describe('getVideoInfo integration', () => {
     })
     const watchUrl = `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`
 
-    const watchResult = await getVideoInfo({ videos: [{ video: watchUrl }] }, youtubeClient)
-    const result = await getVideoInfo({ videos: [{ video: input }] }, youtubeClient)
+    const watchResult = await handleGetVideoInfo({ videos: [{ video: watchUrl }] }, youtubeClient)
+    const result = await handleGetVideoInfo({ videos: [{ video: input }] }, youtubeClient)
 
     expect(watchResult.isError).toBe(false)
     expect(result.isError).toBe(false)
@@ -239,7 +239,7 @@ describe('getVideoInfo integration', () => {
   )('$name', async ({ data: [input, code] }) => {
     const { server, youtubeClient } = await startJsonFixture({ items: [] })
 
-    const result = await getVideoInfo({ videos: [{ video: input }] }, youtubeClient)
+    const result = await handleGetVideoInfo({ videos: [{ video: input }] }, youtubeClient)
 
     expectInputError(result, input, code)
     expect(server.requests).toHaveLength(0)
@@ -249,7 +249,10 @@ describe('getVideoInfo integration', () => {
   it(caseTitle(cases.invalidVideo), async () => {
     const { server, youtubeClient } = await startJsonFixture({ items: [] })
 
-    const result = await getVideoInfo({ videos: [{ video: 'not-a-valid-video' }] }, youtubeClient)
+    const result = await handleGetVideoInfo(
+      { videos: [{ video: 'not-a-valid-video' }] },
+      youtubeClient,
+    )
 
     // 入力不正の番号を要素へ含めて正常な配列を返し，HTTP 要求は到達しない．
     expectInputError(result, 'not-a-valid-video', 2001)
@@ -267,7 +270,7 @@ describe('getVideoInfo integration', () => {
       ],
     })
 
-    const result = await getVideoInfo(
+    const result = await handleGetVideoInfo(
       {
         videos: [
           { video },
@@ -315,7 +318,7 @@ describe('getVideoInfo integration', () => {
       ],
     })
 
-    const result = await getVideoInfo(
+    const result = await handleGetVideoInfo(
       {
         videos: [
           { video, localOptions: { descriptionMaxChars: 3 } },
@@ -361,7 +364,7 @@ describe('getVideoInfo integration', () => {
       ],
     })
 
-    const result = await getVideoInfo(
+    const result = await handleGetVideoInfo(
       { videos: [{ video }, { video: secondVideoId }] },
       youtubeClient,
     )
@@ -393,7 +396,7 @@ describe('getVideoInfo integration', () => {
       ],
     })
 
-    const result = await getVideoInfo(
+    const result = await handleGetVideoInfo(
       { videos: [{ video }, { video: secondVideoId }], globalOptions: { language: 'ja' } },
       youtubeClient,
     )
@@ -423,7 +426,7 @@ describe('getVideoInfo integration', () => {
       ],
     })
 
-    const result = await getVideoInfo({ videos }, youtubeClient)
+    const result = await handleGetVideoInfo({ videos }, youtubeClient)
 
     expect(resultItems(result)[0]?.result?.title).toBe('Original title')
     expect(server.requests[0]?.url.searchParams.has('hl')).toBe(false)
@@ -436,7 +439,10 @@ describe('getVideoInfo integration', () => {
       400,
     )
 
-    const result = await getVideoInfo({ videos, globalOptions: { language: 'xx' } }, youtubeClient)
+    const result = await handleGetVideoInfo(
+      { videos, globalOptions: { language: 'xx' } },
+      youtubeClient,
+    )
 
     expectFailure(result, '[3012]', {
       name: 'YOUTUBE_LANGUAGE_REJECTED',
@@ -451,7 +457,7 @@ describe('getVideoInfo integration', () => {
   it(caseTitle(cases.httpFailure), async () => {
     const { server, youtubeClient } = await startJsonFixture({}, 403)
 
-    const result = await getVideoInfo({ videos }, youtubeClient)
+    const result = await handleGetVideoInfo({ videos }, youtubeClient)
 
     // 本文に既知 reason がない 403 を権限エラーとし，HTTP 要求は 1 回だけ送信する．
     expectFailure(result, '[3009]', {
@@ -468,7 +474,7 @@ describe('getVideoInfo integration', () => {
   it(caseTitle(cases.noVideos), async () => {
     const { server, youtubeClient } = await startJsonFixture({ items: [] })
 
-    const result = await getVideoInfo({ videos }, youtubeClient)
+    const result = await handleGetVideoInfo({ videos }, youtubeClient)
 
     // result と error が null の要素を返し，HTTP 要求は 1 回だけ送信される．
     const expectedOutput = [{ input: video, result: null, error: null }]
@@ -484,7 +490,7 @@ describe('getVideoInfo integration', () => {
   it(caseTitle(cases.absentMetadata), async () => {
     const { youtubeClient } = await startJsonFixture({ items: [{ id: YTF.VIDEO_ID.DEFAULT }] })
 
-    const result = await getVideoInfo({ videos }, youtubeClient)
+    const result = await handleGetVideoInfo({ videos }, youtubeClient)
     const expectedVideoInfo = {
       videoId: YTF.VIDEO_ID.DEFAULT,
       title: null,
@@ -511,7 +517,7 @@ describe('getVideoInfo integration', () => {
   it(caseTitle(cases.invalidResponse), async () => {
     const { youtubeClient } = await startJsonFixture({ items: [{ id: 123 }] })
 
-    const result = await getVideoInfo({ videos }, youtubeClient)
+    const result = await handleGetVideoInfo({ videos }, youtubeClient)
 
     expectFailure(result, 'Invalid YouTube API response. [3006]', {
       name: 'YOUTUBE_RESPONSE_INVALID',
@@ -536,7 +542,7 @@ describe('getVideoInfo integration', () => {
       items: [{ id: responseVideoId, snippet: { title: responseTitle } }],
     })
 
-    const result = await getVideoInfo({ videos }, youtubeClient)
+    const result = await handleGetVideoInfo({ videos }, youtubeClient)
 
     expectFailure(result, 'Invalid YouTube API response. [3006]', {
       name: 'YOUTUBE_RESPONSE_INVALID',
@@ -566,7 +572,7 @@ describe('getVideoInfo integration', () => {
       ],
     })
 
-    const result = await getVideoInfo(
+    const result = await handleGetVideoInfo(
       { videos: [{ video }, { video: invalidVideoId }] },
       youtubeClient,
     )
@@ -604,7 +610,7 @@ describe('getVideoInfo integration', () => {
       ],
     })
 
-    const result = await getVideoInfo({ videos }, youtubeClient)
+    const result = await handleGetVideoInfo({ videos }, youtubeClient)
 
     // MCP の結果には固定の番号とメッセージだけを返し，詳細はログへ渡す．
     expect(result.isError).toBe(false)
@@ -645,7 +651,7 @@ describe('getVideoInfo integration', () => {
       response.end('private-response-body')
     })
 
-    const result = await getVideoInfo({ videos }, youtubeClient)
+    const result = await handleGetVideoInfo({ videos }, youtubeClient)
 
     expectFailure(result, '[3004]', { name: 'YOUTUBE_BODY_ERROR', code: 3004 })
     expect(JSON.stringify(result)).not.toContain('private-response-body')
@@ -666,7 +672,7 @@ describe('getVideoInfo integration', () => {
     // 実装を置き換えず，実 SDK が返す Promise とその拒否原因を観測する．
     const listSpy = vi.spyOn(youtubeClient.videos, 'list')
 
-    const result = await getVideoInfo({ videos }, youtubeClient)
+    const result = await handleGetVideoInfo({ videos }, youtubeClient)
 
     expectFailure(result, '[3002]', { name: 'YOUTUBE_NETWORK_ERROR', code: 3002 })
     expect(result).toEqual({

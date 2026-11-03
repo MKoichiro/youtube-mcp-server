@@ -5,19 +5,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
 import { SERVER_INFO } from '#src/serverInfo'
-import { getVideoInfo } from '#src/tools/getVideoInfo'
-import { registerGetVideoInfo } from '#src/tools/registerGetVideoInfo'
+import { handleGetVideoInfo } from '#src/tools/getVideoInfo/handleGetVideoInfo'
+import { registerGetVideoInfo } from '#src/tools/getVideoInfo/registerGetVideoInfo'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { caseRows, caseTitle } from '#test/cases/helpers'
-import { registerGetVideoInfoSuite } from '#test/cases/integration/tools/registerGetVideoInfo'
+import { registerGetVideoInfoSuite } from '#test/cases/integration/tools/getVideoInfo/registerGetVideoInfo'
 import { YTF } from '#test/fixtures/youtube'
 import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
 
 const cases = registerGetVideoInfoSuite.cases
 
 // 取得処理だけを置き換え，登録したスキーマの検証と MCP 要求・応答は実 SDK で確認する．
-vi.mock('#src/tools/getVideoInfo')
-const getVideoInfoMock = vi.mocked(getVideoInfo)
+vi.mock('#src/tools/getVideoInfo/handleGetVideoInfo')
+const handleGetVideoInfoMock = vi.mocked(handleGetVideoInfo)
 const output = {
   videoId: YTF.VIDEO_ID.DEFAULT,
   title: null,
@@ -46,13 +46,13 @@ let registeredTool: RegisteredTool
 let waitForGetVideoInfo: ReturnType<typeof registerGetVideoInfo>
 
 beforeEach(async () => {
-  getVideoInfoMock.mockReset()
+  handleGetVideoInfoMock.mockReset()
   youtubeClient = createYoutubeClient(YTF.API_KEY.DUMMY)
   // 登録した Tool が誤って SDK を直接呼んでも，実際の API へ通信しない．
   vi.spyOn(youtubeClient.videos, 'list').mockImplementation(() => {
     throw new Error('Unexpected SDK request')
   })
-  getVideoInfoMock.mockResolvedValue({
+  handleGetVideoInfoMock.mockResolvedValue({
     isError: false,
     structuredContent: results,
     content: [{ type: 'text', text: JSON.stringify(results) }],
@@ -172,7 +172,7 @@ describe('registerGetVideoInfo', () => {
     expect(tools[0]?.description).toContain('descriptionTruncated is true only when')
     expect(tools[0]?.description).toContain('descriptionMaxChars set to -1')
     expect(JSON.stringify(tools)).not.toContain(YTF.API_KEY.DUMMY)
-    expect(getVideoInfoMock).not.toHaveBeenCalled()
+    expect(handleGetVideoInfoMock).not.toHaveBeenCalled()
   })
 
   // クライアントの videos，共有 YouTube クライアント，SDK の signal を実行関数へ渡す．
@@ -182,12 +182,12 @@ describe('registerGetVideoInfo', () => {
       arguments: { videos },
     })
 
-    expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
+    expect(handleGetVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
       { videos },
       youtubeClient,
       expect.any(AbortSignal) as unknown,
     )
-    expect(getVideoInfoMock.mock.calls[0]?.[1]).toBe(youtubeClient)
+    expect(handleGetVideoInfoMock.mock.calls[0]?.[1]).toBe(youtubeClient)
     expect(result).toMatchObject({
       isError: false,
       structuredContent: { result: results },
@@ -225,7 +225,7 @@ describe('registerGetVideoInfo', () => {
     const result = await client.callTool({ name: 'get-video-info', arguments: args })
 
     expectMcpErrorContaining(result, 'Input validation error:')
-    expect(getVideoInfoMock).not.toHaveBeenCalled()
+    expect(handleGetVideoInfoMock).not.toHaveBeenCalled()
   })
 
   // 件数の境界：下限と上限の件数は入力検証を通し，そのまま実行関数へ渡す．
@@ -236,7 +236,7 @@ describe('registerGetVideoInfo', () => {
 
       await client.callTool({ name: 'get-video-info', arguments: { videos: inputs } })
 
-      expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
+      expect(handleGetVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
         { videos: inputs },
         youtubeClient,
         expect.any(AbortSignal) as unknown,
@@ -253,29 +253,29 @@ describe('registerGetVideoInfo', () => {
 
     await client.callTool({ name: 'get-video-info', arguments: input })
 
-    expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
+    expect(handleGetVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
       input,
       youtubeClient,
       expect.any(AbortSignal) as unknown,
     )
   })
 
-  // 入力値：空文字は文字列型の検証を通し，URL・ID の妥当性は getVideoInfo に委ねる．
+  // 入力値：空文字は文字列型の検証を通し，URL・ID の妥当性は handleGetVideoInfo に委ねる．
   it(caseTitle(cases.emptyVideo), async () => {
     const failure = { isError: true, content: [{ type: 'text' as const, text: 'Invalid video' }] }
-    getVideoInfoMock.mockResolvedValue(failure)
+    handleGetVideoInfoMock.mockResolvedValue(failure)
 
     const result = await client.callTool({
       name: 'get-video-info',
       arguments: { videos: [{ video: '' }] },
     })
 
-    expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
+    expect(handleGetVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
       { videos: [{ video: '' }] },
       youtubeClient,
       expect.any(AbortSignal) as unknown,
     )
-    expect(getVideoInfoMock.mock.calls[0]?.[1]).toBe(youtubeClient)
+    expect(handleGetVideoInfoMock.mock.calls[0]?.[1]).toBe(youtubeClient)
     expectMcpErrorContaining(result, 'Invalid video')
   })
 
@@ -313,7 +313,7 @@ describe('registerGetVideoInfo', () => {
       // 検証と実行関数の Promise が進むまで待ち，早すぎる未呼出し判定を避ける．
       await new Promise<void>((resolve) => setImmediate(resolve))
       await rejected
-      expect(getVideoInfoMock).not.toHaveBeenCalled()
+      expect(handleGetVideoInfoMock).not.toHaveBeenCalled()
     } finally {
       resumeValidation()
     }
@@ -359,7 +359,7 @@ describe('registerGetVideoInfo', () => {
       },
     }),
   )('$name', async ({ data: { value } }) => {
-    getVideoInfoMock.mockResolvedValue({
+    handleGetVideoInfoMock.mockResolvedValue({
       isError: false,
       structuredContent: value,
       content: [{ type: 'text', text: JSON.stringify(value) }],
@@ -380,7 +380,7 @@ describe('registerGetVideoInfo', () => {
       durationSeconds: 0,
       thumbnails: [{ url: 'https://example.com/image.jpg', width: 0, height: null }],
     })
-    getVideoInfoMock.mockResolvedValue({
+    handleGetVideoInfoMock.mockResolvedValue({
       isError: false,
       structuredContent: value,
       content: [{ type: 'text', text: JSON.stringify(value) }],

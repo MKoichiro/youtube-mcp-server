@@ -7,9 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { logger } from '#src/logging/index'
 import { SERVER_INFO } from '#src/serverInfo'
-import { registerGetVideoInfo } from '#src/tools/registerGetVideoInfo'
+import { registerGetVideoInfo } from '#src/tools/getVideoInfo/registerGetVideoInfo'
 import { caseRows } from '#test/cases/helpers'
-import { getVideoInfoCancellationSuite } from '#test/cases/integration/tools/getVideoInfoCancellation'
+import { getVideoInfoCancellationSuite } from '#test/cases/integration/tools/getVideoInfo/getVideoInfoCancellation'
 import { YTF } from '#test/fixtures/youtube'
 import { createYoutubeHttpServer, type YoutubeHttpServer } from '#test/fixtures/youtubeHttpServer'
 

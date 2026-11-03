@@ -2,7 +2,7 @@ import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
 export const registerGetVideoInfoSuite = {
-  testFile: 'test/integration/tools/registerGetVideoInfo.test.ts',
+  testFile: 'test/integration/tools/getVideoInfo/registerGetVideoInfo.test.ts',
   cases: {
     toolDefinition: {
       id: 'integration.registerGetVideoInfo.toolDefinition',
@@ -112,7 +112,7 @@ export const registerGetVideoInfoSuite = {
       condition:
         'Input validation is suspended through a public schema update; the connection closes and the returned wait function finishes before validation resumes.',
       expectedResult:
-        'The client call is rejected and the deferred handler never calls getVideoInfo after shutdown.',
+        'The client call is rejected and the deferred handler never calls handleGetVideoInfo after shutdown.',
     },
     invalidOutput: {
       id: 'integration.registerGetVideoInfo.invalidOutput',

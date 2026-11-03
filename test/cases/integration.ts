@@ -3,9 +3,9 @@ import { eslintSuite } from './integration/config/eslint.ts'
 import { loggingSuite } from './integration/logging/logger.ts'
 import { runHttpServerSuite } from './integration/runtime/runHttpServer.ts'
 import { createMcpServerSuite } from './integration/server/createMcpServer.ts'
-import { getVideoInfoSuite } from './integration/tools/getVideoInfo.ts'
-import { getVideoInfoCancellationSuite } from './integration/tools/getVideoInfoCancellation.ts'
-import { registerGetVideoInfoSuite } from './integration/tools/registerGetVideoInfo.ts'
+import { getVideoInfoCancellationSuite } from './integration/tools/getVideoInfo/getVideoInfoCancellation.ts'
+import { handleGetVideoInfoSuite } from './integration/tools/getVideoInfo/handleGetVideoInfo.ts'
+import { registerGetVideoInfoSuite } from './integration/tools/getVideoInfo/registerGetVideoInfo.ts'
 import { httpTransportSuite } from './integration/transport/http.ts'
 import { youtubeClientSuite } from './integration/youtubeDataApi/youtubeClient.ts'
 import type { CaseCatalog } from './types.ts'
@@ -18,7 +18,7 @@ export const integrationCases = {
   logging: loggingSuite,
   createMcpServer: createMcpServerSuite,
   runHttpServer: runHttpServerSuite,
-  getVideoInfo: getVideoInfoSuite,
+  handleGetVideoInfo: handleGetVideoInfoSuite,
   registerGetVideoInfo: registerGetVideoInfoSuite,
   httpTransport: httpTransportSuite,
   youtubeClient: youtubeClientSuite,

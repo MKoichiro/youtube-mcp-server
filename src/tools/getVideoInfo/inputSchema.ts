@@ -88,7 +88,7 @@ export const videoGlobalOptionsSchema = videoLocalOptionsSchema.extend({
  * @remarks
  * 1 件の取得でも `videos` の配列で指定する．定義にないキーは拒否する．
  * 各要素の `video` は文字列だけを検証し，空文字も許可する．
- * URL の対応範囲や動画 ID の形式は，実行時に `getVideoInfo` 内の `normalizeVideoId` が入力ごとに検証する．
+ * URL の対応範囲や動画 ID の形式は，実行時に `handleGetVideoInfo` 内の `normalizeVideoId` が入力ごとに検証する．
  * API キーはサーバー設定から渡すため，MCP クライアント向けの入力には含めない．
  */
 export const getVideoInfoInputSchema = z.strictObject({

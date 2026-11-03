@@ -9,10 +9,10 @@ import { fetchVideoResponseBody } from '#src/youtubeDataApi/fetchVideoResponseBo
 import { parseVideosResponse } from '#src/youtubeDataApi/videos/parseVideosResponse'
 import type { VideoMetadata } from '#src/youtubeDataApi/videos/types'
 
-import { buildVideoResultItems } from './getVideoInfo/buildVideoResultItems.ts'
-import { createVideosRequest } from './getVideoInfo/createVideosRequest.ts'
-import type { GetVideoInfoInput } from './getVideoInfo/inputSchema.ts'
-import { resolveVideoOptions } from './getVideoInfo/resolveVideoOptions.ts'
+import { buildVideoResultItems } from './buildVideoResultItems.ts'
+import { createVideosRequest } from './createVideosRequest.ts'
+import type { GetVideoInfoInput } from './inputSchema.ts'
+import { resolveVideoOptions } from './resolveVideoOptions.ts'
 
 /**
  * 複数の YouTube 動画情報を取得し，通常の成功・失敗を MCP Tool の実行結果として返す．
@@ -54,7 +54,7 @@ import { resolveVideoOptions } from './getVideoInfo/resolveVideoOptions.ts'
  * @returns 通常の完了では，成功または失敗の MCP 応答で解決する Promise．
  * @throws 要求の中止を確認した場合，requestSignal.reason で Promise が拒否される．
  */
-export const getVideoInfo = (
+export const handleGetVideoInfo = (
   { videos, globalOptions }: GetVideoInfoInput,
   youtubeClient: youtube_v3.Youtube,
   requestSignal?: AbortSignal,

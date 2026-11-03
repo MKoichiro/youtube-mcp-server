@@ -1,8 +1,8 @@
 import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
-export const getVideoInfoSuite = {
-  testFile: 'test/integration/tools/getVideoInfo.test.ts',
+export const handleGetVideoInfoSuite = {
+  testFile: 'test/integration/tools/getVideoInfo/handleGetVideoInfo.test.ts',
   cases: {
     successfulResponse: {
       id: 'integration.getVideoInfo.successfulResponse',

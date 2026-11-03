@@ -2,17 +2,17 @@ import type { youtube_v3 } from '@googleapis/youtube'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { logger } from '#src/logging/index'
-import { getVideoInfo } from '#src/tools/getVideoInfo'
+import { handleGetVideoInfo } from '#src/tools/getVideoInfo/handleGetVideoInfo'
 import { normalizeVideoId } from '#src/videoId'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { fetchVideoResponseBody } from '#src/youtubeDataApi/fetchVideoResponseBody'
 import { parseVideosResponse } from '#src/youtubeDataApi/videos/parseVideosResponse'
 import type { VideosRequest } from '#src/youtubeDataApi/videos/types'
 import { caseTitle } from '#test/cases/helpers'
-import { getVideoInfoCancellationSuite } from '#test/cases/unit/tools/getVideoInfoCancellation'
+import { handleGetVideoInfoCancellationSuite } from '#test/cases/unit/tools/getVideoInfo/handleGetVideoInfoCancellation'
 import { YTF } from '#test/fixtures/youtube'
 
-const cases = getVideoInfoCancellationSuite.cases
+const cases = handleGetVideoInfoCancellationSuite.cases
 
 // ログ文脈は実物を使い，記録先だけを置き換える．
 vi.mock('#src/logging/index', async (importOriginal) => ({
@@ -76,13 +76,15 @@ const expectCancelled = (): void => {
   expect(logger.error).not.toHaveBeenCalled()
 }
 
-describe('getVideoInfo cancellation', () => {
+describe('handleGetVideoInfo cancellation', () => {
   it(caseTitle(cases.preCancelled), async () => {
     const controller = new AbortController()
     const reason = 'private-cancellation-reason'
     controller.abort(reason)
 
-    await expect(getVideoInfo({ videos }, youtubeClient, controller.signal)).rejects.toBe(reason)
+    await expect(handleGetVideoInfo({ videos }, youtubeClient, controller.signal)).rejects.toBe(
+      reason,
+    )
 
     expect(normalizeVideoIdMock).not.toHaveBeenCalled()
     expect(fetchVideoResponseBodyMock).not.toHaveBeenCalled()
@@ -103,7 +105,7 @@ describe('getVideoInfo cancellation', () => {
     })
     fetchVideoResponseBodyMock.mockReturnValue(pendingFetch)
 
-    const pending = getVideoInfo({ videos }, youtubeClient, controller.signal)
+    const pending = handleGetVideoInfo({ videos }, youtubeClient, controller.signal)
     const rejected = expect(pending).rejects.toBe(reason)
 
     expect(fetchVideoResponseBodyMock).toHaveBeenCalledExactlyOnceWith(
@@ -132,7 +134,9 @@ describe('getVideoInfo cancellation', () => {
       return Promise.resolve({ ok: true, data: responseData })
     })
 
-    await expect(getVideoInfo({ videos }, youtubeClient, controller.signal)).rejects.toBe(reason)
+    await expect(handleGetVideoInfo({ videos }, youtubeClient, controller.signal)).rejects.toBe(
+      reason,
+    )
 
     expect(fetchVideoResponseBodyMock).toHaveBeenCalledExactlyOnceWith(
       videosRequest,
