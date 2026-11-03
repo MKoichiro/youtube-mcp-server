@@ -6,10 +6,22 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # 開発用の依存は 1 件の Pull Request へまとめ，確認の負担を抑える．
     groups:
+      # MCP SDK の各パッケージは peer 依存で版をそろえる必要があるため，1 件の Pull Request で更新する．
+      # 依存は最初に一致したグループへ入るので，開発用の client・inspector もこちらに含まれる．
+      mcp-sdk:
+        patterns:
+          - '@modelcontextprotocol/*'
+      # 開発用の依存は 1 件の Pull Request へまとめ，確認の負担を抑える．
       development-dependencies:
         dependency-type: development
+    ignore:
+      # Node.js 24 で実行するため，型定義も 24 系に合わせる．Node.js の版を上げるときに見直す．
+      - dependency-name: '@types/node'
+        versions: ['>=25.0.0']
+      # TypeDoc と typescript-eslint が TypeScript 7 に未対応のため．両方が対応したら外す．
+      - dependency-name: typescript
+        versions: ['>=7.0.0']
 
   # ワークフローが使う actions の版を更新する．
   - package-ecosystem: github-actions
