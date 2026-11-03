@@ -115,7 +115,7 @@ describe('HTTP runner startup shutdown', () => {
     expect(signal.aborted).toBe(true)
     expect(process.exitCode).toBe(143)
     expect(logger.info).toHaveBeenCalledWith('server.stopping', {
-      reason: 'sigterm',
+      reason: 'SIGTERM',
       exitCode: 143,
     })
     await vi.advanceTimersByTimeAsync(0)

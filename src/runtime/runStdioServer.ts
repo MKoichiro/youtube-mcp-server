@@ -14,7 +14,7 @@ import { createProcessShutdown } from './processShutdown.ts'
  *
  * @remarks
  * `start` は共有クライアントを受け取って stdio 接続を開始する．
- * 接続終了時は `connection_closed` を理由にプロセスの停止を開始する．
+ * 接続終了時は `CONNECTION_CLOSED` を理由にプロセスの停止を開始する．
  *
  * @returns 起動する `start` と，停止要求・完了待機を行う `shutdown`．
  */
@@ -33,12 +33,12 @@ export const createStdioRunner = () => {
 
   const lifecycle = createMcpServerLifecycle(reportError)
   const shutdown = createProcessShutdown<
-    | 'configuration_error'
-    | 'startup_error'
-    | 'connection_closed'
-    | 'unexpected_error'
-    | 'sigint'
-    | 'sigterm'
+    | 'CONFIGURATION_ERROR'
+    | 'STARTUP_ERROR'
+    | 'CONNECTION_CLOSED'
+    | 'UNEXPECTED_ERROR'
+    | 'SIGINT'
+    | 'SIGTERM'
   >({
     reportError,
     beginCleanup: () => {
@@ -53,7 +53,7 @@ export const createStdioRunner = () => {
     logger.info('server.starting')
     handle = startStdioServer(
       () => createMcpServer(youtubeClient, lifecycle, reportError),
-      () => void shutdown.stop('connection_closed'),
+      () => void shutdown.stop('CONNECTION_CLOSED'),
       reportError,
     )
   }

@@ -433,7 +433,7 @@ describe('MCP server startup', { timeout: 20_000 }, () => {
         expect.objectContaining({ event: 'server.starting' }),
         expect.objectContaining({
           event: 'server.stopping',
-          reason: 'connection_closed',
+          reason: 'CONNECTION_CLOSED',
           exitCode: 0,
         }),
       ])

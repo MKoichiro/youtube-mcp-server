@@ -47,7 +47,7 @@ describe('process shutdown', () => {
     let reentrantCompletion: Promise<void> | undefined
     const beginCleanup = vi.fn(() => {
       stoppingDuringCleanup = shutdown.stopping
-      reentrantCompletion = shutdown.stop('sigint')
+      reentrantCompletion = shutdown.stop('SIGINT')
       return [gate.promise]
     })
     const shutdown = createProcessShutdown({
@@ -57,14 +57,14 @@ describe('process shutdown', () => {
     })
 
     expect(shutdown.stopping).toBe(false)
-    const completion = shutdown.stop('connection_closed')
-    expect(shutdown.stop('sigterm')).toBe(completion)
+    const completion = shutdown.stop('CONNECTION_CLOSED')
+    expect(shutdown.stop('SIGTERM')).toBe(completion)
     expect(reentrantCompletion).toBe(completion)
 
     expect(shutdown.stopping).toBe(true)
     expect(stoppingDuringCleanup).toBe(true)
     expect(beginCleanup).toHaveBeenCalledOnce()
-    expect(onStopping).toHaveBeenCalledExactlyOnceWith('connection_closed', 0)
+    expect(onStopping).toHaveBeenCalledExactlyOnceWith('CONNECTION_CLOSED', 0)
     expect(process.exitCode).toBe(0)
     expect(vi.getTimerCount()).toBe(1)
     expect(shutdownLogging).not.toHaveBeenCalled()
@@ -83,7 +83,7 @@ describe('process shutdown', () => {
       onStopping: vi.fn(),
     })
     let completed = false
-    const completion = shutdown.stop('sigterm')
+    const completion = shutdown.stop('SIGTERM')
     void completion.then(() => {
       completed = true
     })
@@ -109,7 +109,7 @@ describe('process shutdown', () => {
     })
 
     try {
-      const completion = shutdown.stop('connection_closed')
+      const completion = shutdown.stop('CONNECTION_CLOSED')
       expect(timeoutSpy).toHaveBeenCalledOnce()
       const scheduled = timeoutSpy.mock.results[0]
       if (scheduled === undefined || scheduled.type !== 'return') {
@@ -140,9 +140,9 @@ describe('process shutdown', () => {
       onStopping,
     })
 
-    const completion = shutdown.stop('sigterm')
+    const completion = shutdown.stop('SIGTERM')
     expect(process.exitCode).toBe(23)
-    expect(onStopping).toHaveBeenCalledExactlyOnceWith('sigterm', 23)
+    expect(onStopping).toHaveBeenCalledExactlyOnceWith('SIGTERM', 23)
     await completion
     expect(shutdownLogging).toHaveBeenCalledOnce()
   })
@@ -158,7 +158,7 @@ describe('process shutdown', () => {
       onStopping: vi.fn(),
     })
 
-    const completion = shutdown.stop('sigterm')
+    const completion = shutdown.stop('SIGTERM')
     failed.reject(failure)
     await vi.advanceTimersByTimeAsync(0)
     expect(reportError).not.toHaveBeenCalled()
@@ -184,7 +184,7 @@ describe('process shutdown', () => {
       onDeadline,
     })
 
-    void shutdown.stop('sigterm')
+    void shutdown.stop('SIGTERM')
     vi.advanceTimersByTime(999)
     expect(onDeadline).not.toHaveBeenCalled()
     expect(abortLogging).not.toHaveBeenCalled()
@@ -216,7 +216,7 @@ describe('process shutdown', () => {
       },
     })
 
-    void shutdown.stop('sigint')
+    void shutdown.stop('SIGINT')
     expect(() => vi.advanceTimersByTime(1_000)).toThrow(failure)
     expect(abortLogging).toHaveBeenCalledOnce()
     expect(exit).toHaveBeenCalledExactlyOnceWith(130)

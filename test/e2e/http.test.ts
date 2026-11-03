@@ -50,7 +50,7 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
     expect(result.signal).toBeNull()
     expect(result.stdout).toBe('')
     expect(records).toEqual([
-      expect.objectContaining({ event: 'server.startup_failed', reason: 'invalid_arguments' }),
+      expect.objectContaining({ event: 'server.startup_failed', reason: 'INVALID_ARGUMENTS' }),
     ])
     expect(records[0]).not.toHaveProperty('error')
     expect(result.stderr).not.toContain(YTF.API_KEY.DUMMY)
@@ -117,7 +117,7 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
           externalCause: { code: 'EADDRINUSE' },
         },
       })
-      expect(records[2]).toMatchObject({ reason: 'http_server_error', exitCode: 1 })
+      expect(records[2]).toMatchObject({ reason: 'HTTP_SERVER_ERROR', exitCode: 1 })
       expect(result.stderr).not.toContain(YTF.API_KEY.DUMMY)
     } finally {
       await listener.close()
