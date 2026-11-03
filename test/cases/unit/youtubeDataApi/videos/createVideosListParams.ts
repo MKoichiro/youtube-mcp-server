@@ -2,7 +2,7 @@ import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
 export const createVideosListParamsSuite = {
-  testFile: 'test/unit/youtube/createVideosListParams.test.ts',
+  testFile: 'test/unit/youtubeDataApi/videos/createVideosListParams.test.ts',
   cases: {
     language: {
       id: 'unit.createVideosListParams.language',

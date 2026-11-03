@@ -2,7 +2,7 @@ import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
 export const fetchVideoResponseBodySuite = {
-  testFile: 'test/unit/youtube/fetchVideoResponseBody.test.ts',
+  testFile: 'test/unit/youtubeDataApi/fetchVideoResponseBody.test.ts',
   cases: {
     success: {
       id: 'unit.fetchVideoInfo.success',

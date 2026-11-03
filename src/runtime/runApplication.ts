@@ -4,7 +4,7 @@ import { readHttpConfig, readStdioConfig } from '#src/config'
 import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 import { logger } from '#src/logging/index'
 import type { Result } from '#src/result/index'
-import { createYoutubeClient } from '#src/youtube/createYoutubeClient'
+import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 
 import type { ProcessShutdown } from './processShutdown.ts'
 import { createHttpRunner } from './runHttpServer.ts'

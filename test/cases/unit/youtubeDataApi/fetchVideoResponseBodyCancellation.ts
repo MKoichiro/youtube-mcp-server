@@ -2,7 +2,7 @@ import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．既存の固定 ID と patterns のキーは維持する． */
 export const fetchVideoResponseBodyCancellationSuite = {
-  testFile: 'test/unit/youtube/fetchVideoResponseBodyCancellation.test.ts',
+  testFile: 'test/unit/youtubeDataApi/fetchVideoResponseBodyCancellation.test.ts',
   cases: {
     preCancelled: {
       id: 'unit.fetchVideoInfoCancellation.preCancelled',

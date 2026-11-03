@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import { success } from '#src/result/index'
-import { parseVideosResponse } from '#src/youtube/parseVideosResponse'
-import type { VideoMetadata, VideosRequest } from '#src/youtube/types'
+import { parseVideosResponse } from '#src/youtubeDataApi/videos/parseVideosResponse'
+import type { VideoMetadata, VideosRequest } from '#src/youtubeDataApi/videos/types'
 import { caseRows, caseTitle } from '#test/cases/helpers'
-import { parseVideosResponseSuite } from '#test/cases/unit/youtube/parseVideosResponse'
+import { parseVideosResponseSuite } from '#test/cases/unit/youtubeDataApi/videos/parseVideosResponse'
 import { YTF } from '#test/fixtures/youtube'
 import { expectFailureResult } from '#test/helpers/resultAssertions'
 import { createApiThumbnails } from '#test/helpers/youtube'

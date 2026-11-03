@@ -2,9 +2,9 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 
 import { AppError, type AppErrorArgs } from '#src/errors/index'
-import { mapYoutubeApiError } from '#src/youtube/mapYoutubeApiError'
+import { mapYoutubeApiError } from '#src/youtubeDataApi/mapYoutubeApiError'
 import { caseRows, caseTitle } from '#test/cases/helpers'
-import { mapYoutubeApiErrorSuite } from '#test/cases/unit/youtube/mapYoutubeApiError'
+import { mapYoutubeApiErrorSuite } from '#test/cases/unit/youtubeDataApi/mapYoutubeApiError'
 
 const cases = mapYoutubeApiErrorSuite.cases
 const errorInfoType = 'type.googleapis.com/google.rpc.ErrorInfo'

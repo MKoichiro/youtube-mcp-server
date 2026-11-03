@@ -8,9 +8,9 @@ import { logger } from '#src/logging/index'
 import type { Result } from '#src/result/index'
 import { failure, success } from '#src/result/index'
 
-import { createVideosListParams } from './createVideosListParams.ts'
 import { mapYoutubeApiError } from './mapYoutubeApiError.ts'
-import type { VideosRequest } from './types.ts'
+import { createVideosListParams } from './videos/createVideosListParams.ts'
+import type { VideosRequest } from './videos/types.ts'
 
 /** API 通信と本文読み取りに共通で使うタイムアウト時間（ミリ秒）． */
 const REQUEST_TIMEOUT_MS = 10_000

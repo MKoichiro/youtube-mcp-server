@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { logger } from '#src/logging/index'
 import { getVideoInfo } from '#src/tools/getVideoInfo'
 import { normalizeVideoId } from '#src/videoId'
-import { createYoutubeClient } from '#src/youtube/createYoutubeClient'
-import { fetchVideoResponseBody } from '#src/youtube/fetchVideoResponseBody'
-import { parseVideosResponse } from '#src/youtube/parseVideosResponse'
-import type { VideosRequest } from '#src/youtube/types'
+import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
+import { fetchVideoResponseBody } from '#src/youtubeDataApi/fetchVideoResponseBody'
+import { parseVideosResponse } from '#src/youtubeDataApi/videos/parseVideosResponse'
+import type { VideosRequest } from '#src/youtubeDataApi/videos/types'
 import { caseTitle } from '#test/cases/helpers'
 import { getVideoInfoCancellationSuite } from '#test/cases/unit/tools/getVideoInfoCancellation'
 import { YTF } from '#test/fixtures/youtube'
@@ -26,8 +26,8 @@ vi.mock('#src/logging/index', async (importOriginal) => ({
 }))
 
 vi.mock('#src/videoId')
-vi.mock('#src/youtube/fetchVideoResponseBody')
-vi.mock('#src/youtube/parseVideosResponse')
+vi.mock('#src/youtubeDataApi/fetchVideoResponseBody')
+vi.mock('#src/youtubeDataApi/videos/parseVideosResponse')
 
 const normalizeVideoIdMock = vi.mocked(normalizeVideoId)
 const fetchVideoResponseBodyMock = vi.mocked(fetchVideoResponseBody)

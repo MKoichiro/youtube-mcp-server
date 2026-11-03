@@ -58,7 +58,7 @@ if (mode !== 'entrypoint') {
     const { youtube } = await import('@googleapis/youtube')
     runApplication('http', (apiKey) => youtube({ version: 'v3', auth: apiKey, rootUrl }))
   } else if (controlled || stalled) {
-    const { createYoutubeClient } = await import('#src/youtube/createYoutubeClient')
+    const { createYoutubeClient } = await import('#src/youtubeDataApi/createYoutubeClient')
     const pending = new Map<number, (reason: Error) => void>()
     let requestCount = 0
 

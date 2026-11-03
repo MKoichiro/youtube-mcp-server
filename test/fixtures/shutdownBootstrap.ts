@@ -76,7 +76,7 @@ if (sdkMode === 'http') {
     throw new Error('Expected an IPC channel for pending SDK requests.')
   }
   const { runApplication } = await import('#src/runtime/runApplication')
-  const { createYoutubeClient } = await import('#src/youtube/createYoutubeClient')
+  const { createYoutubeClient } = await import('#src/youtubeDataApi/createYoutubeClient')
   const expectedRequests = sdkMode === 'delayed' ? 2 : 1
   let requestCount = 0
 

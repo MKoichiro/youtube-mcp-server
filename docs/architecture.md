@@ -19,52 +19,52 @@ API キーと HTTP の環境設定は `src/config.ts`，ログの環境設定は
 `runApplication` は設定とクライアントを用意し，シグナルの登録と接続方式ごとの起動を担当します．
 `src/formatValidationIssues.ts` は，Zod の問題一覧をアプリの表示用パスと詳細の形式へ接続する処理です．
 
-| ファイル                                            | 担当                                                                    |
-| --------------------------------------------------- | ----------------------------------------------------------------------- |
-| `lib/message.ts`                                    | 名前付き変数の展開と，共通型 `MessageParams`                            |
-| `lib/result/index.ts`                               | 汎用の `Result<T, E>` と，既存の成功値・失敗値を包む関数                |
-| `lib/errors/createAppErrorClass.ts`                 | エラー定義を受け，本文・原因・生成位置を保持するクラスを生成            |
-| `lib/logger/index.ts`・`types.ts`                   | ログレベル一覧からのメソッド生成，型，呼び出し位置・スタックの取得      |
-| `lib/logger/loggerManager.ts`                       | Pino と stderr の初期化・終了管理，伏字処理の接続                       |
-| `lib/logger/redactLogLine.ts`                       | JSON の文字列値に含まれる指定値の伏字化                                 |
-| `lib/logger/summarizeCause.ts`                      | 原因を名前・コード・値の種類に限定して要約                              |
-| `lib/text/truncateText.ts`                          | 文字列を書記素クラスタ単位で切り詰める                                  |
-| `src/logging/config.ts`                             | レベル一覧，Zod による環境設定の検証，サーバー情報と出力設定            |
-| `src/logging/index.ts`                              | 共有ロガーの組立て，Tool の非同期コンテキストの管理・受け渡し           |
-| `src/logging/formatRecord.ts`                       | ログ本文と出力項目の選別・整形                                          |
-| `src/errors/errorConfigs.ts`                        | エラー分類ごとの番号・推奨ログレベル・テンプレートと名前の定数          |
-| `src/errors/index.ts`                               | アプリ用の `AppError` と分類別の生成引数型，エラー名の定数・型を公開    |
-| `src/result/index.ts`                               | アプリ用の `Result<T>` と `success`・`failure` を公開                   |
-| `src/formatValidationIssues.ts`                     | Zod の問題を，表示用のパスと説明の一覧へ変換                            |
-| `src/serverInfo.ts`                                 | MCP とログが共有するサーバー名とバージョン                              |
-| `src/videoId.ts`                                    | 動画 URL・ID の検証と正規化，入力と API 応答で共有する ID の正規表現    |
-| `src/tools/registerGetVideoInfo.ts`                 | get-video-info の定義・登録，実行中の処理の追跡と終了待ち               |
-| `src/tools/getVideoInfo.ts`                         | 入力ごとの正規化，一括取得，結果の組立て，完了ログ，MCP 応答への変換    |
-| `src/tools/getVideoInfo/inputSchema.ts`             | 入力スキーマ，件数の上下限，オプションの既定値，入力の型                |
-| `src/tools/getVideoInfo/structuredContentSchema.ts` | 動画情報と結果の配列の出力スキーマ，`VideoInfo`・`VideoResultItem` 型   |
-| `src/tools/getVideoInfo/resolveVideoOptions.ts`     | 個別設定・共通設定・既定値から，一つの入力の設定を確定                  |
-| `src/tools/getVideoInfo/createVideosRequest.ts`     | 動画 ID と確定済みの設定から，一回の取得条件 `VideosRequest` を作成     |
-| `src/tools/getVideoInfo/buildVideoResultItems.ts`   | 入力の順序・件数・重複を保った結果の配列を組み立てる                    |
-| `src/tools/getVideoInfo/projectVideoInfo.ts`        | 内部の動画情報へ入力の設定を適用し，公開する動画情報を作成              |
-| `src/youtube/createYoutubeClient.ts`                | API キーを設定した SDK クライアントの生成                               |
-| `src/youtube/createVideosListParams.ts`             | 動画 ID と希望言語から `videos.list` のパラメーターを作成               |
-| `src/youtube/fetchVideoResponseBody.ts`             | 一回の API 要求，期限と中止の管理，本文の読取りと後始末                 |
-| `src/youtube/mapYoutubeApiError.ts`                 | HTTP 非成功応答を公開用のエラーへ分類                                   |
-| `src/youtube/videosResponseSchema.ts`               | API 応答の形と動画 ID の検証，動画ごとの項目の検証                      |
-| `src/youtube/videoValueSchemas.ts`                  | 日時・サムネイル・動画時間の検証と変換                                  |
-| `src/youtube/parseVideosResponse.ts`                | 要求 ID との照合，動画ごとの検証と動画情報への変換                      |
-| `src/youtube/types.ts`                              | `VideoMetadata` などの YouTube 関連の型                                 |
-| `src/index.ts`                                      | `--transport stdio\|http` を検証し，対応する起動関数を呼ぶ共通 CLI      |
-| `src/config.ts`                                     | 接続方式ごとの環境変数を検証し，起動設定を `Result` で返す              |
-| `src/server/createMcpServer.ts`                     | 共通 Tool の登録，MCP インスタンスの生成と終了管理への登録              |
-| `src/server/lifecycle.ts`                           | MCP の接続終了と実行中 Tool の後始末を追跡する                          |
-| `src/runtime/processShutdown.ts`                    | プロセスの終了理由・コード・期限と後始末・ログ終了を管理する            |
-| `src/runtime/createDuplicateErrorCheck.ts`          | transport と server へ重複して通知された Error の判定                   |
-| `src/runtime/runApplication.ts`                     | 設定とクライアントの生成，シグナル登録，起動処理の選択                  |
-| `src/transport/stdio.ts`                            | SDK の `serveStdio` へ接続し，EOF を起動関数へ通知する                  |
-| `src/transport/http.ts`                             | loopback 待受，Host／Origin・path の検査，SDK との接続，HTTP 資源の終了 |
-| `src/runtime/runHttpServer.ts`                      | HTTP 待受開始と HTTP 固有の後始末                                       |
-| `src/runtime/runStdioServer.ts`                     | stdio の起動，障害通知と stdio 固有の後始末                             |
+| ファイル                                              | 担当                                                                    |
+| ----------------------------------------------------- | ----------------------------------------------------------------------- |
+| `lib/message.ts`                                      | 名前付き変数の展開と，共通型 `MessageParams`                            |
+| `lib/result/index.ts`                                 | 汎用の `Result<T, E>` と，既存の成功値・失敗値を包む関数                |
+| `lib/errors/createAppErrorClass.ts`                   | エラー定義を受け，本文・原因・生成位置を保持するクラスを生成            |
+| `lib/logger/index.ts`・`types.ts`                     | ログレベル一覧からのメソッド生成，型，呼び出し位置・スタックの取得      |
+| `lib/logger/loggerManager.ts`                         | Pino と stderr の初期化・終了管理，伏字処理の接続                       |
+| `lib/logger/redactLogLine.ts`                         | JSON の文字列値に含まれる指定値の伏字化                                 |
+| `lib/logger/summarizeCause.ts`                        | 原因を名前・コード・値の種類に限定して要約                              |
+| `lib/text/truncateText.ts`                            | 文字列を書記素クラスタ単位で切り詰める                                  |
+| `src/logging/config.ts`                               | レベル一覧，Zod による環境設定の検証，サーバー情報と出力設定            |
+| `src/logging/index.ts`                                | 共有ロガーの組立て，Tool の非同期コンテキストの管理・受け渡し           |
+| `src/logging/formatRecord.ts`                         | ログ本文と出力項目の選別・整形                                          |
+| `src/errors/errorConfigs.ts`                          | エラー分類ごとの番号・推奨ログレベル・テンプレートと名前の定数          |
+| `src/errors/index.ts`                                 | アプリ用の `AppError` と分類別の生成引数型，エラー名の定数・型を公開    |
+| `src/result/index.ts`                                 | アプリ用の `Result<T>` と `success`・`failure` を公開                   |
+| `src/formatValidationIssues.ts`                       | Zod の問題を，表示用のパスと説明の一覧へ変換                            |
+| `src/serverInfo.ts`                                   | MCP とログが共有するサーバー名とバージョン                              |
+| `src/videoId.ts`                                      | 動画 URL・ID の検証と正規化，入力と API 応答で共有する ID の正規表現    |
+| `src/tools/registerGetVideoInfo.ts`                   | get-video-info の定義・登録，実行中の処理の追跡と終了待ち               |
+| `src/tools/getVideoInfo.ts`                           | 入力ごとの正規化，一括取得，結果の組立て，完了ログ，MCP 応答への変換    |
+| `src/tools/getVideoInfo/inputSchema.ts`               | 入力スキーマ，件数の上下限，オプションの既定値，入力の型                |
+| `src/tools/getVideoInfo/structuredContentSchema.ts`   | 動画情報と結果の配列の出力スキーマ，`VideoInfo`・`VideoResultItem` 型   |
+| `src/tools/getVideoInfo/resolveVideoOptions.ts`       | 個別設定・共通設定・既定値から，一つの入力の設定を確定                  |
+| `src/tools/getVideoInfo/createVideosRequest.ts`       | 動画 ID と確定済みの設定から，一回の取得条件 `VideosRequest` を作成     |
+| `src/tools/getVideoInfo/buildVideoResultItems.ts`     | 入力の順序・件数・重複を保った結果の配列を組み立てる                    |
+| `src/tools/getVideoInfo/projectVideoInfo.ts`          | 内部の動画情報へ入力の設定を適用し，公開する動画情報を作成              |
+| `src/youtubeDataApi/createYoutubeClient.ts`           | API キーを設定した SDK クライアントの生成                               |
+| `src/youtubeDataApi/videos/createVideosListParams.ts` | 動画 ID と希望言語から `videos.list` のパラメーターを作成               |
+| `src/youtubeDataApi/fetchVideoResponseBody.ts`        | 一回の API 要求，期限と中止の管理，本文の読取りと後始末                 |
+| `src/youtubeDataApi/mapYoutubeApiError.ts`            | HTTP 非成功応答を公開用のエラーへ分類                                   |
+| `src/youtubeDataApi/videos/videosResponseSchema.ts`   | API 応答の形と動画 ID の検証，動画ごとの項目の検証                      |
+| `src/youtubeDataApi/videos/videoValueSchemas.ts`      | 日時・サムネイル・動画時間の検証と変換                                  |
+| `src/youtubeDataApi/videos/parseVideosResponse.ts`    | 要求 ID との照合，動画ごとの検証と動画情報への変換                      |
+| `src/youtubeDataApi/videos/types.ts`                  | `VideoMetadata` などの YouTube 関連の型                                 |
+| `src/index.ts`                                        | `--transport stdio\|http` を検証し，対応する起動関数を呼ぶ共通 CLI      |
+| `src/config.ts`                                       | 接続方式ごとの環境変数を検証し，起動設定を `Result` で返す              |
+| `src/server/createMcpServer.ts`                       | 共通 Tool の登録，MCP インスタンスの生成と終了管理への登録              |
+| `src/server/lifecycle.ts`                             | MCP の接続終了と実行中 Tool の後始末を追跡する                          |
+| `src/runtime/processShutdown.ts`                      | プロセスの終了理由・コード・期限と後始末・ログ終了を管理する            |
+| `src/runtime/createDuplicateErrorCheck.ts`            | transport と server へ重複して通知された Error の判定                   |
+| `src/runtime/runApplication.ts`                       | 設定とクライアントの生成，シグナル登録，起動処理の選択                  |
+| `src/transport/stdio.ts`                              | SDK の `serveStdio` へ接続し，EOF を起動関数へ通知する                  |
+| `src/transport/http.ts`                               | loopback 待受，Host／Origin・path の検査，SDK との接続，HTTP 資源の終了 |
+| `src/runtime/runHttpServer.ts`                        | HTTP 待受開始と HTTP 固有の後始末                                       |
+| `src/runtime/runStdioServer.ts`                       | stdio の起動，障害通知と stdio 固有の後始末                             |
 
 `src/index.ts` は Node.js の `parseArgs` で起動引数を検査します．
 `--transport` の省略時と `stdio` 指定時は stdio，`http` 指定時は HTTP を選択して `runApplication` を呼びます．

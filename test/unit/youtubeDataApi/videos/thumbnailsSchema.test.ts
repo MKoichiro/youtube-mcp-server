@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { thumbnailsSchema } from '#src/youtube/videoValueSchemas'
+import { thumbnailsSchema } from '#src/youtubeDataApi/videos/videoValueSchemas'
 import { caseRows, caseTitle } from '#test/cases/helpers'
-import { thumbnailsSchemaSuite } from '#test/cases/unit/youtube/thumbnailsSchema'
+import { thumbnailsSchemaSuite } from '#test/cases/unit/youtubeDataApi/videos/thumbnailsSchema'
 import { createApiThumbnails } from '#test/helpers/youtube'
 
 const cases = thumbnailsSchemaSuite.cases

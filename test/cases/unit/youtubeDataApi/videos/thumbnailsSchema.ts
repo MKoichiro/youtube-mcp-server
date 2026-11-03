@@ -2,7 +2,7 @@ import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
 export const thumbnailsSchemaSuite = {
-  testFile: 'test/unit/youtube/thumbnailsSchema.test.ts',
+  testFile: 'test/unit/youtubeDataApi/videos/thumbnailsSchema.test.ts',
   cases: {
     allCandidates: {
       id: 'unit.thumbnailsSchema.allCandidates',

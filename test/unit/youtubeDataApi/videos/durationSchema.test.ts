@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { durationSchema } from '#src/youtube/videoValueSchemas'
+import { durationSchema } from '#src/youtubeDataApi/videos/videoValueSchemas'
 import { caseRows } from '#test/cases/helpers'
-import { durationSchemaSuite } from '#test/cases/unit/youtube/durationSchema'
+import { durationSchemaSuite } from '#test/cases/unit/youtubeDataApi/videos/durationSchema'
 
 const cases = durationSchemaSuite.cases
 

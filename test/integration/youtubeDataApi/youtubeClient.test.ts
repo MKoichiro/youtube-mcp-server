@@ -7,7 +7,7 @@ import { youtube, type youtube_v3 } from '@googleapis/youtube'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { caseRows, caseTitle } from '#test/cases/helpers'
-import { youtubeClientSuite } from '#test/cases/integration/youtube/youtubeClient'
+import { youtubeClientSuite } from '#test/cases/integration/youtubeDataApi/youtubeClient'
 import { YTF } from '#test/fixtures/youtube'
 import { createYoutubeHttpServer, type YoutubeHttpServer } from '#test/fixtures/youtubeHttpServer'
 

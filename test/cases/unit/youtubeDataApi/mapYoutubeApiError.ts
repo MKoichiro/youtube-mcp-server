@@ -3,7 +3,7 @@ import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
 export const mapYoutubeApiErrorSuite = {
-  testFile: 'test/unit/youtube/mapYoutubeApiError.test.ts',
+  testFile: 'test/unit/youtubeDataApi/mapYoutubeApiError.test.ts',
   cases: {
     quotaReasons: {
       id: 'unit.mapYoutubeApiError.quotaReasons',

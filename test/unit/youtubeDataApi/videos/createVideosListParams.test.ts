@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { createVideosListParams } from '#src/youtube/createVideosListParams'
-import type { VideosRequest } from '#src/youtube/types'
+import { createVideosListParams } from '#src/youtubeDataApi/videos/createVideosListParams'
+import type { VideosRequest } from '#src/youtubeDataApi/videos/types'
 import { caseRows, caseTitle } from '#test/cases/helpers'
-import { createVideosListParamsSuite } from '#test/cases/unit/youtube/createVideosListParams'
+import { createVideosListParamsSuite } from '#test/cases/unit/youtubeDataApi/videos/createVideosListParams'
 import { YTF } from '#test/fixtures/youtube'
 
 const cases = createVideosListParamsSuite.cases

@@ -2,7 +2,7 @@ import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
 export const durationSchemaSuite = {
-  testFile: 'test/unit/youtube/durationSchema.test.ts',
+  testFile: 'test/unit/youtubeDataApi/videos/durationSchema.test.ts',
   cases: {
     validDuration: {
       id: 'unit.durationSchema.validDuration',

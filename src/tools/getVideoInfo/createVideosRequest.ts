@@ -1,4 +1,4 @@
-import type { VideosRequest } from '#src/youtube/types'
+import type { VideosRequest } from '#src/youtubeDataApi/videos/types'
 
 import type { ResolvedVideoOptions } from './resolveVideoOptions.ts'
 

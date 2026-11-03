@@ -7,7 +7,7 @@ import { getVideoInfoSuite } from './integration/tools/getVideoInfo.ts'
 import { getVideoInfoCancellationSuite } from './integration/tools/getVideoInfoCancellation.ts'
 import { registerGetVideoInfoSuite } from './integration/tools/registerGetVideoInfo.ts'
 import { httpTransportSuite } from './integration/transport/http.ts'
-import { youtubeClientSuite } from './integration/youtube/youtubeClient.ts'
+import { youtubeClientSuite } from './integration/youtubeDataApi/youtubeClient.ts'
 import type { CaseCatalog } from './types.ts'
 
 /** 結合テストの説明定義を，一覧の出力順に集約する． */
