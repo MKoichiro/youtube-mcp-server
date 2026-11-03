@@ -53,6 +53,26 @@ export const registerGetVideoInfoSuite = {
           label: 'too many videos',
           condition: 'The videos array has 51 elements.',
         },
+        belowMinimumDescriptionLimit: {
+          label: 'description limit below the minimum',
+          condition: 'The global descriptionMaxChars is -2.',
+        },
+        fractionalDescriptionLimit: {
+          label: 'fractional description limit',
+          condition: 'The local descriptionMaxChars is 1.5.',
+        },
+        unknownOption: {
+          label: 'unknown option',
+          condition: 'The global options contain an undefined key.',
+        },
+        localLanguage: {
+          label: 'language in local options',
+          condition: 'The language key is supplied in the local options of an element.',
+        },
+        invalidLanguage: {
+          label: 'invalid language tag',
+          condition: 'The global language uses an underscore instead of a hyphen.',
+        },
       },
     },
     acceptedVideoCounts: {
@@ -70,6 +90,13 @@ export const registerGetVideoInfoSuite = {
           condition: 'The videos array has 50 elements.',
         },
       },
+    },
+    forwardedOptions: {
+      id: 'integration.registerGetVideoInfo.forwardedOptions',
+      title: 'passes validated options to the handler without filling in defaults',
+      condition: 'A client supplies valid local and global options, leaving the local tags unset.',
+      expectedResult:
+        'The handler receives the unchanged arguments exactly once, so an omitted local option can still inherit the global option.',
     },
     emptyVideo: {
       id: 'integration.registerGetVideoInfo.emptyVideo',

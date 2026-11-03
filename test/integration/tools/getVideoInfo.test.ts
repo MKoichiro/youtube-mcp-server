@@ -302,6 +302,151 @@ describe('getVideoInfo integration', () => {
     ])
   })
 
+  // オプション：同じ動画への入力でも，説明文の上限とタグの有無を入力ごとに適用する．
+  it(caseTitle(cases.perInputOptions), async () => {
+    const secondVideoId = 'abcdefghijk'
+    const { server, youtubeClient } = await startJsonFixture({
+      items: [
+        {
+          id: YTF.VIDEO_ID.DEFAULT,
+          snippet: { description: 'あいうえお', tags: ['first', 'shared'] },
+        },
+        { id: secondVideoId, snippet: { description: 'かきくけこ' } },
+      ],
+    })
+
+    const result = await getVideoInfo(
+      {
+        videos: [
+          { video, localOptions: { descriptionMaxChars: 3 } },
+          { video: YTF.VIDEO_ID.DEFAULT, localOptions: { descriptionMaxChars: 0, tags: false } },
+          { video: secondVideoId },
+        ],
+        globalOptions: { descriptionMaxChars: -1, tags: true },
+      },
+      youtubeClient,
+    )
+
+    expect(result.isError).toBe(false)
+    const [limited, omitted, inherited] = resultItems(result).map((item) => item.result)
+    expect(limited).toMatchObject({
+      description: 'あいう',
+      descriptionTruncated: true,
+      tags: ['first', 'shared'],
+    })
+    expect(omitted).not.toHaveProperty('description')
+    expect(omitted).not.toHaveProperty('descriptionTruncated')
+    expect(omitted).not.toHaveProperty('tags')
+    expect(inherited).toMatchObject({
+      description: 'かきくけこ',
+      descriptionTruncated: false,
+      tags: [],
+    })
+    // 設定の組合せによらず，一意な ID を一回の要求で取得する．
+    expect(server.requests).toHaveLength(1)
+    expect(server.requests[0]?.url.searchParams.getAll('id')).toEqual([
+      YTF.VIDEO_ID.DEFAULT,
+      secondVideoId,
+    ])
+  })
+
+  // 既定値：オプションがなくても説明文を 500 文字に抑え，タグは返さない．
+  it(caseTitle(cases.defaultOptions), async () => {
+    const secondVideoId = 'abcdefghijk'
+    const exactLimit = 'あ'.repeat(500)
+    const { youtubeClient } = await startJsonFixture({
+      items: [
+        { id: YTF.VIDEO_ID.DEFAULT, snippet: { description: `${exactLimit}い`, tags: ['tag'] } },
+        { id: secondVideoId, snippet: { description: exactLimit } },
+      ],
+    })
+
+    const result = await getVideoInfo(
+      { videos: [{ video }, { video: secondVideoId }] },
+      youtubeClient,
+    )
+
+    expect(result.isError).toBe(false)
+    const [overLimit, atLimit] = resultItems(result).map((item) => item.result)
+    expect(overLimit).toMatchObject({ description: exactLimit, descriptionTruncated: true })
+    expect(overLimit).not.toHaveProperty('tags')
+    expect(atLimit).toMatchObject({ description: exactLimit, descriptionTruncated: false })
+  })
+
+  // 言語：実 SDK が hl を送り，localized を使う．翻訳のない項目は原文で補う．
+  it(caseTitle(cases.preferredLanguage), async () => {
+    const secondVideoId = 'abcdefghijk'
+    const { server, youtubeClient } = await startJsonFixture({
+      items: [
+        {
+          id: YTF.VIDEO_ID.DEFAULT,
+          snippet: {
+            title: 'Original title',
+            description: 'Original description.',
+            localized: { title: '日本語のタイトル', description: '日本語の説明文．' },
+          },
+        },
+        {
+          id: secondVideoId,
+          snippet: { title: 'Default title', description: 'Default description.' },
+        },
+      ],
+    })
+
+    const result = await getVideoInfo(
+      { videos: [{ video }, { video: secondVideoId }], globalOptions: { language: 'ja' } },
+      youtubeClient,
+    )
+
+    expect(result.isError).toBe(false)
+    const [translated, untranslated] = resultItems(result).map((item) => item.result)
+    expect(translated).toMatchObject({
+      title: '日本語のタイトル',
+      description: '日本語の説明文．',
+    })
+    expect(untranslated).toMatchObject({
+      title: 'Default title',
+      description: 'Default description.',
+    })
+    expect(server.requests).toHaveLength(1)
+    expect(server.requests[0]?.url.searchParams.getAll('hl')).toEqual(['ja'])
+  })
+
+  // 言語の省略：hl を送らず，応答に localized があっても原文を返す．
+  it(caseTitle(cases.omittedLanguage), async () => {
+    const { server, youtubeClient } = await startJsonFixture({
+      items: [
+        {
+          id: YTF.VIDEO_ID.DEFAULT,
+          snippet: { title: 'Original title', localized: { title: 'Localized title' } },
+        },
+      ],
+    })
+
+    const result = await getVideoInfo({ videos }, youtubeClient)
+
+    expect(resultItems(result)[0]?.result?.title).toBe('Original title')
+    expect(server.requests[0]?.url.searchParams.has('hl')).toBe(false)
+  })
+
+  // 言語の拒否：HTTP 400 でも reason から言語の問題と分かれば，言語の失敗として返す．
+  it(caseTitle(cases.rejectedLanguage), async () => {
+    const { server, youtubeClient } = await startJsonFixture(
+      { error: { errors: [{ reason: 'unsupportedLanguageCode' }] } },
+      400,
+    )
+
+    const result = await getVideoInfo({ videos, globalOptions: { language: 'xx' } }, youtubeClient)
+
+    expectFailure(result, '[3012]', {
+      name: 'YOUTUBE_LANGUAGE_REJECTED',
+      code: 3012,
+      params: { httpStatus: 400 },
+    })
+    expect(server.requests).toHaveLength(1)
+    expect(server.requests[0]?.url.searchParams.getAll('hl')).toEqual(['xx'])
+  })
+
   // 異常：API が HTTP 403 を返す場合に，取得失敗が MCP のエラー応答へ変換されることを確認する．
   it(caseTitle(cases.httpFailure), async () => {
     const { server, youtubeClient } = await startJsonFixture({}, 403)

@@ -12,6 +12,8 @@ import { createYoutubeHttpServer, type YoutubeHttpServer } from './youtubeHttpSe
  * 一回の要求で複数の id を受け付ける．HTTP_403 を含む要求は全体を 403 とする．
  * MISSING は items へ含めず，API が動画を返さない場合を再現する．
  * その他の未知の ID は，テストの誤りとして 400 を返す．
+ * 実 API と同じく，hl に翻訳があれば localized へ入れ，なければ既定言語の内容を入れる．
+ * 翻訳があるのは hl が ja の場合だけとする．
  */
 export const respondWithYoutubeVideo: RequestListener = (request, response) => {
   const url = new URL(request.url ?? '/', 'http://127.0.0.1')
@@ -46,6 +48,11 @@ export const respondWithYoutubeVideo: RequestListener = (request, response) => {
     return
   }
 
+  const localized =
+    url.searchParams.get('hl') === 'ja'
+      ? { title: 'E2E 動画', description: 'E2E の説明文．' }
+      : { title: 'E2E video', description: 'E2E description.' }
+
   response.writeHead(200, { 'content-type': 'application/json' })
   response.end(
     JSON.stringify({
@@ -62,6 +69,8 @@ export const respondWithYoutubeVideo: RequestListener = (request, response) => {
             thumbnails: {
               default: createApiThumbnails().default,
             },
+            tags: ['e2e-tag'],
+            localized,
           },
           contentDetails: {
             duration: 'PT1M30S',

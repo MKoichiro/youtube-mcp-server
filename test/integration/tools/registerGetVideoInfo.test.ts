@@ -207,6 +207,19 @@ describe('registerGetVideoInfo', () => {
       tooManyVideos: {
         arguments: { videos: Array.from({ length: 51 }, () => videos[0]) },
       },
+      belowMinimumDescriptionLimit: {
+        arguments: { videos, globalOptions: { descriptionMaxChars: -2 } },
+      },
+      fractionalDescriptionLimit: {
+        arguments: {
+          videos: [{ video: YTF.VIDEO_ID.DEFAULT, localOptions: { descriptionMaxChars: 1.5 } }],
+        },
+      },
+      unknownOption: { arguments: { videos, globalOptions: { maxResults: 1 } } },
+      localLanguage: {
+        arguments: { videos: [{ video: YTF.VIDEO_ID.DEFAULT, localOptions: { language: 'ja' } }] },
+      },
+      invalidLanguage: { arguments: { videos, globalOptions: { language: 'en_US' } } },
     }),
   )('$name', async ({ data: { arguments: args } }) => {
     const result = await client.callTool({ name: 'get-video-info', arguments: args })
@@ -230,6 +243,22 @@ describe('registerGetVideoInfo', () => {
       )
     },
   )
+
+  // オプション：検証を通った設定は，既定値を埋めずに実行関数へ渡す．
+  it(caseTitle(cases.forwardedOptions), async () => {
+    const input = {
+      videos: [{ video: YTF.VIDEO_ID.DEFAULT, localOptions: { descriptionMaxChars: -1 } }],
+      globalOptions: { descriptionMaxChars: 0, tags: true, language: 'ja' },
+    }
+
+    await client.callTool({ name: 'get-video-info', arguments: input })
+
+    expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
+      input,
+      youtubeClient,
+      expect.any(AbortSignal) as unknown,
+    )
+  })
 
   // 入力値：空文字は文字列型の検証を通し，URL・ID の妥当性は getVideoInfo に委ねる．
   it(caseTitle(cases.emptyVideo), async () => {

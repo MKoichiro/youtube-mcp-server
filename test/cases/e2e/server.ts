@@ -28,6 +28,24 @@ export const serverSuite = {
       expectedResult:
         'One API request sends the two unique IDs, and the four items follow the input order with video information, input error 2001, or a null result.',
     },
+    appliedOptions: {
+      id: 'e2e.server.appliedOptions',
+      title: 'applies local and global options through stdio',
+      condition:
+        'A client sends two inputs for the same video with different local options and a global language to the child process.',
+      expectedResult:
+        'One API request sends hl=ja; the first item has the localized title, a shortened description, and tags, the second omits the description, its flag, and tags, and the JSON text matches the structured result.',
+      patterns: {
+        legacy: {
+          label: 'protocol 2025-11-25',
+          condition: 'The client uses the legacy protocol, so the SDK wraps the structured array.',
+        },
+        modern: {
+          label: 'protocol 2026-07-28',
+          condition: 'The client pins protocol 2026-07-28, so the structured array is not wrapped.',
+        },
+      },
+    },
     invalidInputType: {
       id: 'e2e.server.invalidInputType',
       title: 'rejects a non-string video through the registered input schema',

@@ -109,6 +109,42 @@ export const getVideoInfoSuite = {
       expectedResult:
         'One request sends the three unique IDs, and the five items follow the input order with their video information, input error, or null result.',
     },
+    perInputOptions: {
+      id: 'integration.getVideoInfo.perInputOptions',
+      title: 'applies description and tag options to each input independently',
+      condition:
+        'Two inputs for the same video use different local options, and a third input inherits the global options; the local HTTP fixture returns both videos.',
+      expectedResult:
+        'The first item has a shortened description and tags, the second omits the description, its flag, and tags, and the third has the full description and an empty tag list; one request sends the two unique IDs.',
+    },
+    defaultOptions: {
+      id: 'integration.getVideoInfo.defaultOptions',
+      title: 'limits descriptions to 500 characters and omits tags by default',
+      condition: 'Two inputs without options receive descriptions of 501 and 500 characters.',
+      expectedResult:
+        'The longer description is shortened to 500 characters with the flag set, the description at the limit is unchanged with the flag unset, and no result has tags.',
+    },
+    preferredLanguage: {
+      id: 'integration.getVideoInfo.preferredLanguage',
+      title: 'requests the preferred language and selects the localized text',
+      condition:
+        'The global language is ja; one returned video has localized text and the other has only its default text.',
+      expectedResult:
+        'One request sends hl=ja through the real SDK, the first item has the localized title and description, and the second keeps its default text.',
+    },
+    omittedLanguage: {
+      id: 'integration.getVideoInfo.omittedLanguage',
+      title: 'omits hl and returns the default text without a language',
+      condition: 'No language is supplied and the response contains a localized title.',
+      expectedResult: 'The request has no hl parameter and the item has the default title.',
+    },
+    rejectedLanguage: {
+      id: 'integration.getVideoInfo.rejectedLanguage',
+      title: 'returns a language error when YouTube rejects the language code',
+      condition: 'The fixture answers hl=xx with HTTP 400 and reason unsupportedLanguageCode.',
+      expectedResult:
+        'One MCP error reports language error 3012 with status 400, after exactly one request containing the supplied language.',
+    },
     httpFailure: {
       id: 'integration.getVideoInfo.httpFailure',
       title: 'returns an MCP error for an unsuccessful HTTP response',
