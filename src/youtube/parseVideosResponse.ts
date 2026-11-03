@@ -3,7 +3,7 @@ import { formatIssuePath, formatValidationIssues } from '#src/formatValidationIs
 import type { Result } from '#src/result/index'
 import { failure, success } from '#src/result/index'
 
-import type { VideoInfo } from './types.ts'
+import type { VideoMetadata, VideosRequest } from './types.ts'
 import { videoDetailsSchema, videosResponseSchema } from './videosResponseSchema.ts'
 
 /**
@@ -14,7 +14,11 @@ import { videoDetailsSchema, videosResponseSchema } from './videosResponseSchema
  * @returns 動画情報，または位置と固定の説明を持つ YOUTUBE_RESPONSE_INVALID．
  * @throws getter などから発生した想定外の例外をそのまま伝える．
  */
-const parseVideoItem = (item: { readonly id: string }, index: number): Result<VideoInfo> => {
+const parseVideoItem = (
+  item: { readonly id: string },
+  index: number,
+  language?: string,
+): Result<VideoMetadata> => {
   const details = videoDetailsSchema.safeParse(item)
   if (!details.success) {
     return failure(EN.YOUTUBE_RESPONSE_INVALID, {
@@ -23,13 +27,15 @@ const parseVideoItem = (item: { readonly id: string }, index: number): Result<Vi
   }
 
   const { snippet, contentDetails } = details.data
+  // 言語の指定があれば localized を使い，欠けた項目は原文で補う．
+  const localized = language === undefined ? undefined : snippet?.localized
   return success({
     videoId: item.id,
     // ?? を使い，空文字列のテキストと 0 秒を欠損扱いにしない．
-    title: snippet?.title ?? null,
+    title: localized?.title ?? snippet?.title ?? null,
     channelId: snippet?.channelId ?? null,
     channelTitle: snippet?.channelTitle ?? null,
-    description: snippet?.description ?? null,
+    description: localized?.description ?? snippet?.description ?? null,
     // publishedAt は部品スキーマで UTC の文字列へ変換済み．
     publishedAt: snippet?.publishedAt ?? null,
     // duration は部品スキーマで既に数値へ変換されている．
@@ -38,6 +44,8 @@ const parseVideoItem = (item: { readonly id: string }, index: number): Result<Vi
     thumbnails: snippet?.thumbnails ?? [],
     // 検証済みの ID から，動画ページの正規 URL を生成する．
     normalizedVideoUrl: `https://www.youtube.com/watch?v=${item.id}`,
+    // タグがない動画と未提供を区別せず，空配列にする．
+    tags: snippet?.tags ?? [],
   })
 }
 
@@ -56,14 +64,14 @@ const parseVideoItem = (item: { readonly id: string }, index: number): Result<Vi
  * 入力を書き換えず，新しい Map と動画情報を返す．通信・ログ出力は行わない．
  *
  * @param data - JSON として読み取った，構造未検証の API 応答．
- * @param videoIds - 取得に使った動画 ID．
+ * @param videosRequest - 取得に使った動画 ID を持つ取得条件．
  * @returns 動画 ID ごとの結果，または応答全体の不正を表す失敗．Map の順序は応答順となる．
  * @throws getter などから発生した想定外の例外をそのまま伝える．
  */
 export const parseVideosResponse = (
   data: unknown,
-  videoIds: readonly string[],
-): Result<ReadonlyMap<string, Result<VideoInfo>>> => {
+  { videoIds, language }: VideosRequest,
+): Result<ReadonlyMap<string, Result<VideoMetadata>>> => {
   const result = videosResponseSchema.safeParse(data)
   if (!result.success) {
     return failure(EN.YOUTUBE_RESPONSE_INVALID, {
@@ -90,9 +98,9 @@ export const parseVideosResponse = (
   }
 
   // 照合に成功した後で，動画ごとに残りの項目を検証する．
-  const videos = new Map<string, Result<VideoInfo>>()
+  const videos = new Map<string, Result<VideoMetadata>>()
   for (const [index, item] of result.data.items.entries()) {
-    videos.set(item.id, parseVideoItem(item, index))
+    videos.set(item.id, parseVideoItem(item, index, language))
   }
   return success(videos)
 }

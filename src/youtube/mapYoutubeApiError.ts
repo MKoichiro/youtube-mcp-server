@@ -35,6 +35,8 @@ const PERMISSION_REASONS = [
   'API_KEY_IOS_APP_BLOCKED',
 ]
 
+const LANGUAGE_REASONS = ['invalidLanguage', 'unsupportedLanguageCode']
+
 /** 不正な要素だけを無視し，二種類のエラー形式から reason を重複なく集める． */
 const collectReasons = (body: unknown): Set<string> => {
   const reasons = new Set<string>()
@@ -65,8 +67,8 @@ const collectReasons = (body: unknown): Set<string> => {
  *
  * @remarks
  * 5xx は本文にかかわらず API エラーとする．
- * それ以外は利用枠超過，頻度制限，認証，利用許可の順に reason を判定する．
- * 利用枠超過は 403，頻度制限は 403・429，認証と利用許可は 400・403 に適用する．
+ * それ以外は利用枠超過，頻度制限，認証，利用許可，言語の順に reason を判定する．
+ * 利用枠超過は 403，頻度制限は 403・429，認証と利用許可は 400・403，言語は 400 に適用する．
  * 配列の出現順には依存せず，該当する reason がなければ HTTP ステータスで分類する．
  * 401 は認証，403 は利用許可，429 は頻度制限，その他は HTTP エラーとする．
  * 本文の code・message は判定に使わず，params は実際の httpStatus だけを保持する．
@@ -76,6 +78,10 @@ const collectReasons = (body: unknown): Set<string> => {
  * @param body - JSON 解析後の本文．取得や解析に失敗した場合は undefined を渡す．
  * @returns 分類済みの AppError．fetchVideoResponseBody が失敗結果として包む．
  * @throws getter などから発生した想定外の例外をそのまま伝える．
+ *
+ * @see {@link https://developers.google.com/youtube/data/reference/rest/v3/errors | YouTube API の reason（quotaExceeded，invalidLanguage など）}
+ * @see {@link https://developers.google.com/youtube/data/reference/rest/v3/core_errors | Google API 共通の reason（keyInvalid，accessNotConfigured など）}
+ * @see {@link https://github.com/googleapis/googleapis/blob/dff1cd0c7ff8c26ff4c9f7a87cbe175fb5124d4e/google/api/error_reason.proto | ErrorInfo の reason（API_KEY_INVALID など．YouTube の実測記録ではない）}
  */
 export const mapYoutubeApiError = (httpStatus: number, body: unknown): AppError => {
   const options = { params: { httpStatus } }
@@ -105,6 +111,11 @@ export const mapYoutubeApiError = (httpStatus: number, body: unknown): AppError 
     if (PERMISSION_REASONS.some((reason) => reasons.has(reason))) {
       return new AppError(EN.YOUTUBE_PERMISSION_ERROR, options)
     }
+  }
+
+  // 認証・利用許可の問題は言語を変えても解決しないので，それらの判定より後に置く．
+  if (httpStatus === 400 && LANGUAGE_REASONS.some((reason) => reasons.has(reason))) {
+    return new AppError(EN.YOUTUBE_LANGUAGE_REJECTED, options)
   }
 
   switch (httpStatus) {

@@ -10,7 +10,7 @@ export const registerGetVideoInfoSuite = {
       condition:
         'An MCP client lists tools after registration against the real SDK and an in-memory transport.',
       expectedResult:
-        'Exactly one read-only tool exposes only the required videos input with its count limits and descriptions, and an array of items with required input, result, and error fields; the result publishes all required video fields, no API key is published, and no handler runs.',
+        'Exactly one read-only tool exposes only the required videos input with its count limits and descriptions, the option defaults, special values, and override order, and how to read a shortened description in full; the output is an array of items with required input, result, and error fields, the result publishes all required video fields, no API key is published, and no handler runs.',
     },
     serverApiKey: {
       id: 'integration.registerGetVideoInfo.serverApiKey',
@@ -53,6 +53,26 @@ export const registerGetVideoInfoSuite = {
           label: 'too many videos',
           condition: 'The videos array has 51 elements.',
         },
+        belowMinimumDescriptionLimit: {
+          label: 'description limit below the minimum',
+          condition: 'The global descriptionMaxChars is -2.',
+        },
+        fractionalDescriptionLimit: {
+          label: 'fractional description limit',
+          condition: 'The local descriptionMaxChars is 1.5.',
+        },
+        unknownOption: {
+          label: 'unknown option',
+          condition: 'The global options contain an undefined key.',
+        },
+        localLanguage: {
+          label: 'language in local options',
+          condition: 'The language key is supplied in the local options of an element.',
+        },
+        invalidLanguage: {
+          label: 'invalid language tag',
+          condition: 'The global language uses an underscore instead of a hyphen.',
+        },
       },
     },
     acceptedVideoCounts: {
@@ -70,6 +90,13 @@ export const registerGetVideoInfoSuite = {
           condition: 'The videos array has 50 elements.',
         },
       },
+    },
+    forwardedOptions: {
+      id: 'integration.registerGetVideoInfo.forwardedOptions',
+      title: 'passes validated options to the handler without filling in defaults',
+      condition: 'A client supplies valid local and global options, leaving the local tags unset.',
+      expectedResult:
+        'The handler receives the unchanged arguments exactly once, so an omitted local option can still inherit the global option.',
     },
     emptyVideo: {
       id: 'integration.registerGetVideoInfo.emptyVideo',

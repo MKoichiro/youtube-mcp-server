@@ -12,6 +12,7 @@ import { createLoggingSuite } from './unit/lib/logger/createLogging.ts'
 import { redactLogLineSuite } from './unit/lib/logger/redactLogLine.ts'
 import { summarizeCauseSuite } from './unit/lib/logger/summarizeCause.ts'
 import { messageSuite } from './unit/lib/message.ts'
+import { truncateTextSuite } from './unit/lib/text/truncateText.ts'
 import { loggingConfigSuite } from './unit/logging/config.ts'
 import { formatRecordSuite } from './unit/logging/formatRecord.ts'
 import { loggerSuite } from './unit/logging/logger.ts'
@@ -20,7 +21,12 @@ import { createDuplicateErrorCheckSuite } from './unit/runtime/createDuplicateEr
 import { processShutdownSuite } from './unit/runtime/processShutdown.ts'
 import { mcpServerLifecycleSuite } from './unit/server/lifecycle.ts'
 import { getVideoInfoSuite } from './unit/tools/getVideoInfo.ts'
+import { createVideosRequestSuite } from './unit/tools/getVideoInfo/createVideosRequest.ts'
+import { inputSchemaSuite } from './unit/tools/getVideoInfo/inputSchema.ts'
+import { projectVideoInfoSuite } from './unit/tools/getVideoInfo/projectVideoInfo.ts'
+import { resolveVideoOptionsSuite } from './unit/tools/getVideoInfo/resolveVideoOptions.ts'
 import { getVideoInfoCancellationSuite } from './unit/tools/getVideoInfoCancellation.ts'
+import { createVideosListParamsSuite } from './unit/youtube/createVideosListParams.ts'
 import { durationSchemaSuite } from './unit/youtube/durationSchema.ts'
 import { fetchVideoResponseBodySuite } from './unit/youtube/fetchVideoResponseBody.ts'
 import { fetchVideoResponseBodyCancellationSuite } from './unit/youtube/fetchVideoResponseBodyCancellation.ts'
@@ -33,6 +39,7 @@ import { thumbnailsSchemaSuite } from './unit/youtube/thumbnailsSchema.ts'
 export const unitCases = {
   config: configSuite,
   message: messageSuite,
+  truncateText: truncateTextSuite,
   summarizeCause: summarizeCauseSuite,
   redactLogLine: redactLogLineSuite,
   formatValidationIssues: formatValidationIssuesSuite,
@@ -50,9 +57,14 @@ export const unitCases = {
   formatRecord: formatRecordSuite,
   getVideoInfo: getVideoInfoSuite,
   durationSchema: durationSchemaSuite,
+  createVideosListParams: createVideosListParamsSuite,
   fetchVideoResponseBody: fetchVideoResponseBodySuite,
   mapYoutubeApiError: mapYoutubeApiErrorSuite,
   normalizeVideoId: normalizeVideoIdSuite,
+  inputSchema: inputSchemaSuite,
+  resolveVideoOptions: resolveVideoOptionsSuite,
+  createVideosRequest: createVideosRequestSuite,
+  projectVideoInfo: projectVideoInfoSuite,
   parseVideosResponse: parseVideosResponseSuite,
   thumbnailsSchema: thumbnailsSchemaSuite,
   fetchVideoResponseBodyCancellation: fetchVideoResponseBodyCancellationSuite,

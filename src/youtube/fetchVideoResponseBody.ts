@@ -10,6 +10,7 @@ import { failure, success } from '#src/result/index'
 
 import { createVideosListParams } from './createVideosListParams.ts'
 import { mapYoutubeApiError } from './mapYoutubeApiError.ts'
+import type { VideosRequest } from './types.ts'
 
 /** API 通信と本文読み取りに共通で使うタイムアウト時間（ミリ秒）． */
 const REQUEST_TIMEOUT_MS = 10_000
@@ -35,7 +36,7 @@ const REQUEST_TIMEOUT_MS = 10_000
  * `withLogContext` のスコープ内では，`logger` が `logContextId` と `toolName` を付ける．
  * API キー・URL・応答本文・原因例外・中止理由をログ項目に渡さず，詳細ログは Tool 境界に委ねる．
  *
- * @param videoIds - 1 件以上の正規化・重複除去済み動画 ID．
+ * @param videosRequest - 1 件以上の正規化・重複除去済み動画 ID を持つ取得条件．
  * ID の形式検証と重複除去は行わない．空の ID 配列は通信せず UNEXPECTED_ERROR として返す．
  * @param youtubeClient - 起動時に API キーを設定した，共有する YouTube クライアント．
  * @param requestSignal - 要求の中止を知らせる signal．省略時はタイムアウトだけを使う．
@@ -44,7 +45,7 @@ const REQUEST_TIMEOUT_MS = 10_000
  * @throws 要求の中止を確認した場合，requestSignal.reason で Promise が拒否される．
  */
 export const fetchVideoResponseBody = async (
-  videoIds: readonly string[],
+  videosRequest: VideosRequest,
   youtubeClient: youtube_v3.Youtube,
   requestSignal?: AbortSignal,
 ): Promise<Result<unknown>> => {
@@ -72,7 +73,7 @@ export const fetchVideoResponseBody = async (
     // 開始前に中止されている場合は，HTTP 要求を送らない．
     requestSignal?.throwIfAborted()
 
-    const params = createVideosListParams(videoIds)
+    const params = createVideosListParams(videosRequest)
     const timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     // 通信と本文読み取りに同じ signal を使い，途中で期限を作り直さない．
     const signal =

@@ -3,18 +3,19 @@ import type { McpServer } from '@modelcontextprotocol/server'
 
 import { getVideoInfo } from './getVideoInfo.ts'
 import {
+  GET_VIDEO_INFO_DEFAULTS,
   getVideoInfoInputSchema,
   MAX_VIDEO_INPUTS,
   MIN_VIDEO_INPUTS,
 } from './getVideoInfo/inputSchema.ts'
-import { getVideoInfoOutputSchema } from './getVideoInfo/outputSchema.ts'
+import { getVideoInfoOutputSchema } from './getVideoInfo/structuredContentSchema.ts'
 
 /**
  * `get-video-info` の入出力スキーマと実行関数を，MCP サーバーへ登録する．
  *
  * @remarks
  * `server` ごとに一度呼ぶ．Tool の説明と `readOnlyHint` を公開し，
- * 実行要求を受けると入力の `videos`，共有する `youtubeClient`，
+ * 実行要求を受けると検証済みの入力，共有する `youtubeClient`，
  * SDK が要求ごとに提供する `ctx.mcpReq.signal` を {@link getVideoInfo} へ渡す．
  * 配列の形式や件数が不正な入力は SDK のスキーマ検証で拒否し，動画形式の検証と取得は `getVideoInfo` に委譲する．
  * Tool 実行の応答は `getVideoInfo` が生成し，成功時は構造化データとテキスト，失敗時はエラーテキストを返す．
@@ -46,18 +47,22 @@ export const registerGetVideoInfo = (
         'Get metadata for public YouTube videos from 11-character IDs or supported ' +
         'watch, Shorts, live, embed, legacy /v/, or youtu.be URLs. ' +
         `Accepts ${MIN_VIDEO_INPUTS} to ${MAX_VIDEO_INPUTS} inputs and returns one result per input in the same order. ` +
-        'An input that failed has an error, and a video that YouTube did not return has a null result.',
+        'An input that failed has an error, and a video that YouTube did not return has a null result. ' +
+        `Descriptions are limited to ${GET_VIDEO_INFO_DEFAULTS.DEFAULT_DESCRIPTION_MAX_CHARS} characters by default. ` +
+        'description and descriptionTruncated are returned together, and descriptionTruncated ' +
+        'is true only when the text was shortened. ' +
+        'To read the rest, request that video again with descriptionMaxChars set to -1.',
       inputSchema: getVideoInfoInputSchema,
       outputSchema: getVideoInfoOutputSchema,
       annotations: {
         readOnlyHint: true,
       },
     },
-    async ({ videos }, ctx) => {
+    async (input, ctx) => {
       // 接続終了などで中止済みなら，新たな取得処理を始めない．
       ctx.mcpReq.signal.throwIfAborted()
 
-      const pending = getVideoInfo(videos, youtubeClient, ctx.mcpReq.signal)
+      const pending = getVideoInfo(input, youtubeClient, ctx.mcpReq.signal)
       pendingCalls.add(pending)
 
       try {

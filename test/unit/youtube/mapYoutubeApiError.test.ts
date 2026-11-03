@@ -17,6 +17,7 @@ const classifications = {
   permission: { name: 'YOUTUBE_PERMISSION_ERROR', code: 3009, level: 'error' },
   server: { name: 'YOUTUBE_API_ERROR', code: 3010, level: 'warn' },
   rate: { name: 'YOUTUBE_RATE_LIMITED', code: 3011, level: 'warn' },
+  language: { name: 'YOUTUBE_LANGUAGE_REJECTED', code: 3012, level: 'info' },
 } as const
 
 type Classification = keyof typeof classifications
@@ -104,6 +105,15 @@ describe('mapYoutubeApiError', () => {
   })
 
   it.each(
+    caseRows(cases.languageReasons, {
+      invalidLanguage: 'invalidLanguage',
+      unsupportedLanguageCode: 'unsupportedLanguageCode',
+    }),
+  )('$name', ({ data: reason }) => {
+    expectReasonClassification(reason, [400], 'language')
+  })
+
+  it.each(
     caseRows(cases.statusFallback, {
       notModified: { httpStatus: 304, classification: 'http' },
       badRequest: { httpStatus: 400, classification: 'http' },
@@ -129,6 +139,11 @@ describe('mapYoutubeApiError', () => {
       rateOnBadRequest: { httpStatus: 400, reason: 'rateLimitExceeded', classification: 'http' },
       authOnRateLimit: { httpStatus: 429, reason: 'keyInvalid', classification: 'rate' },
       permissionOnNotFound: { httpStatus: 404, reason: 'forbidden', classification: 'http' },
+      languageOnForbidden: {
+        httpStatus: 403,
+        reason: 'invalidLanguage',
+        classification: 'permission',
+      },
     } satisfies Record<
       string,
       { httpStatus: number; reason: string; classification: Classification }
@@ -163,6 +178,16 @@ describe('mapYoutubeApiError', () => {
         httpStatus: 400,
         reasons: ['forbidden', 'keyInvalid'],
         classification: 'auth',
+      },
+      {
+        httpStatus: 400,
+        reasons: ['invalidLanguage', 'keyInvalid'],
+        classification: 'auth',
+      },
+      {
+        httpStatus: 400,
+        reasons: ['unsupportedLanguageCode', 'forbidden'],
+        classification: 'permission',
       },
       {
         httpStatus: 429,
@@ -338,6 +363,13 @@ describe('mapYoutubeApiError', () => {
         classification: 'rate',
         message: 'The YouTube API request rate limit has been exceeded.',
       },
+      {
+        httpStatus: 400,
+        reason: 'unsupportedLanguageCode',
+        classification: 'language',
+        message:
+          'YouTube rejected the requested language. Use another language code or omit language.',
+      },
     ] satisfies {
       httpStatus: number
       reason: string
@@ -373,6 +405,7 @@ describe('mapYoutubeApiError', () => {
       | 'YOUTUBE_PERMISSION_ERROR'
       | 'YOUTUBE_API_ERROR'
       | 'YOUTUBE_RATE_LIMITED'
+      | 'YOUTUBE_LANGUAGE_REJECTED'
     type ValidArgs = {
       [Name in AddedName]: [Name, { params: { httpStatus: number } }]
     }[AddedName]

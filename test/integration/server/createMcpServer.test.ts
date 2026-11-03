@@ -44,11 +44,11 @@ const outputFields = [
   'title',
   'channelId',
   'channelTitle',
-  'description',
   'publishedAt',
   'durationSeconds',
   'thumbnails',
   'normalizedVideoUrl',
+  'retrievedAt',
 ]
 
 let youtubeClient: youtube_v3.Youtube
@@ -126,7 +126,7 @@ describe('createMcpServer', () => {
         },
       },
     })
-    expect(Object.keys(tools[0]?.inputSchema.properties ?? {})).toEqual(['videos'])
+    expect(Object.keys(tools[0]?.inputSchema.properties ?? {})).toEqual(['videos', 'globalOptions'])
     expect(JSON.stringify(tools)).not.toContain(YTF.API_KEY.DUMMY)
     expect(videos.list).not.toHaveBeenCalled()
     expect(reportError).not.toHaveBeenCalled()

@@ -15,6 +15,8 @@ import { createYoutubeVideoHttpServer } from '#test/fixtures/youtubeVideoHttpSer
 const cases = httpSuite.cases
 const entrypoint = fileURLToPath(new URL('../../dist/src/index.js', import.meta.url))
 const requestOptions = { timeout: 3_000 }
+// 起動直後の子プロセスへ接続して呼び出す試験の上限．API の性能要件ではない．
+const startupRequestOptions = { timeout: 15_000 }
 
 /** 実際の共通入口を起動し，設定検証だけで終了するケースの出力を回収する． */
 const runEntrypoint = (args: string[], env: NodeJS.ProcessEnv = {}) =>
@@ -207,15 +209,19 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
         channelId: 'test-channel-id',
         channelTitle: 'E2E channel',
         description: 'E2E description.',
+        descriptionTruncated: false,
         publishedAt: '2026-01-02T03:04:05.000Z',
         durationSeconds: 90,
         thumbnails: [{ url: 'https://example.com/default.jpg', width: 120, height: 90 }],
         normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
+        // 別プロセスの現在時刻は固定できないので，文字列であることだけを確認する．
+        retrievedAt: expect.any(String) as unknown,
       }
       const expected = [{ input: video, result: expectedVideoInfo, error: null }]
       expect(result.isError).toBe(false)
       expect(result.structuredContent).toEqual({ result: expected })
-      expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(expected) }])
+      const { result: items } = result.structuredContent as { result: unknown }
+      expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(items) }])
       expect(youtubeServer.requests).toHaveLength(1)
       expect(youtubeServer.requests[0]?.url.searchParams.get('key')).toBe(YTF.API_KEY.DUMMY)
       expect(await server.waitForRecords('tool.completed', 1)).toEqual([
@@ -236,4 +242,90 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
       }
     }
   })
+
+  // オプション：新旧のプロトコルで，入力ごとの設定と言語の指定が HTTP のサーバーまで届く．
+  it.each(
+    caseRows(cases.appliedOptions, {
+      legacy: 'legacy' as const,
+      modern: { pin: '2026-07-28' } as const,
+    }),
+  )(
+    '$name',
+    async ({ data: mode }) => {
+      const youtubeServer = await createYoutubeVideoHttpServer()
+      const server = startHttpProcess({ mode: 'youtube', rootUrl: youtubeServer.rootUrl })
+      const client = new Client(
+        { name: 'http-options-e2e', version: '1.0.0' },
+        { versionNegotiation: { mode } },
+      )
+      try {
+        await client.connect(
+          new StreamableHTTPClientTransport(await server.endpoint()),
+          startupRequestOptions,
+        )
+        // 一覧取得で，クライアントにも出力スキーマを認識させる．
+        await client.listTools(undefined, startupRequestOptions)
+        const result = await client.callTool(
+          {
+            name: 'get-video-info',
+            arguments: {
+              videos: [
+                {
+                  video: YTF.VIDEO_ID.DEFAULT,
+                  localOptions: { descriptionMaxChars: 3, tags: true },
+                },
+                { video: YTF.VIDEO_ID.DEFAULT, localOptions: { descriptionMaxChars: 0 } },
+              ],
+              globalOptions: { language: 'ja' },
+            },
+          },
+          startupRequestOptions,
+        )
+
+        const commonInfo = {
+          videoId: YTF.VIDEO_ID.DEFAULT,
+          title: 'E2E 動画',
+          channelId: 'test-channel-id',
+          channelTitle: 'E2E channel',
+          publishedAt: '2026-01-02T03:04:05.000Z',
+          durationSeconds: 90,
+          thumbnails: [{ url: 'https://example.com/default.jpg', width: 120, height: 90 }],
+          normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
+          // 別プロセスの現在時刻は固定できないので，文字列であることだけを確認する．
+          retrievedAt: expect.any(String) as unknown,
+        }
+        // 旧プロトコルでは，SDK が配列の構造化データを result キーで包む．
+        const items =
+          mode === 'legacy'
+            ? (result.structuredContent as { result: unknown }).result
+            : result.structuredContent
+
+        expect(result.isError).toBe(false)
+        expect(items).toEqual([
+          {
+            input: YTF.VIDEO_ID.DEFAULT,
+            result: {
+              ...commonInfo,
+              description: 'E2E',
+              descriptionTruncated: true,
+              tags: ['e2e-tag'],
+            },
+            error: null,
+          },
+          { input: YTF.VIDEO_ID.DEFAULT, result: commonInfo, error: null },
+        ])
+        expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(items) }])
+        expect(youtubeServer.requests).toHaveLength(1)
+        expect(youtubeServer.requests[0]?.url.searchParams.getAll('hl')).toEqual(['ja'])
+      } finally {
+        try {
+          await client.close()
+        } finally {
+          await server.dispose()
+          await youtubeServer.close()
+        }
+      }
+    },
+    30_000,
+  )
 })

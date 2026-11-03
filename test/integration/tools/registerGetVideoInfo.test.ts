@@ -24,10 +24,12 @@ const output = {
   channelId: null,
   channelTitle: null,
   description: null,
+  descriptionTruncated: false,
   publishedAt: null,
   durationSeconds: null,
   thumbnails: [],
   normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
+  retrievedAt: '2026-10-30T00:00:00.000Z',
 }
 const videos = [{ video: YTF.VIDEO_ID.DEFAULT }]
 const results = [{ input: YTF.VIDEO_ID.DEFAULT, result: output, error: null }]
@@ -78,9 +80,18 @@ afterEach(async () => {
 })
 
 describe('registerGetVideoInfo', () => {
-  // 登録だけでは取得しない．入力には videos だけを公開し，サーバー設定の API キーを要求しない．
+  // 登録だけでは取得しない．入力には videos と globalOptions を公開し，サーバー設定の API キーを要求しない．
   it(caseTitle(cases.toolDefinition), async () => {
     const { tools } = await client.listTools()
+    // 個別設定と共通設定で共有する説明．既定値と特殊値を，クライアントが読める形で公開する．
+    const optionDescriptions = {
+      descriptionMaxChars: {
+        description: expect.stringContaining(
+          'Defaults to 500. Use -1 for the full text, or 0 to omit',
+        ) as unknown,
+      },
+      tags: { description: expect.stringContaining('Defaults to false') as unknown },
+    }
 
     expect(tools).toHaveLength(1)
     expect(tools[0]).toMatchObject({
@@ -102,6 +113,20 @@ describe('registerGetVideoInfo', () => {
                   type: 'string',
                   description: expect.stringContaining('youtube-nocookie.com') as unknown,
                 },
+                localOptions: {
+                  description: expect.stringContaining('overrides') as unknown,
+                  properties: optionDescriptions,
+                },
+              },
+            },
+          },
+          globalOptions: {
+            description: expect.stringContaining('overridden by localOptions') as unknown,
+            properties: {
+              ...optionDescriptions,
+              language: {
+                type: 'string',
+                description: expect.stringContaining('BCP 47') as unknown,
               },
             },
           },
@@ -118,7 +143,21 @@ describe('registerGetVideoInfo', () => {
               anyOf: [
                 {
                   required: ['input', 'result', 'error'],
-                  properties: { result: { required: Object.keys(output) } },
+                  properties: {
+                    result: {
+                      required: [
+                        'videoId',
+                        'title',
+                        'channelId',
+                        'channelTitle',
+                        'publishedAt',
+                        'durationSeconds',
+                        'thumbnails',
+                        'normalizedVideoUrl',
+                        'retrievedAt',
+                      ],
+                    },
+                  },
                 },
                 { required: ['input', 'result', 'error'] },
               ],
@@ -127,8 +166,11 @@ describe('registerGetVideoInfo', () => {
         },
       },
     })
-    expect(Object.keys(tools[0]?.inputSchema.properties ?? {})).toEqual(['videos'])
+    expect(Object.keys(tools[0]?.inputSchema.properties ?? {})).toEqual(['videos', 'globalOptions'])
     expect(tools[0]?.description).toContain('1 to 50 inputs')
+    expect(tools[0]?.description).toContain('limited to 500 characters by default')
+    expect(tools[0]?.description).toContain('descriptionTruncated is true only when')
+    expect(tools[0]?.description).toContain('descriptionMaxChars set to -1')
     expect(JSON.stringify(tools)).not.toContain(YTF.API_KEY.DUMMY)
     expect(getVideoInfoMock).not.toHaveBeenCalled()
   })
@@ -141,7 +183,7 @@ describe('registerGetVideoInfo', () => {
     })
 
     expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
-      videos,
+      { videos },
       youtubeClient,
       expect.any(AbortSignal) as unknown,
     )
@@ -165,6 +207,19 @@ describe('registerGetVideoInfo', () => {
       tooManyVideos: {
         arguments: { videos: Array.from({ length: 51 }, () => videos[0]) },
       },
+      belowMinimumDescriptionLimit: {
+        arguments: { videos, globalOptions: { descriptionMaxChars: -2 } },
+      },
+      fractionalDescriptionLimit: {
+        arguments: {
+          videos: [{ video: YTF.VIDEO_ID.DEFAULT, localOptions: { descriptionMaxChars: 1.5 } }],
+        },
+      },
+      unknownOption: { arguments: { videos, globalOptions: { maxResults: 1 } } },
+      localLanguage: {
+        arguments: { videos: [{ video: YTF.VIDEO_ID.DEFAULT, localOptions: { language: 'ja' } }] },
+      },
+      invalidLanguage: { arguments: { videos, globalOptions: { language: 'en_US' } } },
     }),
   )('$name', async ({ data: { arguments: args } }) => {
     const result = await client.callTool({ name: 'get-video-info', arguments: args })
@@ -182,12 +237,28 @@ describe('registerGetVideoInfo', () => {
       await client.callTool({ name: 'get-video-info', arguments: { videos: inputs } })
 
       expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
-        inputs,
+        { videos: inputs },
         youtubeClient,
         expect.any(AbortSignal) as unknown,
       )
     },
   )
+
+  // オプション：検証を通った設定は，既定値を埋めずに実行関数へ渡す．
+  it(caseTitle(cases.forwardedOptions), async () => {
+    const input = {
+      videos: [{ video: YTF.VIDEO_ID.DEFAULT, localOptions: { descriptionMaxChars: -1 } }],
+      globalOptions: { descriptionMaxChars: 0, tags: true, language: 'ja' },
+    }
+
+    await client.callTool({ name: 'get-video-info', arguments: input })
+
+    expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
+      input,
+      youtubeClient,
+      expect.any(AbortSignal) as unknown,
+    )
+  })
 
   // 入力値：空文字は文字列型の検証を通し，URL・ID の妥当性は getVideoInfo に委ねる．
   it(caseTitle(cases.emptyVideo), async () => {
@@ -200,7 +271,7 @@ describe('registerGetVideoInfo', () => {
     })
 
     expect(getVideoInfoMock).toHaveBeenCalledExactlyOnceWith(
-      [{ video: '' }],
+      { videos: [{ video: '' }] },
       youtubeClient,
       expect.any(AbortSignal) as unknown,
     )

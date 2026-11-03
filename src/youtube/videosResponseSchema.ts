@@ -6,6 +6,18 @@ import { dateTimeSchema, durationSchema, thumbnailsSchema } from './videoValueSc
 /** 未提供の文字列を許容し，空文字列はそのまま保持する． */
 const nullishTextSchema = z.string({ error: 'Expected a string or null' }).nullish()
 
+/**
+ * 希望言語（videos.list の hl）のタイトルと説明文．翻訳がなければ動画の既定言語の内容が入る．
+ *
+ * @see {@link https://developers.google.com/youtube/data/reference/rest/v3/videos#snippet.localized | snippet.localized の仕様}
+ */
+const localizedSchema = z
+  .object(
+    { title: nullishTextSchema, description: nullishTextSchema },
+    { error: 'Expected a localized object or null' },
+  )
+  .nullish()
+
 /** 動画の基本情報．公開日時とサムネイルは共通スキーマで変換する． */
 const snippetSchema = z
   .object(
@@ -16,6 +28,10 @@ const snippetSchema = z
       channelTitle: nullishTextSchema,
       publishedAt: dateTimeSchema,
       thumbnails: thumbnailsSchema,
+      localized: localizedSchema,
+      tags: z
+        .array(z.string({ error: 'Expected a string' }), { error: 'Expected an array or null' })
+        .nullish(),
     },
     { error: 'Expected a snippet object or null' },
   )

@@ -16,7 +16,7 @@ export const parseVideosResponseSuite = {
       title: 'normalizes absent or empty optional objects',
       condition: 'All optional parent objects are absent or empty.',
       expectedResult:
-        'Returns minimal video information with the video ID, normalized URL, null optional fields, and no thumbnails.',
+        'Returns minimal video information with the video ID, normalized URL, null optional fields, no thumbnails, and no tags.',
       patterns: {
         missing: {
           label: 'missing objects',
@@ -41,7 +41,7 @@ export const parseVideosResponseSuite = {
       title: 'normalizes nullish optional fields',
       condition: 'All optional snippet and duration fields are nullish.',
       expectedResult:
-        'Returns the same minimal video information with null fields and an empty thumbnail array.',
+        'Returns the same minimal video information with null fields and empty thumbnail and tag arrays.',
       patterns: {
         undefined: {
           label: 'undefined',
@@ -686,6 +686,84 @@ export const parseVideosResponseSuite = {
       condition: 'The first requested video is valid and the second has a non-string title.',
       expectedResult:
         'The first video succeeds and the second has 3006 at its title without copying private text.',
+    },
+    localizedText: {
+      id: 'unit.parseVideosResponse.localizedText',
+      title: 'selects localized text for a requested language and fills gaps with default text',
+      condition: 'The snippet has default text, and the language and localized values vary.',
+      expectedResult: 'Returns the title and description chosen for each combination.',
+      patterns: {
+        noLanguage: {
+          label: 'no language',
+          condition: 'The request has no language and the snippet has localized text.',
+          expectedResult: 'Returns the default text.',
+        },
+        translated: {
+          label: 'translated text',
+          condition: 'The request has a language and localized has both values.',
+          expectedResult: 'Returns the localized text.',
+        },
+        missing: {
+          label: 'missing localized object',
+          condition: 'The request has a language and the snippet has no localized value.',
+          expectedResult: 'Returns the default text.',
+        },
+        null: {
+          label: 'null localized object',
+          condition: 'The request has a language and localized is null.',
+          expectedResult: 'Returns the default text.',
+        },
+        titleOnly: {
+          label: 'title only',
+          condition: 'The request has a language and localized has only a title.',
+          expectedResult: 'Returns the localized title and the default description.',
+        },
+        emptyText: {
+          label: 'empty localized text',
+          condition: 'The request has a language and localized has empty strings.',
+          expectedResult: 'Keeps the empty strings instead of using the default text.',
+        },
+      },
+    },
+    invalidLocalized: {
+      id: 'unit.parseVideosResponse.invalidLocalized',
+      title: 'reports a localized value that is not an object as an invalid video',
+      condition: 'The snippet localized value is a string.',
+      expectedResult: 'The video result has one 3006 issue at $.items.0.snippet.localized.',
+    },
+    tags: {
+      id: 'unit.parseVideosResponse.tags',
+      title: 'preserves the tags returned by the API',
+      condition: 'The snippet tags have a specific order, a duplicate, and an empty string.',
+      expectedResult: 'Returns every tag unchanged and in the same order.',
+    },
+    invalidTags: {
+      id: 'unit.parseVideosResponse.invalidTags',
+      title: 'reports tags that are not an array of strings as an invalid video',
+      condition: 'The snippet tags have an invalid type.',
+      expectedResult: 'The video result has one 3006 issue at the invalid position.',
+      patterns: {
+        string: {
+          label: 'a string',
+          condition: 'The tags value is a string.',
+          expectedResult: 'Returns an array-or-null issue at $.items.0.snippet.tags.',
+        },
+        object: {
+          label: 'an object',
+          condition: 'The tags value is an object.',
+          expectedResult: 'Returns an array-or-null issue at $.items.0.snippet.tags.',
+        },
+        numberElement: {
+          label: 'a number element',
+          condition: 'The first tag is a number.',
+          expectedResult: 'Returns a string issue at $.items.0.snippet.tags.0.',
+        },
+        nullElement: {
+          label: 'a null element',
+          condition: 'The first tag is null.',
+          expectedResult: 'Returns a string issue at $.items.0.snippet.tags.0.',
+        },
+      },
     },
   },
 } as const satisfies CaseSuite

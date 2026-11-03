@@ -40,6 +40,22 @@ export const getVideoInfoSuite = {
       expectedResult:
         'Fetching receives one ID, and both inputs receive the same video information.',
     },
+    perInputOptions: {
+      id: 'unit.getVideoInfo.perInputOptions',
+      title: 'applies local and global options to each input of the same video',
+      condition:
+        'Two inputs of the same video have different local description limits and tags under global tags true.',
+      expectedResult:
+        'The first result has three characters and inherited tags, the second has the full description without tags, and fetching runs once.',
+    },
+    fetchConditions: {
+      id: 'unit.getVideoInfo.fetchConditions',
+      title: 'builds fetch conditions from fetched inputs and the shared language',
+      condition:
+        'A fetched input omits its description, an invalid input requests a description and tags, and a shared language is set.',
+      expectedResult:
+        'Fetching receives the shared language with description and tags disabled, ignoring the invalid input.',
+    },
     missingVideo: {
       id: 'unit.getVideoInfo.missingVideo',
       title: 'distinguishes a video missing from the API response from an input error',
@@ -98,7 +114,7 @@ export const getVideoInfoSuite = {
     jsonSerializationFailure: {
       id: 'unit.getVideoInfo.jsonSerializationFailure',
       title: 'reports a failure if output JSON serialization throws',
-      condition: 'The parsed thumbnails have a toJSON method that throws.',
+      condition: 'A parsed thumbnail has a toJSON method that throws.',
       expectedResult:
         'A fixed UNEXPECTED_ERROR response is returned; the logged error retains the original cause, and no success log is emitted.',
     },

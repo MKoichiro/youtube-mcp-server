@@ -6,13 +6,18 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 import { logger } from '#src/logging/index'
 import { createYoutubeClient } from '#src/youtube/createYoutubeClient'
 import { fetchVideoResponseBody } from '#src/youtube/fetchVideoResponseBody'
+import type { VideosRequest } from '#src/youtube/types'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { fetchVideoResponseBodySuite } from '#test/cases/unit/youtube/fetchVideoResponseBody'
 import { YTF } from '#test/fixtures/youtube'
 import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = fetchVideoResponseBodySuite.cases
-const videoIds = [YTF.VIDEO_ID.DEFAULT]
+const videosRequest: VideosRequest = {
+  videoIds: [YTF.VIDEO_ID.DEFAULT],
+  includeDescription: true,
+  includeTags: false,
+}
 const REQUEST_TIMEOUT_MS = 10_000
 
 vi.mock('#src/logging/index', () => ({ logger: { debug: vi.fn() } }))
@@ -74,7 +79,7 @@ describe('fetchVideoResponseBody', () => {
     listSpy.mockResolvedValue({ status: 200, data: createBody(JSON.stringify(responseBody)) })
     vi.spyOn(performance, 'now').mockReturnValueOnce(100).mockReturnValueOnce(112.5)
 
-    const result = await fetchVideoResponseBody(videoIds, youtubeClient)
+    const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
 
     expect(result).toEqual({ ok: true, data: responseBody })
     expect(vi.mocked(logger.debug).mock.calls).toEqual([
@@ -89,7 +94,7 @@ describe('fetchVideoResponseBody', () => {
     const requestedIds = Object.freeze([YTF.VIDEO_ID.DEFAULT, 'abcdefghijk'])
 
     // 読み取り専用の複数 ID を，一回の SDK 呼び出しへ渡す．
-    await fetchVideoResponseBody(requestedIds, youtubeClient)
+    await fetchVideoResponseBody({ ...videosRequest, videoIds: requestedIds }, youtubeClient)
 
     expect(listSpy).toHaveBeenCalledExactlyOnceWith(
       { id: requestedIds, part: ['snippet', 'contentDetails'] },
@@ -112,7 +117,7 @@ describe('fetchVideoResponseBody', () => {
     const timeoutSpy = vi.spyOn(AbortSignal, 'timeout')
 
     // ID フィルターのない要求を送らず，通信開始前に内部の呼び出し不備として扱う．
-    const result = await fetchVideoResponseBody([], youtubeClient)
+    const result = await fetchVideoResponseBody({ ...videosRequest, videoIds: [] }, youtubeClient)
 
     const error = expectFailureResult(result)
     expect(error).toMatchObject({ name: 'UNEXPECTED_ERROR', code: 9001 })
@@ -142,7 +147,7 @@ describe('fetchVideoResponseBody', () => {
     const body = createBody('<html>private-response-body</html>')
     listSpy.mockResolvedValue({ status, data: body })
 
-    const result = await fetchVideoResponseBody(videoIds, youtubeClient)
+    const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
 
     const error = expectFailureResult(result)
     expect(error).toMatchObject({ name, code })
@@ -156,7 +161,7 @@ describe('fetchVideoResponseBody', () => {
   it(caseTitle(cases.httpFailureWithoutBody), async () => {
     listSpy.mockResolvedValue({ status: 503, data: createBody('') })
 
-    const result = await fetchVideoResponseBody(videoIds, youtubeClient)
+    const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
 
     const error = expectFailureResult(result)
     expect(error).toMatchObject({ name: 'YOUTUBE_API_ERROR', code: 3010 })
@@ -173,7 +178,7 @@ describe('fetchVideoResponseBody', () => {
     })
     listSpy.mockResolvedValue({ status: 503, data: body })
 
-    const result = await fetchVideoResponseBody(videoIds, youtubeClient)
+    const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
 
     const error = expectFailureResult(result)
     expect(destroySpy).toHaveBeenCalledExactlyOnceWith()
@@ -194,7 +199,7 @@ describe('fetchVideoResponseBody', () => {
     const cause = new TypeError('Network failure')
     listSpy.mockRejectedValue(cause)
 
-    const result = await fetchVideoResponseBody(videoIds, youtubeClient)
+    const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
 
     const error = expectFailureResult(result)
     expect(error).toMatchObject({ name: 'YOUTUBE_NETWORK_ERROR', code: 3002, params: {} })
@@ -208,7 +213,7 @@ describe('fetchVideoResponseBody', () => {
   it(caseTitle(cases.invalidJson), async () => {
     listSpy.mockResolvedValue({ status: 200, data: createBody('not JSON') })
 
-    const result = await fetchVideoResponseBody(videoIds, youtubeClient)
+    const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
 
     const error = expectFailureResult(result)
     expect(error).toMatchObject({ name: 'YOUTUBE_BODY_ERROR', code: 3004, params: {} })
@@ -231,7 +236,7 @@ describe('fetchVideoResponseBody', () => {
         }),
     )
 
-    const pending = fetchVideoResponseBody(videoIds, youtubeClient)
+    const pending = fetchVideoResponseBody(videosRequest, youtubeClient)
     controller.abort(timeoutError)
     const result = await pending
 
@@ -250,7 +255,7 @@ describe('fetchVideoResponseBody', () => {
     const cause = new TypeError('Unable to read the body')
     listSpy.mockResolvedValue({ status: 200, data: createFailingBody(cause) })
 
-    const result = await fetchVideoResponseBody(videoIds, youtubeClient)
+    const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
 
     const error = expectFailureResult(result)
     expect(error).toMatchObject({ name: 'YOUTUBE_BODY_ERROR', code: 3004, params: {} })
@@ -265,7 +270,7 @@ describe('fetchVideoResponseBody', () => {
     const body = createFailingBody(bodyError, () => controller.abort(timeoutError))
     listSpy.mockResolvedValue({ status: 200, data: body })
 
-    const result = await fetchVideoResponseBody(videoIds, youtubeClient)
+    const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
 
     const error = expectFailureResult(result)
     expect(error).toMatchObject({
@@ -290,7 +295,7 @@ describe('fetchVideoResponseBody', () => {
   )('$name', async ({ data: { reason } }) => {
     listSpy.mockRejectedValue(reason)
 
-    const result = await fetchVideoResponseBody(videoIds, youtubeClient)
+    const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
 
     const error = expectFailureResult(result)
     expect(error.name).toBe('YOUTUBE_NETWORK_ERROR')
@@ -306,7 +311,7 @@ it(caseTitle(cases.privateJsonError), async () => {
     throw cause
   })
 
-  const result = await fetchVideoResponseBody(videoIds, youtubeClient)
+  const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
 
   const error = expectFailureResult(result)
   expect(error.message).not.toContain('private-body')
@@ -330,7 +335,7 @@ describe('fetchVideoResponseBody boundaries', () => {
   )('$name', async ({ data: body }) => {
     listSpy.mockResolvedValue({ status: 200, data: createBody(JSON.stringify(body)) })
 
-    expect(await fetchVideoResponseBody(videoIds, youtubeClient)).toEqual({
+    expect(await fetchVideoResponseBody(videosRequest, youtubeClient)).toEqual({
       ok: true,
       data: body,
     })
@@ -351,7 +356,7 @@ describe('fetchVideoResponseBody boundaries', () => {
       listSpy.mockResolvedValue({ status: 200, data: createFailingBody(cause) })
     }
 
-    const result = await fetchVideoResponseBody(videoIds, youtubeClient)
+    const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
 
     const error = expectFailureResult(result)
     expect(controller.signal.aborted).toBe(false)
@@ -366,7 +371,7 @@ describe('fetchVideoResponseBody boundaries', () => {
     })
     vi.spyOn(performance, 'now').mockReturnValueOnce(200).mockReturnValueOnce(207)
 
-    const result = await fetchVideoResponseBody(videoIds, youtubeClient)
+    const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
 
     const error = expectFailureResult(result)
     expect(error).toMatchObject({ name: 'UNEXPECTED_ERROR', code: 9001, params: {} })
@@ -385,7 +390,7 @@ describe('fetchVideoResponseBody boundaries', () => {
     vi.spyOn(privateVideos, 'list').mockRejectedValue(cause)
     vi.spyOn(performance, 'now').mockReturnValueOnce(300).mockReturnValueOnce(305.5)
 
-    await fetchVideoResponseBody(videoIds, privateClient)
+    await fetchVideoResponseBody(videosRequest, privateClient)
 
     expect(vi.mocked(logger.debug).mock.calls).toEqual([
       ['youtube.request.started'],
@@ -422,7 +427,7 @@ describe('fetchVideoResponseBody boundaries', () => {
   )('$name', async ({ data: { status, body, name, code } }) => {
     listSpy.mockResolvedValue({ status, data: createBody(JSON.stringify(body)) })
 
-    const result = await fetchVideoResponseBody(videoIds, youtubeClient)
+    const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
 
     const error = expectFailureResult(result)
     expect(error).toMatchObject({ name, code })
@@ -454,7 +459,7 @@ describe('fetchVideoResponseBody boundaries', () => {
       )
       listSpy.mockResolvedValue({ status: 403, data: body })
 
-      const result = await fetchVideoResponseBody(videoIds, youtubeClient)
+      const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
 
       const error = expectFailureResult(result)
       expect(error).toMatchObject({ name: 'YOUTUBE_PERMISSION_ERROR', code: 3009 })
@@ -469,7 +474,7 @@ describe('fetchVideoResponseBody boundaries', () => {
   it(caseTitle(cases.noContent), async () => {
     listSpy.mockResolvedValue({ status: 204, data: '' })
 
-    const result = await fetchVideoResponseBody(videoIds, youtubeClient)
+    const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
 
     const error = expectFailureResult(result)
     expect(error).toMatchObject({ name: 'YOUTUBE_BODY_ERROR', code: 3004, params: {} })
@@ -488,7 +493,7 @@ describe('fetchVideoResponseBody boundaries', () => {
         }
       })
 
-      const result = await fetchVideoResponseBody(videoIds, youtubeClient)
+      const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
 
       expect(result.ok).toBe(content === '{}')
       expect(destroySpy).toHaveBeenCalledExactlyOnceWith()
@@ -501,7 +506,7 @@ describe('fetchVideoResponseBody boundaries', () => {
     const destroySpy = vi.spyOn(body, 'destroy')
     listSpy.mockResolvedValue({ status: 200, data: body })
 
-    const result = await fetchVideoResponseBody(videoIds, youtubeClient)
+    const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
 
     expect(result).toEqual({ ok: true, data: {} })
     expect(body.destroyed).toBe(true)
@@ -525,7 +530,7 @@ describe('fetchVideoResponseBody boundaries', () => {
         })
       }
 
-      const result = await fetchVideoResponseBody(videoIds, youtubeClient)
+      const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
 
       expect(destroySpy).toHaveBeenCalledExactlyOnceWith()
       if (content === '{}') {
