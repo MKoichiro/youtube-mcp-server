@@ -16,24 +16,24 @@ import { truncateTextSuite } from './unit/lib/text/truncateText.ts'
 import { loggingConfigSuite } from './unit/logging/config.ts'
 import { formatRecordSuite } from './unit/logging/formatRecord.ts'
 import { loggerSuite } from './unit/logging/logger.ts'
+import { normalizeVideoIdSuite } from './unit/normalizeVideoId.ts'
 import { resultSuite } from './unit/result/result.ts'
 import { createDuplicateErrorCheckSuite } from './unit/runtime/createDuplicateErrorCheck.ts'
 import { processShutdownSuite } from './unit/runtime/processShutdown.ts'
 import { mcpServerLifecycleSuite } from './unit/server/lifecycle.ts'
-import { getVideoInfoSuite } from './unit/tools/getVideoInfo.ts'
 import { createVideosRequestSuite } from './unit/tools/getVideoInfo/createVideosRequest.ts'
+import { handleGetVideoInfoSuite } from './unit/tools/getVideoInfo/handleGetVideoInfo.ts'
+import { handleGetVideoInfoCancellationSuite } from './unit/tools/getVideoInfo/handleGetVideoInfoCancellation.ts'
 import { inputSchemaSuite } from './unit/tools/getVideoInfo/inputSchema.ts'
 import { projectVideoInfoSuite } from './unit/tools/getVideoInfo/projectVideoInfo.ts'
 import { resolveVideoOptionsSuite } from './unit/tools/getVideoInfo/resolveVideoOptions.ts'
-import { getVideoInfoCancellationSuite } from './unit/tools/getVideoInfoCancellation.ts'
-import { createVideosListParamsSuite } from './unit/youtube/createVideosListParams.ts'
-import { durationSchemaSuite } from './unit/youtube/durationSchema.ts'
-import { fetchVideoResponseBodySuite } from './unit/youtube/fetchVideoResponseBody.ts'
-import { fetchVideoResponseBodyCancellationSuite } from './unit/youtube/fetchVideoResponseBodyCancellation.ts'
-import { mapYoutubeApiErrorSuite } from './unit/youtube/mapYoutubeApiError.ts'
-import { normalizeVideoIdSuite } from './unit/youtube/normalizeVideoId.ts'
-import { parseVideosResponseSuite } from './unit/youtube/parseVideosResponse.ts'
-import { thumbnailsSchemaSuite } from './unit/youtube/thumbnailsSchema.ts'
+import { fetchVideoResponseBodySuite } from './unit/youtubeDataApi/fetchVideoResponseBody.ts'
+import { fetchVideoResponseBodyCancellationSuite } from './unit/youtubeDataApi/fetchVideoResponseBodyCancellation.ts'
+import { mapYoutubeApiErrorSuite } from './unit/youtubeDataApi/mapYoutubeApiError.ts'
+import { createVideosListParamsSuite } from './unit/youtubeDataApi/videos/createVideosListParams.ts'
+import { durationSchemaSuite } from './unit/youtubeDataApi/videos/durationSchema.ts'
+import { parseVideosResponseSuite } from './unit/youtubeDataApi/videos/parseVideosResponse.ts'
+import { thumbnailsSchemaSuite } from './unit/youtubeDataApi/videos/thumbnailsSchema.ts'
 
 /** 単体テストの説明定義を，一覧の出力順に集約する． */
 export const unitCases = {
@@ -55,7 +55,7 @@ export const unitCases = {
   logger: loggerSuite,
   loggingConfig: loggingConfigSuite,
   formatRecord: formatRecordSuite,
-  getVideoInfo: getVideoInfoSuite,
+  handleGetVideoInfo: handleGetVideoInfoSuite,
   durationSchema: durationSchemaSuite,
   createVideosListParams: createVideosListParamsSuite,
   fetchVideoResponseBody: fetchVideoResponseBodySuite,
@@ -68,7 +68,7 @@ export const unitCases = {
   parseVideosResponse: parseVideosResponseSuite,
   thumbnailsSchema: thumbnailsSchemaSuite,
   fetchVideoResponseBodyCancellation: fetchVideoResponseBodyCancellationSuite,
-  getVideoInfoCancellation: getVideoInfoCancellationSuite,
+  handleGetVideoInfoCancellation: handleGetVideoInfoCancellationSuite,
   caseCatalog: caseCatalogSuite,
   caseRender: caseRenderSuite,
   caseCheck: caseCheckSuite,

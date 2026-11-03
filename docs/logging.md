@@ -10,7 +10,7 @@
 `LOG_LEVEL` は前後の空白を除去した `debug`・`info`・`warn`・`error` を受け付け，
 未設定・空・不正な値は `info` とします．
 設定はロガーの初回呼び出し時に読み込み，以後の環境変数の変更は反映しません．
-Tool の実行関数 `getVideoInfo` は，完了時に `tool.completed` を 1 件記録し，失敗の場合も同じログにエラーを含めます．
+Tool の実行関数 `handleGetVideoInfo` は，完了時に `tool.completed` を 1 件記録し，失敗の場合も同じログにエラーを含めます．
 成功時は `info`，失敗時はエラーの分類に対応する `info`・`warn`・`error` を使います．
 形式不正の入力や取得できない動画を含む結果は，成功として記録します．
 API が返した動画の項目が不正な場合は，問題の位置と固定の説明を `youtube.response.item_invalid` として `warn` で動画ごとに記録します．

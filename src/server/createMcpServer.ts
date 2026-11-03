@@ -2,7 +2,7 @@ import type { youtube_v3 } from '@googleapis/youtube'
 import { McpServer } from '@modelcontextprotocol/server'
 
 import { SERVER_INFO } from '#src/serverInfo'
-import { registerGetVideoInfo } from '#src/tools/registerGetVideoInfo'
+import { registerGetVideoInfo } from '#src/tools/getVideoInfo/registerGetVideoInfo'
 
 import type { McpServerLifecycle, ReportError } from './lifecycle.ts'
 

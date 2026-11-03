@@ -12,7 +12,7 @@ import {
   type ReportError,
 } from '#src/server/lifecycle'
 import { SERVER_INFO } from '#src/serverInfo'
-import { createYoutubeClient } from '#src/youtube/createYoutubeClient'
+import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { caseTitle } from '#test/cases/helpers'
 import { createMcpServerSuite } from '#test/cases/integration/server/createMcpServer'
 import { YTF } from '#test/fixtures/youtube'

@@ -90,12 +90,12 @@ import を並べ替える別の ESLint ルールや Prettier プラグインは�
 親ディレクトリをたどる import は，次のエイリアスで書きます．
 エイリアスは `package.json` の `imports` で定義し，参照名の末尾には拡張子を付けません．
 
-| エイリアス   | 対象                           | 例                          |
-| ------------ | ------------------------------ | --------------------------- |
-| `#src/*`     | アプリの実装                   | `#src/tools/getVideoInfo`   |
-| `#lib/*`     | 共通基盤                       | `#lib/logger/index`         |
-| `#test/*`    | テスト・ケース定義・テスト補助 | `#test/cases/helpers`       |
-| `#scripts/*` | 開発用スクリプト               | `#scripts/test-cases/check` |
+| エイリアス   | 対象                           | 例                                           |
+| ------------ | ------------------------------ | -------------------------------------------- |
+| `#src/*`     | アプリの実装                   | `#src/tools/getVideoInfo/handleGetVideoInfo` |
+| `#lib/*`     | 共通基盤                       | `#lib/logger/index`                          |
+| `#test/*`    | テスト・ケース定義・テスト補助 | `#test/cases/helpers`                        |
+| `#scripts/*` | 開発用スクリプト               | `#scripts/test-cases/check`                  |
 
 同じディレクトリと子ディレクトリへの `./` で始まる参照は，`.ts` 拡張子を付けて使用できます．
 `../` で始まる import・再 export・型の参照と，動的な `import()` や `vi.mock` などへ直接指定する参照先は ESLint で禁止します．
