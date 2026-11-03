@@ -143,4 +143,7 @@ CSpell の検査範囲と除外規則は，全体検査と同じ共有設定で�
 コミット前フックは変更ファイルを対象とするため，コミット前にも `npm run check` で全体を確認してください．
 
 依存の更新は [Dependabot の設定](../.github/dependabot.yml) に従い，週 1 回 Pull Request を作成します．
-開発用の依存は 1 件にまとめ，本番用の依存と actions は個別に作成します．
+MCP SDK の各パッケージ（`@modelcontextprotocol/*`）は peer 依存で版をそろえる必要があるため，開発用を含めて 1 件にまとめます．
+それ以外の開発用の依存も 1 件にまとめ，本番用の依存と actions は個別に作成します．
+`@types/node` の 25 以上は，Node.js 24 で実行するため更新の対象から外します．
+`typescript` の 7 以上は，TypeDoc と typescript-eslint が対応するまで更新の対象から外します．
