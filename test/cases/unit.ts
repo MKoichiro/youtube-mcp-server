@@ -27,11 +27,12 @@ import { handleGetVideoInfoCancellationSuite } from './unit/tools/getVideoInfo/h
 import { inputSchemaSuite } from './unit/tools/getVideoInfo/inputSchema.ts'
 import { projectVideoInfoSuite } from './unit/tools/getVideoInfo/projectVideoInfo.ts'
 import { resolveVideoOptionsSuite } from './unit/tools/getVideoInfo/resolveVideoOptions.ts'
-import { fetchVideoResponseBodySuite } from './unit/youtubeDataApi/fetchVideoResponseBody.ts'
-import { fetchVideoResponseBodyCancellationSuite } from './unit/youtubeDataApi/fetchVideoResponseBodyCancellation.ts'
 import { mapYoutubeApiErrorSuite } from './unit/youtubeDataApi/mapYoutubeApiError.ts'
+import { requestYoutubeApiSuite } from './unit/youtubeDataApi/requestYoutubeApi.ts'
+import { requestYoutubeApiCancellationSuite } from './unit/youtubeDataApi/requestYoutubeApiCancellation.ts'
 import { createVideosListParamsSuite } from './unit/youtubeDataApi/videos/createVideosListParams.ts'
 import { durationSchemaSuite } from './unit/youtubeDataApi/videos/durationSchema.ts'
+import { fetchVideosSuite } from './unit/youtubeDataApi/videos/fetchVideos.ts'
 import { parseVideosResponseSuite } from './unit/youtubeDataApi/videos/parseVideosResponse.ts'
 import { thumbnailsSchemaSuite } from './unit/youtubeDataApi/videos/thumbnailsSchema.ts'
 
@@ -58,7 +59,7 @@ export const unitCases = {
   handleGetVideoInfo: handleGetVideoInfoSuite,
   durationSchema: durationSchemaSuite,
   createVideosListParams: createVideosListParamsSuite,
-  fetchVideoResponseBody: fetchVideoResponseBodySuite,
+  requestYoutubeApi: requestYoutubeApiSuite,
   mapYoutubeApiError: mapYoutubeApiErrorSuite,
   normalizeVideoId: normalizeVideoIdSuite,
   inputSchema: inputSchemaSuite,
@@ -66,8 +67,9 @@ export const unitCases = {
   createVideosRequest: createVideosRequestSuite,
   projectVideoInfo: projectVideoInfoSuite,
   parseVideosResponse: parseVideosResponseSuite,
+  fetchVideos: fetchVideosSuite,
   thumbnailsSchema: thumbnailsSchemaSuite,
-  fetchVideoResponseBodyCancellation: fetchVideoResponseBodyCancellationSuite,
+  requestYoutubeApiCancellation: requestYoutubeApiCancellationSuite,
   handleGetVideoInfoCancellation: handleGetVideoInfoCancellationSuite,
   caseCatalog: caseCatalogSuite,
   caseRender: caseRenderSuite,

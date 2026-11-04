@@ -5,8 +5,7 @@ import { logger } from '#src/logging/index'
 import { handleGetVideoInfo } from '#src/tools/getVideoInfo/handleGetVideoInfo'
 import { normalizeVideoId } from '#src/videoId'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
-import { fetchVideoResponseBody } from '#src/youtubeDataApi/fetchVideoResponseBody'
-import { parseVideosResponse } from '#src/youtubeDataApi/videos/parseVideosResponse'
+import { fetchVideos } from '#src/youtubeDataApi/videos/fetchVideos'
 import type { VideosRequest } from '#src/youtubeDataApi/videos/types'
 import { caseTitle } from '#test/cases/helpers'
 import { handleGetVideoInfoCancellationSuite } from '#test/cases/unit/tools/getVideoInfo/handleGetVideoInfoCancellation'
@@ -26,12 +25,10 @@ vi.mock('#src/logging/index', async (importOriginal) => ({
 }))
 
 vi.mock('#src/videoId')
-vi.mock('#src/youtubeDataApi/fetchVideoResponseBody')
-vi.mock('#src/youtubeDataApi/videos/parseVideosResponse')
+vi.mock('#src/youtubeDataApi/videos/fetchVideos')
 
 const normalizeVideoIdMock = vi.mocked(normalizeVideoId)
-const fetchVideoResponseBodyMock = vi.mocked(fetchVideoResponseBody)
-const parseVideosResponseMock = vi.mocked(parseVideosResponse)
+const fetchVideosMock = vi.mocked(fetchVideos)
 
 const videos = [{ video: YTF.VIDEO_ID.DEFAULT }]
 const videosRequest: VideosRequest = {
@@ -39,7 +36,6 @@ const videosRequest: VideosRequest = {
   includeDescription: true,
   includeTags: false,
 }
-const responseData = { items: [{ id: YTF.VIDEO_ID.DEFAULT }] }
 let youtubeClient: youtube_v3.Youtube
 
 beforeEach(() => {
@@ -50,10 +46,7 @@ beforeEach(() => {
     throw new Error('Unexpected SDK request')
   })
   normalizeVideoIdMock.mockReturnValue({ ok: true, data: YTF.VIDEO_ID.DEFAULT })
-  fetchVideoResponseBodyMock.mockResolvedValue({
-    ok: true,
-    data: responseData,
-  })
+  fetchVideosMock.mockResolvedValue({ ok: true, data: new Map() })
 })
 
 afterEach(() => {
@@ -87,8 +80,7 @@ describe('handleGetVideoInfo cancellation', () => {
     )
 
     expect(normalizeVideoIdMock).not.toHaveBeenCalled()
-    expect(fetchVideoResponseBodyMock).not.toHaveBeenCalled()
-    expect(parseVideosResponseMock).not.toHaveBeenCalled()
+    expect(fetchVideosMock).not.toHaveBeenCalled()
     expectCancelled()
   })
 
@@ -103,49 +95,23 @@ describe('handleGetVideoInfo cancellation', () => {
         { once: true },
       )
     })
-    fetchVideoResponseBodyMock.mockReturnValue(pendingFetch)
+    fetchVideosMock.mockReturnValue(pendingFetch)
 
     const pending = handleGetVideoInfo({ videos }, youtubeClient, controller.signal)
     const rejected = expect(pending).rejects.toBe(reason)
 
-    expect(fetchVideoResponseBodyMock).toHaveBeenCalledExactlyOnceWith(
+    expect(fetchVideosMock).toHaveBeenCalledExactlyOnceWith(
       videosRequest,
       youtubeClient,
       controller.signal,
     )
 
-    expect(fetchVideoResponseBodyMock.mock.calls[0]?.[1]).toBe(youtubeClient)
-    expect(fetchVideoResponseBodyMock.mock.calls[0]?.[2]).toBe(controller.signal)
+    expect(fetchVideosMock.mock.calls[0]?.[1]).toBe(youtubeClient)
+    expect(fetchVideosMock.mock.calls[0]?.[2]).toBe(controller.signal)
 
     controller.abort(reason)
 
     await rejected
-    expect(parseVideosResponseMock).not.toHaveBeenCalled()
-    expectCancelled()
-  })
-
-  it(caseTitle(cases.completedFetch), async () => {
-    const controller = new AbortController()
-    const reason = 'private-cancellation-reason'
-
-    fetchVideoResponseBodyMock.mockImplementation(() => {
-      // データ自体は取得できていても，Tool の await 復帰時には中止済み．
-      controller.abort(reason)
-      return Promise.resolve({ ok: true, data: responseData })
-    })
-
-    await expect(handleGetVideoInfo({ videos }, youtubeClient, controller.signal)).rejects.toBe(
-      reason,
-    )
-
-    expect(fetchVideoResponseBodyMock).toHaveBeenCalledExactlyOnceWith(
-      videosRequest,
-      youtubeClient,
-      controller.signal,
-    )
-    expect(fetchVideoResponseBodyMock.mock.calls[0]?.[1]).toBe(youtubeClient)
-    expect(fetchVideoResponseBodyMock.mock.calls[0]?.[2]).toBe(controller.signal)
-    expect(parseVideosResponseMock).not.toHaveBeenCalled()
     expectCancelled()
   })
 })

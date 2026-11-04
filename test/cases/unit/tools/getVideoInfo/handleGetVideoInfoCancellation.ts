@@ -9,21 +9,14 @@ export const handleGetVideoInfoCancellationSuite = {
       title: 'skips all processing for an already cancelled request',
       condition: 'The request signal is aborted before the tool starts.',
       expectedResult:
-        'Skips normalization, fetching, and parsing; rejects and logs one cancelled completion.',
+        'Skips normalization and fetching; rejects and logs one cancelled completion.',
     },
     pendingFetch: {
       id: 'unit.getVideoInfoCancellation.pendingFetch',
       title: 'propagates cancellation without creating an unexpected error',
       condition: 'The request is cancelled while the fetch operation is pending.',
       expectedResult:
-        'Passes the same YouTube client and request signal to fetching, skips parsing, and logs cancellation without the reason.',
-    },
-    completedFetch: {
-      id: 'unit.getVideoInfoCancellation.completedFetch',
-      title: 'discards fetched data when cancellation is observed before parsing',
-      condition: 'Fetching provides data, but the request is aborted before the tool resumes.',
-      expectedResult:
-        'Passes the same YouTube client and request signal to fetching, then rejects with the request reason, skips parsing, and logs cancellation instead of success.',
+        'Passes the same YouTube client and request signal to fetching and logs cancellation without the reason.',
     },
   },
 } as const satisfies CaseSuite

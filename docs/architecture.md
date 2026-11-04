@@ -47,8 +47,9 @@ API キーと HTTP の環境設定は `src/config.ts`，ログの環境設定は
 | `src/tools/getVideoInfo/buildVideoResultItems.ts`     | 入力の順序・件数・重複を保った結果の配列を組み立てる                    |
 | `src/tools/getVideoInfo/projectVideoInfo.ts`          | 内部の動画情報へ入力の設定を適用し，公開する動画情報を作成              |
 | `src/youtubeDataApi/createYoutubeClient.ts`           | API キーを設定した SDK クライアントの生成                               |
+| `src/youtubeDataApi/videos/fetchVideos.ts`            | `videos.list` の一回の取得と応答の検証，項目が不正な動画の記録          |
 | `src/youtubeDataApi/videos/createVideosListParams.ts` | 動画 ID と希望言語から `videos.list` のパラメーターを作成               |
-| `src/youtubeDataApi/fetchVideoResponseBody.ts`        | 一回の API 要求，期限と中止の管理，本文の読取りと後始末                 |
+| `src/youtubeDataApi/requestYoutubeApi.ts`             | メソッド共通の一回の API 要求，期限と中止の管理，本文の読取りと後始末   |
 | `src/youtubeDataApi/mapYoutubeApiError.ts`            | HTTP 非成功応答を公開用のエラーへ分類                                   |
 | `src/youtubeDataApi/videos/videosResponseSchema.ts`   | API 応答の形と動画 ID の検証，動画ごとの項目の検証                      |
 | `src/youtubeDataApi/videos/videoValueSchemas.ts`      | 日時・サムネイル・動画時間の検証と変換                                  |

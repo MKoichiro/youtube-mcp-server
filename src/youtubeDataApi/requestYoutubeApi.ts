@@ -1,7 +1,7 @@
 import { Readable } from 'node:stream'
 import { text } from 'node:stream/consumers'
 
-import type { youtube_v3 } from '@googleapis/youtube'
+import type { StreamMethodOptions } from '@googleapis/youtube'
 
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { logger } from '#src/logging/index'
@@ -9,22 +9,38 @@ import type { Result } from '#src/result/index'
 import { failure, success } from '#src/result/index'
 
 import { mapYoutubeApiError } from './mapYoutubeApiError.ts'
-import { createVideosListParams } from './videos/createVideosListParams.ts'
-import type { VideosRequest } from './videos/types.ts'
 
 /** API 通信と本文読み取りに共通で使うタイムアウト時間（ミリ秒）． */
 const REQUEST_TIMEOUT_MS = 10_000
 
+/** SDK の stream 形式の応答のうち，requestYoutubeApi が使う HTTP ステータスと本文． */
+export type YoutubeApiStreamResponse = {
+  /** HTTP ステータス．非 2xx も応答として受け取る． */
+  readonly status: number
+  /** 応答本文のストリーム．HTTP 204 では，実行時に空文字列になる． */
+  readonly data: Readable
+}
+
 /**
- * 複数の動画情報を YouTube Data API から一回で取得し，JSON として読み取った値を返す．
+ * 共通の呼び出しオプションを受け取り，YouTube Data API のメソッドを一回呼ぶ関数．
  *
  * @remarks
- * `createVideosListParams` が，動画 ID を API パラメーターへ変換する．
+ * メソッドとパラメーターは呼び出し側が決め，`options` はそのまま SDK へ渡す．
+ * 例えば `(options) => youtubeClient.videos.list(params, options)` のように書く．
+ */
+export type YoutubeApiCall = (options: StreamMethodOptions) => Promise<YoutubeApiStreamResponse>
+
+/**
+ * YouTube Data API のメソッドを一回呼び，成功した HTTP 応答の本文を JSON として読み取った値を返す．
+ *
+ * @remarks
+ * call へ，中止の signal，再試行なし，stream 形式，全ステータスの受け入れを指定したオプションを渡す．
  * 通信と本文読み取りに共通の 10 秒タイムアウトを設定する．
  * requestSignal がある場合は，要求の中止でも通信・本文読み取りを止める．
- * 成功した HTTP 応答の JSON をそのまま返し，構造検証・動画 ID の照合・値の変換は行わない．
+ * 成功した HTTP 応答の JSON をそのまま返し，構造検証・値の変換は行わない．
  * HTTP 非成功では本文も解析し，mapYoutubeApiError で分類する．
  * 非成功本文の読み取り・解析・期限切れでは，HTTP ステータスによる分類を維持する．
+ * call が投げた例外と拒否は，通信の失敗として分類する．
  * 通信・成功本文の読み取り・JSON 解析の失敗は，分類した AppError に原因を保持する．
  * 要求の中止以外で捕捉した想定外の例外は UNEXPECTED_ERROR として返す．
  *
@@ -36,17 +52,15 @@ const REQUEST_TIMEOUT_MS = 10_000
  * `withLogContext` のスコープ内では，`logger` が `logContextId` と `toolName` を付ける．
  * API キー・URL・応答本文・原因例外・中止理由をログ項目に渡さず，詳細ログは Tool 境界に委ねる．
  *
- * @param videosRequest - 1 件以上の正規化・重複除去済み動画 ID を持つ取得条件．
- * ID の形式検証と重複除去は行わない．空の ID 配列は通信せず UNEXPECTED_ERROR として返す．
- * @param youtubeClient - 起動時に API キーを設定した，共有する YouTube クライアント．
+ * @param call - 共通のオプションを受け取り，API のメソッドを一回呼ぶ関数．
+ * メソッド固有のパラメーターは，この関数の外で用意しておく．
  * @param requestSignal - 要求の中止を知らせる signal．省略時はタイムアウトだけを使う．
  * @returns 通常の完了では，成功時の `data` に構造未検証の JSON 値，
  * 失敗時の `error` に `AppError` を持つ `Result` で解決する `Promise`．
  * @throws 要求の中止を確認した場合，requestSignal.reason で Promise が拒否される．
  */
-export const fetchVideoResponseBody = async (
-  videosRequest: VideosRequest,
-  youtubeClient: youtube_v3.Youtube,
+export const requestYoutubeApi = async (
+  call: YoutubeApiCall,
   requestSignal?: AbortSignal,
 ): Promise<Result<unknown>> => {
   const startedAt = performance.now()
@@ -73,17 +87,15 @@ export const fetchVideoResponseBody = async (
     // 開始前に中止されている場合は，HTTP 要求を送らない．
     requestSignal?.throwIfAborted()
 
-    const params = createVideosListParams(videosRequest)
     const timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     // 通信と本文読み取りに同じ signal を使い，途中で期限を作り直さない．
     const signal =
       requestSignal === undefined ? timeoutSignal : AbortSignal.any([requestSignal, timeoutSignal])
 
-    // SDK の stream overload の戻り値から，応答の型を推論する．
-    let response
-    // 全動画 ID を一回の SDK 要求で取得する．
+    let response: YoutubeApiStreamResponse
+    // 再試行せず，HTTP 非成功も応答として受け取るオプションで，API を一回呼ぶ．
     try {
-      response = await youtubeClient.videos.list(params, {
+      response = await call({
         signal,
         retry: false,
         responseType: 'stream',

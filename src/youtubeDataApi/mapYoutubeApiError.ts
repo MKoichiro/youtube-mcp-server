@@ -74,9 +74,9 @@ const collectReasons = (body: unknown): Set<string> => {
  * 本文の code・message は判定に使わず，params は実際の httpStatus だけを保持する．
  * 応答本文・reason・原因例外は返却するエラーへコピーしない．通信・ログ出力も行わない．
  *
- * @param httpStatus - SDK 応答の HTTP ステータス．fetchVideoResponseBody が非 2xx を確認して渡す整数．
+ * @param httpStatus - SDK 応答の HTTP ステータス．requestYoutubeApi が非 2xx を確認して渡す整数．
  * @param body - JSON 解析後の本文．取得や解析に失敗した場合は undefined を渡す．
- * @returns 分類済みの AppError．fetchVideoResponseBody が失敗結果として包む．
+ * @returns 分類済みの AppError．requestYoutubeApi が失敗結果として包む．
  * @throws getter などから発生した想定外の例外をそのまま伝える．
  *
  * @see {@link https://developers.google.com/youtube/data/reference/rest/v3/errors | YouTube API の reason（quotaExceeded，invalidLanguage など）}
