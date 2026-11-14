@@ -47,6 +47,7 @@
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run spellcheck && npm run test && npm run test:cases:check && npm run docs:build",
     "prepare": "husky",
     "docs:build": "typedoc",
+    "deps:graph": "mkdir -p .cache/dep-graph && depcruise src --include-only '^src/(tools|youtubeDataApi|videoId|server)' --exclude '^src/(errors|result|logging)/' --output-type mermaid --output-to .cache/dep-graph/layers.mmd",
     "inspect": "npm run build && mcp-inspector node --env-file=.env --enable-source-maps dist/src/index.js",
     "test:e2e": "npm run build && vitest run test/e2e"
   },
@@ -56,6 +57,7 @@
     "@modelcontextprotocol/inspector": "2.13.0",
     "@types/node": "24.19.2",
     "cspell": "10.4.0",
+    "dependency-cruiser": "18.7.2",
     "eslint": "10.14.0",
     "eslint-config-prettier": "10.1.8",
     "eslint-plugin-simple-import-sort": "14.0.0",
