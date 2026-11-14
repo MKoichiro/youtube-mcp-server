@@ -61,6 +61,7 @@ TypeDoc が `docs/api/` へコピーしたテストファイルは，実行対�
 | `npm run inspect`           | ビルド後，MCP Inspector を起動                                             |
 | `npm run check`             | 型・lint・整形・綴り・ビルド・全テスト・ケース照合・API ドキュメントを検査 |
 | `npm run docs:build`        | TypeDoc で API ドキュメントを生成・検証                                    |
+| `npm run deps:graph`        | `src` の主なモジュール間の依存を Mermaid の図で出力                        |
 
 `npm run format:diff` は，[差分表示スクリプト](../scripts/format-diff.sh)を Bash で実行します．
 差分の有無にかかわらず正常終了し，整形処理や差分表示の実行エラーでは非ゼロで終了します．
@@ -69,6 +70,9 @@ TypeDoc が `docs/api/` へコピーしたテストファイルは，実行対�
 生成後，`docs/api/index.html` をブラウザーで開いて確認できます．
 生成物は Git の管理対象外です．
 TypeDoc の警告も失敗として扱います．
+
+`npm run deps:graph` の出力先は `.cache/dep-graph/layers.mmd` で，Git の管理対象外です．
+解析の設定は `.dependency-cruiser.mjs` で管理し，`import type` など型だけの参照は図に含めません．
 
 ## コードの規約と整形
 
