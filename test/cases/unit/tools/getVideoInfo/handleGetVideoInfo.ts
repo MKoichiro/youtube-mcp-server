@@ -6,17 +6,17 @@ export const handleGetVideoInfoSuite = {
   cases: {
     successfulOutput: {
       id: 'unit.getVideoInfo.successfulOutput',
-      title: 'returns matching structured and text output with a normalized publication date',
+      title: 'returns the result items with a normalized publication date',
       condition:
         'Normalization and fetching succeed with complete video information and a UTC ISO 8601 publication string.',
       expectedResult:
-        'Structured and JSON text outputs contain one item with the input and video information; fetching receives the requested IDs and the same YouTube client with no request signal, each stage runs once, success is logged once, and fetched video information remains unchanged.',
+        'The successful result contains one item with the input and video information; fetching receives the requested IDs and the same YouTube client with no request signal, each stage runs once, and fetched video information remains unchanged.',
     },
     nullPublicationDate: {
       id: 'unit.getVideoInfo.nullPublicationDate',
       title: 'preserves a null publication date',
       condition: 'Fetching succeeds with a null publication date.',
-      expectedResult: 'Both MCP output forms retain null and one successful completion is logged.',
+      expectedResult: 'The successful result retains null.',
     },
     normalizationFailure: {
       id: 'unit.getVideoInfo.normalizationFailure',
@@ -68,48 +68,54 @@ export const handleGetVideoInfoSuite = {
       condition:
         'Fetching returns a failure for one video that two inputs request and a success for another.',
       expectedResult:
-        'Both inputs for the invalid video have error 3006, the other input succeeds, the call completes successfully, and the tool does not log the item details again.',
+        'Both inputs for the invalid video have error 3006, the other input succeeds, and the call completes successfully.',
     },
     fetchFailure: {
       id: 'unit.getVideoInfo.fetchFailure',
       title: 'returns an error when fetching fails',
       condition: 'Fetching returns YOUTUBE_NETWORK_ERROR after successful normalization.',
-      expectedResult: 'The public network error is returned and logged using the original error.',
+      expectedResult: 'The same failure result with the original error is returned.',
     },
     fetchFailureWithInvalidInput: {
       id: 'unit.getVideoInfo.fetchFailureWithInvalidInput',
       title: 'fails the whole request when fetching fails alongside an invalid input',
       condition: 'One input is valid, another is invalid, and fetching returns an error.',
       expectedResult:
-        'The public network error is returned without an item array after fetching only the valid ID.',
+        'The same failure result is returned without an item array after fetching only the valid ID.',
     },
     normalizationException: {
       id: 'unit.getVideoInfo.normalizationException',
-      title: 'hides unexpected errors thrown during normalization',
+      title: 'propagates unexpected errors thrown during normalization',
       condition: 'Normalization throws an Error containing a private API key.',
-      expectedResult:
-        'A fixed UNEXPECTED_ERROR response is returned once, the original cause is logged, and fetching is skipped.',
+      expectedResult: 'The call rejects with the same error, and fetching is skipped.',
     },
     fetchRejection: {
       id: 'unit.getVideoInfo.fetchRejection',
-      title: 'hides unexpected rejections during fetching',
+      title: 'propagates unexpected rejections during fetching',
       condition: 'Fetching rejects with an Error containing a private API key.',
-      expectedResult:
-        'A fixed UNEXPECTED_ERROR response is returned once and the original cause is logged.',
+      expectedResult: 'The call rejects with the same error.',
     },
-    jsonSerializationFailure: {
-      id: 'unit.getVideoInfo.jsonSerializationFailure',
-      title: 'reports a failure if output JSON serialization throws',
-      condition: 'A parsed thumbnail has a toJSON method that throws.',
-      expectedResult:
-        'A fixed UNEXPECTED_ERROR response is returned; the logged error retains the original cause, and no success log is emitted.',
+    requestSignal: {
+      id: 'unit.getVideoInfo.requestSignal',
+      title: 'passes the request signal to fetching',
+      condition: 'The call receives a request signal and fetching succeeds.',
+      expectedResult: 'Fetching receives the same request signal and YouTube client once.',
     },
-    timingAndLifecycle: {
-      id: 'unit.getVideoInfo.timingAndLifecycle',
-      title: 'logs one start and one completion with the elapsed duration',
-      condition: 'A successful call runs with mocked start and end times 25 ms apart.',
-      expectedResult:
-        'Exactly one start and one successful completion record are emitted, with durationMs 25 and no input or API key fields.',
+    abortedAfterFetch: {
+      id: 'unit.getVideoInfo.abortedAfterFetch',
+      title: 'rejects with the cancellation reason when cancelled during fetching',
+      condition: 'The request is cancelled while fetching, and fetching then completes.',
+      expectedResult: 'The call rejects with the cancellation reason without returning a result.',
+      patterns: {
+        fetchSuccess: {
+          label: 'a successful fetch',
+          condition: 'Fetching then returns a successful result.',
+        },
+        fetchFailure: {
+          label: 'a failed fetch',
+          condition: 'Fetching then returns YOUTUBE_NETWORK_ERROR.',
+        },
+      },
     },
   },
 } as const satisfies CaseSuite

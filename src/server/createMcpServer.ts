@@ -2,7 +2,7 @@ import type { youtube_v3 } from '@googleapis/youtube'
 import { McpServer } from '@modelcontextprotocol/server'
 
 import { SERVER_INFO } from '#src/serverInfo'
-import { registerGetVideoInfo } from '#src/tools/getVideoInfo/registerGetVideoInfo'
+import { registerTools } from '#src/tools/registerTools'
 
 import type { McpServerLifecycle, ReportError } from './lifecycle.ts'
 
@@ -26,8 +26,8 @@ export const createMcpServer = (
 
   const server = new McpServer({ name: SERVER_INFO.NAME, version: SERVER_INFO.VERSION })
   server.server.onerror = reportError
-  const waitForGetVideoInfo = registerGetVideoInfo(server, youtubeClient)
-  lifecycle.track(server, waitForGetVideoInfo)
+  const waitForTools = registerTools(server, youtubeClient)
+  lifecycle.track(server, waitForTools)
 
   return server
 }

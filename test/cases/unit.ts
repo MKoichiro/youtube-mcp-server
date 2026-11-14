@@ -23,10 +23,11 @@ import { processShutdownSuite } from './unit/runtime/processShutdown.ts'
 import { mcpServerLifecycleSuite } from './unit/server/lifecycle.ts'
 import { createVideosRequestSuite } from './unit/tools/getVideoInfo/createVideosRequest.ts'
 import { handleGetVideoInfoSuite } from './unit/tools/getVideoInfo/handleGetVideoInfo.ts'
-import { handleGetVideoInfoCancellationSuite } from './unit/tools/getVideoInfo/handleGetVideoInfoCancellation.ts'
 import { inputSchemaSuite } from './unit/tools/getVideoInfo/inputSchema.ts'
 import { projectVideoInfoSuite } from './unit/tools/getVideoInfo/projectVideoInfo.ts'
 import { resolveVideoOptionsSuite } from './unit/tools/getVideoInfo/resolveVideoOptions.ts'
+import { registerToolsSuite } from './unit/tools/registerTools.ts'
+import { runToolSuite } from './unit/tools/runTool.ts'
 import { mapYoutubeApiErrorSuite } from './unit/youtubeDataApi/mapYoutubeApiError.ts'
 import { requestYoutubeApiSuite } from './unit/youtubeDataApi/requestYoutubeApi.ts'
 import { requestYoutubeApiCancellationSuite } from './unit/youtubeDataApi/requestYoutubeApiCancellation.ts'
@@ -56,6 +57,8 @@ export const unitCases = {
   logger: loggerSuite,
   loggingConfig: loggingConfigSuite,
   formatRecord: formatRecordSuite,
+  registerTools: registerToolsSuite,
+  runTool: runToolSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
   durationSchema: durationSchemaSuite,
   createVideosListParams: createVideosListParamsSuite,
@@ -70,7 +73,6 @@ export const unitCases = {
   fetchVideos: fetchVideosSuite,
   thumbnailsSchema: thumbnailsSchemaSuite,
   requestYoutubeApiCancellation: requestYoutubeApiCancellationSuite,
-  handleGetVideoInfoCancellation: handleGetVideoInfoCancellationSuite,
   caseCatalog: caseCatalogSuite,
   caseRender: caseRenderSuite,
   caseCheck: caseCheckSuite,

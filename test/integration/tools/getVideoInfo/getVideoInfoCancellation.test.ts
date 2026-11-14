@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { logger } from '#src/logging/index'
 import { SERVER_INFO } from '#src/serverInfo'
 import { registerGetVideoInfo } from '#src/tools/getVideoInfo/registerGetVideoInfo'
+import { createToolRunner, type ToolRunner } from '#src/tools/runTool'
 import { caseRows } from '#test/cases/helpers'
 import { getVideoInfoCancellationSuite } from '#test/cases/integration/tools/getVideoInfo/getVideoInfoCancellation'
 import { YTF } from '#test/fixtures/youtube'
@@ -31,7 +32,7 @@ const pendingCalls: Promise<unknown>[] = []
 let client: Client
 let server: McpServer
 let youtubeServer: YoutubeHttpServer
-let waitForGetVideoInfo: ReturnType<typeof registerGetVideoInfo>
+let waitForTools: ToolRunner['waitForTools']
 
 beforeEach(async () => {
   vi.resetAllMocks()
@@ -47,7 +48,9 @@ beforeEach(async () => {
     version: '1.0.0',
   })
   server = new McpServer({ name: SERVER_INFO.NAME, version: SERVER_INFO.VERSION })
-  waitForGetVideoInfo = registerGetVideoInfo(server, youtubeClient)
+  const runner = createToolRunner()
+  waitForTools = runner.waitForTools
+  registerGetVideoInfo(server, youtubeClient, runner.runTool)
 
   // クライアントとサーバーの SDK を，メモリ内の通信路で接続する．
   // キャンセル通知や接続終了の処理は，SDK の実装を使う．
@@ -63,7 +66,7 @@ afterEach(async () => {
     try {
       // 途中で試験が失敗しても，保留した HTTP 接続を解放して Tool の終了を待つ．
       await youtubeServer.close()
-      await waitForGetVideoInfo()
+      await waitForTools()
       await Promise.allSettled(pendingCalls)
     } finally {
       pendingCalls.length = 0
@@ -128,7 +131,7 @@ describe('MCP request cancellation', () => {
     }
 
     await Promise.all([rejected, completed, closed])
-    await waitForGetVideoInfo()
+    await waitForTools()
 
     expect(response.destroyed).toBe(true)
     expect(youtubeServer.requests).toHaveLength(1)

@@ -4,9 +4,13 @@ import { McpServer, type RegisteredTool } from '@modelcontextprotocol/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
+import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
+import { success } from '#src/result/index'
 import { SERVER_INFO } from '#src/serverInfo'
 import { handleGetVideoInfo } from '#src/tools/getVideoInfo/handleGetVideoInfo'
 import { registerGetVideoInfo } from '#src/tools/getVideoInfo/registerGetVideoInfo'
+import type { VideoResultItem } from '#src/tools/getVideoInfo/structuredContentSchema'
+import { createToolRunner, type ToolRunner } from '#src/tools/runTool'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { registerGetVideoInfoSuite } from '#test/cases/integration/tools/getVideoInfo/registerGetVideoInfo'
@@ -14,6 +18,12 @@ import { YTF } from '#test/fixtures/youtube'
 import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
 
 const cases = registerGetVideoInfoSuite.cases
+
+// ログの記録先だけを置き換え，runTool のログ文脈と MCP 応答への変換は実物を使う．
+vi.mock('#src/logging/index', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#src/logging/index')>()),
+  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}))
 
 // 取得処理だけを置き換え，登録したスキーマの検証と MCP 要求・応答は実 SDK で確認する．
 vi.mock('#src/tools/getVideoInfo/handleGetVideoInfo')
@@ -43,7 +53,7 @@ let youtubeClient: youtube_v3.Youtube
 let client: Client
 let server: McpServer
 let registeredTool: RegisteredTool
-let waitForGetVideoInfo: ReturnType<typeof registerGetVideoInfo>
+let waitForTools: ToolRunner['waitForTools']
 
 beforeEach(async () => {
   handleGetVideoInfoMock.mockReset()
@@ -52,15 +62,13 @@ beforeEach(async () => {
   vi.spyOn(youtubeClient.videos, 'list').mockImplementation(() => {
     throw new Error('Unexpected SDK request')
   })
-  handleGetVideoInfoMock.mockResolvedValue({
-    isError: false,
-    structuredContent: results,
-    content: [{ type: 'text', text: JSON.stringify(results) }],
-  })
+  handleGetVideoInfoMock.mockResolvedValue(success(results))
   client = new Client({ name: 'tool-registration-test', version: '1.0.0' })
   server = new McpServer({ name: SERVER_INFO.NAME, version: SERVER_INFO.VERSION })
   const registerTool = vi.spyOn(server, 'registerTool')
-  waitForGetVideoInfo = registerGetVideoInfo(server, youtubeClient)
+  const runner = createToolRunner()
+  waitForTools = runner.waitForTools
+  registerGetVideoInfo(server, youtubeClient, runner.runTool)
   const registration = registerTool.mock.results[0]
   if (registration?.type !== 'return') {
     throw new Error('Expected a registered tool.')
@@ -262,8 +270,8 @@ describe('registerGetVideoInfo', () => {
 
   // 入力値：空文字は文字列型の検証を通し，URL・ID の妥当性は handleGetVideoInfo に委ねる．
   it(caseTitle(cases.emptyVideo), async () => {
-    const failure = { isError: true, content: [{ type: 'text' as const, text: 'Invalid video' }] }
-    handleGetVideoInfoMock.mockResolvedValue(failure)
+    const error = new AppError(EN.INPUT_INVALID_VIDEO)
+    handleGetVideoInfoMock.mockResolvedValue({ ok: false, error })
 
     const result = await client.callTool({
       name: 'get-video-info',
@@ -276,7 +284,7 @@ describe('registerGetVideoInfo', () => {
       expect.any(AbortSignal) as unknown,
     )
     expect(handleGetVideoInfoMock.mock.calls[0]?.[1]).toBe(youtubeClient)
-    expectMcpErrorContaining(result, 'Invalid video')
+    expectMcpErrorContaining(result, `${error.message} [${error.code}]`)
   })
 
   // 回帰：入力検証中に接続が閉じた要求は，待機完了後にも取得処理を始めない．
@@ -308,7 +316,7 @@ describe('registerGetVideoInfo', () => {
     try {
       await validationStarted
       await server.close()
-      await waitForGetVideoInfo()
+      await waitForTools()
       resumeValidation()
       // 検証と実行関数の Promise が進むまで待ち，早すぎる未呼出し判定を避ける．
       await new Promise<void>((resolve) => setImmediate(resolve))
@@ -359,11 +367,7 @@ describe('registerGetVideoInfo', () => {
       },
     }),
   )('$name', async ({ data: { value } }) => {
-    handleGetVideoInfoMock.mockResolvedValue({
-      isError: false,
-      structuredContent: value,
-      content: [{ type: 'text', text: JSON.stringify(value) }],
-    })
+    handleGetVideoInfoMock.mockResolvedValue(success(value as VideoResultItem[]))
 
     const result = await client.callTool({
       name: 'get-video-info',
@@ -380,11 +384,7 @@ describe('registerGetVideoInfo', () => {
       durationSeconds: 0,
       thumbnails: [{ url: 'https://example.com/image.jpg', width: 0, height: null }],
     })
-    handleGetVideoInfoMock.mockResolvedValue({
-      isError: false,
-      structuredContent: value,
-      content: [{ type: 'text', text: JSON.stringify(value) }],
-    })
+    handleGetVideoInfoMock.mockResolvedValue(success(value as VideoResultItem[]))
 
     const result = await client.callTool({
       name: 'get-video-info',

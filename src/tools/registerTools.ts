@@ -1,0 +1,31 @@
+import type { youtube_v3 } from '@googleapis/youtube'
+import type { McpServer } from '@modelcontextprotocol/server'
+
+import { registerGetVideoInfo } from './getVideoInfo/registerGetVideoInfo.ts'
+import { createToolRunner } from './runTool.ts'
+
+/**
+ * 公開するすべての Tool を MCP サーバーへ登録する．
+ *
+ * @remarks
+ * `server` ごとに一度呼ぶ．{@link createToolRunner} で runner を 1 つ作り，同じ runTool を各 Tool の登録関数へ渡す．
+ * そのため，どの Tool の実行も同じ runner が追跡し，返す待機関数 1 つで全 Tool の終了を待てる．
+ * 登録時には YouTube API を呼ばず，transport の接続やサーバーの起動・終了も行わない．
+ * 中止通知や終了期限の管理は行わない．
+ *
+ * @param server - Tool を登録する `McpServer` のインスタンス．
+ * @param youtubeClient - 起動時に API キーを設定した，共有する YouTube クライアント．
+ * @returns 呼び出した時点で実行中の Tool が，成功・失敗にかかわらずすべて終了するまで待つ関数．
+ * 接続を閉じてから呼ぶ．
+ * @throws 同名の Tool が `server` に登録済みの場合，SDK が `Error` を投げる．
+ */
+export const registerTools = (
+  server: McpServer,
+  youtubeClient: youtube_v3.Youtube,
+): (() => Promise<void>) => {
+  const { runTool, waitForTools } = createToolRunner()
+
+  registerGetVideoInfo(server, youtubeClient, runTool)
+
+  return waitForTools
+}
