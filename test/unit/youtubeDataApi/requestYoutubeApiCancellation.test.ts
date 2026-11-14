@@ -1,44 +1,49 @@
 import { PassThrough, Readable } from 'node:stream'
 
-import type { StreamMethodOptions, youtube_v3 } from '@googleapis/youtube'
-import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
+import type { StreamMethodOptions } from '@googleapis/youtube'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type Mock,
+  type MockInstance,
+  vi,
+} from 'vitest'
 
 import { logger } from '#src/logging/index'
-import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
-import { fetchVideoResponseBody } from '#src/youtubeDataApi/fetchVideoResponseBody'
-import type { VideosRequest } from '#src/youtubeDataApi/videos/types'
+import type { YoutubeApiStreamResponse } from '#src/youtubeDataApi/requestYoutubeApi'
+import { requestYoutubeApi } from '#src/youtubeDataApi/requestYoutubeApi'
 import { caseRows, caseTitle } from '#test/cases/helpers'
-import { fetchVideoResponseBodyCancellationSuite } from '#test/cases/unit/youtubeDataApi/fetchVideoResponseBodyCancellation'
-import { YTF } from '#test/fixtures/youtube'
+import { requestYoutubeApiCancellationSuite } from '#test/cases/unit/youtubeDataApi/requestYoutubeApiCancellation'
 
-const cases = fetchVideoResponseBodyCancellationSuite.cases
-const videosRequest: VideosRequest = {
-  videoIds: [YTF.VIDEO_ID.DEFAULT],
-  includeDescription: true,
-  includeTags: false,
-}
+const cases = requestYoutubeApiCancellationSuite.cases
 
 vi.mock('#src/logging/index', () => ({
   logger: { debug: vi.fn() },
 }))
 
-type StreamList = (
-  params: youtube_v3.Params$Resource$Videos$List,
+// API を呼ぶ関数が実行時に返す値の型．SDK は HTTP 204 の本文を空文字列にする．
+type SdkCall = (
   options: StreamMethodOptions,
 ) => Promise<{ status: number; data: Readable | string }>
 
-let youtubeClient: youtube_v3.Youtube
-let listSpy: MockInstance<StreamList>
+let callMock: Mock<SdkCall>
 let timeoutController: AbortController
 let timeoutSpy: MockInstance<typeof AbortSignal.timeout>
 const responseBodies: Readable[] = []
 
+/** 本文の型だけを SDK の実行時の値に広げて，API を呼ぶ関数として渡す． */
+const request = (requestSignal?: AbortSignal): ReturnType<typeof requestYoutubeApi> =>
+  requestYoutubeApi(
+    (options) => callMock(options) as Promise<YoutubeApiStreamResponse>,
+    requestSignal,
+  )
+
 beforeEach(() => {
-  youtubeClient = createYoutubeClient(YTF.API_KEY.DUMMY)
-  // 同じ実オブジェクトを stream 呼出し用の型で参照し，callback overload を対象外にする．
-  const videos: { list: StreamList } = youtubeClient.videos
   // 応答を準備し忘れた場合も，実際の API へ通信しない．
-  listSpy = vi.spyOn(videos, 'list').mockRejectedValue(new Error('Unexpected SDK request'))
+  callMock = vi.fn<SdkCall>().mockRejectedValue(new Error('Unexpected SDK request'))
   timeoutController = new AbortController()
   timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeoutController.signal)
   vi.mocked(logger.debug).mockReset()
@@ -72,7 +77,7 @@ const arrangePendingSdk = (
   status = 200,
 ): Promise<{ signal: AbortSignal; cause: DOMException; body: Readable | undefined }> =>
   new Promise((ready) => {
-    listSpy.mockImplementation((_params, options) => {
+    callMock.mockImplementation((options) => {
       const signal = options.signal
       if (!signal) {
         return Promise.reject(new Error('Expected an SDK signal'))
@@ -124,17 +129,15 @@ const expectCompletion = (outcome: 'failure' | 'cancelled'): void => {
   ])
 }
 
-describe('fetchVideoResponseBody cancellation', () => {
+describe('requestYoutubeApi cancellation', () => {
   it(caseTitle(cases.preCancelled), async () => {
     const controller = new AbortController()
     const reason = 'private-cancellation-reason'
     controller.abort(reason)
 
-    await expect(
-      fetchVideoResponseBody(videosRequest, youtubeClient, controller.signal),
-    ).rejects.toBe(reason)
+    await expect(request(controller.signal)).rejects.toBe(reason)
 
-    expect(listSpy).not.toHaveBeenCalled()
+    expect(callMock).not.toHaveBeenCalled()
     expect(timeoutSpy).not.toHaveBeenCalled()
     expectCompletion('cancelled')
   })
@@ -153,7 +156,7 @@ describe('fetchVideoResponseBody cancellation', () => {
   )('$name', async ({ data: { phase, reason } }) => {
     const controller = new AbortController()
     const ready = arrangePendingSdk(phase)
-    const pending = fetchVideoResponseBody(videosRequest, youtubeClient, controller.signal)
+    const pending = request(controller.signal)
     // 同期点を待つ間の拒否も回収し，成否と理由は中止後の expect で検証する．
     void pending.catch(() => {})
     const { signal, body } = await ready
@@ -166,7 +169,7 @@ describe('fetchVideoResponseBody cancellation', () => {
     if (body) {
       expect(body.destroyed).toBe(true)
     }
-    expect(listSpy).toHaveBeenCalledOnce()
+    expect(callMock).toHaveBeenCalledOnce()
     expectCompletion('cancelled')
   })
 
@@ -179,7 +182,7 @@ describe('fetchVideoResponseBody cancellation', () => {
     const requestController = new AbortController()
     const timeoutError = new DOMException('Request timed out', 'TimeoutError')
     const ready = arrangePendingSdk(phase)
-    const pending = fetchVideoResponseBody(videosRequest, youtubeClient, requestController.signal)
+    const pending = request(requestController.signal)
     void pending.catch(() => {})
 
     const { signal, cause, body } = await ready
@@ -197,7 +200,7 @@ describe('fetchVideoResponseBody cancellation', () => {
     expect(signal.reason).toBe(timeoutError)
     expect(requestController.signal.aborted).toBe(false)
     expect(timeoutSpy).toHaveBeenCalledExactlyOnceWith(10_000)
-    expect(listSpy).toHaveBeenCalledOnce()
+    expect(callMock).toHaveBeenCalledOnce()
     if (body) {
       expect(body.destroyed).toBe(true)
     }
@@ -213,7 +216,7 @@ describe('fetchVideoResponseBody cancellation', () => {
     const requestController = new AbortController()
     const reason = 'private-cancellation-reason'
     const ready = arrangePendingSdk('request')
-    const pending = fetchVideoResponseBody(videosRequest, youtubeClient, requestController.signal)
+    const pending = request(requestController.signal)
     void pending.catch(() => {})
     await ready
 
@@ -227,7 +230,7 @@ describe('fetchVideoResponseBody cancellation', () => {
     }
 
     await expect(pending).rejects.toBe(reason)
-    expect(listSpy).toHaveBeenCalledOnce()
+    expect(callMock).toHaveBeenCalledOnce()
     expectCompletion('cancelled')
   })
 
@@ -238,7 +241,7 @@ describe('fetchVideoResponseBody cancellation', () => {
     const body = new Readable({ read })
     responseBodies.push(body)
     const destroy = vi.spyOn(body, 'destroy')
-    listSpy.mockImplementation(
+    callMock.mockImplementation(
       () =>
         new Promise((resolve) => {
           resolve({ status: 200, data: body })
@@ -246,9 +249,7 @@ describe('fetchVideoResponseBody cancellation', () => {
         }),
     )
 
-    await expect(
-      fetchVideoResponseBody(videosRequest, youtubeClient, controller.signal),
-    ).rejects.toBe(reason)
+    await expect(request(controller.signal)).rejects.toBe(reason)
 
     expect(read).not.toHaveBeenCalled()
     expect(destroy).toHaveBeenCalledExactlyOnceWith()
@@ -261,11 +262,9 @@ describe('fetchVideoResponseBody cancellation', () => {
     const reason = new Error('cancelled after body read')
     const body = createCleanupBody()
     body.once('end', () => controller.abort(reason))
-    listSpy.mockResolvedValue({ status: 200, data: body })
+    callMock.mockResolvedValue({ status: 200, data: body })
 
-    await expect(
-      fetchVideoResponseBody(videosRequest, youtubeClient, controller.signal),
-    ).rejects.toBe(reason)
+    await expect(request(controller.signal)).rejects.toBe(reason)
 
     expect(body.readableEnded).toBe(true)
     expect(body.destroyed).toBe(true)
@@ -276,7 +275,7 @@ describe('fetchVideoResponseBody cancellation', () => {
     const controller = new AbortController()
     const reason = new Error('cancelled during HTTP error body')
     const ready = arrangePendingSdk('body', 503)
-    const pending = fetchVideoResponseBody(videosRequest, youtubeClient, controller.signal)
+    const pending = request(controller.signal)
     void pending.catch(() => {})
     const { body } = await ready
 
@@ -284,14 +283,14 @@ describe('fetchVideoResponseBody cancellation', () => {
 
     await expect(pending).rejects.toBe(reason)
     expect(body?.destroyed).toBe(true)
-    expect(listSpy).toHaveBeenCalledOnce()
+    expect(callMock).toHaveBeenCalledOnce()
     expectCompletion('cancelled')
   })
 
   it(caseTitle(cases.timeoutDuringHttpBody), async () => {
     const requestController = new AbortController()
     const ready = arrangePendingSdk('body', 503)
-    const pending = fetchVideoResponseBody(videosRequest, youtubeClient, requestController.signal)
+    const pending = request(requestController.signal)
     void pending.catch(() => {})
     const { body } = await ready
 
@@ -309,7 +308,7 @@ describe('fetchVideoResponseBody cancellation', () => {
     expect(requestController.signal.aborted).toBe(false)
     expect(body?.destroyed).toBe(true)
     expect(timeoutSpy).toHaveBeenCalledExactlyOnceWith(10_000)
-    expect(listSpy).toHaveBeenCalledOnce()
+    expect(callMock).toHaveBeenCalledOnce()
     expectCompletion('failure')
   })
 
@@ -323,11 +322,9 @@ describe('fetchVideoResponseBody cancellation', () => {
       controller.abort(reason)
       throw new Error('private-cleanup-error')
     })
-    listSpy.mockResolvedValue({ status: 503, data: body })
+    callMock.mockResolvedValue({ status: 503, data: body })
 
-    await expect(
-      fetchVideoResponseBody(videosRequest, youtubeClient, controller.signal),
-    ).rejects.toBe(reason)
+    await expect(request(controller.signal)).rejects.toBe(reason)
 
     expect(body.readableEnded).toBe(true)
     expect(destroy).toHaveBeenCalledExactlyOnceWith()
@@ -343,13 +340,9 @@ describe('fetchVideoResponseBody cancellation', () => {
       timeoutController.abort()
       throw new Error('private-cleanup-error')
     })
-    listSpy.mockResolvedValue({ status: 503, data: body })
+    callMock.mockResolvedValue({ status: 503, data: body })
 
-    const result = await fetchVideoResponseBody(
-      videosRequest,
-      youtubeClient,
-      requestController.signal,
-    )
+    const result = await request(requestController.signal)
 
     expect(result).toMatchObject({
       ok: false,
@@ -376,11 +369,9 @@ describe('fetchVideoResponseBody cancellation', () => {
       controller.abort(reason)
       return body
     })
-    listSpy.mockResolvedValue({ status: 200, data: body })
+    callMock.mockResolvedValue({ status: 200, data: body })
 
-    await expect(
-      fetchVideoResponseBody(videosRequest, youtubeClient, controller.signal),
-    ).rejects.toBe(reason)
+    await expect(request(controller.signal)).rejects.toBe(reason)
 
     expect(body.readableEnded).toBe(true)
     expect(destroy).toHaveBeenCalledExactlyOnceWith()
@@ -395,9 +386,9 @@ describe('fetchVideoResponseBody cancellation', () => {
     await closed
     // 事前の破棄と close を終えてから，取得関数による追加の destroy だけを監視する．
     const destroy = vi.spyOn(body, 'destroy')
-    listSpy.mockResolvedValue({ status: 200, data: body })
+    callMock.mockResolvedValue({ status: 200, data: body })
 
-    const result = await fetchVideoResponseBody(videosRequest, youtubeClient)
+    const result = await request()
 
     expect(result).toMatchObject({
       ok: false,
@@ -411,9 +402,9 @@ describe('fetchVideoResponseBody cancellation', () => {
   it(caseTitle(cases.abortErrorWithoutCancellation), async () => {
     const controller = new AbortController()
     const cause = new DOMException('External operation aborted', 'AbortError')
-    listSpy.mockRejectedValue(cause)
+    callMock.mockRejectedValue(cause)
 
-    const result = await fetchVideoResponseBody(videosRequest, youtubeClient, controller.signal)
+    const result = await request(controller.signal)
 
     expect(result).toMatchObject({
       ok: false,
@@ -425,7 +416,7 @@ describe('fetchVideoResponseBody cancellation', () => {
     expect(result.error.cause).toBe(cause)
     expect(controller.signal.aborted).toBe(false)
     expect(timeoutController.signal.aborted).toBe(false)
-    expect(listSpy).toHaveBeenCalledOnce()
+    expect(callMock).toHaveBeenCalledOnce()
     expectCompletion('failure')
   })
 })

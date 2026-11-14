@@ -1,29 +1,22 @@
 import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
-export const fetchVideoResponseBodySuite = {
-  testFile: 'test/unit/youtubeDataApi/fetchVideoResponseBody.test.ts',
+export const requestYoutubeApiSuite = {
+  testFile: 'test/unit/youtubeDataApi/requestYoutubeApi.test.ts',
   cases: {
     success: {
       id: 'unit.fetchVideoInfo.success',
       title: 'returns a success result containing the response JSON',
       condition: 'The SDK returns a successful JSON body stream and the elapsed time is 12.5 ms.',
       expectedResult:
-        'Returns the response JSON, calls videos.list once, and logs request start and successful completion with 12.5 ms.',
+        'Returns the response JSON, calls the API once, and logs request start and successful completion with 12.5 ms.',
     },
-    requestParameters: {
-      id: 'unit.fetchVideoInfo.requestParameters',
-      title: 'calls videos.list with the expected parameters and stream options',
-      condition: 'A frozen array of two video IDs and a configured YouTube client are supplied.',
+    callOptions: {
+      id: 'unit.requestYoutubeApi.callOptions',
+      title: 'calls the API once with the shared stream options',
+      condition: 'The API call resolves with a successful JSON body.',
       expectedResult:
-        'Calls videos.list once with a copied ID array, the snippet and contentDetails parts, one AbortSignal, retry false, stream mode, and a status validator that accepts non-success responses.',
-    },
-    emptyVideoIds: {
-      id: 'unit.fetchVideoInfo.emptyVideoIds',
-      title: 'rejects an empty ID list before creating a deadline or calling the SDK',
-      condition: 'The video ID list is empty.',
-      expectedResult:
-        'Returns UNEXPECTED_ERROR (9001) with a RangeError cause, creates no timeout, makes no SDK call, and logs one failed completion.',
+        'Calls the API once with one AbortSignal, retry false, stream mode, and a status validator that accepts non-success responses.',
     },
     httpFailure: {
       id: 'unit.fetchVideoInfo.httpFailure',
@@ -31,7 +24,7 @@ export const fetchVideoResponseBodySuite = {
       condition:
         'The SDK returns a non-success HTTP status and an HTML body containing private text.',
       expectedResult:
-        'Uses the status fallback: 400/404/304 become 3003, 403 becomes 3009, 429 becomes 3011, and 5xx become 3010; closes the body, calls videos.list once, and excludes private text and a cause.',
+        'Uses the status fallback: 400/404/304 become 3003, 403 becomes 3009, 429 becomes 3011, and 5xx become 3010; closes the body, calls the API once, and excludes private text and a cause.',
       patterns: {
         badRequest: {
           label: '400 Bad Request',
@@ -68,7 +61,7 @@ export const fetchVideoResponseBodySuite = {
       title: 'returns an HTTP failure when the response has no body',
       condition: 'The SDK responds with HTTP 503 and an empty body stream.',
       expectedResult:
-        'Returns YOUTUBE_API_ERROR (3010) with status 503, calls videos.list once, and does not attach a cause.',
+        'Returns YOUTUBE_API_ERROR (3010) with status 503, calls the API once, and does not attach a cause.',
     },
     httpFailureCancellationRejected: {
       id: 'unit.fetchVideoInfo.httpFailureCancellationRejected',
@@ -81,7 +74,7 @@ export const fetchVideoResponseBodySuite = {
     networkFailure: {
       id: 'unit.fetchVideoInfo.networkFailure',
       title: 'returns a failure result for network errors',
-      condition: 'videos.list rejects with a TypeError.',
+      condition: 'The API call rejects with a TypeError.',
       expectedResult:
         'Returns YOUTUBE_NETWORK_ERROR (3002), preserves the cause, and logs failed completion.',
     },
@@ -95,9 +88,9 @@ export const fetchVideoResponseBodySuite = {
       id: 'unit.fetchVideoInfo.requestTimeout',
       title: 'sets a 10-second timeout and returns a failure result on cancellation',
       condition:
-        'The shared request signal is aborted with TimeoutError while videos.list is pending.',
+        'The shared request signal is aborted with TimeoutError while the API call is pending.',
       expectedResult:
-        'Creates one 10000 ms timeout, passes its signal to videos.list, and returns YOUTUBE_TIMEOUT (3001) with the timeout value and original cause.',
+        'Creates one 10000 ms timeout, passes its signal to the API call, and returns YOUTUBE_TIMEOUT (3001) with the timeout value and original cause.',
     },
     bodyDecodeFailure: {
       id: 'unit.fetchVideoInfo.bodyDecodeFailure',
@@ -116,7 +109,7 @@ export const fetchVideoResponseBodySuite = {
     rejectionReason: {
       id: 'unit.fetchVideoInfo.rejectionReason',
       title: 'returns a network failure for rejected SDK promises',
-      condition: 'videos.list rejects with different kinds of rejection reasons.',
+      condition: 'The API call rejects with different kinds of rejection reasons.',
       expectedResult:
         'Returns YOUTUBE_NETWORK_ERROR and preserves the exact rejection reason as its cause.',
       patterns: {
@@ -152,7 +145,7 @@ export const fetchVideoResponseBodySuite = {
       condition:
         'JSON.parse throws a SyntaxError containing private text after the body stream has been read.',
       expectedResult:
-        'Keeps the original cause, message, and stack unchanged, exposes no private text or params, and retains fetchVideoResponseBody in the application error stack.',
+        'Keeps the original cause, message, and stack unchanged, exposes no private text or params, and retains requestYoutubeApi in the application error stack.',
     },
     unvalidatedJson: {
       id: 'unit.fetchVideoInfo.unvalidatedJson',
@@ -197,12 +190,12 @@ export const fetchVideoResponseBodySuite = {
       patterns: {
         request: {
           label: 'request rejection',
-          condition: 'videos.list rejects before a response body is available.',
+          condition: 'The API call rejects before a response body is available.',
           expectedResult: 'Returns YOUTUBE_NETWORK_ERROR with the original cause.',
         },
         body: {
           label: 'body rejection',
-          condition: 'The Node.js body stream fails after videos.list resolves.',
+          condition: 'The Node.js body stream fails after the API call resolves.',
           expectedResult: 'Returns YOUTUBE_BODY_ERROR with the original cause.',
         },
       },
@@ -210,9 +203,9 @@ export const fetchVideoResponseBodySuite = {
     setupException: {
       id: 'unit.fetchVideoInfo.setupException',
       title: 'returns an unexpected failure if request setup throws before the SDK call',
-      condition: 'Creating the timeout signal throws before videos.list is called.',
+      condition: 'Creating the timeout signal throws before the API is called.',
       expectedResult:
-        'Returns UNEXPECTED_ERROR (9001) with empty params and the cause, skips videos.list, and logs exactly one start and one failed completion with 7 ms.',
+        'Returns UNEXPECTED_ERROR (9001) with empty params and the cause, skips the API call, and logs exactly one start and one failed completion with 7 ms.',
     },
     privateCommunicationLogs: {
       id: 'unit.fetchVideoInfo.privateCommunicationLogs',

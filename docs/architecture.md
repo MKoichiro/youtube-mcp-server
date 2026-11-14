@@ -38,8 +38,10 @@ API キーと HTTP の環境設定は `src/config.ts`，ログの環境設定は
 | `src/formatValidationIssues.ts`                       | Zod の問題を，表示用のパスと説明の一覧へ変換                            |
 | `src/serverInfo.ts`                                   | MCP とログが共有するサーバー名とバージョン                              |
 | `src/videoId.ts`                                      | 動画 URL・ID の検証と正規化，入力と API 応答で共有する ID の正規表現    |
-| `src/tools/getVideoInfo/registerGetVideoInfo.ts`      | get-video-info の定義・登録，実行中の処理の追跡と終了待ち               |
-| `src/tools/getVideoInfo/handleGetVideoInfo.ts`        | 入力ごとの正規化，一括取得，結果の組立て，完了ログ，MCP 応答への変換    |
+| `src/tools/registerTools.ts`                          | 全 Tool の登録，全 Tool で共有する `runTool` と終了待ちの関数の作成     |
+| `src/tools/runTool.ts`                                | Tool の一回の実行の中止の確認，ログ，MCP 応答への変換，実行中の追跡     |
+| `src/tools/getVideoInfo/registerGetVideoInfo.ts`      | get-video-info の定義と，共有する `runTool` を使った登録                |
+| `src/tools/getVideoInfo/handleGetVideoInfo.ts`        | 入力ごとの正規化，一括取得，結果の組立てと `Result` での返却            |
 | `src/tools/getVideoInfo/inputSchema.ts`               | 入力スキーマ，件数の上下限，オプションの既定値，入力の型                |
 | `src/tools/getVideoInfo/structuredContentSchema.ts`   | 動画情報と結果の配列の出力スキーマ，`VideoInfo`・`VideoResultItem` 型   |
 | `src/tools/getVideoInfo/resolveVideoOptions.ts`       | 個別設定・共通設定・既定値から，一つの入力の設定を確定                  |
@@ -47,8 +49,9 @@ API キーと HTTP の環境設定は `src/config.ts`，ログの環境設定は
 | `src/tools/getVideoInfo/buildVideoResultItems.ts`     | 入力の順序・件数・重複を保った結果の配列を組み立てる                    |
 | `src/tools/getVideoInfo/projectVideoInfo.ts`          | 内部の動画情報へ入力の設定を適用し，公開する動画情報を作成              |
 | `src/youtubeDataApi/createYoutubeClient.ts`           | API キーを設定した SDK クライアントの生成                               |
+| `src/youtubeDataApi/videos/fetchVideos.ts`            | `videos.list` の一回の取得と応答の検証，項目が不正な動画の記録          |
 | `src/youtubeDataApi/videos/createVideosListParams.ts` | 動画 ID と希望言語から `videos.list` のパラメーターを作成               |
-| `src/youtubeDataApi/fetchVideoResponseBody.ts`        | 一回の API 要求，期限と中止の管理，本文の読取りと後始末                 |
+| `src/youtubeDataApi/requestYoutubeApi.ts`             | メソッド共通の一回の API 要求，期限と中止の管理，本文の読取りと後始末   |
 | `src/youtubeDataApi/mapYoutubeApiError.ts`            | HTTP 非成功応答を公開用のエラーへ分類                                   |
 | `src/youtubeDataApi/videos/videosResponseSchema.ts`   | API 応答の形と動画 ID の検証，動画ごとの項目の検証                      |
 | `src/youtubeDataApi/videos/videoValueSchemas.ts`      | 日時・サムネイル・動画時間の検証と変換                                  |
@@ -73,7 +76,7 @@ API キーと HTTP の環境設定は `src/config.ts`，ログの環境設定は
 
 `runApplication` は接続方式に応じた `readStdioConfig`・`readHttpConfig` と runner を `launch` へ渡します．
 `launch` は API キーを検証してから YouTube クライアントを一度生成し，どの方式でも同じ手順で失敗を記録します．
-生成したクライアントは `createMcpServer` から `registerGetVideoInfo` へ渡し，各 Tool 呼び出しで共有します．
+生成したクライアントは `createMcpServer` から `registerTools` を経て各 Tool の登録関数へ渡し，各 Tool 呼び出しで共有します．
 `runApplication` は，クライアント生成関数を省略すると `createYoutubeClient` を使います．
 E2E ではローカル HTTP サーバーへ接続する生成関数を渡します．
 この引数による差し替えはテストの組立てに使い，利用者向けの環境設定には通信先の指定を追加しません．
@@ -223,10 +226,10 @@ Pino と出力先の生成は初回のログ呼び出しまで遅延し，終了
 `withLogContext` は，Tool 呼び出しごとの UUID `logContextId` と Tool 名 `toolName` をログに付ける範囲を作ります．
 Node.js 標準の `AsyncLocalStorage` でこれらの情報を非同期処理に関連付けるため，取得関数や解析関数へログ用の引数を渡す必要はありません．
 
-Tool の入口で `withLogContext()` を一度呼びます．
+Tool の実行の共通処理 `runTool` が，Tool 呼び出しごとに `withLogContext()` を一度呼びます．
 ログの重大度に応じて，`logger.debug()`・`logger.info()`・`logger.warn()`・`logger.error()` を呼びます．
 重大度は呼び出したメソッドで決まり，通常ログとエラーを同じ形式の引数で記録できます．
-`withLogContext()` は関連付けだけを担当し，開始・完了の記録，所要時間の計測，例外の捕捉は Tool の実行関数が行います．
+`withLogContext()` は関連付けだけを担当し，開始・完了の記録，所要時間の計測，例外の捕捉は `runTool` が行います．
 ログの `message` には `{name}` 形式の埋め込みを使え，対応する値を `params` へ渡します．
 名前には ASCII 英字または `_` で始まる ASCII 英数字・`_` を使い，対応するキーがない箇所は置き換えずに残します．
 `params` は任意のキーを持つオブジェクトで，埋め込む値は文字列化します．

@@ -1,8 +1,8 @@
 import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．既存の固定 ID と patterns のキーは維持する． */
-export const fetchVideoResponseBodyCancellationSuite = {
-  testFile: 'test/unit/youtubeDataApi/fetchVideoResponseBodyCancellation.test.ts',
+export const requestYoutubeApiCancellationSuite = {
+  testFile: 'test/unit/youtubeDataApi/requestYoutubeApiCancellation.test.ts',
   cases: {
     preCancelled: {
       id: 'unit.fetchVideoInfoCancellation.preCancelled',
@@ -20,7 +20,7 @@ export const fetchVideoResponseBodyCancellationSuite = {
       patterns: {
         request: {
           label: 'waiting for response headers',
-          condition: 'videos.list is pending and the cancellation reason is a string.',
+          condition: 'The API call is pending and the cancellation reason is a string.',
         },
         body: {
           label: 'reading the response body',
@@ -37,7 +37,7 @@ export const fetchVideoResponseBodyCancellationSuite = {
       patterns: {
         request: {
           label: 'waiting for response headers',
-          condition: 'videos.list is pending.',
+          condition: 'The API call is pending.',
         },
         body: {
           label: 'reading the response body',
@@ -122,7 +122,7 @@ export const fetchVideoResponseBodyCancellationSuite = {
     abortErrorWithoutCancellation: {
       id: 'unit.fetchVideoInfoCancellation.abortErrorWithoutCancellation',
       title: 'does not infer request cancellation from an error name',
-      condition: 'videos.list rejects with AbortError while both signals remain active.',
+      condition: 'The API call rejects with AbortError while both signals remain active.',
       expectedResult:
         'Returns YOUTUBE_NETWORK_ERROR (3002), retains the original cause, and logs one failed completion.',
     },

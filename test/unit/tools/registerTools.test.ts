@@ -1,0 +1,41 @@
+import { McpServer } from '@modelcontextprotocol/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { SERVER_INFO } from '#src/serverInfo'
+import { registerGetVideoInfo } from '#src/tools/getVideoInfo/registerGetVideoInfo'
+import { registerTools } from '#src/tools/registerTools'
+import { createToolRunner, type ToolRunner } from '#src/tools/runTool'
+import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
+import { caseTitle } from '#test/cases/helpers'
+import { registerToolsSuite } from '#test/cases/unit/tools/registerTools'
+import { YTF } from '#test/fixtures/youtube'
+
+const cases = registerToolsSuite.cases
+
+// 各 Tool の登録と runner の生成を置き換え，registerTools が両者をつなぐことだけを確認する．
+vi.mock('#src/tools/getVideoInfo/registerGetVideoInfo')
+vi.mock('#src/tools/runTool')
+
+beforeEach(() => {
+  vi.resetAllMocks()
+})
+
+describe('registerTools', () => {
+  // 全 Tool が同じ runTool を使うので，返す待機関数 1 つで全 Tool の終了を待てる．
+  it(caseTitle(cases.sharedRunner), () => {
+    const runner: ToolRunner = { runTool: vi.fn(), waitForTools: vi.fn() }
+    vi.mocked(createToolRunner).mockReturnValue(runner)
+    const server = new McpServer({ name: SERVER_INFO.NAME, version: SERVER_INFO.VERSION })
+    const youtubeClient = createYoutubeClient(YTF.API_KEY.DUMMY)
+
+    const waitForTools = registerTools(server, youtubeClient)
+
+    expect(createToolRunner).toHaveBeenCalledExactlyOnceWith()
+    expect(registerGetVideoInfo).toHaveBeenCalledExactlyOnceWith(
+      server,
+      youtubeClient,
+      runner.runTool,
+    )
+    expect(waitForTools).toBe(runner.waitForTools)
+  })
+})

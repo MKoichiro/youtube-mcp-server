@@ -1,6 +1,8 @@
 import type { youtube_v3 } from '@googleapis/youtube'
 import type { McpServer } from '@modelcontextprotocol/server'
 
+import type { RunTool } from '#src/tools/runTool'
+
 import { handleGetVideoInfo } from './handleGetVideoInfo.ts'
 import {
   GET_VIDEO_INFO_DEFAULTS,
@@ -10,37 +12,35 @@ import {
 } from './inputSchema.ts'
 import { getVideoInfoOutputSchema } from './structuredContentSchema.ts'
 
+/** 登録と実行時のログで共有する Tool の名前． */
+const TOOL_NAME = 'get-video-info'
+
 /**
  * `get-video-info` の入出力スキーマと実行関数を，MCP サーバーへ登録する．
  *
  * @remarks
  * `server` ごとに一度呼ぶ．Tool の説明と `readOnlyHint` を公開し，
- * 実行要求を受けると検証済みの入力，共有する `youtubeClient`，
- * SDK が要求ごとに提供する `ctx.mcpReq.signal` を {@link handleGetVideoInfo} へ渡す．
+ * 実行要求を受けると，SDK が要求ごとに提供する `ctx.mcpReq.signal` とともに，
+ * 検証済みの入力と共有する `youtubeClient` で {@link handleGetVideoInfo} を呼ぶ処理を runTool へ渡す．
  * 配列の形式や件数が不正な入力は SDK のスキーマ検証で拒否し，動画形式の検証と取得は `handleGetVideoInfo` に委譲する．
- * Tool 実行の応答は `handleGetVideoInfo` が生成し，成功時は構造化データとテキスト，失敗時はエラーテキストを返す．
+ * 開始前の中止の確認，ログ，`Result` から MCP 応答への変換，実行中の処理の追跡は runTool が担当する．
  * 要求のキャンセルや接続切断では，SDK が signal を中止する．
- * 実行開始前に中止済みなら，`handleGetVideoInfo` を呼び出さずに中止理由を送出する．
  * アプリは中止を伝播させ，キャンセル済み要求への応答を送信しない処理は SDK に委ねる．
  * 登録時には YouTube API を呼ばず，transport の接続やサーバーの起動・終了も行わない．
- * 実行中の `handleGetVideoInfo` を追跡し，終了した処理は追跡対象から取り除く．
- * 返す待機関数は，接続を閉じてから呼ぶ．中止通知や終了期限の管理は行わない．
  *
  * @param server - Tool を登録する `McpServer` のインスタンス．
  * @param youtubeClient - 起動時に API キーを設定した，共有する YouTube クライアント．
  * 登録した Tool の実行関数に保持させ，要求ごとに同じインスタンスを渡す．
- * @returns 呼び出した時点で実行中の `handleGetVideoInfo` が，成功・失敗にかかわらずすべて終了するまで待つ関数．
- * Tool の実行結果は，後の MCP 要求に対して `handleGetVideoInfo` が返す．
+ * @param runTool - registerTools が作った runner の実行関数．全 Tool で共有し，実行中の処理を追跡させる．
  * @throws 同名の Tool が `server` に登録済みの場合，SDK が `Error` を投げる．
  */
 export const registerGetVideoInfo = (
   server: McpServer,
   youtubeClient: youtube_v3.Youtube,
-): (() => Promise<void>) => {
-  const pendingCalls = new Set<ReturnType<typeof handleGetVideoInfo>>()
-
+  runTool: RunTool,
+): void => {
   server.registerTool(
-    'get-video-info',
+    TOOL_NAME,
     {
       title: 'Get YouTube video information',
       description:
@@ -58,22 +58,9 @@ export const registerGetVideoInfo = (
         readOnlyHint: true,
       },
     },
-    async (input, ctx) => {
-      // 接続終了などで中止済みなら，新たな取得処理を始めない．
-      ctx.mcpReq.signal.throwIfAborted()
-
-      const pending = handleGetVideoInfo(input, youtubeClient, ctx.mcpReq.signal)
-      pendingCalls.add(pending)
-
-      try {
-        return await pending
-      } finally {
-        pendingCalls.delete(pending)
-      }
-    },
+    (input, ctx) =>
+      runTool(TOOL_NAME, ctx.mcpReq.signal, (requestSignal) =>
+        handleGetVideoInfo(input, youtubeClient, requestSignal),
+      ),
   )
-
-  return async (): Promise<void> => {
-    await Promise.allSettled(pendingCalls)
-  }
 }
