@@ -106,7 +106,8 @@ export const projectVideoInfoSuite = {
       id: 'unit.projectVideoInfo.independentResults',
       title: 'creates results that do not share mutable references',
       condition: 'The same metadata is projected twice and one result is mutated.',
-      expectedResult: 'The other result and the metadata keep their thumbnails and tags.',
+      expectedResult:
+        'The other result and the metadata keep their thumbnails, tags, statistics, and live streaming details.',
     },
     publishedResults: {
       id: 'unit.projectVideoInfo.publishedResults',

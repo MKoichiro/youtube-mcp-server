@@ -137,6 +137,19 @@ export const registerGetVideoInfoSuite = {
           label: 'fractional duration',
           condition: 'durationSeconds is 1.5.',
         },
+        numericStatistic: {
+          label: 'numeric statistic',
+          condition: 'The view count is the number 123 instead of a string or null.',
+        },
+        missingStatistic: {
+          label: 'missing statistic',
+          condition: 'The statistics object omits commentCount.',
+        },
+        unknownLiveStatus: {
+          label: 'unknown live status',
+          condition:
+            'The live status is "completed", which is not one of none, upcoming, and live.',
+        },
         negativeThumbnailWidth: {
           label: 'negative thumbnail width',
           condition: 'A thumbnail width is -1.',

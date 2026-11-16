@@ -30,6 +30,7 @@ const projectDescription = (
  * 動画 1 本分の内部情報へ一つの入力の設定を適用し，公開する動画情報を作る．
  *
  * @remarks
+ * 公開する項目は一つずつ指定する．VideoMetadata に項目が増えても，ここに追加するまで公開結果へ含めない．
  * 説明文は descriptionMaxChars に従い，省略・全文・切り詰めのいずれかにする．
  * 説明文が null の場合と全文指定の場合は，短縮していないので descriptionTruncated を false にする．
  * タグは options.tags が true の入力だけに含める．
@@ -46,13 +47,25 @@ const projectDescription = (
  * @returns 一つの入力に対応する，公開する動画情報．
  */
 export const projectVideoInfo = (
-  { description, tags, thumbnails, ...common }: VideoMetadata,
+  metadata: VideoMetadata,
   options: ResolvedVideoOptions,
   retrievedAt: string,
 ): VideoInfo => ({
-  ...common,
-  thumbnails: thumbnails.map((thumbnail) => ({ ...thumbnail })),
-  ...projectDescription(description, options.descriptionMaxChars),
-  ...(options.tags ? { tags: [...tags] } : {}),
+  videoId: metadata.videoId,
+  title: metadata.title,
+  channelId: metadata.channelId,
+  channelTitle: metadata.channelTitle,
+  publishedAt: metadata.publishedAt,
+  durationSeconds: metadata.durationSeconds,
+  thumbnails: metadata.thumbnails.map((thumbnail) => ({ ...thumbnail })),
+  normalizedVideoUrl: metadata.normalizedVideoUrl,
+  statistics: { ...metadata.statistics },
+  hasManualCaptions: metadata.hasManualCaptions,
+  defaultLanguage: metadata.defaultLanguage,
+  defaultAudioLanguage: metadata.defaultAudioLanguage,
+  liveStatus: metadata.liveStatus,
+  liveStreamingDetails: { ...metadata.liveStreamingDetails },
+  ...projectDescription(metadata.description, options.descriptionMaxChars),
+  ...(options.tags ? { tags: [...metadata.tags] } : {}),
   retrievedAt,
 })

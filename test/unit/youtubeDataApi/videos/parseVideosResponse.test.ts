@@ -28,6 +28,12 @@ const expectedMinimalVideoInfo: VideoMetadata = {
   durationSeconds: null,
   thumbnails: [],
   normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
+  statistics: { viewCount: null, likeCount: null, commentCount: null },
+  hasManualCaptions: null,
+  defaultLanguage: null,
+  defaultAudioLanguage: null,
+  liveStatus: null,
+  liveStreamingDetails: { scheduledStartTime: null, actualStartTime: null, actualEndTime: null },
   tags: [],
 }
 
@@ -93,13 +99,23 @@ describe('parseVideosResponse', () => {
         publishedAt: YTF.PUBLISHED_AT.DEFAULT,
         thumbnails: createApiThumbnails(),
         tags: ['Test tag'],
+        defaultLanguage: 'en',
+        defaultAudioLanguage: 'en-US',
+        liveBroadcastContent: 'none',
       },
-      contentDetails: { duration: 'PT1H2M3S' },
+      contentDetails: { duration: 'PT1H2M3S', caption: 'true' },
+      statistics: { viewCount: '9007199254740993', likeCount: '123', commentCount: '0' },
+      liveStreamingDetails: {
+        scheduledStartTime: '2026-01-02T12:00:00+09:00',
+        actualStartTime: '2026-01-02T12:01:02+09:00',
+        actualEndTime: '2026-01-02T13:03:05+09:00',
+      },
     })
 
     const result = parseVideosResponse(data, videosRequest)
 
-    // 公開日時は UTC の ISO 8601 文字列，再生時間は 3723 秒となり，全項目がそろった成功結果を返す．
+    // 日時は UTC の ISO 8601 文字列，再生時間は 3723 秒，統計値は元の文字列，字幕の有無は真偽値となり，
+    // 全項目がそろった成功結果を返す．
     expect(result).toEqual({
       ok: true,
       data: videoResults([
@@ -118,6 +134,16 @@ describe('parseVideosResponse', () => {
               { url: 'https://example.com/high.jpg', width: 480, height: 360 },
             ],
             normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
+            statistics: { viewCount: '9007199254740993', likeCount: '123', commentCount: '0' },
+            hasManualCaptions: true,
+            defaultLanguage: 'en',
+            defaultAudioLanguage: 'en-US',
+            liveStatus: 'none',
+            liveStreamingDetails: {
+              scheduledStartTime: '2026-01-02T03:00:00.000Z',
+              actualStartTime: '2026-01-02T03:01:02.000Z',
+              actualEndTime: '2026-01-02T04:03:05.000Z',
+            },
             tags: ['Test tag'],
           },
         ],
@@ -129,9 +155,20 @@ describe('parseVideosResponse', () => {
   it.each(
     caseRows(cases.optionalObjects, {
       missing: { item: {} },
-      undefined: { item: { snippet: undefined, contentDetails: undefined } },
-      null: { item: { snippet: null, contentDetails: null } },
-      empty: { item: { snippet: {}, contentDetails: {} } },
+      undefined: {
+        item: {
+          snippet: undefined,
+          contentDetails: undefined,
+          statistics: undefined,
+          liveStreamingDetails: undefined,
+        },
+      },
+      null: {
+        item: { snippet: null, contentDetails: null, statistics: null, liveStreamingDetails: null },
+      },
+      empty: {
+        item: { snippet: {}, contentDetails: {}, statistics: {}, liveStreamingDetails: {} },
+      },
     }),
   )('$name', ({ data: { item } }) => {
     const result = parseVideosResponse(createResponse(item), videosRequest)
@@ -160,8 +197,17 @@ describe('parseVideosResponse', () => {
           publishedAt: value,
           thumbnails: value,
           tags: value,
+          defaultLanguage: value,
+          defaultAudioLanguage: value,
+          liveBroadcastContent: value,
         },
-        contentDetails: { duration: value },
+        contentDetails: { duration: value, caption: value },
+        statistics: { viewCount: value, likeCount: value, commentCount: value },
+        liveStreamingDetails: {
+          scheduledStartTime: value,
+          actualStartTime: value,
+          actualEndTime: value,
+        },
       }),
       videosRequest,
     )
@@ -263,38 +309,46 @@ describe('parseVideosResponse', () => {
     expectFailure(createResponse({ id: value }))
   })
 
-  describe.each(['snippet', 'contentDetails'] as const)('%s', (field) => {
-    // 異常：snippet または contentDetails が配列・文字列・数値・真偽値の場合の拒否を確認する．
-    it.each(
-      caseRows(cases.optionalObjectsByField[field].invalidObject, {
-        array: { value: [] },
-        string: { value: 'invalid' },
-        number: { value: 123 },
-        boolean: { value: true },
-      }),
-    )('$name', ({ data: { value } }) => {
-      // 不正な任意オブジェクトに対して ok が false となり，空白だけではないエラーメッセージを返す．
-      expectItemFailure(createResponse({ [field]: value }))
-    })
-  })
-
-  describe.each(['title', 'channelId', 'channelTitle', 'description', 'publishedAt'] as const)(
-    'snippet.%s',
+  describe.each(['snippet', 'contentDetails', 'statistics', 'liveStreamingDetails'] as const)(
+    '%s',
     (field) => {
-      // 異常：snippet の文字列項目に数値・真偽値・配列・オブジェクトを渡した場合の拒否を確認する．
+      // 異常：動画要素の任意オブジェクトが配列・文字列・数値・真偽値の場合の拒否を確認する．
       it.each(
-        caseRows(cases.snippetFields[field].invalidText, {
+        caseRows(cases.optionalObjectsByField[field].invalidObject, {
+          array: { value: [] },
+          string: { value: 'invalid' },
           number: { value: 123 },
           boolean: { value: true },
-          array: { value: [] },
-          object: { value: {} },
         }),
       )('$name', ({ data: { value } }) => {
-        // 不正な項目の型に対して ok が false となり，空白だけではないエラーメッセージを返す．
-        expectItemFailure(createResponse({ snippet: { [field]: value } }))
+        // 不正な任意オブジェクトに対して ok が false となり，空白だけではないエラーメッセージを返す．
+        expectItemFailure(createResponse({ [field]: value }))
       })
     },
   )
+
+  describe.each([
+    'title',
+    'channelId',
+    'channelTitle',
+    'description',
+    'publishedAt',
+    'defaultLanguage',
+    'defaultAudioLanguage',
+  ] as const)('snippet.%s', (field) => {
+    // 異常：snippet の文字列項目に数値・真偽値・配列・オブジェクトを渡した場合の拒否を確認する．
+    it.each(
+      caseRows(cases.snippetFields[field].invalidText, {
+        number: { value: 123 },
+        boolean: { value: true },
+        array: { value: [] },
+        object: { value: {} },
+      }),
+    )('$name', ({ data: { value } }) => {
+      // 不正な項目の型に対して ok が false となり，空白だけではないエラーメッセージを返す．
+      expectItemFailure(createResponse({ snippet: { [field]: value } }))
+    })
+  })
 
   // 異常：日時の形式不正と，Date が補正する存在しない日付・時刻を拒否する．
   it.each(
@@ -689,6 +743,184 @@ describe('parseVideosResponse response boundaries', () => {
             'Expected an ISO 8601 duration with non-negative integer days, hours, minutes, or seconds',
         },
       ],
+    })
+  })
+})
+
+describe('parseVideosResponse additional metadata', () => {
+  // 統計値は数値へ変換せず，安全な整数を超える値も元の文字列のまま返す．欠けた値は null にする．
+  it(caseTitle(cases.statisticsValues), () => {
+    const data = createResponse({
+      statistics: { viewCount: '18446744073709551615', commentCount: '0' },
+    })
+
+    expect(parseVideosResponse(data, videosRequest)).toEqual({
+      ok: true,
+      data: videoResults([
+        [
+          YTF.VIDEO_ID.DEFAULT,
+          {
+            ...expectedMinimalVideoInfo,
+            statistics: { viewCount: '18446744073709551615', likeCount: null, commentCount: '0' },
+          },
+        ],
+      ]),
+    })
+  })
+
+  // 統計値が数字の文字列でなければ，その動画だけを不正とし，位置と固定の説明を返す．
+  it.each(
+    caseRows(cases.invalidStatistics, {
+      number: { statistics: { viewCount: 123 }, field: 'viewCount', message: 'Expected a string' },
+      negative: {
+        statistics: { likeCount: '-1' },
+        field: 'likeCount',
+        message: 'Expected a non-negative decimal integer string',
+      },
+      aboveUint64Maximum: {
+        statistics: { commentCount: '18446744073709551616' },
+        field: 'commentCount',
+        message: 'Expected a value within the unsigned 64-bit integer range',
+      },
+    }),
+  )('$name', ({ data: { statistics, field, message } }) => {
+    const error = expectItemFailure(createResponse({ statistics }))
+
+    expect(error.params).toEqual({
+      details: [{ path: `$.items.0.statistics.${field}`, message }],
+    })
+  })
+
+  // 字幕の有無を表す文字列を，自動生成以外の字幕の有無として真偽値へ変換する．
+  it.each(
+    caseRows(cases.captionValues, {
+      trueString: { caption: 'true', hasManualCaptions: true },
+      falseString: { caption: 'false', hasManualCaptions: false },
+    }),
+  )('$name', ({ data: { caption, hasManualCaptions } }) => {
+    const data = createResponse({ contentDetails: { caption } })
+
+    expect(parseVideosResponse(data, videosRequest)).toEqual({
+      ok: true,
+      data: videoResults([
+        [YTF.VIDEO_ID.DEFAULT, { ...expectedMinimalVideoInfo, hasManualCaptions }],
+      ]),
+    })
+  })
+
+  // 字幕の有無が真偽値で返った場合は変換せず，その動画だけを不正とする．
+  it(caseTitle(cases.invalidCaption), () => {
+    const error = expectItemFailure(createResponse({ contentDetails: { caption: true } }))
+
+    expect(error.params).toEqual({
+      details: [
+        { path: '$.items.0.contentDetails.caption', message: 'Expected "true", "false", or null' },
+      ],
+    })
+  })
+
+  // 配信の状態は，API の 3 つの値をそのまま返す．
+  it.each(
+    caseRows(cases.liveStatusValues, {
+      none: 'none' as const,
+      upcoming: 'upcoming' as const,
+      live: 'live' as const,
+    }),
+  )('$name', ({ data: liveStatus }) => {
+    const data = createResponse({ snippet: { liveBroadcastContent: liveStatus } })
+
+    expect(parseVideosResponse(data, videosRequest)).toEqual({
+      ok: true,
+      data: videoResults([[YTF.VIDEO_ID.DEFAULT, { ...expectedMinimalVideoInfo, liveStatus }]]),
+    })
+  })
+
+  // 3 つ以外の配信の状態は，空の値へ変換せず，その動画だけを不正とする．
+  it(caseTitle(cases.invalidLiveStatus), () => {
+    const error = expectItemFailure(
+      createResponse({ snippet: { liveBroadcastContent: 'completed' } }),
+    )
+
+    expect(error.params).toEqual({
+      details: [
+        {
+          path: '$.items.0.snippet.liveBroadcastContent',
+          message: 'Expected "none", "upcoming", "live", or null',
+        },
+      ],
+    })
+  })
+
+  // 配信の日時は時差を解釈して UTC へ変換し，欠けた日時は null にする．
+  it(caseTitle(cases.liveStreamingDetailsValues), () => {
+    const data = createResponse({
+      liveStreamingDetails: {
+        scheduledStartTime: '2026-11-14T21:00:00+09:00',
+        actualStartTime: '2026-11-14T12:01:02Z',
+      },
+    })
+
+    expect(parseVideosResponse(data, videosRequest)).toEqual({
+      ok: true,
+      data: videoResults([
+        [
+          YTF.VIDEO_ID.DEFAULT,
+          {
+            ...expectedMinimalVideoInfo,
+            liveStreamingDetails: {
+              scheduledStartTime: '2026-11-14T12:00:00.000Z',
+              actualStartTime: '2026-11-14T12:01:02.000Z',
+              actualEndTime: null,
+            },
+          },
+        ],
+      ]),
+    })
+  })
+
+  // 配信の日時が日時の文字列でなければ，その動画だけを不正とする．
+  it(caseTitle(cases.invalidLiveStreamingDetails), () => {
+    const error = expectItemFailure(
+      createResponse({ liveStreamingDetails: { actualEndTime: '2026-11-14' } }),
+    )
+
+    expect(error.params).toEqual({
+      details: [
+        {
+          path: '$.items.0.liveStreamingDetails.actualEndTime',
+          message: 'Expected a valid date string',
+        },
+      ],
+    })
+  })
+
+  // 配信中・配信予定で長さが決まっていない 0 秒だけを null にし，それ以外の秒数は変えない．
+  it.each(
+    caseRows(cases.liveDuration, {
+      liveZero: { liveStatus: 'live' as const, duration: 'P0D', durationSeconds: null },
+      upcomingZero: { liveStatus: 'upcoming' as const, duration: 'P0D', durationSeconds: null },
+      upcomingWithDuration: {
+        liveStatus: 'upcoming' as const,
+        duration: 'PT9S',
+        durationSeconds: 9,
+      },
+      noneZero: { liveStatus: 'none' as const, duration: 'P0D', durationSeconds: 0 },
+      absentStatusZero: { liveStatus: undefined, duration: 'P0D', durationSeconds: 0 },
+    }),
+  )('$name', ({ data: { liveStatus, duration, durationSeconds } }) => {
+    const data = createResponse({
+      snippet: { liveBroadcastContent: liveStatus },
+      contentDetails: { duration },
+    })
+
+    expect(parseVideosResponse(data, videosRequest)).toEqual({
+      ok: true,
+      data: videoResults([
+        [
+          YTF.VIDEO_ID.DEFAULT,
+          { ...expectedMinimalVideoInfo, liveStatus: liveStatus ?? null, durationSeconds },
+        ],
+      ]),
     })
   })
 })

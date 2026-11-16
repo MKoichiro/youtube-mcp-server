@@ -129,9 +129,19 @@ describe('handleGetVideoInfo integration', () => {
             description: 'Integration test description.',
             publishedAt: YTF.PUBLISHED_AT.DEFAULT,
             thumbnails: createApiThumbnails(),
+            defaultLanguage: 'en',
+            defaultAudioLanguage: 'en-US',
+            liveBroadcastContent: 'none',
           },
           contentDetails: {
             duration: 'PT1H2M3S',
+            caption: 'true',
+          },
+          statistics: { viewCount: '9007199254740993', likeCount: '678', commentCount: '90' },
+          liveStreamingDetails: {
+            scheduledStartTime: '2026-01-02T12:00:00+09:00',
+            actualStartTime: '2026-01-02T12:01:02+09:00',
+            actualEndTime: '2026-01-02T13:03:05+09:00',
           },
         },
       ],
@@ -154,6 +164,16 @@ describe('handleGetVideoInfo integration', () => {
         { url: 'https://example.com/high.jpg', width: 480, height: 360 },
       ],
       normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
+      statistics: { viewCount: '9007199254740993', likeCount: '678', commentCount: '90' },
+      hasManualCaptions: true,
+      defaultLanguage: 'en',
+      defaultAudioLanguage: 'en-US',
+      liveStatus: 'none',
+      liveStreamingDetails: {
+        scheduledStartTime: '2026-01-02T03:00:00.000Z',
+        actualStartTime: '2026-01-02T03:01:02.000Z',
+        actualEndTime: '2026-01-02T04:03:05.000Z',
+      },
       retrievedAt: RETRIEVED_AT,
     }
     const expectedOutput = [{ input: video, result: expectedVideoInfo, error: null }]
@@ -185,7 +205,12 @@ describe('handleGetVideoInfo integration', () => {
     expect(request.url.pathname).toBe('/youtube/v3/videos')
     expect(request.url.searchParams.getAll('id')).toEqual([YTF.VIDEO_ID.DEFAULT])
     expect(request.url.searchParams.getAll('key')).toEqual([YTF.API_KEY.DUMMY])
-    expect(request.url.searchParams.getAll('part').sort()).toEqual(['contentDetails', 'snippet'])
+    expect(request.url.searchParams.getAll('part').sort()).toEqual([
+      'contentDetails',
+      'liveStreamingDetails',
+      'snippet',
+      'statistics',
+    ])
   })
 
   // 正常：追加 URL から実 SDK へ同じ ID が渡り，通常 URL と同じ MCP 応答になる．
@@ -504,6 +529,16 @@ describe('handleGetVideoInfo integration', () => {
       durationSeconds: null,
       thumbnails: [],
       normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
+      statistics: { viewCount: null, likeCount: null, commentCount: null },
+      hasManualCaptions: null,
+      defaultLanguage: null,
+      defaultAudioLanguage: null,
+      liveStatus: null,
+      liveStreamingDetails: {
+        scheduledStartTime: null,
+        actualStartTime: null,
+        actualEndTime: null,
+      },
       retrievedAt: RETRIEVED_AT,
     }
     const expected = [{ input: video, result: expectedVideoInfo, error: null }]

@@ -164,7 +164,7 @@ export const handleGetVideoInfoSuite = {
       title: 'returns all output fields when optional metadata is absent',
       condition: 'The API supplies only the required video ID and omits all optional metadata.',
       expectedResult:
-        'All output keys of the item result are present, missing values become null or an empty thumbnail array, and the structured result matches its JSON text.',
+        'All output keys of the item result are present, missing values become null or an empty thumbnail array, statistics and live streaming details are objects of null values, and the structured result matches its JSON text.',
     },
     invalidResponse: {
       id: 'integration.getVideoInfo.invalidResponse',
