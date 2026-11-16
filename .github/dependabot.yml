@@ -16,7 +16,7 @@ updates:
       development-dependencies:
         dependency-type: development
     ignore:
-      # Node.js 24 で実行するため，型定義も 24 系に合わせる．Node.js の版を上げるときに見直す．
+      # 対応する最も古い Node.js 24 に型定義を合わせる．対応範囲の下限を上げるときに見直す．
       - dependency-name: '@types/node'
         versions: ['>=25.0.0']
       # TypeDoc と typescript-eslint が TypeScript 7 に未対応のため．両方が対応したら外す．

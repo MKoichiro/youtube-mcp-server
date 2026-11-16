@@ -277,7 +277,7 @@ URL の受理は動画情報の取得成功を保証するものではなく，�
 ## 環境
 
 - Ubuntu on WSL2 / Bash
-- Node.js 24 系（リポジトリでの開発時の固定版は `mise.toml`）
+- Node.js 24 系，または 26 以降（リポジトリでの開発時の固定版は `mise.toml`）
 - npm（Node.js に同梱）
 
 ## 初回セットアップ
@@ -371,7 +371,7 @@ codex mcp add youtube -- "$(command -v node)" "--env-file=$(pwd)/.env" --enable-
 `codex mcp add youtube` は `youtube` という名前で登録し，`--` より後ろはサーバーの起動コマンドです．
 `command -v node` は Node.js のパス，`pwd` は現在のディレクトリの絶対パスを取得します．
 `.env` から API キーを読み込むため，コマンドにキーの値を記入する必要はありません．
-`node --version` で，登録前に Node.js 24 を利用できることを確認してください．
+`node --version` で，登録前に Node.js 24 系，または 26 以降を利用できることを確認してください．
 
 登録内容は次のコマンドで確認できます．
 
