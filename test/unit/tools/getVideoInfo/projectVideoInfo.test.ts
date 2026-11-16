@@ -23,8 +23,19 @@ const commonFields = {
   normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
 }
 
+/** 内部の動画情報にはあるが，公開スキーマに定義がなく，公開結果へ含めない項目． */
+const unpublishedFields = {
+  statistics: { viewCount: '12345', likeCount: '678', commentCount: '90' },
+  hasManualCaptions: true,
+  defaultLanguage: 'ja',
+  defaultAudioLanguage: 'ja',
+  liveStatus: 'none',
+  liveStreamingDetails: { scheduledStartTime: null, actualStartTime: null, actualEndTime: null },
+} as const
+
 const metadata: VideoMetadata = {
   ...commonFields,
+  ...unpublishedFields,
   description: 'あいうえお',
   tags: ['music'],
 }

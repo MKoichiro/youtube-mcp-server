@@ -26,9 +26,16 @@ const parseVideoItem = (
     })
   }
 
-  const { snippet, contentDetails } = details.data
+  const { snippet, contentDetails, statistics, liveStreamingDetails } = details.data
   // 言語の指定があれば localized を使い，欠けた項目は原文で補う．
   const localized = language === undefined ? undefined : snippet?.localized
+  const liveStatus = snippet?.liveBroadcastContent ?? null
+  const durationSeconds = contentDetails?.duration ?? null
+  // 配信中・配信予定の動画は，長さが決まっていないことを 0 秒（P0D）で表すため，null にする．
+  // 長さを持つ配信予定の動画や，配信ではない 0 秒の動画の値は変えない．
+  const isUnsettledLiveDuration =
+    (liveStatus === 'live' || liveStatus === 'upcoming') && durationSeconds === 0
+
   return success({
     videoId: item.id,
     // ?? を使い，空文字列のテキストと 0 秒を欠損扱いにしない．
@@ -39,11 +46,27 @@ const parseVideoItem = (
     // publishedAt は部品スキーマで UTC の文字列へ変換済み．
     publishedAt: snippet?.publishedAt ?? null,
     // duration は部品スキーマで既に数値へ変換されている．
-    durationSeconds: contentDetails?.duration ?? null,
+    durationSeconds: isUnsettledLiveDuration ? null : durationSeconds,
     // snippet 自体が未提供なら thumbnailsSchema は実行されないため，ここで補完する．
     thumbnails: snippet?.thumbnails ?? [],
     // 検証済みの ID から，動画ページの正規 URL を生成する．
     normalizedVideoUrl: `https://www.youtube.com/watch?v=${item.id}`,
+    // 親のオブジェクトが未提供でも，統計値と配信の日時はキーをそろえたオブジェクトにする．
+    statistics: {
+      viewCount: statistics?.viewCount ?? null,
+      likeCount: statistics?.likeCount ?? null,
+      commentCount: statistics?.commentCount ?? null,
+    },
+    // caption は部品スキーマで既に真偽値へ変換されている．
+    hasManualCaptions: contentDetails?.caption ?? null,
+    defaultLanguage: snippet?.defaultLanguage ?? null,
+    defaultAudioLanguage: snippet?.defaultAudioLanguage ?? null,
+    liveStatus,
+    liveStreamingDetails: {
+      scheduledStartTime: liveStreamingDetails?.scheduledStartTime ?? null,
+      actualStartTime: liveStreamingDetails?.actualStartTime ?? null,
+      actualEndTime: liveStreamingDetails?.actualEndTime ?? null,
+    },
     // タグがない動画と未提供を区別せず，空配列にする．
     tags: snippet?.tags ?? [],
   })

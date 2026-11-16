@@ -23,7 +23,7 @@ describe('createVideosListParams', () => {
     // キーの省略まで確認するため，undefined の値を区別する比較を使う．
     expect(createVideosListParams(request)).toStrictEqual({
       id: videoIds,
-      part: ['snippet', 'contentDetails'],
+      part: ['snippet', 'contentDetails', 'statistics', 'liveStreamingDetails'],
       ...languageParams,
     })
   })

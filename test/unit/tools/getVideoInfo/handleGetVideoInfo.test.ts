@@ -85,6 +85,12 @@ beforeEach(() => {
       { url: 'https://example.com/maxres.jpg', width: 1280, height: 720 },
     ],
     normalizedVideoUrl: createVideoUrl(),
+    statistics: { viewCount: '12345', likeCount: '678', commentCount: '90' },
+    hasManualCaptions: false,
+    defaultLanguage: 'en',
+    defaultAudioLanguage: 'en',
+    liveStatus: 'none',
+    liveStreamingDetails: { scheduledStartTime: null, actualStartTime: null, actualEndTime: null },
     tags: [],
   }
 

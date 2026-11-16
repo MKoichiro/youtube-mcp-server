@@ -9,14 +9,14 @@ export const parseVideosResponseSuite = {
       title: 'converts a complete response into video information',
       condition: 'The response contains all supported metadata fields.',
       expectedResult:
-        'Returns a Map with all metadata, two thumbnails, a UTC timestamp, and 3723 duration seconds.',
+        'Returns a Map with all metadata, two thumbnails, UTC timestamps, 3723 duration seconds, unchanged statistics strings, and a caption boolean.',
     },
     optionalObjects: {
       id: 'unit.parseVideoInfo.optionalObjects',
       title: 'normalizes absent or empty optional objects',
       condition: 'All optional parent objects are absent or empty.',
       expectedResult:
-        'Returns minimal video information with the video ID, normalized URL, null optional fields, no thumbnails, and no tags.',
+        'Returns minimal video information with the video ID, normalized URL, null optional fields, statistics and live details filled with null, no thumbnails, and no tags.',
       patterns: {
         missing: {
           label: 'missing objects',
@@ -39,7 +39,8 @@ export const parseVideosResponseSuite = {
     optionalFields: {
       id: 'unit.parseVideoInfo.optionalFields',
       title: 'normalizes nullish optional fields',
-      condition: 'All optional snippet and duration fields are nullish.',
+      condition:
+        'All optional snippet, contentDetails, statistics, and liveStreamingDetails fields are nullish.',
       expectedResult:
         'Returns the same minimal video information with null fields and empty thumbnail and tag arrays.',
       patterns: {
@@ -217,6 +218,60 @@ export const parseVideosResponseSuite = {
           },
         },
       },
+      statistics: {
+        invalidObject: {
+          id: 'unit.parseVideosResponse.optionalObjectsByField.statistics.invalidObject',
+          title: 'rejects invalid optional object types',
+          condition:
+            'For statistics, an optional object is a non-nullish value with an invalid type.',
+          expectedResult: 'Returns YOUTUBE_RESPONSE_INVALID (3006) with a non-empty message.',
+          patterns: {
+            array: {
+              label: 'an array',
+              condition: 'The supplied field value is an array.',
+            },
+            string: {
+              label: 'a string',
+              condition: 'The supplied field value is a string.',
+            },
+            number: {
+              label: 'a number',
+              condition: 'The supplied field value is a number.',
+            },
+            boolean: {
+              label: 'a boolean',
+              condition: 'The supplied field value is a boolean.',
+            },
+          },
+        },
+      },
+      liveStreamingDetails: {
+        invalidObject: {
+          id: 'unit.parseVideosResponse.optionalObjectsByField.liveStreamingDetails.invalidObject',
+          title: 'rejects invalid optional object types',
+          condition:
+            'For liveStreamingDetails, an optional object is a non-nullish value with an invalid type.',
+          expectedResult: 'Returns YOUTUBE_RESPONSE_INVALID (3006) with a non-empty message.',
+          patterns: {
+            array: {
+              label: 'an array',
+              condition: 'The supplied field value is an array.',
+            },
+            string: {
+              label: 'a string',
+              condition: 'The supplied field value is a string.',
+            },
+            number: {
+              label: 'a number',
+              condition: 'The supplied field value is a number.',
+            },
+            boolean: {
+              label: 'a boolean',
+              condition: 'The supplied field value is a boolean.',
+            },
+          },
+        },
+      },
     },
     snippetFields: {
       title: {
@@ -328,6 +383,60 @@ export const parseVideosResponseSuite = {
           id: 'unit.parseVideoInfo.snippetFields.publishedAt.invalidText',
           title: 'rejects non-string snippet fields',
           condition: 'For publishedAt, a snippet text field has a non-nullish non-string value.',
+          expectedResult: 'Returns YOUTUBE_RESPONSE_INVALID (3006) with a non-empty message.',
+          patterns: {
+            number: {
+              label: 'a number',
+              condition: 'The supplied field value is a number.',
+            },
+            boolean: {
+              label: 'a boolean',
+              condition: 'The supplied field value is a boolean.',
+            },
+            array: {
+              label: 'an array',
+              condition: 'The supplied field value is an array.',
+            },
+            object: {
+              label: 'an object',
+              condition: 'The supplied field value is an object.',
+            },
+          },
+        },
+      },
+      defaultLanguage: {
+        invalidText: {
+          id: 'unit.parseVideosResponse.snippetFields.defaultLanguage.invalidText',
+          title: 'rejects non-string snippet fields',
+          condition:
+            'For defaultLanguage, a snippet text field has a non-nullish non-string value.',
+          expectedResult: 'Returns YOUTUBE_RESPONSE_INVALID (3006) with a non-empty message.',
+          patterns: {
+            number: {
+              label: 'a number',
+              condition: 'The supplied field value is a number.',
+            },
+            boolean: {
+              label: 'a boolean',
+              condition: 'The supplied field value is a boolean.',
+            },
+            array: {
+              label: 'an array',
+              condition: 'The supplied field value is an array.',
+            },
+            object: {
+              label: 'an object',
+              condition: 'The supplied field value is an object.',
+            },
+          },
+        },
+      },
+      defaultAudioLanguage: {
+        invalidText: {
+          id: 'unit.parseVideosResponse.snippetFields.defaultAudioLanguage.invalidText',
+          title: 'rejects non-string snippet fields',
+          condition:
+            'For defaultAudioLanguage, a snippet text field has a non-nullish non-string value.',
           expectedResult: 'Returns YOUTUBE_RESPONSE_INVALID (3006) with a non-empty message.',
           patterns: {
             number: {
@@ -762,6 +871,136 @@ export const parseVideosResponseSuite = {
           label: 'a null element',
           condition: 'The first tag is null.',
           expectedResult: 'Returns a string issue at $.items.0.snippet.tags.0.',
+        },
+      },
+    },
+    statisticsValues: {
+      id: 'unit.parseVideosResponse.statisticsValues',
+      title: 'keeps statistics strings unchanged and fills missing counts with null',
+      condition:
+        'The statistics have the uint64 maximum view count, zero comments, and no like count.',
+      expectedResult:
+        'Returns the view and comment counts as the original strings and likeCount as null.',
+    },
+    invalidStatistics: {
+      id: 'unit.parseVideosResponse.invalidStatistics',
+      title: 'reports invalid statistics as an invalid video',
+      condition: 'A statistics count is not a decimal string within the uint64 range.',
+      expectedResult: 'The video result has one 3006 issue at the invalid count.',
+      patterns: {
+        number: {
+          label: 'a number',
+          condition: 'The view count is the number 123.',
+          expectedResult: 'Returns a string issue at $.items.0.statistics.viewCount.',
+        },
+        negative: {
+          label: 'a negative count',
+          condition: 'The like count is "-1".',
+          expectedResult: 'Returns a decimal-string issue at $.items.0.statistics.likeCount.',
+        },
+        aboveUint64Maximum: {
+          label: 'a count above the uint64 maximum',
+          condition: 'The comment count is 18446744073709551616.',
+          expectedResult: 'Returns a range issue at $.items.0.statistics.commentCount.',
+        },
+      },
+    },
+    captionValues: {
+      id: 'unit.parseVideosResponse.captionValues',
+      title: 'converts the caption string to hasManualCaptions',
+      condition: 'The contentDetails caption is one of the two strings that the API returns.',
+      expectedResult: 'Returns the matching boolean as hasManualCaptions.',
+      patterns: {
+        trueString: {
+          label: '"true"',
+          condition: 'The caption is "true".',
+          expectedResult: 'Returns hasManualCaptions as true.',
+        },
+        falseString: {
+          label: '"false"',
+          condition: 'The caption is "false".',
+          expectedResult: 'Returns hasManualCaptions as false.',
+        },
+      },
+    },
+    invalidCaption: {
+      id: 'unit.parseVideosResponse.invalidCaption',
+      title: 'reports a boolean caption as an invalid video',
+      condition: 'The contentDetails caption is the boolean true instead of a string.',
+      expectedResult: 'The video result has one 3006 issue at $.items.0.contentDetails.caption.',
+    },
+    liveStatusValues: {
+      id: 'unit.parseVideosResponse.liveStatusValues',
+      title: 'returns the live broadcast status unchanged',
+      condition: 'The snippet liveBroadcastContent is one of the three supported values.',
+      expectedResult: 'Returns the same value as liveStatus.',
+      patterns: {
+        none: {
+          label: 'none',
+          condition: 'The status is none.',
+        },
+        upcoming: {
+          label: 'upcoming',
+          condition: 'The status is upcoming.',
+        },
+        live: {
+          label: 'live',
+          condition: 'The status is live.',
+        },
+      },
+    },
+    invalidLiveStatus: {
+      id: 'unit.parseVideosResponse.invalidLiveStatus',
+      title: 'reports an unsupported live broadcast status as an invalid video',
+      condition: 'The snippet liveBroadcastContent is "completed".',
+      expectedResult:
+        'The video result has one 3006 issue at $.items.0.snippet.liveBroadcastContent.',
+    },
+    liveStreamingDetailsValues: {
+      id: 'unit.parseVideosResponse.liveStreamingDetailsValues',
+      title: 'normalizes live streaming times to UTC and fills missing times with null',
+      condition:
+        'The scheduled start time has a +09:00 offset, the actual start time is in UTC, and the end time is absent.',
+      expectedResult: 'Returns both start times as UTC ISO 8601 strings and actualEndTime as null.',
+    },
+    invalidLiveStreamingDetails: {
+      id: 'unit.parseVideosResponse.invalidLiveStreamingDetails',
+      title: 'reports an invalid live streaming time as an invalid video',
+      condition: 'The actual end time is a date without a time.',
+      expectedResult:
+        'The video result has one 3006 issue at $.items.0.liveStreamingDetails.actualEndTime.',
+    },
+    liveDuration: {
+      id: 'unit.parseVideosResponse.liveDuration',
+      title: 'returns null only for the zero duration of live and upcoming streams',
+      condition: 'The live broadcast status and the duration are combined.',
+      expectedResult:
+        'durationSeconds is null only when the status is live or upcoming and the duration is zero.',
+      patterns: {
+        liveZero: {
+          label: 'a live stream with zero duration',
+          condition: 'The status is live and the duration is P0D.',
+          expectedResult: 'Returns durationSeconds as null.',
+        },
+        upcomingZero: {
+          label: 'an upcoming stream with zero duration',
+          condition: 'The status is upcoming and the duration is P0D.',
+          expectedResult: 'Returns durationSeconds as null.',
+        },
+        upcomingWithDuration: {
+          label: 'an upcoming stream with a duration',
+          condition: 'The status is upcoming and the duration is PT9S.',
+          expectedResult: 'Returns durationSeconds as 9.',
+        },
+        noneZero: {
+          label: 'a non-live video with zero duration',
+          condition: 'The status is none and the duration is P0D.',
+          expectedResult: 'Returns durationSeconds as 0.',
+        },
+        absentStatusZero: {
+          label: 'zero duration without a status',
+          condition: 'The status is absent and the duration is P0D.',
+          expectedResult: 'Returns durationSeconds as 0.',
         },
       },
     },

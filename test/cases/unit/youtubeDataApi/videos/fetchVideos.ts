@@ -18,7 +18,7 @@ export const fetchVideosSuite = {
       condition:
         'A frozen array of two video IDs is requested, and the API call function passed to requestYoutubeApi is invoked with stream options.',
       expectedResult:
-        'Calls videos.list once with a copied ID array, the snippet and contentDetails parts, and the same options object, and returns the SDK response unchanged.',
+        'Calls videos.list once with a copied ID array, the snippet, contentDetails, statistics, and liveStreamingDetails parts, and the same options object, and returns the SDK response unchanged.',
     },
     emptyVideoIds: {
       id: 'unit.fetchVideoInfo.emptyVideoIds',

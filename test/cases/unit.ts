@@ -31,10 +31,12 @@ import { runToolSuite } from './unit/tools/runTool.ts'
 import { mapYoutubeApiErrorSuite } from './unit/youtubeDataApi/mapYoutubeApiError.ts'
 import { requestYoutubeApiSuite } from './unit/youtubeDataApi/requestYoutubeApi.ts'
 import { requestYoutubeApiCancellationSuite } from './unit/youtubeDataApi/requestYoutubeApiCancellation.ts'
+import { captionSchemaSuite } from './unit/youtubeDataApi/videos/captionSchema.ts'
 import { createVideosListParamsSuite } from './unit/youtubeDataApi/videos/createVideosListParams.ts'
 import { durationSchemaSuite } from './unit/youtubeDataApi/videos/durationSchema.ts'
 import { fetchVideosSuite } from './unit/youtubeDataApi/videos/fetchVideos.ts'
 import { parseVideosResponseSuite } from './unit/youtubeDataApi/videos/parseVideosResponse.ts'
+import { statisticCountSchemaSuite } from './unit/youtubeDataApi/videos/statisticCountSchema.ts'
 import { thumbnailsSchemaSuite } from './unit/youtubeDataApi/videos/thumbnailsSchema.ts'
 
 /** 単体テストの説明定義を，一覧の出力順に集約する． */
@@ -72,6 +74,8 @@ export const unitCases = {
   parseVideosResponse: parseVideosResponseSuite,
   fetchVideos: fetchVideosSuite,
   thumbnailsSchema: thumbnailsSchemaSuite,
+  statisticCountSchema: statisticCountSchemaSuite,
+  captionSchema: captionSchemaSuite,
   requestYoutubeApiCancellation: requestYoutubeApiCancellationSuite,
   caseCatalog: caseCatalogSuite,
   caseRender: caseRenderSuite,

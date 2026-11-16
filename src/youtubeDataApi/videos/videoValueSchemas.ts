@@ -126,3 +126,44 @@ export const durationSchema = z
       .nonnegative({ error: 'Expected non-negative total seconds' }),
   )
   .nullish()
+
+/** YouTube API の統計値の上限．統計値は uint64 の値を 10 進数字の文字列で表す． */
+const UINT64_MAX = 18_446_744_073_709_551_615n
+
+/**
+ * 統計値（再生数・高評価数・コメント数）の 10 進数字文字列を検証する．
+ *
+ * @remarks
+ * 値を数値へ変換せず，入力と同じ文字列を返す．9007199254740993 のような安全な整数を超える値も丸めない．
+ * 空でない ASCII 数字だけを受理し，符号・小数点・空白・数値型は拒否する．先頭の 0 は受理する．
+ * 数字だけであることを確認した後で，BigInt により uint64 の上限以下かを検証する．
+ * null・undefined は受理しない．欠損の扱いは，このスキーマを使う側で指定する．
+ *
+ * @see {@link https://developers.google.com/youtube/data/reference/rest/v3/videos#statistics | statistics の仕様}
+ * @see {@link https://developers.google.com/discovery/v1/type-format | uint64 の JSON 表現}
+ */
+export const statisticCountSchema = z
+  .string({ error: 'Expected a string' })
+  .regex(/^[0-9]+$/, { error: 'Expected a non-negative decimal integer string' })
+  // 数字以外の文字列を BigInt に渡すと例外になるため，数字の検証に成功した場合だけ範囲を検証する．
+  .pipe(
+    z.string().refine((value) => BigInt(value) <= UINT64_MAX, {
+      error: 'Expected a value within the unsigned 64-bit integer range',
+    }),
+  )
+
+/**
+ * 字幕の有無を表す文字列を検証し，真偽値へ変換する．
+ *
+ * @remarks
+ * YouTube API は contentDetails.caption を "true" または "false" の文字列で返す．
+ * この 2 つの文字列だけを受理し，真偽値・大文字を含む文字列・空文字列は拒否する．
+ * true は自動生成以外の字幕があることを表し，自動生成字幕だけの動画は false になる．
+ * null・undefined は未提供として保持する．
+ *
+ * @see {@link https://developers.google.com/youtube/data/reference/rest/v3/videos#contentDetails.caption | contentDetails.caption の仕様}
+ */
+export const captionSchema = z
+  .enum(['true', 'false'], { error: 'Expected "true", "false", or null' })
+  .transform((value) => value === 'true')
+  .nullish()

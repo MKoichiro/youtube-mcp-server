@@ -185,7 +185,12 @@ describe('handleGetVideoInfo integration', () => {
     expect(request.url.pathname).toBe('/youtube/v3/videos')
     expect(request.url.searchParams.getAll('id')).toEqual([YTF.VIDEO_ID.DEFAULT])
     expect(request.url.searchParams.getAll('key')).toEqual([YTF.API_KEY.DUMMY])
-    expect(request.url.searchParams.getAll('part').sort()).toEqual(['contentDetails', 'snippet'])
+    expect(request.url.searchParams.getAll('part').sort()).toEqual([
+      'contentDetails',
+      'liveStreamingDetails',
+      'snippet',
+      'statistics',
+    ])
   })
 
   // 正常：追加 URL から実 SDK へ同じ ID が渡り，通常 URL と同じ MCP 応答になる．

@@ -103,20 +103,20 @@ YouTube が言語コードを拒否した場合は，要求全体がエラー番
 要素の `result` が持つ動画情報は，次の表で任意とした 3 キーを除き，すべてのキーを必ず持ちます．
 必須のキーは，`undefined` やキーの欠落ではなく，項目に応じて `null` または `[]` を使います．
 
-| フィールド             | 型                  | 内容                                                                               |
-| ---------------------- | ------------------- | ---------------------------------------------------------------------------------- |
-| `videoId`              | 文字列              | 要求した動画の 11 文字の ID                                                        |
-| `title`                | 文字列または `null` | タイトル．取得できなければ `null`                                                  |
-| `channelId`            | 文字列または `null` | チャンネル ID．取得できなければ `null`                                             |
-| `channelTitle`         | 文字列または `null` | チャンネル名．取得できなければ `null`                                              |
-| `publishedAt`          | 文字列または `null` | UTC の ISO 8601 日時．取得できなければ `null`                                      |
-| `durationSeconds`      | 整数または `null`   | 総秒数．非負の安全な整数，または未取得を表す `null`                                |
-| `thumbnails`           | 配列                | サムネイル候補．候補がなければ `[]`                                                |
-| `normalizedVideoUrl`   | 文字列              | 動画 ID から生成した標準形式の YouTube 動画 URL                                    |
-| `retrievedAt`          | 文字列              | API の応答を取得した UTC の ISO 8601 日時．動画の更新日時ではない                  |
-| `description`          | 文字列または `null` | 任意．説明文．取得できなければ `null`．`descriptionMaxChars` が `0` ならキーを省略 |
-| `descriptionTruncated` | 真偽値              | 任意．サーバーが説明文を短縮した場合だけ `true`                                    |
-| `tags`                 | 文字列の配列        | 任意．`tags` が `true` の入力だけキーを持つ．タグがなければ `[]`                   |
+| フィールド             | 型                  | 内容                                                                                    |
+| ---------------------- | ------------------- | --------------------------------------------------------------------------------------- |
+| `videoId`              | 文字列              | 要求した動画の 11 文字の ID                                                             |
+| `title`                | 文字列または `null` | タイトル．取得できなければ `null`                                                       |
+| `channelId`            | 文字列または `null` | チャンネル ID．取得できなければ `null`                                                  |
+| `channelTitle`         | 文字列または `null` | チャンネル名．取得できなければ `null`                                                   |
+| `publishedAt`          | 文字列または `null` | UTC の ISO 8601 日時．取得できなければ `null`                                           |
+| `durationSeconds`      | 整数または `null`   | 総秒数．非負の安全な整数．未取得の場合と，配信中・配信予定で長さが未確定の場合は `null` |
+| `thumbnails`           | 配列                | サムネイル候補．候補がなければ `[]`                                                     |
+| `normalizedVideoUrl`   | 文字列              | 動画 ID から生成した標準形式の YouTube 動画 URL                                         |
+| `retrievedAt`          | 文字列              | API の応答を取得した UTC の ISO 8601 日時．動画の更新日時ではない                       |
+| `description`          | 文字列または `null` | 任意．説明文．取得できなければ `null`．`descriptionMaxChars` が `0` ならキーを省略      |
+| `descriptionTruncated` | 真偽値              | 任意．サーバーが説明文を短縮した場合だけ `true`                                         |
+| `tags`                 | 文字列の配列        | 任意．`tags` が `true` の入力だけキーを持つ．タグがなければ `[]`                        |
 
 `description` と `descriptionTruncated` は，両方を返すか両方を省略します．
 `description` が `null` なら，`descriptionTruncated` は `false` です．
@@ -140,8 +140,8 @@ YouTube が言語コードを拒否した場合は，要求全体がエラー番
         "channelTitle": null,
         "publishedAt": null,
         "durationSeconds": null,
-        "normalizedVideoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
         "thumbnails": [],
+        "normalizedVideoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
         "description": null,
         "descriptionTruncated": false,
         "retrievedAt": "2026-10-30T00:00:00.000Z"
@@ -165,7 +165,7 @@ YouTube が言語コードを拒否した場合は，要求全体がエラー番
   "content": [
     {
       "type": "text",
-      "text": "[{\"input\":\"dQw4w9WgXcQ\",\"result\":{\"videoId\":\"dQw4w9WgXcQ\",\"title\":\"Example title\",\"channelId\":null,\"channelTitle\":null,\"publishedAt\":null,\"durationSeconds\":null,\"normalizedVideoUrl\":\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\",\"thumbnails\":[],\"description\":null,\"descriptionTruncated\":false,\"retrievedAt\":\"2026-10-30T00:00:00.000Z\"},\"error\":null},{\"input\":\"https://youtu.be/bbbbbbbbbbb\",\"result\":null,\"error\":null},{\"input\":\"not-a-video\",\"result\":null,\"error\":{\"code\":2001,\"message\":\"Expected a YouTube video URL or an 11-character video ID.\"}}]"
+      "text": "[{\"input\":\"dQw4w9WgXcQ\",\"result\":{\"videoId\":\"dQw4w9WgXcQ\",\"title\":\"Example title\",\"channelId\":null,\"channelTitle\":null,\"publishedAt\":null,\"durationSeconds\":null,\"thumbnails\":[],\"normalizedVideoUrl\":\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\",\"description\":null,\"descriptionTruncated\":false,\"retrievedAt\":\"2026-10-30T00:00:00.000Z\"},\"error\":null},{\"input\":\"https://youtu.be/bbbbbbbbbbb\",\"result\":null,\"error\":null},{\"input\":\"not-a-video\",\"result\":null,\"error\":{\"code\":2001,\"message\":\"Expected a YouTube video URL or an 11-character video ID.\"}}]"
     }
   ]
 }

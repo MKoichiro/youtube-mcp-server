@@ -72,6 +72,12 @@ beforeEach(() => {
     durationSeconds: 3723,
     thumbnails: [{ url: 'https://example.com/high.jpg', width: 480, height: 360 }],
     normalizedVideoUrl: createVideoUrl(),
+    statistics: { viewCount: '12345', likeCount: '678', commentCount: '90' },
+    hasManualCaptions: false,
+    defaultLanguage: 'en',
+    defaultAudioLanguage: 'en',
+    liveStatus: 'none',
+    liveStreamingDetails: { scheduledStartTime: null, actualStartTime: null, actualEndTime: null },
     tags: [],
   }
 
@@ -126,7 +132,10 @@ describe('fetchVideos', () => {
     await expect(call?.(options)).resolves.toBe(response)
 
     expect(listSpy).toHaveBeenCalledExactlyOnceWith(
-      { id: requestedIds, part: ['snippet', 'contentDetails'] },
+      {
+        id: requestedIds,
+        part: ['snippet', 'contentDetails', 'statistics', 'liveStreamingDetails'],
+      },
       options,
     )
     expect(listSpy.mock.calls[0]?.[1]).toBe(options)
