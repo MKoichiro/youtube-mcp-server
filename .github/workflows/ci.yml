@@ -16,10 +16,23 @@ permissions:
 
 jobs:
   check:
+    # Actions 画面で，どの Node.js で検査したジョブかを区別する．
+    name: check (Node.js ${{ matrix.label }})
     # GitHub が用意する Ubuntu 環境．自分の WSL 上で動くわけではない．
     runs-on: ubuntu-24.04
     # 想定外に終了しない処理を，最大 10 分で打ち切る．
     timeout-minutes: 10
+    strategy:
+      # 一方の版で失敗しても，もう一方の版の結果も確認できるようにする．
+      fail-fast: false
+      matrix:
+        include:
+          # ローカルと同じ，mise.toml に固定した Node.js．対応する最も古い系列でもある．
+          - label: mise.toml
+            node-version-file: mise.toml
+          # 対応する系列のうち，最新の LTS．
+          - label: '26'
+            node-version: '26'
     env:
       # CI ではコミットしないため，Husky の Git フックをインストールしない．
       HUSKY: '0'
@@ -28,12 +41,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      # ローカルと同じ，mise.toml に固定した Node.js を使う．
+      # matrix で指定した Node.js を使う．
+      # node-version が空のジョブは，node-version-file の mise.toml から tools.node を読み取る．
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          # mise.toml の tools.node を setup-node が直接読み取る．
-          node-version-file: mise.toml
+          node-version: ${{ matrix.node-version }}
+          node-version-file: ${{ matrix.node-version-file }}
           # npm のダウンロードキャッシュを再利用する．node_modules の保存ではない．
           cache: npm
 
