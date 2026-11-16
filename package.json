@@ -1,6 +1,6 @@
 {
   "name": "@bird-at-nemo/youtube-mcp-server",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
   "bin": {
     "youtube-mcp-server": "dist/src/index.js"

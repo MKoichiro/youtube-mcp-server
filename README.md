@@ -9,10 +9,10 @@ YouTube Data API v3 へのアクセスには，公式 SDK の `@googleapis/youtu
 
 ### get-video-info
 
-MCP の初期化応答に示すサーバー名は `@bird-at-nemo/youtube-mcp-server`，バージョンは `0.1.0` です．
+MCP の初期化応答に示すサーバー名は `@bird-at-nemo/youtube-mcp-server`，バージョンは `0.2.0` です．
 `get-video-info` は公開動画の情報を読む Tool として `readOnlyHint: true` を公開します．
 この節は，このリポジトリの現在の実装を説明します．
-公開 npm 版の `0.1.0` は，文字列フィールド `video` で動画を 1 件だけ受け取る旧形式です．
+`0.1.0` は，文字列フィールド `video` で動画を 1 件だけ受け取る旧形式です．
 違いは [`0.1.0` からの移行](#010-からの移行)を参照してください．
 
 入力オブジェクトの必須フィールド `videos` に，1〜50 件の配列を指定します．
@@ -231,9 +231,9 @@ YouTube API への通信と応答本文の読み取りには 10 秒のタイム�
 
 ### `0.1.0` からの移行
 
-公開 npm 版の `0.1.0` と現在の実装では，入出力が次のように異なります．
+`0.1.0` と `0.2.0` では，入出力が次のように異なります．
 
-| 項目                       | `0.1.0`                            | 現在の実装                                                                                                                    |
+| 項目                       | `0.1.0`                            | `0.2.0`                                                                                                                       |
 | -------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | 入力                       | `{ "video": "..." }`               | `{ "videos": [{ "video": "..." }] }`．1 件でも配列で指定                                                                      |
 | 動画情報の位置             | `structuredContent` そのもの       | 配列の各要素の `result`                                                                                                       |
@@ -385,13 +385,13 @@ codex mcp list
 
 ### npm 配布版を npx で登録する場合
 
-公開 npm パッケージ `@bird-at-nemo/youtube-mcp-server@0.1.0` を，`npx` で起動できます．
+公開 npm パッケージ `@bird-at-nemo/youtube-mcp-server@0.2.0` を，`npx` で起動できます．
 リポジトリの取得，`npm ci`，ビルド，`.env` の作成は不要です．
 API キーの取得方法は [API キーの設定](#api-キーの設定)を参照してください．
 MCP クライアントに起動方法と API キーを保存すると，接続時にクライアントが stdio サーバーを起動します．
 
-クライアントが `npx` を実行する環境には，Node.js 24 系と npm が必要です．
-ターミナルと MCP クライアントでは PATH が異なる場合があるため，クライアントからも Node.js 24 が使われることを確認してください．
+クライアントが `npx` を実行する環境には，Node.js（24 系，または 26 以降）と npm が必要です．
+ターミナルと MCP クライアントでは PATH が異なる場合があるため，クライアントからも対応する版の Node.js が使われることを確認してください．
 初回のパッケージ取得にはネットワーク接続が必要です．
 
 起動コマンド・引数・環境変数を UI で入力できるクライアントでは，次の内容を保存します．
@@ -399,7 +399,7 @@ MCP クライアントに起動方法と API キーを保存すると，接続�
 | 設定項目                    | 値                                             |
 | --------------------------- | ---------------------------------------------- |
 | 起動コマンド                | `npx`                                          |
-| 引数（順番どおりの 2 項目） | `-y`，`@bird-at-nemo/youtube-mcp-server@0.1.0` |
+| 引数（順番どおりの 2 項目） | `-y`，`@bird-at-nemo/youtube-mcp-server@0.2.0` |
 | 環境変数                    | `YOUTUBE_API_KEY` に自分の API キーを設定      |
 
 `mcpServers` 形式に対応するクライアントの設定ファイルでは，次のように `npx` とパッケージ名を指定します．
@@ -410,7 +410,7 @@ MCP クライアントに起動方法と API キーを保存すると，接続�
   "mcpServers": {
     "youtube": {
       "command": "npx",
-      "args": ["-y", "@bird-at-nemo/youtube-mcp-server@0.1.0"],
+      "args": ["-y", "@bird-at-nemo/youtube-mcp-server@0.2.0"],
       "env": {
         "YOUTUBE_API_KEY": "replace_with_your_api_key"
       }
@@ -419,7 +419,7 @@ MCP クライアントに起動方法と API キーを保存すると，接続�
 }
 ```
 
-`-y` は必要なパッケージの取得確認を省略し，`@0.1.0` はサーバーパッケージの版を指定します．
+`-y` は必要なパッケージの取得確認を省略し，`@0.2.0` はサーバーパッケージの版を指定します．
 `env` は起動するサーバーへ API キーを渡します．
 スタック内の位置を元の TypeScript に対応付けたい場合は，
 任意で環境変数 `NODE_OPTIONS` に `--enable-source-maps` を追加できます．
@@ -430,7 +430,7 @@ API キーの入力は画面に表示されません．
 ```bash
 read -r -s -p 'YouTube API キー: ' youtube_mcp_api_key
 printf '\n'
-codex mcp add youtube --env "YOUTUBE_API_KEY=$youtube_mcp_api_key" -- npx -y @bird-at-nemo/youtube-mcp-server@0.1.0
+codex mcp add youtube --env "YOUTUBE_API_KEY=$youtube_mcp_api_key" -- npx -y @bird-at-nemo/youtube-mcp-server@0.2.0
 unset youtube_mcp_api_key
 ```
 
