@@ -9,8 +9,8 @@ import {
   getVideoInfoInputSchema,
   MAX_VIDEO_INPUTS,
   MIN_VIDEO_INPUTS,
-} from './inputSchema.ts'
-import { getVideoInfoOutputSchema } from './structuredContentSchema.ts'
+} from './schema/inputSchema.ts'
+import { getVideoInfoOutputSchema } from './schema/structuredContentSchema.ts'
 
 /** 登録と実行時のログで共有する Tool の名前． */
 const TOOL_NAME = 'get-video-info'

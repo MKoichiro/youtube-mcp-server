@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { videoGlobalOptionsSchema } from '#src/tools/getVideoInfo/inputSchema'
+import { videoGlobalOptionsSchema } from '#src/tools/getVideoInfo/schema/inputSchema'
 import { caseRows } from '#test/cases/helpers'
-import { inputSchemaSuite } from '#test/cases/unit/tools/getVideoInfo/inputSchema'
+import { inputSchemaSuite } from '#test/cases/unit/tools/getVideoInfo/schema/inputSchema'
 
 const cases = inputSchemaSuite.cases
 
