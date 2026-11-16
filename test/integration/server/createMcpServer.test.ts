@@ -48,6 +48,12 @@ const outputFields = [
   'durationSeconds',
   'thumbnails',
   'normalizedVideoUrl',
+  'statistics',
+  'hasManualCaptions',
+  'defaultLanguage',
+  'defaultAudioLanguage',
+  'liveStatus',
+  'liveStreamingDetails',
   'retrievedAt',
 ]
 

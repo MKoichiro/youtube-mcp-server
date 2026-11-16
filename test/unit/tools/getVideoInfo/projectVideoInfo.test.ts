@@ -21,21 +21,20 @@ const commonFields = {
   durationSeconds: 3723,
   thumbnails: [{ url: 'https://example.com/high.jpg', width: 480, height: 360 }],
   normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
-}
-
-/** 内部の動画情報にはあるが，公開スキーマに定義がなく，公開結果へ含めない項目． */
-const unpublishedFields = {
   statistics: { viewCount: '12345', likeCount: '678', commentCount: '90' },
   hasManualCaptions: true,
   defaultLanguage: 'ja',
   defaultAudioLanguage: 'ja',
-  liveStatus: 'none',
-  liveStreamingDetails: { scheduledStartTime: null, actualStartTime: null, actualEndTime: null },
-} as const
+  liveStatus: 'none' as const,
+  liveStreamingDetails: {
+    scheduledStartTime: '2026-01-01T00:00:00.000Z',
+    actualStartTime: '2026-01-01T00:01:00.000Z',
+    actualEndTime: '2026-01-01T01:00:00.000Z',
+  },
+}
 
 const metadata: VideoMetadata = {
   ...commonFields,
-  ...unpublishedFields,
   description: 'あいうえお',
   tags: ['music'],
 }
@@ -122,6 +121,8 @@ describe('projectVideoInfo', () => {
     const frozenMetadata: VideoMetadata = Object.freeze({
       ...metadata,
       thumbnails: Object.freeze(metadata.thumbnails.map((thumbnail) => Object.freeze(thumbnail))),
+      statistics: Object.freeze({ ...metadata.statistics }),
+      liveStreamingDetails: Object.freeze({ ...metadata.liveStreamingDetails }),
       tags: Object.freeze([...metadata.tags]),
     })
     const options = Object.freeze({ descriptionMaxChars: 3, tags: true })
@@ -141,12 +142,18 @@ describe('projectVideoInfo', () => {
 
     first.thumbnails.push({ url: 'https://example.com/added.jpg', width: null, height: null })
     first.tags?.push('added')
+    first.statistics.viewCount = '0'
+    first.liveStreamingDetails.actualEndTime = null
 
     expect(first.thumbnails[0]).not.toBe(second.thumbnails[0])
     expect(second.thumbnails).toStrictEqual(commonFields.thumbnails)
     expect(second.tags).toStrictEqual(['music'])
+    expect(second.statistics).toStrictEqual(commonFields.statistics)
+    expect(second.liveStreamingDetails).toStrictEqual(commonFields.liveStreamingDetails)
     expect(metadata.thumbnails).toStrictEqual(commonFields.thumbnails)
     expect(metadata.tags).toStrictEqual(['music'])
+    expect(metadata.statistics).toStrictEqual(commonFields.statistics)
+    expect(metadata.liveStreamingDetails).toStrictEqual(commonFields.liveStreamingDetails)
   })
 
   // 実際に作る結果が，SDK の出力検証で使う公開スキーマに合うことを確認する．

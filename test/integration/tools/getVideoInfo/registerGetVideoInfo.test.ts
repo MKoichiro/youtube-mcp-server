@@ -39,6 +39,12 @@ const output = {
   durationSeconds: null,
   thumbnails: [],
   normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
+  statistics: { viewCount: null, likeCount: null, commentCount: null },
+  hasManualCaptions: null,
+  defaultLanguage: null,
+  defaultAudioLanguage: null,
+  liveStatus: null,
+  liveStreamingDetails: { scheduledStartTime: null, actualStartTime: null, actualEndTime: null },
   retrievedAt: '2026-10-30T00:00:00.000Z',
 }
 const videos = [{ video: YTF.VIDEO_ID.DEFAULT }]
@@ -162,6 +168,12 @@ describe('registerGetVideoInfo', () => {
                         'durationSeconds',
                         'thumbnails',
                         'normalizedVideoUrl',
+                        'statistics',
+                        'hasManualCaptions',
+                        'defaultLanguage',
+                        'defaultAudioLanguage',
+                        'liveStatus',
+                        'liveStreamingDetails',
                         'retrievedAt',
                       ],
                     },
@@ -334,6 +346,13 @@ describe('registerGetVideoInfo', () => {
       nullThumbnails: { value: withResult({ ...output, thumbnails: null }) },
       negativeDuration: { value: withResult({ ...output, durationSeconds: -1 }) },
       fractionalDuration: { value: withResult({ ...output, durationSeconds: 1.5 }) },
+      numericStatistic: {
+        value: withResult({ ...output, statistics: { ...output.statistics, viewCount: 123 } }),
+      },
+      missingStatistic: {
+        value: withResult({ ...output, statistics: { viewCount: null, likeCount: null } }),
+      },
+      unknownLiveStatus: { value: withResult({ ...output, liveStatus: 'completed' }) },
       negativeThumbnailWidth: {
         value: withResult({
           ...output,

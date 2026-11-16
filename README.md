@@ -103,20 +103,26 @@ YouTube が言語コードを拒否した場合は，要求全体がエラー番
 要素の `result` が持つ動画情報は，次の表で任意とした 3 キーを除き，すべてのキーを必ず持ちます．
 必須のキーは，`undefined` やキーの欠落ではなく，項目に応じて `null` または `[]` を使います．
 
-| フィールド             | 型                  | 内容                                                                                    |
-| ---------------------- | ------------------- | --------------------------------------------------------------------------------------- |
-| `videoId`              | 文字列              | 要求した動画の 11 文字の ID                                                             |
-| `title`                | 文字列または `null` | タイトル．取得できなければ `null`                                                       |
-| `channelId`            | 文字列または `null` | チャンネル ID．取得できなければ `null`                                                  |
-| `channelTitle`         | 文字列または `null` | チャンネル名．取得できなければ `null`                                                   |
-| `publishedAt`          | 文字列または `null` | UTC の ISO 8601 日時．取得できなければ `null`                                           |
-| `durationSeconds`      | 整数または `null`   | 総秒数．非負の安全な整数．未取得の場合と，配信中・配信予定で長さが未確定の場合は `null` |
-| `thumbnails`           | 配列                | サムネイル候補．候補がなければ `[]`                                                     |
-| `normalizedVideoUrl`   | 文字列              | 動画 ID から生成した標準形式の YouTube 動画 URL                                         |
-| `retrievedAt`          | 文字列              | API の応答を取得した UTC の ISO 8601 日時．動画の更新日時ではない                       |
-| `description`          | 文字列または `null` | 任意．説明文．取得できなければ `null`．`descriptionMaxChars` が `0` ならキーを省略      |
-| `descriptionTruncated` | 真偽値              | 任意．サーバーが説明文を短縮した場合だけ `true`                                         |
-| `tags`                 | 文字列の配列        | 任意．`tags` が `true` の入力だけキーを持つ．タグがなければ `[]`                        |
+| フィールド             | 型                  | 内容                                                                                                                                      |
+| ---------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `videoId`              | 文字列              | 要求した動画の 11 文字の ID                                                                                                               |
+| `title`                | 文字列または `null` | タイトル．取得できなければ `null`                                                                                                         |
+| `channelId`            | 文字列または `null` | チャンネル ID．取得できなければ `null`                                                                                                    |
+| `channelTitle`         | 文字列または `null` | チャンネル名．取得できなければ `null`                                                                                                     |
+| `publishedAt`          | 文字列または `null` | UTC の ISO 8601 日時．取得できなければ `null`                                                                                             |
+| `durationSeconds`      | 整数または `null`   | 総秒数．非負の安全な整数．未取得の場合と，配信中・配信予定で長さが未確定の場合は `null`                                                   |
+| `thumbnails`           | 配列                | サムネイル候補．候補がなければ `[]`                                                                                                       |
+| `normalizedVideoUrl`   | 文字列              | 動画 ID から生成した標準形式の YouTube 動画 URL                                                                                           |
+| `statistics`           | オブジェクト        | 再生数 `viewCount`・高評価数 `likeCount`・コメント数 `commentCount` の 3 キーを必ず持つ．各値は 10 進数字の文字列または `null`            |
+| `hasManualCaptions`    | 真偽値または `null` | 自動生成以外の字幕があれば `true`．取得できなければ `null`                                                                                |
+| `defaultLanguage`      | 文字列または `null` | タイトルと説明文の既定言語．返した文章の言語ではない．取得できなければ `null`                                                             |
+| `defaultAudioLanguage` | 文字列または `null` | 既定の音声言語．取得できなければ `null`                                                                                                   |
+| `liveStatus`           | 文字列または `null` | 配信の状態．`none`・`upcoming`・`live` のいずれか．取得できなければ `null`                                                                |
+| `liveStreamingDetails` | オブジェクト        | 開始予定 `scheduledStartTime`・開始 `actualStartTime`・終了 `actualEndTime` の 3 キーを必ず持つ．各値は UTC の ISO 8601 日時または `null` |
+| `retrievedAt`          | 文字列              | API の応答を取得した UTC の ISO 8601 日時．動画の更新日時ではない                                                                         |
+| `description`          | 文字列または `null` | 任意．説明文．取得できなければ `null`．`descriptionMaxChars` が `0` ならキーを省略                                                        |
+| `descriptionTruncated` | 真偽値              | 任意．サーバーが説明文を短縮した場合だけ `true`                                                                                           |
+| `tags`                 | 文字列の配列        | 任意．`tags` が `true` の入力だけキーを持つ．タグがなければ `[]`                                                                          |
 
 `description` と `descriptionTruncated` は，両方を返すか両方を省略します．
 `description` が `null` なら，`descriptionTruncated` は `false` です．
@@ -124,6 +130,20 @@ YouTube が言語コードを拒否した場合は，要求全体がエラー番
 `thumbnails` の各要素は，空でない文字列の `url`，整数または `null` の `width`・`height` をすべて含みます．
 幅と高さはピクセル単位の非負の安全な整数です．
 `url` の構文や到達可能性は検証しません．
+
+`statistics` の各値は，数値ではなく 10 進数字の文字列で返します．
+JavaScript の数値では正確に表せない大きな値も，丸めずに返すためです．
+YouTube が値を返さない場合は `null` で，`"0"` とは区別します．
+たとえば，コメントが無効な動画の `commentCount` は `null` になります．
+
+`hasManualCaptions` は，YouTube API の `contentDetails.caption` に基づく，自動生成以外の字幕の有無です．
+自動生成字幕しかない動画は `false` になるので，`false` でも字幕がまったくないとは限りません．
+
+`liveStatus` の `none` は，配信ではない動画と，配信が終わった動画の両方を表します．
+配信が終わった動画は，`liveStreamingDetails.actualEndTime` に終了日時を持ちます．
+YouTube が配信の情報を返さない動画（通常の動画など）では，`liveStreamingDetails` の 3 つの値がすべて `null` です．
+配信中・配信予定の動画で長さが決まっていない場合，`durationSeconds` は `null` です．
+
 次は 3 件の入力に対する `2026-07-28` の Tool 結果の例で，動画の実際の情報を示すものではありません．
 1 件目は取得成功，2 件目は YouTube API が返さなかった動画，3 件目は形式不正の入力です．
 
@@ -142,6 +162,20 @@ YouTube が言語コードを拒否した場合は，要求全体がエラー番
         "durationSeconds": null,
         "thumbnails": [],
         "normalizedVideoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        "statistics": {
+          "viewCount": "12345",
+          "likeCount": "678",
+          "commentCount": null
+        },
+        "hasManualCaptions": false,
+        "defaultLanguage": "en",
+        "defaultAudioLanguage": "en",
+        "liveStatus": "none",
+        "liveStreamingDetails": {
+          "scheduledStartTime": null,
+          "actualStartTime": null,
+          "actualEndTime": null
+        },
         "description": null,
         "descriptionTruncated": false,
         "retrievedAt": "2026-10-30T00:00:00.000Z"
@@ -165,7 +199,7 @@ YouTube が言語コードを拒否した場合は，要求全体がエラー番
   "content": [
     {
       "type": "text",
-      "text": "[{\"input\":\"dQw4w9WgXcQ\",\"result\":{\"videoId\":\"dQw4w9WgXcQ\",\"title\":\"Example title\",\"channelId\":null,\"channelTitle\":null,\"publishedAt\":null,\"durationSeconds\":null,\"thumbnails\":[],\"normalizedVideoUrl\":\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\",\"description\":null,\"descriptionTruncated\":false,\"retrievedAt\":\"2026-10-30T00:00:00.000Z\"},\"error\":null},{\"input\":\"https://youtu.be/bbbbbbbbbbb\",\"result\":null,\"error\":null},{\"input\":\"not-a-video\",\"result\":null,\"error\":{\"code\":2001,\"message\":\"Expected a YouTube video URL or an 11-character video ID.\"}}]"
+      "text": "[{\"input\":\"dQw4w9WgXcQ\",\"result\":{\"videoId\":\"dQw4w9WgXcQ\",\"title\":\"Example title\",\"channelId\":null,\"channelTitle\":null,\"publishedAt\":null,\"durationSeconds\":null,\"thumbnails\":[],\"normalizedVideoUrl\":\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\",\"statistics\":{\"viewCount\":\"12345\",\"likeCount\":\"678\",\"commentCount\":null},\"hasManualCaptions\":false,\"defaultLanguage\":\"en\",\"defaultAudioLanguage\":\"en\",\"liveStatus\":\"none\",\"liveStreamingDetails\":{\"scheduledStartTime\":null,\"actualStartTime\":null,\"actualEndTime\":null},\"description\":null,\"descriptionTruncated\":false,\"retrievedAt\":\"2026-10-30T00:00:00.000Z\"},\"error\":null},{\"input\":\"https://youtu.be/bbbbbbbbbbb\",\"result\":null,\"error\":null},{\"input\":\"not-a-video\",\"result\":null,\"error\":{\"code\":2001,\"message\":\"Expected a YouTube video URL or an 11-character video ID.\"}}]"
     }
   ]
 }
@@ -199,15 +233,17 @@ YouTube API への通信と応答本文の読み取りには 10 秒のタイム�
 
 公開 npm 版の `0.1.0` と現在の実装では，入出力が次のように異なります．
 
-| 項目                   | `0.1.0`                            | 現在の実装                                                          |
-| ---------------------- | ---------------------------------- | ------------------------------------------------------------------- |
-| 入力                   | `{ "video": "..." }`               | `{ "videos": [{ "video": "..." }] }`．1 件でも配列で指定            |
-| 動画情報の位置         | `structuredContent` そのもの       | 配列の各要素の `result`                                             |
-| URL／ID の形式不正     | 要求全体が `isError: true`         | 該当する要素の `error`．他の入力の結果は返す                        |
-| 動画を取得できない場合 | 要求全体がエラー番号 `3005` で失敗 | 該当する要素の `result` と `error` が `null`                        |
-| 説明文                 | 全文                               | 既定で先頭 500 文字．全文は `globalOptions.descriptionMaxChars: -1` |
-| タグ                   | なし                               | `tags: true` の入力だけ返す                                         |
-| 取得日時               | なし                               | `retrievedAt` を常に返す                                            |
+| 項目                       | `0.1.0`                            | 現在の実装                                                                                                                    |
+| -------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 入力                       | `{ "video": "..." }`               | `{ "videos": [{ "video": "..." }] }`．1 件でも配列で指定                                                                      |
+| 動画情報の位置             | `structuredContent` そのもの       | 配列の各要素の `result`                                                                                                       |
+| URL／ID の形式不正         | 要求全体が `isError: true`         | 該当する要素の `error`．他の入力の結果は返す                                                                                  |
+| 動画を取得できない場合     | 要求全体がエラー番号 `3005` で失敗 | 該当する要素の `result` と `error` が `null`                                                                                  |
+| 説明文                     | 全文                               | 既定で先頭 500 文字．全文は `globalOptions.descriptionMaxChars: -1`                                                           |
+| タグ                       | なし                               | `tags: true` の入力だけ返す                                                                                                   |
+| 取得日時                   | なし                               | `retrievedAt` を常に返す                                                                                                      |
+| 統計・字幕・言語・配信     | なし                               | `statistics`・`hasManualCaptions`・`defaultLanguage`・`defaultAudioLanguage`・`liveStatus`・`liveStreamingDetails` を常に返す |
+| 配信中・配信予定の動画時間 | `0`                                | 長さが決まっていなければ `durationSeconds` は `null`                                                                          |
 
 旧形式の `{ "video": "..." }` は，入力検証エラーになります．
 `3005` は発行を終了しました．

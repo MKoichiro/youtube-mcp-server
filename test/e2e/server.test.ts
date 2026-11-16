@@ -139,6 +139,17 @@ describe('MCP server over stdio', () => {
         durationSeconds: 90,
         thumbnails: [{ url: 'https://example.com/default.jpg', width: 120, height: 90 }],
         normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
+        // fixture の動画は配信ではない通常の動画で，統計・字幕・既定言語の値を返す．
+        statistics: { viewCount: '12345', likeCount: '678', commentCount: '90' },
+        hasManualCaptions: false,
+        defaultLanguage: 'en',
+        defaultAudioLanguage: 'en',
+        liveStatus: 'none',
+        liveStreamingDetails: {
+          scheduledStartTime: null,
+          actualStartTime: null,
+          actualEndTime: null,
+        },
         // 別プロセスの現在時刻は固定できないので，文字列であることだけを確認する．
         retrievedAt: expect.any(String) as unknown,
       }
@@ -274,6 +285,17 @@ describe('MCP server over stdio', () => {
           durationSeconds: 90,
           thumbnails: [{ url: 'https://example.com/default.jpg', width: 120, height: 90 }],
           normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
+          // fixture の動画は配信ではない通常の動画で，統計・字幕・既定言語の値を返す．
+          statistics: { viewCount: '12345', likeCount: '678', commentCount: '90' },
+          hasManualCaptions: false,
+          defaultLanguage: 'en',
+          defaultAudioLanguage: 'en',
+          liveStatus: 'none',
+          liveStreamingDetails: {
+            scheduledStartTime: null,
+            actualStartTime: null,
+            actualEndTime: null,
+          },
           // 別プロセスの現在時刻は固定できないので，文字列であることだけを確認する．
           retrievedAt: expect.any(String) as unknown,
         }

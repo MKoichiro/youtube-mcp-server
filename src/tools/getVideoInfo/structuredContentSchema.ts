@@ -13,6 +13,7 @@ import { z } from 'zod'
  * 日時・URL・ID は文字列として検証し，ここでは書式を追加検証しない．
  * サムネイル URL が空でないことの検証は API 応答の解析時に行う．
  * 秒数とサムネイルの寸法は，null または非負の安全な整数として検証する．
+ * 統計値は数値へ変換しない文字列とし，10 進数字であることは API 応答の解析時に検証する．
  *
  * description と descriptionTruncated は，両方を含めるか両方を省略する．
  * description が null なら，descriptionTruncated は false とする．
@@ -36,8 +37,15 @@ export const videoInfoSchema = z
       .string()
       .nullable()
       .describe('Publication date and time in UTC ISO 8601 format.'),
-    /** 動画時間の総秒数を表す非負の安全な整数．取得できない場合は null． */
-    durationSeconds: z.number().int().nonnegative().nullable().describe('Duration in seconds.'),
+    /** 動画時間の総秒数を表す非負の安全な整数．取得できない場合と，配信中・配信予定で長さが決まっていない場合は null． */
+    durationSeconds: z
+      .number()
+      .int()
+      .nonnegative()
+      .nullable()
+      .describe(
+        'Duration in seconds. Null when unavailable, or for live and upcoming streams whose length is not known yet.',
+      ),
     /** この応答に含めるサムネイル候補の一覧．候補がない場合は空配列． */
     thumbnails: z.array(
       z.object({
@@ -51,6 +59,53 @@ export const videoInfoSchema = z
     ),
     /** 動画 ID から組み立てた https://www.youtube.com/watch?v=... 形式の URL． */
     normalizedVideoUrl: z.string(),
+    /** 再生回数・高評価数・コメント数．各値は 10 進数字の文字列で，取得できない場合は null． */
+    statistics: z
+      .object({
+        viewCount: z.string().nullable(),
+        likeCount: z.string().nullable(),
+        commentCount: z.string().nullable(),
+      })
+      .describe(
+        'View, like, and comment counts as decimal strings. ' +
+          'A count is null when YouTube does not return it, for example commentCount when comments are disabled.',
+      ),
+    /** 自動生成以外の字幕がある場合に true．取得できない場合は null． */
+    hasManualCaptions: z
+      .boolean()
+      .nullable()
+      .describe(
+        'Whether the video has captions other than auto-generated ones. ' +
+          'False does not mean that auto-generated captions are unavailable.',
+      ),
+    /** 動画のタイトルと説明文の既定言語．取得できない場合は null． */
+    defaultLanguage: z
+      .string()
+      .nullable()
+      .describe(
+        'Default language of the video title and description. It is not the language of the returned text.',
+      ),
+    /** 動画の既定の音声言語．取得できない場合は null． */
+    defaultAudioLanguage: z.string().nullable().describe('Default audio language of the video.'),
+    /** 配信の状態．取得できない場合は null． */
+    liveStatus: z
+      .enum(['none', 'upcoming', 'live'])
+      .nullable()
+      .describe(
+        'Live broadcast status. "none" is used both for regular videos and for live streams that have ended. ' +
+          'Use liveStreamingDetails.actualEndTime to tell them apart.',
+      ),
+    /** 配信の予定・開始・終了の日時．各値は UTC の ISO 8601 文字列で，取得できない場合は null． */
+    liveStreamingDetails: z
+      .object({
+        scheduledStartTime: z.string().nullable(),
+        actualStartTime: z.string().nullable(),
+        actualEndTime: z.string().nullable(),
+      })
+      .describe(
+        'Scheduled start, actual start, and actual end times of a live stream in UTC ISO 8601 format. ' +
+          'All are null for videos that are not live streams.',
+      ),
     /** 入力の上限を適用した説明文．取得できない場合は null，上限 0 ならキーを省略する． */
     description: z.string().nullable().optional(),
     /** サーバーが説明文を短くした場合に true．description と同時に存在する． */
