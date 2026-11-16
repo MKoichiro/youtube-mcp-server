@@ -8,9 +8,9 @@ import type { VideoMetadata } from '#src/youtubeDataApi/videos/types'
 
 import { buildVideoResultItems } from './buildVideoResultItems.ts'
 import { createVideosRequest } from './createVideosRequest.ts'
-import type { GetVideoInfoInput } from './inputSchema.ts'
 import { type ResolvedVideoOptions, resolveVideoOptions } from './resolveVideoOptions.ts'
-import type { VideoResultItem } from './structuredContentSchema.ts'
+import type { GetVideoInfoInput } from './schema/inputSchema.ts'
+import type { VideoResultItem } from './schema/structuredContentSchema.ts'
 
 /** 正規化済みの入力から，形式が正しい動画 ID を初出順に重複を除いて抽出する． */
 const extractValidVideoIds = (

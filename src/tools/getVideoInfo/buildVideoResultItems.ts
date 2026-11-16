@@ -4,7 +4,7 @@ import type { VideoMetadata } from '#src/youtubeDataApi/videos/types'
 
 import { projectVideoInfo } from './projectVideoInfo.ts'
 import type { ResolvedVideoOptions } from './resolveVideoOptions.ts'
-import type { VideoResultItem } from './structuredContentSchema.ts'
+import type { VideoResultItem } from './schema/structuredContentSchema.ts'
 
 /** 動画 ID の正規化と設定の確定を終えた，一つの入力． */
 export type NormalizedVideoInput = {

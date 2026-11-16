@@ -2,7 +2,7 @@ import { truncateText } from '#lib/text/truncateText'
 import type { VideoMetadata } from '#src/youtubeDataApi/videos/types'
 
 import type { ResolvedVideoOptions } from './resolveVideoOptions.ts'
-import type { VideoInfo } from './structuredContentSchema.ts'
+import type { VideoInfo } from './schema/structuredContentSchema.ts'
 
 /**
  * 説明文の文字数上限から，公開する説明文と短縮の有無を決める．

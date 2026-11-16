@@ -1,5 +1,5 @@
-import type { VideoGlobalOptions, VideoLocalOptions } from './inputSchema.ts'
-import { GET_VIDEO_INFO_DEFAULTS } from './inputSchema.ts'
+import type { VideoGlobalOptions, VideoLocalOptions } from './schema/inputSchema.ts'
+import { GET_VIDEO_INFO_DEFAULTS } from './schema/inputSchema.ts'
 
 /** 動画 1 件に適用する，省略値を解決済みの説明文とタグの設定． */
 export type ResolvedVideoOptions = {

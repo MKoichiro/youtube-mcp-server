@@ -2,7 +2,7 @@ import type { CaseSuite } from '#test/cases/types'
 
 /** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
 export const inputSchemaSuite = {
-  testFile: 'test/unit/tools/getVideoInfo/inputSchema.test.ts',
+  testFile: 'test/unit/tools/getVideoInfo/schema/inputSchema.test.ts',
   cases: {
     acceptedLanguages: {
       id: 'unit.inputSchema.acceptedLanguages',
