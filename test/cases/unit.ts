@@ -38,6 +38,18 @@ import { fetchVideosSuite } from './unit/youtubeDataApi/videos/fetchVideos.ts'
 import { parseVideosResponseSuite } from './unit/youtubeDataApi/videos/parseVideosResponse.ts'
 import { statisticCountSchemaSuite } from './unit/youtubeDataApi/videos/statisticCountSchema.ts'
 import { thumbnailsSchemaSuite } from './unit/youtubeDataApi/videos/thumbnailsSchema.ts'
+import { checkBinaryChecksumSuite } from './unit/ytDlp/checkBinaryChecksum.ts'
+import { downloadVerifiedBinarySuite } from './unit/ytDlp/downloadVerifiedBinary.ts'
+import { observeYtDlpProcessSuite } from './unit/ytDlp/observeYtDlpProcess.ts'
+import { prepareBinarySuite } from './unit/ytDlp/prepareBinary.ts'
+import { ytDlpReleaseSuite } from './unit/ytDlp/release.ts'
+import { resolveBinaryPathSuite } from './unit/ytDlp/resolveBinaryPath.ts'
+import { resolveCurrentYtDlpReleaseSuite } from './unit/ytDlp/resolveCurrentYtDlpRelease.ts'
+import { runYtDlpSuite } from './unit/ytDlp/runYtDlp.ts'
+import { selectYtDlpAssetSuite } from './unit/ytDlp/selectYtDlpAsset.ts'
+import { signalRunningYtDlpGroupSuite } from './unit/ytDlp/signalRunningYtDlpGroup.ts'
+import { startYtDlpProcessSuite } from './unit/ytDlp/startYtDlpProcess.ts'
+import { terminateWindowsYtDlpTreeSuite } from './unit/ytDlp/terminateWindowsYtDlpTree.ts'
 
 /** 単体テストの説明定義を，一覧の出力順に集約する． */
 export const unitCases = {
@@ -77,6 +89,18 @@ export const unitCases = {
   statisticCountSchema: statisticCountSchemaSuite,
   captionSchema: captionSchemaSuite,
   requestYoutubeApiCancellation: requestYoutubeApiCancellationSuite,
+  ytDlpRelease: ytDlpReleaseSuite,
+  resolveBinaryPath: resolveBinaryPathSuite,
+  selectYtDlpAsset: selectYtDlpAssetSuite,
+  resolveCurrentYtDlpRelease: resolveCurrentYtDlpReleaseSuite,
+  checkBinaryChecksum: checkBinaryChecksumSuite,
+  downloadVerifiedBinary: downloadVerifiedBinarySuite,
+  prepareBinary: prepareBinarySuite,
+  startYtDlpProcess: startYtDlpProcessSuite,
+  observeYtDlpProcess: observeYtDlpProcessSuite,
+  signalRunningYtDlpGroup: signalRunningYtDlpGroupSuite,
+  terminateWindowsYtDlpTree: terminateWindowsYtDlpTreeSuite,
+  runYtDlp: runYtDlpSuite,
   caseCatalog: caseCatalogSuite,
   caseRender: caseRenderSuite,
   caseCheck: caseCheckSuite,
