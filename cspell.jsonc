@@ -65,6 +65,8 @@
     "Streamable",
     "stringifying",
     "tamasfe",
+    "timedtext",
+    "tlang",
     "tomllib",
     "tsdk",
     "typecheck",
@@ -76,6 +78,7 @@
     "unvalidated",
     "videoseries",
     "vitest",
+    "WEBVTT",
     "youtu.be",
   ],
 }
