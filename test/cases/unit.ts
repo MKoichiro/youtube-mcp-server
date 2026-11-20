@@ -26,6 +26,13 @@ import { handleGetVideoInfoSuite } from './unit/tools/getVideoInfo/handleGetVide
 import { projectVideoInfoSuite } from './unit/tools/getVideoInfo/projectVideoInfo.ts'
 import { resolveVideoOptionsSuite } from './unit/tools/getVideoInfo/resolveVideoOptions.ts'
 import { inputSchemaSuite } from './unit/tools/getVideoInfo/schema/inputSchema.ts'
+import { buildTranscriptPageSuite } from './unit/tools/getVideoTranscript/buildTranscriptPage.ts'
+import { countTranscriptJsonCharactersSuite } from './unit/tools/getVideoTranscript/countTranscriptJsonCharacters.ts'
+import { createFirstTranscriptPageSuite } from './unit/tools/getVideoTranscript/createFirstTranscriptPage.ts'
+import { createTranscriptStoreSuite } from './unit/tools/getVideoTranscript/createTranscriptStore.ts'
+import { readNextTranscriptPageSuite } from './unit/tools/getVideoTranscript/readNextTranscriptPage.ts'
+import { sliceTranscriptTextSuite } from './unit/tools/getVideoTranscript/sliceTranscriptText.ts'
+import { transcriptCursorCodecSuite } from './unit/tools/getVideoTranscript/transcriptCursorCodec.ts'
 import { registerToolsSuite } from './unit/tools/registerTools.ts'
 import { runToolSuite } from './unit/tools/runTool.ts'
 import { mapYoutubeApiErrorSuite } from './unit/youtubeDataApi/mapYoutubeApiError.ts'
@@ -87,6 +94,13 @@ export const unitCases = {
   registerTools: registerToolsSuite,
   runTool: runToolSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
+  transcriptCursorCodec: transcriptCursorCodecSuite,
+  buildTranscriptPage: buildTranscriptPageSuite,
+  countTranscriptJsonCharacters: countTranscriptJsonCharactersSuite,
+  createTranscriptStore: createTranscriptStoreSuite,
+  createFirstTranscriptPage: createFirstTranscriptPageSuite,
+  readNextTranscriptPage: readNextTranscriptPageSuite,
+  sliceTranscriptText: sliceTranscriptTextSuite,
   durationSchema: durationSchemaSuite,
   createVideosListParams: createVideosListParamsSuite,
   requestYoutubeApi: requestYoutubeApiSuite,
