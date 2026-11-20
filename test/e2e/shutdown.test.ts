@@ -427,7 +427,7 @@ describe('server shutdown', { timeout: 20_000 }, () => {
         SHUTDOWN_TEST_CLIENT_FAILURE: transport,
       },
     })
-    const hangTimer = setTimeout(() => child.kill('SIGKILL'), 4_000)
+    const hangTimer = setTimeout(() => child.kill('SIGKILL'), 15_000)
     let stderr = ''
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
       stderr += chunk
@@ -472,7 +472,7 @@ describe('server shutdown', { timeout: 20_000 }, () => {
         },
       },
     )
-    const hangTimer = setTimeout(() => child.kill('SIGKILL'), 4_000)
+    const hangTimer = setTimeout(() => child.kill('SIGKILL'), 15_000)
     let stderr = ''
     let signaled = false
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => {

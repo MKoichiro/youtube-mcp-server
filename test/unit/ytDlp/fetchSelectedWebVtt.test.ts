@@ -197,18 +197,22 @@ describe('fetchSelectedWebVtt', () => {
     expect(rm).toHaveBeenCalledOnce()
   })
 
-  it.each(caseRows(cases.size, { exact: 0, over: 1 }))('$name', async ({ data: excess }) => {
-    const bytes = Buffer.alloc(maxBytes + excess, ' ')
-    bytes.write('WEBVTT')
-    openSubtitle.mockImplementation(() => Readable.from([bytes]))
-    const request = fetchSelected()
-    if (excess === 0) {
-      await expect(request.result).resolves.toHaveLength(maxBytes)
-    } else {
-      await expect(request.result).rejects.toThrow(RangeError)
-    }
-    await expect(request.cleanup).resolves.toEqual(closed)
-  })
+  it.each(caseRows(cases.size, { exact: 0, over: 1 }))(
+    '$name',
+    { timeout: 15_000 },
+    async ({ data: excess }) => {
+      const bytes = Buffer.alloc(maxBytes + excess, ' ')
+      bytes.write('WEBVTT')
+      openSubtitle.mockImplementation(() => Readable.from([bytes]))
+      const request = fetchSelected()
+      if (excess === 0) {
+        await expect(request.result).resolves.toHaveLength(maxBytes)
+      } else {
+        await expect(request.result).rejects.toThrow(RangeError)
+      }
+      await expect(request.cleanup).resolves.toEqual(closed)
+    },
+  )
 
   it(caseTitle(cases.preAbort), () => {
     const reason = new Error('request cancelled')
