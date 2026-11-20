@@ -59,6 +59,10 @@ import { selectYtDlpAssetSuite } from './unit/ytDlp/selectYtDlpAsset.ts'
 import { signalRunningYtDlpGroupSuite } from './unit/ytDlp/signalRunningYtDlpGroup.ts'
 import { startYtDlpProcessSuite } from './unit/ytDlp/startYtDlpProcess.ts'
 import { terminateWindowsYtDlpTreeSuite } from './unit/ytDlp/terminateWindowsYtDlpTree.ts'
+import { convertWebVttSuite } from './unit/ytDlp/transcript/convertWebVtt.ts'
+import { formatWebVttCueTextSuite } from './unit/ytDlp/transcript/formatWebVttCueText.ts'
+import { parseWebVttCuesSuite } from './unit/ytDlp/transcript/parseWebVttCues.ts'
+import { parseWebVttTimestampSuite } from './unit/ytDlp/transcript/parseWebVttTimestamp.ts'
 
 /** 単体テストの説明定義を，一覧の出力順に集約する． */
 export const unitCases = {
@@ -119,6 +123,10 @@ export const unitCases = {
   selectSubtitleCandidate: selectSubtitleCandidateSuite,
   fetchSelectedWebVtt: fetchSelectedWebVttSuite,
   fetchVideoSubtitles: fetchVideoSubtitlesSuite,
+  parseWebVttTimestamp: parseWebVttTimestampSuite,
+  parseWebVttCues: parseWebVttCuesSuite,
+  formatWebVttCueText: formatWebVttCueTextSuite,
+  convertWebVtt: convertWebVttSuite,
   caseCatalog: caseCatalogSuite,
   caseRender: caseRenderSuite,
   caseCheck: caseCheckSuite,
