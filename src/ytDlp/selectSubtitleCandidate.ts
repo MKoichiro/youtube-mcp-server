@@ -9,7 +9,12 @@ const readLanguageCode = (value: string | null): LanguageCode | null => {
   }
   try {
     const locale = new Intl.Locale(value.trim())
-    return locale.language ? { full: locale.toString(), primary: locale.language } : null
+    const primary = locale.language
+    // und は undetermined（言語不明）を表すため，基本言語が取得できない場合と同じく null を返す．
+    if (!primary || primary === 'und') {
+      return null
+    }
+    return { full: locale.toString(), primary }
   } catch (cause) {
     if (cause instanceof RangeError) {
       return null
