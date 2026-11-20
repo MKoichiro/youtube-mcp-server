@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest'
+
+import { collectSubtitleCandidates } from '#src/ytDlp/subtitles/collectSubtitleCandidates'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { collectSubtitleCandidatesSuite } from '#test/cases/unit/ytDlp/subtitles/collectSubtitleCandidates'
+
+const cases = collectSubtitleCandidatesSuite.cases
+const id = '12345678901'
+const endpoint = 'https://www.youtube.com/api/timedtext?'
+const emptyGroup = { candidates: [], unresolvedTags: [] }
+
+describe('collectSubtitleCandidates', () => {
+  it.each(
+    caseRows(cases.absence, {
+      bothMissing: { input: {}, manual: undefined, automatic: undefined },
+      manualEmpty: { input: { subtitles: {} }, manual: emptyGroup, automatic: undefined },
+      automaticEmpty: {
+        input: { automatic_captions: {} },
+        manual: undefined,
+        automatic: emptyGroup,
+      },
+    }),
+  )('$name', ({ data }) => {
+    expect(collectSubtitleCandidates({ id, ...data.input })).toStrictEqual({
+      manual: data.manual,
+      automatic: data.automatic,
+    })
+  })
+
+  it(caseTitle(cases.groups), () => {
+    const french = { ext: 'vtt', url: endpoint + 'lang=fr' }
+    const english = { ext: 'vtt', url: endpoint + 'lang=en' }
+    const englishAutomatic = { ext: 'vtt', url: endpoint + 'lang=en&kind=asr' }
+    const result = collectSubtitleCandidates({
+      id,
+      subtitles: { fr: [french], en: [english] },
+      automatic_captions: { en: [englishAutomatic] },
+    })
+    expect(result).toStrictEqual({
+      manual: {
+        candidates: [
+          { subtitleType: 'manual', tag: 'fr', language: 'fr', vttFormats: [french] },
+          { subtitleType: 'manual', tag: 'en', language: 'en', vttFormats: [english] },
+        ],
+        unresolvedTags: [],
+      },
+      automatic: {
+        candidates: [
+          { subtitleType: 'automatic', tag: 'en', language: 'en', vttFormats: [englishAutomatic] },
+        ],
+        unresolvedTags: [],
+      },
+    })
+  })
+
+  it(caseTitle(cases.mixedFormats), () => {
+    const first = { ext: 'vtt', url: endpoint + 'kind=asr&lang=en&variant=2', protocol: 'https' }
+    const second = { ext: 'vtt', url: endpoint + 'kind=asr&lang=en&variant=1' }
+    const formats = [
+      { ext: 'vtt', url: 'https://example.com/manifest' },
+      first,
+      { ext: 'srt', url: endpoint + 'kind=asr&lang=en' },
+      { ext: 'vtt', url: endpoint + 'kind=asr&lang=en&tlang=ja' },
+      second,
+    ]
+    const result = collectSubtitleCandidates({ id, automatic_captions: { 'en-orig': formats } })
+    expect(result.automatic).toStrictEqual({
+      candidates: [
+        {
+          subtitleType: 'automatic',
+          tag: 'en-orig',
+          language: 'en',
+          vttFormats: [first, second],
+        },
+      ],
+      unresolvedTags: [],
+    })
+  })
+
+  it(caseTitle(cases.excluded), () => {
+    const autoTranslation = { ext: 'vtt', url: endpoint + 'lang=en&tlang=ja' }
+    const original = { ext: 'vtt', url: endpoint + 'lang=en&kind=asr' }
+    expect(
+      collectSubtitleCandidates({
+        id,
+        subtitles: { live_chat: [original], ja: [autoTranslation] },
+        automatic_captions: { ja: [autoTranslation], live_chat: [original] },
+      }),
+    ).toStrictEqual({ manual: emptyGroup, automatic: emptyGroup })
+  })
+
+  it(caseTitle(cases.noVtt), () => {
+    const result = collectSubtitleCandidates({
+      id,
+      subtitles: {
+        de: [
+          { ext: 'srt', url: endpoint + 'lang=de' },
+          { ext: 'vtt', url: null },
+        ],
+      },
+      automatic_captions: { fr: [{ ext: 'srt', url: endpoint + 'kind=asr&lang=fr' }] },
+    })
+    expect(result).toStrictEqual({
+      manual: {
+        candidates: [{ subtitleType: 'manual', tag: 'de', language: 'de', vttFormats: [] }],
+        unresolvedTags: [],
+      },
+      automatic: {
+        candidates: [{ subtitleType: 'automatic', tag: 'fr', language: 'fr', vttFormats: [] }],
+        unresolvedTags: [],
+      },
+    })
+  })
+
+  it(caseTitle(cases.unknownLanguage), () => {
+    const provided = { ext: 'vtt', url: 'https://example.com/manual.vtt' }
+    const asr = { ext: 'vtt', url: endpoint + 'kind=asr' }
+    expect(
+      collectSubtitleCandidates({
+        id,
+        subtitles: { ja: [provided] },
+        automatic_captions: { 'en-orig': [asr] },
+      }),
+    ).toStrictEqual({
+      manual: {
+        candidates: [{ subtitleType: 'manual', tag: 'ja', language: null, vttFormats: [provided] }],
+        unresolvedTags: [],
+      },
+      automatic: {
+        candidates: [
+          { subtitleType: 'automatic', tag: 'en-orig', language: null, vttFormats: [asr] },
+        ],
+        unresolvedTags: [],
+      },
+    })
+  })
+
+  it(caseTitle(cases.unresolved), () => {
+    const mixed = [
+      { ext: 'vtt', url: endpoint + 'lang=en&tlang=ja' },
+      { ext: 'vtt', url: 'https://example.com/manifest' },
+    ]
+    expect(
+      collectSubtitleCandidates({
+        id,
+        subtitles: { ja: [{ ext: 'vtt', url: endpoint + 'tlang=' }], en: [] },
+        automatic_captions: { mixed, empty: [], missing: [{ ext: 'vtt' }] },
+      }),
+    ).toStrictEqual({
+      manual: { candidates: [], unresolvedTags: ['ja', 'en'] },
+      automatic: { candidates: [], unresolvedTags: ['mixed', 'empty', 'missing'] },
+    })
+  })
+
+  it(caseTitle(cases.conflicting), () => {
+    const formats = [
+      { ext: 'vtt', url: endpoint + 'kind=asr&lang=en' },
+      { ext: 'srt', url: endpoint + 'kind=asr&lang=fr' },
+    ]
+    const result = collectSubtitleCandidates({
+      id,
+      subtitles: { en: formats },
+      automatic_captions: { en: formats },
+    })
+    expect(result).toStrictEqual({
+      manual: { candidates: [], unresolvedTags: ['en'] },
+      automatic: { candidates: [], unresolvedTags: ['en'] },
+    })
+  })
+})

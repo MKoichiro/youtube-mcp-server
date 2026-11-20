@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { projectVideoInfo } from '#src/tools/getVideoInfo/projectVideoInfo'
 import { videoInfoSchema } from '#src/tools/getVideoInfo/schema/structuredContentSchema'
-import type { VideoMetadata } from '#src/youtubeDataApi/videos/types'
+import type { VideoMetadata } from '#src/youtubeDataApi/videoInfo/types'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { projectVideoInfoSuite } from '#test/cases/unit/tools/getVideoInfo/projectVideoInfo'
 import { YTF } from '#test/fixtures/youtube'

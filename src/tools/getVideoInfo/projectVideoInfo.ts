@@ -1,5 +1,5 @@
 import { truncateText } from '#lib/text/truncateText'
-import type { VideoMetadata } from '#src/youtubeDataApi/videos/types'
+import type { VideoMetadata } from '#src/youtubeDataApi/videoInfo/types'
 
 import type { ResolvedVideoOptions } from './resolveVideoOptions.ts'
 import type { VideoInfo } from './schema/structuredContentSchema.ts'

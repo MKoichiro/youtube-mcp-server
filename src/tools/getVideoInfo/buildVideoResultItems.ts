@@ -1,6 +1,6 @@
 import type { AppError } from '#src/errors/index'
 import type { Result } from '#src/result/index'
-import type { VideoMetadata } from '#src/youtubeDataApi/videos/types'
+import type { VideoMetadata } from '#src/youtubeDataApi/videoInfo/types'
 
 import { projectVideoInfo } from './projectVideoInfo.ts'
 import type { ResolvedVideoOptions } from './resolveVideoOptions.ts'
