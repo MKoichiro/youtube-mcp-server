@@ -1,5 +1,6 @@
 import { classifyAutomaticCaptionUrl } from '#src/ytDlp/subtitles/classifyAutomaticCaptionUrl'
 import type { parseSubtitleInfo } from '#src/ytDlp/subtitles/parseSubtitleInfo'
+import { normalizeSubtitleLanguage } from '#src/ytDlp/subtitles/subtitleLanguage'
 
 /** 一覧 JSON の検証後に残る動画情報． */
 export type SubtitleInfo = ReturnType<typeof parseSubtitleInfo>
@@ -65,8 +66,9 @@ const collectGroup = (
         continue
       }
       hasEligibleFormat = true
-      if (source.language !== null) {
-        languages.add(source.language)
+      const language = normalizeSubtitleLanguage(source.language)
+      if (language !== null) {
+        languages.add(language)
       }
       if (format.ext === 'vtt' && format.url) {
         vttFormats.push(format)

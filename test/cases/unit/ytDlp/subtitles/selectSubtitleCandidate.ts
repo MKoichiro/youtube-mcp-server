@@ -4,21 +4,6 @@ import type { CaseSuite } from '#test/cases/types'
 export const selectSubtitleCandidateSuite = {
   testFile: 'test/unit/ytDlp/subtitles/selectSubtitleCandidate.test.ts',
   cases: {
-    normalizedLanguage: {
-      id: 'unit.selectSubtitleCandidate.normalizedLanguage',
-      title: 'returns the canonical subtitle language or null',
-      condition: 'A subtitle candidate supplies a language value for the result.',
-      expectedResult: 'Returns the full canonical language tag, or null for an unknown language.',
-      patterns: {
-        canonical: {
-          label: 'full canonical language',
-          condition: 'The tag has mixed case, script, region, and surrounding spaces.',
-        },
-        missing: { label: 'missing', condition: 'The language is null.' },
-        malformed: { label: 'malformed', condition: 'The tag has an invalid separator.' },
-        undetermined: { label: 'undetermined', condition: 'The tag specifies no known language.' },
-      },
-    },
     ranking: {
       id: 'unit.selectSubtitleCandidate.ranking',
       title: 'selects the candidate with the highest language priority',

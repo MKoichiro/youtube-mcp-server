@@ -133,6 +133,11 @@ describe('fetchVideoSubtitles', () => {
         tag: 'a',
         language: 'en-US',
       },
+      sameTag: {
+        subtitles: { a: [{ ...format('EN-us'), ext: 'srt' }, format('en-US')] },
+        tag: 'a',
+        language: 'en-US',
+      },
       unknown: {
         subtitles: { a: [format('')], b: [format('invalid_code')] },
         tag: 'a',

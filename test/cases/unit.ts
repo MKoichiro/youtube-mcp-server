@@ -66,6 +66,7 @@ import { fetchSelectedWebVttSuite } from './unit/ytDlp/subtitles/fetchSelectedWe
 import { fetchSubtitleInfoSuite } from './unit/ytDlp/subtitles/fetchSubtitleInfo.ts'
 import { parseSubtitleInfoSuite } from './unit/ytDlp/subtitles/parseSubtitleInfo.ts'
 import { selectSubtitleCandidateSuite } from './unit/ytDlp/subtitles/selectSubtitleCandidate.ts'
+import { subtitleLanguageSuite } from './unit/ytDlp/subtitles/subtitleLanguage.ts'
 import { convertWebVttSuite } from './unit/ytDlp/transcript/convertWebVtt.ts'
 import { formatWebVttCueTextSuite } from './unit/ytDlp/transcript/formatWebVttCueText.ts'
 import { parseWebVttCuesSuite } from './unit/ytDlp/transcript/parseWebVttCues.ts'
@@ -135,6 +136,7 @@ export const unitCases = {
   collectSubtitleCandidates: collectSubtitleCandidatesSuite,
   assessSubtitleAvailability: assessSubtitleAvailabilitySuite,
   selectSubtitleCandidate: selectSubtitleCandidateSuite,
+  subtitleLanguage: subtitleLanguageSuite,
   fetchSelectedWebVtt: fetchSelectedWebVttSuite,
   fetchVideoSubtitles: fetchVideoSubtitlesSuite,
   parseWebVttTimestamp: parseWebVttTimestampSuite,

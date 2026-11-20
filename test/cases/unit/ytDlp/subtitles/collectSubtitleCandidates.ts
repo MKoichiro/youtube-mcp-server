@@ -60,12 +60,45 @@ export const collectSubtitleCandidatesSuite = {
         'Manual and automatic candidates have usable formats but their URLs do not identify the source language.',
       expectedResult: 'Retains both candidates with null languages and unchanged provider tags.',
     },
+    normalizedLanguages: {
+      id: 'unit.collectSubtitleCandidates.normalizedLanguages',
+      title: 'combines source language evidence from the formats under one provider tag',
+      condition: 'The manual and automatic lists each have one tag with two original WebVTT URLs.',
+      expectedResult:
+        'Keeps one candidate per list with the canonical language and both formats in provider order.',
+      patterns: {
+        capitalization: {
+          label: 'different capitalization',
+          condition: 'The language codes are EN-us and en-US.',
+        },
+        alias: {
+          label: 'language alias',
+          condition: 'The language codes are iw and he, both identifying Hebrew.',
+        },
+        knownAndUnknown: {
+          label: 'known and unknown',
+          condition: 'One format has an invalid language code and the other identifies Japanese.',
+        },
+        unknownOnly: {
+          label: 'only unknown codes',
+          condition: 'One format has an invalid language code and the other reports und.',
+          expectedResult: 'Keeps one candidate per list with a null language and both formats.',
+        },
+      },
+    },
     unresolved: {
       id: 'unit.collectSubtitleCandidates.unresolved',
       title: 'preserves tags whose eligibility is unknown',
       condition:
         'The lists contain empty format arrays, incomplete URLs, and translated formats mixed with an unclassified format.',
       expectedResult: 'Preserves unresolved tag order in each group without creating candidates.',
+    },
+    conflictingRegions: {
+      id: 'unit.collectSubtitleCandidates.conflictingRegions',
+      title: 'reports different regional variants under one tag as unresolved',
+      condition: 'The original WebVTT and SRT identify US English and British English.',
+      expectedResult:
+        'Marks the tag unresolved in both lists even though the base language matches.',
     },
     conflicting: {
       id: 'unit.collectSubtitleCandidates.conflicting',

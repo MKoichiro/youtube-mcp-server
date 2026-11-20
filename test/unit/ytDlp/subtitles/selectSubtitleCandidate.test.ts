@@ -2,10 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { assessSubtitleAvailability } from '#src/ytDlp/subtitles/assessSubtitleAvailability'
 import type { SubtitleCandidate } from '#src/ytDlp/subtitles/collectSubtitleCandidates'
-import {
-  normalizeSubtitleLanguage,
-  selectSubtitleCandidate,
-} from '#src/ytDlp/subtitles/selectSubtitleCandidate'
+import { selectSubtitleCandidate } from '#src/ytDlp/subtitles/selectSubtitleCandidate'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { selectSubtitleCandidateSuite } from '#test/cases/unit/ytDlp/subtitles/selectSubtitleCandidate'
 
@@ -15,19 +12,6 @@ const candidate = (language: string | null, tag: string): SubtitleCandidate => (
   language,
   tag,
   vttFormats: [],
-})
-
-describe('normalizeSubtitleLanguage', () => {
-  it.each(
-    caseRows(cases.normalizedLanguage, {
-      canonical: { value: ' ZH-hant-tw ', expected: 'zh-Hant-TW' },
-      missing: { value: null, expected: null },
-      malformed: { value: 'en_US', expected: null },
-      undetermined: { value: 'und', expected: null },
-    }),
-  )('$name', ({ data }) => {
-    expect(normalizeSubtitleLanguage(data.value)).toBe(data.expected)
-  })
 })
 
 describe('selectSubtitleCandidate', () => {

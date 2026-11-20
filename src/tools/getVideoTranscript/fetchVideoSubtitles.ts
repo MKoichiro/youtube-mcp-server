@@ -11,10 +11,8 @@ import {
 import type { SubtitleCandidate } from '#src/ytDlp/subtitles/collectSubtitleCandidates'
 import { fetchSelectedWebVtt } from '#src/ytDlp/subtitles/fetchSelectedWebVtt'
 import { fetchSubtitleInfo } from '#src/ytDlp/subtitles/fetchSubtitleInfo'
-import {
-  normalizeSubtitleLanguage,
-  selectSubtitleCandidate,
-} from '#src/ytDlp/subtitles/selectSubtitleCandidate'
+import { selectSubtitleCandidate } from '#src/ytDlp/subtitles/selectSubtitleCandidate'
+import { normalizeSubtitleLanguage } from '#src/ytDlp/subtitles/subtitleLanguage'
 
 /** 一覧から判定した停止理由，または取得した字幕 1 件． */
 export type VideoSubtitleResult =

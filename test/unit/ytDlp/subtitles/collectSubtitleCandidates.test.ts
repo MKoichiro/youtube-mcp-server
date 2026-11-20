@@ -135,6 +135,30 @@ describe('collectSubtitleCandidates', () => {
     })
   })
 
+  it.each(
+    caseRows(cases.normalizedLanguages, {
+      capitalization: { codes: ['EN-us', 'en-US'], language: 'en-US' },
+      alias: { codes: ['iw', 'he'], language: 'he' },
+      knownAndUnknown: { codes: ['en_US', 'ja'], language: 'ja' },
+      unknownOnly: { codes: ['en_US', 'und'], language: null },
+    }),
+  )('$name', ({ data }) => {
+    const formats = data.codes.map((code) => ({
+      ext: 'vtt',
+      url: endpoint + 'kind=asr&lang=' + code,
+    }))
+    const result = collectSubtitleCandidates({
+      id,
+      subtitles: { track: formats },
+      automatic_captions: { track: formats },
+    })
+    const candidate = { tag: 'track', language: data.language, vttFormats: formats }
+    expect(result).toStrictEqual({
+      manual: { candidates: [{ ...candidate, subtitleType: 'manual' }], unresolvedTags: [] },
+      automatic: { candidates: [{ ...candidate, subtitleType: 'automatic' }], unresolvedTags: [] },
+    })
+  })
+
   it(caseTitle(cases.unresolved), () => {
     const mixed = [
       { ext: 'vtt', url: endpoint + 'lang=en&tlang=ja' },
@@ -152,10 +176,13 @@ describe('collectSubtitleCandidates', () => {
     })
   })
 
-  it(caseTitle(cases.conflicting), () => {
+  it.each([
+    { name: caseTitle(cases.conflicting), first: 'en', second: 'fr' },
+    { name: caseTitle(cases.conflictingRegions), first: 'en-US', second: 'en-GB' },
+  ])('$name', ({ first, second }) => {
     const formats = [
-      { ext: 'vtt', url: endpoint + 'kind=asr&lang=en' },
-      { ext: 'srt', url: endpoint + 'kind=asr&lang=fr' },
+      { ext: 'vtt', url: endpoint + 'kind=asr&lang=' + first },
+      { ext: 'srt', url: endpoint + 'kind=asr&lang=' + second },
     ]
     const result = collectSubtitleCandidates({
       id,

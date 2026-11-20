@@ -42,6 +42,10 @@ export const fetchVideoSubtitlesSuite = {
           condition:
             'The same language occurs with different capitalization alongside an invalid code.',
         },
+        sameTag: {
+          label: 'equivalent formats under one tag',
+          condition: 'The SRT and WebVTT under the same manual tag use EN-us and en-US.',
+        },
         unknown: {
           label: 'unknown languages',
           condition: 'One candidate has no language and the other has an invalid code.',
