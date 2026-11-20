@@ -26,6 +26,13 @@ import { handleGetVideoInfoSuite } from './unit/tools/getVideoInfo/handleGetVide
 import { projectVideoInfoSuite } from './unit/tools/getVideoInfo/projectVideoInfo.ts'
 import { resolveVideoOptionsSuite } from './unit/tools/getVideoInfo/resolveVideoOptions.ts'
 import { inputSchemaSuite } from './unit/tools/getVideoInfo/schema/inputSchema.ts'
+import { buildTranscriptPageSuite } from './unit/tools/getVideoTranscript/buildTranscriptPage.ts'
+import { countTranscriptJsonCharactersSuite } from './unit/tools/getVideoTranscript/countTranscriptJsonCharacters.ts'
+import { createFirstTranscriptPageSuite } from './unit/tools/getVideoTranscript/createFirstTranscriptPage.ts'
+import { createTranscriptStoreSuite } from './unit/tools/getVideoTranscript/createTranscriptStore.ts'
+import { readNextTranscriptPageSuite } from './unit/tools/getVideoTranscript/readNextTranscriptPage.ts'
+import { sliceTranscriptTextSuite } from './unit/tools/getVideoTranscript/sliceTranscriptText.ts'
+import { transcriptCursorCodecSuite } from './unit/tools/getVideoTranscript/transcriptCursorCodec.ts'
 import { registerToolsSuite } from './unit/tools/registerTools.ts'
 import { runToolSuite } from './unit/tools/runTool.ts'
 import { mapYoutubeApiErrorSuite } from './unit/youtubeDataApi/mapYoutubeApiError.ts'
@@ -59,6 +66,10 @@ import { selectYtDlpAssetSuite } from './unit/ytDlp/selectYtDlpAsset.ts'
 import { signalRunningYtDlpGroupSuite } from './unit/ytDlp/signalRunningYtDlpGroup.ts'
 import { startYtDlpProcessSuite } from './unit/ytDlp/startYtDlpProcess.ts'
 import { terminateWindowsYtDlpTreeSuite } from './unit/ytDlp/terminateWindowsYtDlpTree.ts'
+import { convertWebVttSuite } from './unit/ytDlp/transcript/convertWebVtt.ts'
+import { formatWebVttCueTextSuite } from './unit/ytDlp/transcript/formatWebVttCueText.ts'
+import { parseWebVttCuesSuite } from './unit/ytDlp/transcript/parseWebVttCues.ts'
+import { parseWebVttTimestampSuite } from './unit/ytDlp/transcript/parseWebVttTimestamp.ts'
 
 /** 単体テストの説明定義を，一覧の出力順に集約する． */
 export const unitCases = {
@@ -83,6 +94,13 @@ export const unitCases = {
   registerTools: registerToolsSuite,
   runTool: runToolSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
+  transcriptCursorCodec: transcriptCursorCodecSuite,
+  buildTranscriptPage: buildTranscriptPageSuite,
+  countTranscriptJsonCharacters: countTranscriptJsonCharactersSuite,
+  createTranscriptStore: createTranscriptStoreSuite,
+  createFirstTranscriptPage: createFirstTranscriptPageSuite,
+  readNextTranscriptPage: readNextTranscriptPageSuite,
+  sliceTranscriptText: sliceTranscriptTextSuite,
   durationSchema: durationSchemaSuite,
   createVideosListParams: createVideosListParamsSuite,
   requestYoutubeApi: requestYoutubeApiSuite,
@@ -119,6 +137,10 @@ export const unitCases = {
   selectSubtitleCandidate: selectSubtitleCandidateSuite,
   fetchSelectedWebVtt: fetchSelectedWebVttSuite,
   fetchVideoSubtitles: fetchVideoSubtitlesSuite,
+  parseWebVttTimestamp: parseWebVttTimestampSuite,
+  parseWebVttCues: parseWebVttCuesSuite,
+  formatWebVttCueText: formatWebVttCueTextSuite,
+  convertWebVtt: convertWebVttSuite,
   caseCatalog: caseCatalogSuite,
   caseRender: caseRenderSuite,
   caseCheck: caseCheckSuite,
