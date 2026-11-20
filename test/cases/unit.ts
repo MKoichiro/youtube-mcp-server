@@ -34,10 +34,31 @@ import { requestYoutubeApiCancellationSuite } from './unit/youtubeDataApi/reques
 import { captionSchemaSuite } from './unit/youtubeDataApi/videos/captionSchema.ts'
 import { createVideosListParamsSuite } from './unit/youtubeDataApi/videos/createVideosListParams.ts'
 import { durationSchemaSuite } from './unit/youtubeDataApi/videos/durationSchema.ts'
+import { fetchDefaultAudioLanguageSuite } from './unit/youtubeDataApi/videos/fetchDefaultAudioLanguage.ts'
 import { fetchVideosSuite } from './unit/youtubeDataApi/videos/fetchVideos.ts'
 import { parseVideosResponseSuite } from './unit/youtubeDataApi/videos/parseVideosResponse.ts'
 import { statisticCountSchemaSuite } from './unit/youtubeDataApi/videos/statisticCountSchema.ts'
 import { thumbnailsSchemaSuite } from './unit/youtubeDataApi/videos/thumbnailsSchema.ts'
+import { assessSubtitleAvailabilitySuite } from './unit/ytDlp/assessSubtitleAvailability.ts'
+import { checkBinaryChecksumSuite } from './unit/ytDlp/checkBinaryChecksum.ts'
+import { classifyAutomaticCaptionUrlSuite } from './unit/ytDlp/classifyAutomaticCaptionUrl.ts'
+import { collectSubtitleCandidatesSuite } from './unit/ytDlp/collectSubtitleCandidates.ts'
+import { downloadVerifiedBinarySuite } from './unit/ytDlp/downloadVerifiedBinary.ts'
+import { fetchSelectedWebVttSuite } from './unit/ytDlp/fetchSelectedWebVtt.ts'
+import { fetchSubtitleInfoSuite } from './unit/ytDlp/fetchSubtitleInfo.ts'
+import { fetchVideoSubtitlesSuite } from './unit/ytDlp/fetchVideoSubtitles.ts'
+import { observeYtDlpProcessSuite } from './unit/ytDlp/observeYtDlpProcess.ts'
+import { parseSubtitleInfoSuite } from './unit/ytDlp/parseSubtitleInfo.ts'
+import { prepareBinarySuite } from './unit/ytDlp/prepareBinary.ts'
+import { ytDlpReleaseSuite } from './unit/ytDlp/release.ts'
+import { resolveBinaryPathSuite } from './unit/ytDlp/resolveBinaryPath.ts'
+import { resolveCurrentYtDlpReleaseSuite } from './unit/ytDlp/resolveCurrentYtDlpRelease.ts'
+import { runYtDlpSuite } from './unit/ytDlp/runYtDlp.ts'
+import { selectSubtitleCandidateSuite } from './unit/ytDlp/selectSubtitleCandidate.ts'
+import { selectYtDlpAssetSuite } from './unit/ytDlp/selectYtDlpAsset.ts'
+import { signalRunningYtDlpGroupSuite } from './unit/ytDlp/signalRunningYtDlpGroup.ts'
+import { startYtDlpProcessSuite } from './unit/ytDlp/startYtDlpProcess.ts'
+import { terminateWindowsYtDlpTreeSuite } from './unit/ytDlp/terminateWindowsYtDlpTree.ts'
 
 /** 単体テストの説明定義を，一覧の出力順に集約する． */
 export const unitCases = {
@@ -73,10 +94,31 @@ export const unitCases = {
   projectVideoInfo: projectVideoInfoSuite,
   parseVideosResponse: parseVideosResponseSuite,
   fetchVideos: fetchVideosSuite,
+  fetchDefaultAudioLanguage: fetchDefaultAudioLanguageSuite,
   thumbnailsSchema: thumbnailsSchemaSuite,
   statisticCountSchema: statisticCountSchemaSuite,
   captionSchema: captionSchemaSuite,
   requestYoutubeApiCancellation: requestYoutubeApiCancellationSuite,
+  ytDlpRelease: ytDlpReleaseSuite,
+  resolveBinaryPath: resolveBinaryPathSuite,
+  selectYtDlpAsset: selectYtDlpAssetSuite,
+  resolveCurrentYtDlpRelease: resolveCurrentYtDlpReleaseSuite,
+  checkBinaryChecksum: checkBinaryChecksumSuite,
+  downloadVerifiedBinary: downloadVerifiedBinarySuite,
+  prepareBinary: prepareBinarySuite,
+  startYtDlpProcess: startYtDlpProcessSuite,
+  observeYtDlpProcess: observeYtDlpProcessSuite,
+  signalRunningYtDlpGroup: signalRunningYtDlpGroupSuite,
+  terminateWindowsYtDlpTree: terminateWindowsYtDlpTreeSuite,
+  runYtDlp: runYtDlpSuite,
+  parseSubtitleInfo: parseSubtitleInfoSuite,
+  fetchSubtitleInfo: fetchSubtitleInfoSuite,
+  classifyAutomaticCaptionUrl: classifyAutomaticCaptionUrlSuite,
+  collectSubtitleCandidates: collectSubtitleCandidatesSuite,
+  assessSubtitleAvailability: assessSubtitleAvailabilitySuite,
+  selectSubtitleCandidate: selectSubtitleCandidateSuite,
+  fetchSelectedWebVtt: fetchSelectedWebVttSuite,
+  fetchVideoSubtitles: fetchVideoSubtitlesSuite,
   caseCatalog: caseCatalogSuite,
   caseRender: caseRenderSuite,
   caseCheck: caseCheckSuite,

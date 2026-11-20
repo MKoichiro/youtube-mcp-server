@@ -44,6 +44,7 @@
   ],
   // 正当な固有名詞・技術用語だけを共有する．不正入力はテスト側で扱う．
   "words": [
+    "aarch64",
     "callsite",
     "callsites",
     "DavidAnson",
@@ -52,8 +53,11 @@
     "EAGAIN",
     "EBUSY",
     "esbenp",
+    "libc",
+    "LOCALAPPDATA",
     "mise",
     "modelcontextprotocol",
+    "musllinux",
     "bird-at-nemo",
     "nonfinite",
     "PIPESTATUS",
@@ -61,6 +65,8 @@
     "Streamable",
     "stringifying",
     "tamasfe",
+    "timedtext",
+    "tlang",
     "tomllib",
     "tsdk",
     "typecheck",
@@ -72,6 +78,7 @@
     "unvalidated",
     "videoseries",
     "vitest",
+    "WEBVTT",
     "youtu.be",
   ],
 }
