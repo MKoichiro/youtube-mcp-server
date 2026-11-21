@@ -1,16 +1,15 @@
 # youtube-mcp-server
 
 公開 YouTube 動画の基本情報や時刻付き字幕を，MCP クライアントから取得する TypeScript 製の MCP サーバーです．
-このリポジトリの開発版は，動画情報の [get-video-info](#get-video-info) と，既存字幕の [get-video-transcript](#get-video-transcript) を提供します．
+npm 配布版 `0.3.0` は，動画情報の [get-video-info](#get-video-info) と，既存字幕の [get-video-transcript](#get-video-transcript) を提供します．
 どちらも stdio（標準入出力）と Streamable HTTP に対応し，引数を省略すると stdio で起動します．
-以下の npm 配布版 `@bird-at-nemo/youtube-mcp-server@0.2.0` で利用できる Tool は `get-video-info` です．
-字幕を利用するには，[リポジトリからビルドしたサーバーを登録](#mcp-クライアントへの登録)してください．
+導入手順は [npm 配布版の登録](#npm-配布版を-npx-で登録する場合)を参照してください．
 
 ## 現在の機能
 
 ### get-video-info
 
-MCP の初期化応答に示すサーバー名は `@bird-at-nemo/youtube-mcp-server`，開発版の現時点のバージョン表記は `0.2.0` です．
+MCP の初期化応答に示すサーバー名は `@bird-at-nemo/youtube-mcp-server`，バージョンは `0.3.0` です．
 `get-video-info` は YouTube Data API v3 の公式 SDK `@googleapis/youtube` で公開動画の情報を取得し，`readOnlyHint: true` を公開します．
 `get-video-info` の `0.1.0` の入力形式については，[旧版からの移行](#010-からの移行)を参照してください．
 
@@ -448,7 +447,7 @@ codex mcp list
 
 ### npm 配布版を npx で登録する場合
 
-公開 npm パッケージ `@bird-at-nemo/youtube-mcp-server@0.2.0` を，`npx` で起動できます．
+公開 npm パッケージ `@bird-at-nemo/youtube-mcp-server@0.3.0` を，`npx` で起動できます．
 リポジトリの取得，`npm ci`，ビルド，`.env` の作成は不要です．
 API キーの取得方法は [API キーの設定](#api-キーの設定)を参照してください．
 MCP クライアントに起動方法と API キーを保存すると，接続時にクライアントが stdio サーバーを起動します．
@@ -462,7 +461,7 @@ MCP クライアントに起動方法と API キーを保存すると，接続�
 | 設定項目                    | 値                                             |
 | --------------------------- | ---------------------------------------------- |
 | 起動コマンド                | `npx`                                          |
-| 引数（順番どおりの 2 項目） | `-y`，`@bird-at-nemo/youtube-mcp-server@0.2.0` |
+| 引数（順番どおりの 2 項目） | `-y`，`@bird-at-nemo/youtube-mcp-server@0.3.0` |
 | 環境変数                    | `YOUTUBE_API_KEY` に自分の API キーを設定      |
 
 `mcpServers` 形式に対応するクライアントの設定ファイルでは，次のように `npx` とパッケージ名を指定します．
@@ -473,7 +472,7 @@ MCP クライアントに起動方法と API キーを保存すると，接続�
   "mcpServers": {
     "youtube": {
       "command": "npx",
-      "args": ["-y", "@bird-at-nemo/youtube-mcp-server@0.2.0"],
+      "args": ["-y", "@bird-at-nemo/youtube-mcp-server@0.3.0"],
       "env": {
         "YOUTUBE_API_KEY": "replace_with_your_api_key"
       }
@@ -482,7 +481,7 @@ MCP クライアントに起動方法と API キーを保存すると，接続�
 }
 ```
 
-`-y` は必要なパッケージの取得確認を省略し，`@0.2.0` はサーバーパッケージの版を指定します．
+`-y` は必要なパッケージの取得確認を省略し，`@0.3.0` はサーバーパッケージの版を指定します．
 `env` は起動するサーバーへ API キーを渡します．
 スタック内の位置を元の TypeScript に対応付けたい場合は，
 任意で環境変数 `NODE_OPTIONS` に `--enable-source-maps` を追加できます．
@@ -493,7 +492,7 @@ API キーの入力は画面に表示されません．
 ```bash
 read -r -s -p 'YouTube API キー: ' youtube_mcp_api_key
 printf '\n'
-codex mcp add youtube --env "YOUTUBE_API_KEY=$youtube_mcp_api_key" -- npx -y @bird-at-nemo/youtube-mcp-server@0.2.0
+codex mcp add youtube --env "YOUTUBE_API_KEY=$youtube_mcp_api_key" -- npx -y @bird-at-nemo/youtube-mcp-server@0.3.0
 unset youtube_mcp_api_key
 ```
 
@@ -502,7 +501,9 @@ unset youtube_mcp_api_key
 API キーは Codex の設定に保存されます．
 既に `youtube` を登録している場合は，別の登録名を選んでください．
 
-登録後はクライアントから接続し，`get-video-info` に公開動画の URL または ID を渡して，動画情報が返ることを確認してください．
+登録後はクライアントから接続し，Tool 一覧に `get-video-info` と `get-video-transcript` が表示されることを確認してください．
+`get-video-info` に公開動画の URL または ID を渡すと，動画情報を取得できます．
+`get-video-transcript` の `video` に字幕のある公開動画の URL または ID を渡すと，時刻付き字幕の最初のページを取得できます．
 
 ## MCP Inspector で動作確認
 
@@ -646,7 +647,7 @@ YouTube API の HTTP 非成功応答では，本文の読み取り・解析が�
 この場合は SDK の入力検証エラーを返し，アプリケーションのエラー番号は付けません．
 要求の中止や接続切断は通常の失敗応答へ変換せず，中止を SDK へ伝えます．
 
-開発版の `get-video-transcript` は，動画の URL・ID の不正（`2001`〜`2005`）を要求全体の失敗として返します．
+`get-video-transcript` は，動画の URL・ID の不正（`2001`〜`2005`）を要求全体の失敗として返します．
 入力キーの両方を渡した場合，どちらも渡さなかった場合，型やキーが定義と違う場合は SDK が拒否します．
 字幕の要求で使う主な番号は次のとおりです．
 
