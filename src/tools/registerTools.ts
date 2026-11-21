@@ -1,7 +1,8 @@
-import type { youtube_v3 } from '@googleapis/youtube'
 import type { McpServer } from '@modelcontextprotocol/server'
 
 import { registerGetVideoInfo } from './getVideoInfo/registerGetVideoInfo.ts'
+import type { GetVideoTranscriptDependencies } from './getVideoTranscript/handleGetVideoTranscript.ts'
+import { registerGetVideoTranscript } from './getVideoTranscript/registerGetVideoTranscript.ts'
 import { createToolRunner } from './runTool.ts'
 
 /**
@@ -14,18 +15,19 @@ import { createToolRunner } from './runTool.ts'
  * 中止通知や終了期限の管理は行わない．
  *
  * @param server - Tool を登録する `McpServer` のインスタンス．
- * @param youtubeClient - 起動時に API キーを設定した，共有する YouTube クライアント．
+ * @param dependencies - 共有する YouTube クライアント，字幕の保持領域，後片付けの登録先．
  * @returns 呼び出した時点で実行中の Tool が，成功・失敗にかかわらずすべて終了するまで待つ関数．
  * 接続を閉じてから呼ぶ．
  * @throws 同名の Tool が `server` に登録済みの場合，SDK が `Error` を投げる．
  */
 export const registerTools = (
   server: McpServer,
-  youtubeClient: youtube_v3.Youtube,
+  dependencies: GetVideoTranscriptDependencies,
 ): (() => Promise<void>) => {
   const { runTool, waitForTools } = createToolRunner()
 
-  registerGetVideoInfo(server, youtubeClient, runTool)
+  registerGetVideoInfo(server, dependencies.youtubeClient, runTool)
+  registerGetVideoTranscript(server, dependencies, runTool)
 
   return waitForTools
 }

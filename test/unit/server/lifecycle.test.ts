@@ -342,4 +342,110 @@ describe('MCP server lifecycle', () => {
     expect(waitForTools).toHaveBeenCalledTimes(1)
     expect(closeAgain).not.toHaveBeenCalled()
   })
+
+  it(caseTitle(cases.cleanupAfterConnectionClose), async () => {
+    const server = createServer()
+    const waitForTools = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
+    const reportError = vi.fn()
+    const lifecycle = createMcpServerLifecycle(reportError)
+    lifecycle.track(server, waitForTools)
+    const cleanup = createGate()
+    lifecycle.trackCleanup(cleanup.promise)
+    const instanceClosed = vi.fn()
+
+    try {
+      const closing = server.close().then(instanceClosed)
+      await nextTurn()
+      expect(waitForTools).toHaveBeenCalledTimes(1)
+      expect(instanceClosed).toHaveBeenCalledTimes(1)
+      await closing
+      expect(lifecycle.stopping).toBe(false)
+
+      const shutdown = lifecycle.close()
+      await expectPending(shutdown)
+      cleanup.release()
+      await expect(shutdown).resolves.toBeUndefined()
+      expect(reportError).not.toHaveBeenCalled()
+    } finally {
+      cleanup.release()
+      await lifecycle.close()
+    }
+  })
+
+  it(caseTitle(cases.cleanupRegisteredDuringShutdown), async () => {
+    const server = createServer()
+    const waitStarted = createGate()
+    const toolFinished = createGate()
+    const cleanup = createGate()
+    const reportError = vi.fn()
+    const lifecycle = createMcpServerLifecycle(reportError)
+    lifecycle.track(server, () => {
+      waitStarted.release()
+      return toolFinished.promise
+    })
+
+    const shutdown = lifecycle.close()
+    try {
+      await waitStarted.promise
+      expect(lifecycle.stopping).toBe(true)
+      lifecycle.trackCleanup(cleanup.promise)
+      toolFinished.release()
+      await server.close()
+      await expectPending(shutdown)
+
+      cleanup.release()
+      await expect(shutdown).resolves.toBeUndefined()
+      expect(reportError).not.toHaveBeenCalled()
+    } finally {
+      cleanup.release()
+      toolFinished.release()
+      await shutdown
+    }
+  })
+
+  it(caseTitle(cases.cleanupRejectedBeforeShutdown), async () => {
+    const error = new Error('background cleanup failed')
+    const reportError = vi.fn()
+    const lifecycle = createMcpServerLifecycle(reportError)
+    lifecycle.trackCleanup(Promise.reject(error))
+
+    // テスト側で catch を付けず，未処理の拒否は Vitest にも検出させる．
+    await nextTurn()
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(error)
+    expect(reportError.mock.calls[0]?.[0]).toBe(error)
+    await expect(lifecycle.close()).resolves.toBeUndefined()
+    expect(reportError).toHaveBeenCalledTimes(1)
+  })
+
+  it(caseTitle(cases.cleanupRejectedDuringShutdown), async () => {
+    const first = createGate()
+    const second = createGate()
+    const error = new Error('first cleanup failed')
+    const reportError = vi.fn()
+    const lifecycle = createMcpServerLifecycle(reportError)
+    lifecycle.trackCleanup(
+      first.promise.then(() => {
+        throw error
+      }),
+    )
+    lifecycle.trackCleanup(second.promise)
+
+    const shutdown = lifecycle.close()
+    try {
+      await expectPending(shutdown)
+      first.release()
+      await expectPending(shutdown)
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(error)
+      expect(reportError.mock.calls[0]?.[0]).toBe(error)
+      expect(lifecycle.close()).toBe(shutdown)
+
+      second.release()
+      await expect(shutdown).resolves.toBeUndefined()
+      expect(reportError).toHaveBeenCalledTimes(1)
+    } finally {
+      first.release()
+      second.release()
+      await shutdown
+    }
+  })
 })

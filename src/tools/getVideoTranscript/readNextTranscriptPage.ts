@@ -41,33 +41,45 @@ const isReadablePosition = (transcript: TranscriptData, position: TranscriptPosi
  *
  * @param cursor - 続きの取得要求で受け取ったカーソル文字列．
  * @param store - 初回の取得結果を保存した，同じ字幕保持領域．
+ * @param checkDeadline - 字幕要求が期限切れまたは中止済みなら，その理由を投げる関数．
  * @returns 続きのページ，またはカーソル不正・参照不能・ページ容量超過の失敗結果．
- * @throws 想定外の例外は変換せずに伝える．
+ * @throws checkDeadline が投げた理由や，想定外の例外をそのまま伝える．
  */
 export const readNextTranscriptPage = (
   cursor: string,
   store: TranscriptStore,
+  checkDeadline?: () => void,
 ): TranscriptPageResult => {
+  checkDeadline?.()
   const payload = decodeTranscriptCursor(cursor)
+  checkDeadline?.()
   if (payload === null) {
     return failure(EN.INPUT_INVALID_TRANSCRIPT_CURSOR)
   }
 
   const transcript = store.peek(payload.transcriptId)
+  checkDeadline?.()
   if (transcript === null) {
     return failure(EN.TRANSCRIPT_RESULT_UNAVAILABLE)
   }
-  if (!isReadablePosition(transcript, payload.position)) {
+  const readable = isReadablePosition(transcript, payload.position)
+  checkDeadline?.()
+  if (!readable) {
     return failure(EN.INPUT_INVALID_TRANSCRIPT_CURSOR)
   }
 
-  const page = buildTranscriptPage(transcript, payload.transcriptId, payload.position)
+  const page = buildTranscriptPage(
+    transcript,
+    payload.transcriptId,
+    payload.position,
+    checkDeadline,
+  )
   if (page === null) {
     return failure(EN.TRANSCRIPT_PAGE_TOO_LARGE, {
       params: { limitCharacters: MAX_TRANSCRIPT_PAGE_CHARACTERS },
     })
   }
-  if (!store.touch(payload.transcriptId)) {
+  if (!store.touch(payload.transcriptId, checkDeadline)) {
     return failure(EN.TRANSCRIPT_RESULT_UNAVAILABLE)
   }
   return success(page)

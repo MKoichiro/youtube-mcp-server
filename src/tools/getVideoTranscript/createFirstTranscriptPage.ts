@@ -19,21 +19,24 @@ import type { TranscriptPageResult } from './transcriptPageResult.ts'
  *
  * @param transcript - 取得・変換を終えた，ページ分割前の字幕データ．
  * @param store - サーバーで共有する字幕保持領域．この関数内では新しく作らない．
+ * @param checkDeadline - 字幕要求が期限切れまたは中止済みなら，その理由を投げる関数．
  * @returns 保存済み字幕の先頭ページ，またはページ・保存容量の超過を示す失敗結果．
- * @throws 想定外の例外は変換せずに伝える．
+ * @throws checkDeadline が投げた理由や，想定外の例外をそのまま伝える．
  */
 export const createFirstTranscriptPage = (
   transcript: TranscriptData,
   store: TranscriptStore,
+  checkDeadline?: () => void,
 ): TranscriptPageResult => {
+  checkDeadline?.()
   const transcriptId = randomUUID()
-  const page = buildTranscriptPage(transcript, transcriptId)
+  const page = buildTranscriptPage(transcript, transcriptId, undefined, checkDeadline)
   if (page === null) {
     return failure(EN.TRANSCRIPT_PAGE_TOO_LARGE, {
       params: { limitCharacters: MAX_TRANSCRIPT_PAGE_CHARACTERS },
     })
   }
-  if (!store.save(transcriptId, transcript)) {
+  if (!store.save(transcriptId, transcript, checkDeadline)) {
     return failure(EN.TRANSCRIPT_STORE_LIMIT_EXCEEDED, {
       params: { limitBytes: MAX_TRANSCRIPT_STORE_BYTES },
     })

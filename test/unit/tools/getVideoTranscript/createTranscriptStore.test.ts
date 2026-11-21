@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { throws } from 'node:assert/strict'
+
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   createTranscriptStore,
@@ -24,6 +26,20 @@ const transcript = (text = ''): TranscriptData => ({
 
 // この固定メタデータ・時刻で本文が空の JSON は 122 バイト．製品の計数値には依存しない．
 const sizedTranscript = (bytes: number): TranscriptData => transcript('a'.repeat(bytes - 122))
+
+const requestDeadline = () => {
+  const controller = new AbortController()
+  const reason = new Error('Request deadline reached.')
+  return {
+    expire: () => controller.abort(reason),
+    check: () => controller.signal.throwIfAborted(),
+    isReason: (cause: unknown) => cause === reason,
+  }
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 // 大容量の入力は各テスト内だけで作り，同じファイル内でも並列実行しない．
 describe('createTranscriptStore', { concurrent: false }, () => {
@@ -197,6 +213,148 @@ describe('createTranscriptStore', { concurrent: false }, () => {
     now += 1
     expect(store.touch(id(1))).toBe(false)
   })
+
+  it(caseTitle(cases.deadlineAtEntry), () => {
+    const deadline = requestDeadline()
+    const readSegments = vi.fn(() => [])
+    const input = {
+      ...transcript(),
+      get segments() {
+        return readSegments()
+      },
+    }
+    const store = createTranscriptStore()
+    deadline.expire()
+
+    throws(() => store.save(id(1), input, deadline.check), deadline.isReason)
+    expect(readSegments).not.toHaveBeenCalled()
+    expect(store.peek(id(1))).toBeNull()
+  })
+
+  it(caseTitle(cases.deadlineDuringCopy), () => {
+    const deadline = requestDeadline()
+    const readSecond = vi.fn(() => 'second')
+    const input = {
+      ...transcript(),
+      segments: [
+        {
+          startSeconds: 0,
+          endSeconds: 1,
+          get text() {
+            deadline.expire()
+            return 'first'
+          },
+        },
+        {
+          startSeconds: 1,
+          endSeconds: 2,
+          get text() {
+            return readSecond()
+          },
+        },
+      ],
+    }
+    const store = createTranscriptStore()
+
+    throws(() => store.save(id(1), input, deadline.check), deadline.isReason)
+    expect(readSecond).not.toHaveBeenCalled()
+    expect(store.peek(id(1))).toBeNull()
+  })
+
+  it(caseTitle(cases.deadlineBeforeJson), () => {
+    const deadline = requestDeadline()
+    const input = {
+      ...transcript(),
+      get language() {
+        deadline.expire()
+        return 'ja'
+      },
+    }
+    const store = createTranscriptStore()
+    const stringify = vi.spyOn(JSON, 'stringify')
+
+    throws(() => store.save(id(1), input, deadline.check), deadline.isReason)
+    expect(stringify).not.toHaveBeenCalled()
+    expect(store.peek(id(1))).toBeNull()
+  })
+
+  it(caseTitle(cases.deadlineAfterJson), () => {
+    const deadline = requestDeadline()
+    const store = createTranscriptStore()
+    const input = transcript()
+    const json = JSON.stringify(input)
+    vi.spyOn(JSON, 'stringify').mockImplementationOnce(() => {
+      deadline.expire()
+      return json
+    })
+    const byteLength = vi.spyOn(Buffer, 'byteLength')
+
+    throws(() => store.save(id(1), input, deadline.check), deadline.isReason)
+    expect(byteLength).not.toHaveBeenCalled()
+    expect(store.peek(id(1))).toBeNull()
+  })
+
+  it(caseTitle(cases.deadlineOnOversize), () => {
+    const deadline = requestDeadline()
+    const store = createTranscriptStore()
+    vi.spyOn(Buffer, 'byteLength').mockImplementationOnce(() => {
+      deadline.expire()
+      return capacity + 1
+    })
+
+    throws(() => store.save(id(1), transcript(), deadline.check), deadline.isReason)
+    expect(store.peek(id(1))).toBeNull()
+  })
+
+  it(caseTitle(cases.deadlineBeforeEviction), () => {
+    const deadline = requestDeadline()
+    const now = vi.fn(() => 0)
+    const store = createTranscriptStore(now)
+    for (let index = 1; index <= 100; index += 1) {
+      store.save(id(index), transcript())
+    }
+    store.touch(id(1))
+    now.mockImplementationOnce(() => {
+      deadline.expire()
+      return 0
+    })
+
+    throws(() => store.save(id(101), transcript(), deadline.check), deadline.isReason)
+    expect(store.peek(id(101))).toBeNull()
+    for (let index = 1; index <= 100; index += 1) {
+      expect(store.peek(id(index))).not.toBeNull()
+    }
+    expect(store.save(id(102), transcript())).toBe(true)
+    expect(store.peek(id(1))).not.toBeNull()
+    expect(store.peek(id(2))).toBeNull()
+  })
+
+  it.each(caseRows(cases.deadlineBeforeTouch, { expiry: 'expiry', order: 'order' } as const))(
+    '$name',
+    ({ data }) => {
+      const deadline = requestDeadline()
+      const now = vi.fn(() => 0)
+      const store = createTranscriptStore(now)
+      for (let index = 1; index <= 100; index += 1) {
+        store.save(id(index), transcript())
+      }
+      now.mockImplementationOnce(() => {
+        deadline.expire()
+        return ttl - 1
+      })
+
+      throws(() => store.touch(id(1), deadline.check), deadline.isReason)
+      now.mockReturnValue(ttl - 1)
+      expect(store.peek(id(1))).not.toBeNull()
+      if (data === 'expiry') {
+        now.mockReturnValue(ttl)
+      } else {
+        expect(store.save(id(101), transcript())).toBe(true)
+        expect(store.peek(id(2))).not.toBeNull()
+      }
+      expect(store.peek(id(1))).toBeNull()
+    },
+  )
 
   it(caseTitle(cases.duplicate), () => {
     let now = 0

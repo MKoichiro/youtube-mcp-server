@@ -51,6 +51,38 @@ export const mcpServerLifecycleSuite = {
       expectedResult:
         'Keeps stopping false, leaves the other server untouched, accepts the new server, and closes the remaining servers during later global shutdown.',
     },
+    cleanupAfterConnectionClose: {
+      id: 'unit.mcpServerLifecycle.cleanupAfterConnectionClose',
+      title: 'keeps background cleanup pending across an individual connection close',
+      condition:
+        'A tool registers background cleanup before its MCP connection closes and its tool wait finishes.',
+      expectedResult:
+        'The individual close completes while cleanup is pending. Later process shutdown waits until that cleanup succeeds.',
+    },
+    cleanupRegisteredDuringShutdown: {
+      id: 'unit.mcpServerLifecycle.cleanupRegisteredDuringShutdown',
+      title: 'includes cleanup registered by a tool while shutdown is waiting for it',
+      condition:
+        'Process shutdown has closed the connection and is waiting for an active tool when the tool registers its cleanup.',
+      expectedResult:
+        'Shutdown remains pending after the tool finishes and completes only when the newly registered cleanup settles.',
+    },
+    cleanupRejectedBeforeShutdown: {
+      id: 'unit.mcpServerLifecycle.cleanupRejectedBeforeShutdown',
+      title: 'observes an already rejected cleanup before shutdown starts',
+      condition:
+        'An already rejected cleanup promise is registered without another rejection handler, a full event loop turn before shutdown.',
+      expectedResult:
+        'The original rejection reaches the reporter once before shutdown, with no unhandled rejection or repeated report when shutdown completes.',
+    },
+    cleanupRejectedDuringShutdown: {
+      id: 'unit.mcpServerLifecycle.cleanupRejectedDuringShutdown',
+      title: 'keeps waiting for the remaining cleanup after another cleanup rejects',
+      condition:
+        'Two cleanup promises are pending at shutdown. One rejects while the other is still pending.',
+      expectedResult:
+        'The reporter receives the original rejection once and the shared shutdown promise resolves only after the other cleanup succeeds.',
+    },
     stoppingRejectsRegistration: {
       id: 'unit.mcpServerLifecycle.stoppingRejectsRegistration',
       title: 'rejects new registrations synchronously when shutdown begins',

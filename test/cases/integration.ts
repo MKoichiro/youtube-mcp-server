@@ -6,6 +6,7 @@ import { createMcpServerSuite } from './integration/server/createMcpServer.ts'
 import { getVideoInfoCancellationSuite } from './integration/tools/getVideoInfo/getVideoInfoCancellation.ts'
 import { handleGetVideoInfoSuite } from './integration/tools/getVideoInfo/handleGetVideoInfo.ts'
 import { registerGetVideoInfoSuite } from './integration/tools/getVideoInfo/registerGetVideoInfo.ts'
+import { registerGetVideoTranscriptSuite } from './integration/tools/getVideoTranscript/registerGetVideoTranscript.ts'
 import { transcriptPaginationSuite } from './integration/tools/getVideoTranscript/transcriptPagination.ts'
 import { httpTransportSuite } from './integration/transport/http.ts'
 import { youtubeClientSuite } from './integration/youtubeDataApi/youtubeClient.ts'
@@ -21,6 +22,7 @@ export const integrationCases = {
   runHttpServer: runHttpServerSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
   registerGetVideoInfo: registerGetVideoInfoSuite,
+  registerGetVideoTranscript: registerGetVideoTranscriptSuite,
   transcriptPagination: transcriptPaginationSuite,
   httpTransport: httpTransportSuite,
   youtubeClient: youtubeClientSuite,

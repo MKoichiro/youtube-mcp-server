@@ -96,6 +96,45 @@ export const readNextTranscriptPageSuite = {
       expectedResult:
         'Returns TRANSCRIPT_RESULT_UNAVAILABLE (3117) with empty params and no cause and leaves the expired ID absent.',
     },
+    interruptedAtEntry: {
+      id: 'unit.readNextTranscriptPage.interruptedAtEntry',
+      title: 'checks the request before decoding the cursor',
+      condition: 'The request is already interrupted when the read begins.',
+      expectedResult: 'Propagates the same reason before decoding or accessing the store.',
+    },
+    interruptedDuringDecode: {
+      id: 'unit.readNextTranscriptPage.interruptedDuringDecode',
+      title: 'checks the request after cursor decoding',
+      condition: 'Decoding reports an invalid cursor and interrupts the request.',
+      expectedResult:
+        'Propagates the same reason before returning the cursor error or accessing the store.',
+    },
+    interruptedDuringLookup: {
+      id: 'unit.readNextTranscriptPage.interruptedDuringLookup',
+      title: 'checks the request after store lookup',
+      condition: 'Lookup reports an unavailable transcript and interrupts the request.',
+      expectedResult:
+        'Propagates the same reason before returning the lookup error or touching the ID.',
+    },
+    interruptedDuringValidation: {
+      id: 'unit.readNextTranscriptPage.interruptedDuringValidation',
+      title: 'checks the request after validating the stored position',
+      condition: 'Reading the segments interrupts the request and yields no readable position.',
+      expectedResult:
+        'Propagates the same reason before returning the position error, building a page, or updating usage.',
+    },
+    interruptedDuringBuild: {
+      id: 'unit.readNextTranscriptPage.interruptedDuringBuild',
+      title: 'interrupts page construction before recording usage',
+      condition: 'Reading the language while building the page interrupts the request.',
+      expectedResult: 'Propagates the same reason after lookup and leaves usage untouched.',
+    },
+    sharedDeadline: {
+      id: 'unit.readNextTranscriptPage.sharedDeadline',
+      title: 'passes one request check to page construction and the usage update',
+      condition: 'A valid cursor resumes inside a segment and the request remains active.',
+      expectedResult: 'Builds the requested suffix and touches the decoded ID with the same check.',
+    },
     unexpected: {
       id: 'unit.readNextTranscriptPage.unexpected',
       title: 'propagates an unexpected store exception',

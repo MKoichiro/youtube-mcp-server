@@ -21,6 +21,31 @@ export const createFirstTranscriptPageSuite = {
       expectedResult:
         'Each first page contains only the first cue. Its cursor identifies its complete saved transcript, and both versions remain available.',
     },
+    deadlineAtEntry: {
+      id: 'unit.createFirstTranscriptPage.deadlineAtEntry',
+      title: 'checks the deadline before starting the first page',
+      condition: 'The request is already interrupted at entry.',
+      expectedResult: 'Propagates the same reason before building or saving.',
+    },
+    sharedDeadline: {
+      id: 'unit.createFirstTranscriptPage.sharedDeadline',
+      title: 'shares the request check between the first page and its save',
+      condition: 'The request stays active while building and saving a short page.',
+      expectedResult:
+        'Builds from the default position and saves under the same ID with the same check.',
+    },
+    deadlineDuringPage: {
+      id: 'unit.createFirstTranscriptPage.deadlineDuringPage',
+      title: 'stops before saving when the request is interrupted during page construction',
+      condition: 'Reading the page language interrupts the request.',
+      expectedResult: 'Propagates the original reason and skips saving.',
+    },
+    deadlineDuringSave: {
+      id: 'unit.createFirstTranscriptPage.deadlineDuringSave',
+      title: 'propagates interruption during the first page save',
+      condition: 'The store clock interrupts the request after the page is ready.',
+      expectedResult: 'Propagates the original reason and leaves the new ID absent.',
+    },
     pageFailure: {
       id: 'unit.createFirstTranscriptPage.pageFailure',
       title: 'skips saving a transcript when the first page cannot be returned',

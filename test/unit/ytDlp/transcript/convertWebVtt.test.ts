@@ -12,6 +12,19 @@ import { expectFailureResult } from '#test/helpers/resultAssertions'
 const cases = convertWebVttSuite.cases
 const document = (body: string) => 'WEBVTT\n\n' + body
 
+const cancellation = { message: 'transcript conversion cancelled' }
+
+/** 期限確認から投げられた理由が，同じオブジェクトのまま変換処理の外へ届くことを確認する． */
+const expectCancelledConversion = (input: string, signal: AbortSignal) => {
+  let thrown: unknown
+  try {
+    convertWebVtt(input, () => signal.throwIfAborted())
+  } catch (error) {
+    thrown = error
+  }
+  expect(thrown).toBe(cancellation)
+}
+
 const convertSuccessfully = (webVtt: string) => {
   const result = convertWebVtt(webVtt)
   assert(result.ok)
@@ -43,6 +56,72 @@ describe('convertWebVtt', () => {
     }),
   )('$name', ({ data }) => {
     expect(convertWebVtt(data)).toStrictEqual({ ok: true, data: [] })
+  })
+
+  it(caseTitle(cases.cancelBeforeParsing), () => {
+    const parse = vi.spyOn(cueParser, 'parseWebVttCues')
+    expectCancelledConversion('WEBVTT', AbortSignal.abort(cancellation))
+    expect(parse).not.toHaveBeenCalled()
+  })
+
+  it.each(
+    caseRows(cases.cancelAfterReading, {
+      valid: document('00:00.000 --> 00:01.000\nfirst'),
+      invalid: 'invalid signature',
+    }),
+  )('$name', ({ data }) => {
+    const controller = new AbortController()
+    const parse = cueParser.parseWebVttCues
+    vi.spyOn(cueParser, 'parseWebVttCues').mockImplementationOnce(function* (input) {
+      for (const cue of parse(input)) {
+        controller.abort(cancellation)
+        yield cue
+      }
+    })
+    const format = vi.spyOn(cueText, 'formatWebVttCueText')
+
+    expectCancelledConversion(data, controller.signal)
+    expect(format).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.cancelAfterFormatting), () => {
+    const controller = new AbortController()
+    const readNext = vi.fn()
+    const parse = cueParser.parseWebVttCues
+    vi.spyOn(cueParser, 'parseWebVttCues').mockImplementationOnce(function* (input) {
+      for (const cue of parse(input)) {
+        yield cue
+        readNext()
+      }
+    })
+    const format = cueText.formatWebVttCueText
+    vi.spyOn(cueText, 'formatWebVttCueText').mockImplementationOnce((rawText) => {
+      const text = format(rawText)
+      controller.abort(cancellation)
+      return text
+    })
+
+    expectCancelledConversion(
+      document('00:00.000 --> 00:01.000\nfirst\n\n00:01.000 --> 00:02.000\nsecond'),
+      controller.signal,
+    )
+    expect(readNext).not.toHaveBeenCalled()
+  })
+
+  it.each(
+    caseRows(cases.cancelAtEnd, {
+      empty: document('NOTE comment'),
+      trailingComment: document('00:00.000 --> 00:01.000\nfirst\n\nNOTE comment'),
+    }),
+  )('$name', ({ data }) => {
+    const controller = new AbortController()
+    const parse = cueParser.parseWebVttCues
+    vi.spyOn(cueParser, 'parseWebVttCues').mockImplementationOnce(function* (input) {
+      yield* parse(input)
+      controller.abort(cancellation)
+    })
+
+    expectCancelledConversion(data, controller.signal)
   })
 
   it(caseTitle(cases.composed), () => {

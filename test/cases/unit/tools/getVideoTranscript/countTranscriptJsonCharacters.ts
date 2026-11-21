@@ -167,6 +167,44 @@ export const countTranscriptJsonCharactersSuite = {
         },
       },
     },
+    beforeSerialization: {
+      id: 'unit.countTranscriptJsonCharacters.beforeSerialization',
+      title: 'checks the deadline before serializing the input',
+      condition: 'The deadline check throws before JSON serialization can read the subtitle text.',
+      expectedResult: 'Propagates the same reason and leaves the text getter unread.',
+    },
+    scanDeadline: {
+      id: 'unit.countTranscriptJsonCharacters.scanDeadline',
+      title: 'interrupts the grapheme scan when the deadline is reached',
+      condition:
+        'After JSON serialization starts, a deadline check throws once the iterator has reached the specified position.',
+      expectedResult:
+        'Propagates the same reason and stops reading the iterator at the expected checkpoint.',
+      patterns: {
+        beforeFirstRead: {
+          label: 'before the first grapheme',
+          condition:
+            'The deadline has elapsed during serialization, before the first iterator read.',
+          expectedResult: 'Propagates the same reason before reading any grapheme.',
+        },
+        duringScan: {
+          label: 'between periodic checks',
+          condition: 'The deadline elapses after 1,025 graphemes of a long segment.',
+          expectedResult: 'Propagates the same reason at 2,048 graphemes, before reading the rest.',
+        },
+        afterEnd: {
+          label: 'after reaching the end',
+          condition:
+            'The deadline elapses on the end-of-input read after the 43 graphemes of an empty-text segment.',
+          expectedResult: 'Propagates the same reason before returning the exact count.',
+        },
+        afterLimit: {
+          label: 'after the first excess grapheme',
+          condition: 'The limit is two and the deadline elapses on the third grapheme.',
+          expectedResult: 'Propagates the same reason before returning the capped count.',
+        },
+      },
+    },
     frozenInput: {
       id: 'unit.countTranscriptJsonCharacters.frozenInput',
       title: 'leaves the returned data unchanged',

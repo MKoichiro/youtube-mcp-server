@@ -1,8 +1,10 @@
-import { deepStrictEqual } from 'node:assert/strict'
+import { deepStrictEqual, throws } from 'node:assert/strict'
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { buildTranscriptPage } from '#src/tools/getVideoTranscript/buildTranscriptPage'
+import * as characterCount from '#src/tools/getVideoTranscript/countTranscriptJsonCharacters'
+import * as textSlice from '#src/tools/getVideoTranscript/sliceTranscriptText'
 import type { TranscriptPosition } from '#src/tools/getVideoTranscript/transcriptCursor'
 import { decodeTranscriptCursor } from '#src/tools/getVideoTranscript/transcriptCursorCodec'
 import type {
@@ -156,6 +158,10 @@ const expectCompleteTraversal = (data: TranscriptData): void => {
     expect(items.map((item) => item.text).join('')).toBe(original.text)
   }
 }
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('buildTranscriptPage', () => {
   it.each(
@@ -340,6 +346,99 @@ describe('buildTranscriptPage', () => {
       buildTranscriptPage(data, transcriptId, { segmentIndex: index, textOffset: offset }),
     ).toThrow(RangeError)
   })
+
+  it(caseTitle(cases.deadlineAtEntry), () => {
+    const readSegments = vi.fn(() => [normal('字幕')])
+    const data = {
+      ...metadata,
+      get segments() {
+        return readSegments()
+      },
+    }
+    const reason = new Error('Deadline reached.')
+    throws(
+      () =>
+        buildTranscriptPage(data, transcriptId, undefined, () => {
+          throw reason
+        }),
+      (cause: unknown) => cause === reason,
+    )
+    expect(readSegments).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.deadlineDuringCounting), () => {
+    const count = vi.spyOn(characterCount, 'countTranscriptJsonCharacters')
+    const checkDeadline = vi.fn(() => {})
+    const data = transcript([normal('a'.repeat(49_999))])
+    const page = buildTranscriptPage(data, transcriptId, undefined, checkDeadline)
+
+    expect(page?.segments[0]?.partial).toBe(true)
+    const counted = new Set<string>()
+    for (const [value, , check] of count.mock.calls) {
+      expect(check).toBe(checkDeadline)
+      if ('segments' in value) {
+        counted.add(value.segments.length === 0 ? 'frame' : 'page')
+      } else {
+        counted.add(value.partial === true ? 'fragment' : 'segment')
+      }
+    }
+    expect(counted).toStrictEqual(new Set(['frame', 'segment', 'fragment', 'page']))
+  })
+
+  it(caseTitle(cases.deadlineAfterSegment), () => {
+    let expired = false
+    const count = characterCount.countTranscriptJsonCharacters
+    vi.spyOn(characterCount, 'countTranscriptJsonCharacters').mockImplementation(
+      (value, limit, checkDeadline) => {
+        const size = count(value, limit, checkDeadline)
+        if ('text' in value && value.text === null) {
+          expired = true
+        }
+        return size
+      },
+    )
+    const data = transcript([{ ...unreadable, error: { message: 'x'.repeat(50_000) } }])
+    const reason = new Error('Deadline reached.')
+    throws(
+      () =>
+        buildTranscriptPage(data, transcriptId, undefined, () => {
+          if (expired) {
+            throw reason
+          }
+        }),
+      (cause: unknown) => cause === reason,
+    )
+  })
+
+  it.each(caseRows(cases.deadlineDuringSearch, { first: 'first', last: 'last' } as const))(
+    '$name',
+    ({ data: when }) => {
+      // 本文末尾に一致する候補では断片の文字数を計数せず，次の反復か探索終了へ進む．
+      const data = transcript([
+        { ...unreadable, text: 'a', error: { message: 'x'.repeat(50_000) } },
+      ])
+      const slice = textSlice.sliceTranscriptText
+      let expired = false
+      vi.spyOn(textSlice, 'sliceTranscriptText').mockImplementation((text, offset, maxChars) => {
+        expect(expired).toBe(false)
+        const result = slice(text, offset, maxChars)
+        if (maxChars < 50_000 && (when === 'first' || maxChars === 1)) {
+          expired = true
+        }
+        return result
+      })
+      const reason = new Error('Deadline reached.')
+      throws(
+        () =>
+          buildTranscriptPage(data, transcriptId, undefined, () => {
+            if (expired) {
+              throw reason
+            }
+          }),
+        (cause: unknown) => cause === reason,
+      )
+    },
+  )
 
   it(caseTitle(cases.isolated), () => {
     const error = Object.freeze({ message: 'Unreadable time.' })

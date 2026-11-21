@@ -10,11 +10,12 @@
 `LOG_LEVEL` は前後の空白を除去した `debug`・`info`・`warn`・`error` を受け付け，
 未設定・空・不正な値は `info` とします．
 設定はロガーの初回呼び出し時に読み込み，以後の環境変数の変更は反映しません．
-Tool の実行の共通処理 `runTool` は，完了時に `tool.completed` を 1 件記録し，失敗の場合も同じログにエラーを含めます．
+Tool の実行を開始した `runTool` は，完了時に `tool.completed` を 1 件記録し，失敗の場合も同じログにエラーを含めます．
 成功時は `info`，失敗時はエラーの分類に対応する `info`・`warn`・`error` を使います．
-形式不正の入力や取得できない動画を含む結果は，成功として記録します．
+実行中にクライアントからの中止を確認した場合は，`info` で `outcome: cancelled` を記録します．
+`get-video-info` では，個別の入力のエラーや取得できない動画を含む結果も，Tool 全体では成功として記録します．
 API が返した動画の項目が不正な場合は，問題の位置と固定の説明を `youtube.response.item_invalid` として `warn` で動画ごとに記録します．
-Tool の開始と YouTube API の開始・完了を確認する場合は，`LOG_LEVEL=debug` を設定します．
+Tool の開始，YouTube API や字幕取得の各段階の開始・完了を確認する場合は，`LOG_LEVEL=debug` を設定します．
 API キーの設定を確認できた場合は `server.starting`，終了処理の開始時には `server.stopping` を `info` で記録します．
 設定・起動の失敗は `server.startup_failed`，MCP の実行時障害は `mcp.runtime_failed` を `error` で記録します．
 HTTP の待受完了は `server.started`，開始後の HTTP サーバー障害は `server.runtime_failed` で記録します．
@@ -23,6 +24,32 @@ HTTP の待受完了は `server.started`，開始後の HTTP サーバー障害�
 
 同じ Tool 呼び出しのログには，同じ `logContextId` と `toolName` が付きます．
 並行する呼び出しは別の ID になり，起動・終了など Tool の外のログにはこれらの項目を付けません．
+
+### 字幕取得のログ
+
+`get-video-transcript` の初回は `video` で字幕を取得します．
+`toolName` が `get-video-transcript` のログを選び，同じ `logContextId` をたどると，その要求で実行した段階が分かります．
+`variables.stage` の値は，実行ファイルの準備が `prepare`，字幕一覧の取得が `list`，選択した字幕本文の取得が `download` です．
+
+| イベント                               | レベル  | 読み方                                                                                                            |
+| -------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------- |
+| `transcript.stage.started`             | `debug` | `variables.stage` が示す段階を開始した．                                                                          |
+| `transcript.stage.completed`           | `debug` | 同じ段階の `outcome` は `success`・`failure`・`cancelled` のいずれか．`durationMs` はその段階の所要時間．         |
+| `transcript.conversion.segment_errors` | `warn`  | 初回の字幕変換で異常のあった区間がある．`variables.affectedSegmentCount` は取得した字幕全体の該当区間数．         |
+| `transcript.cleanup.unconfirmed`       | `warn`  | `variables.stage` が示す `list` または `download` の後片付けを確認できなかった．該当した段階ごとに 1 件記録する． |
+
+`prepare` は保存済みの実行ファイルを照合して再利用する場合にも記録されます．
+このイベントだけで再ダウンロードの有無は判定できません．
+`list` の完了が `failure` なら，字幕本文の取得には進みません．
+候補の選択に動画の既定音声言語が必要な場合は，同じ要求に `youtube.request.started` と `youtube.request.completed` も現れます．
+続きの `cursor` 要求は保持済みの字幕を読むため，字幕取得の段階別ログは出ません．
+
+字幕要求の 50 秒の期限に達した場合，Tool 全体の失敗は `tool.completed` にコード `3118` で記録されます．
+その期限で中止された段階の `transcript.stage.completed` には `outcome: cancelled` が付きます．
+
+例えば字幕の 10 区間のうち 2 区間で時刻を読み取れなかった場合，`variables.affectedSegmentCount` は `2` です．
+その字幕からページを返せた場合，`tool.completed` の `outcome` は `success` になります．
+後片付けは応答後も続くため，`transcript.cleanup.unconfirmed` が `tool.completed` より後に現れることがあります．
 
 ## エラーの記録
 
@@ -41,7 +68,7 @@ HTTP の待受完了は `server.started`，開始後の HTTP サーバー障害�
 | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `event`・`msg`                                | 出来事の識別名と，整形したログの説明                                                                        |
 | `logContextId`・`toolName`                    | Tool 呼び出しごとの UUID と Tool 名．Tool の処理内で付ける                                                  |
-| `outcome`・`durationMs`                       | 成否と所要時間（ミリ秒）．Tool/API の完了ログで付ける                                                       |
+| `outcome`・`durationMs`                       | 成功・失敗・中止と所要時間（ミリ秒）．Tool，YouTube API，字幕取得の各段階の完了ログで付ける                 |
 | `reason`・`exitCode`                          | 終了理由と終了コード．`server.stopping` と起動引数不正時に付ける                                            |
 | `source.file`・`source.line`・`source.column` | `logger` のメソッドを呼んだファイルと，1 始まりの行・列．呼び出し位置を取得できなければ `source` 全体を省略 |
 | `source.function`                             | `logger` のメソッドを呼んだ関数名．関数名が不明なら空文字                                                   |
@@ -70,8 +97,8 @@ HTTP の待受完了は `server.started`，開始後の HTTP サーバー障害�
 ログの整形や JSON への変換に失敗した場合は，その 1 件だけを捨てます．
 終了要求を受けた時点で，1 秒後に残る処理を打ち切るタイマーを設定します．
 接続の終了処理とそのエラー記録を終え，実行中の Tool が成功・失敗・中止のいずれかで終了するまで待ちます．
-その後，ログの新規受付を止め，受付済みログの出力完了を待ちます．
-接続・Tool・ログの終了待ちには，終了要求時に設定した共通の 1 秒期限を適用します．
+字幕取得で登録した後片付けが残っていれば，その完了を待ってからログの新規受付を止め，受付済みログを出力します．
+接続・Tool・字幕の後片付け・ログの終了待ちには，終了要求時に設定した共通の 1 秒期限を適用します．
 この期限はイベントループが動作することを前提とし，CPU 占有などによる遅延を含む厳密な終了時間は保証しません．
 ログの保存成功は Tool の応答条件にしません．
 stdio の通常の接続終了は終了コード `0`，設定・起動失敗は `1`，SIGINT は `130`，SIGTERM は `143` です．

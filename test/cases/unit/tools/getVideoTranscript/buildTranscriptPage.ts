@@ -236,6 +236,43 @@ export const buildTranscriptPageSuite = {
         },
       },
     },
+    deadlineAtEntry: {
+      id: 'unit.buildTranscriptPage.deadlineAtEntry',
+      title: 'checks the request deadline before reading the transcript',
+      condition: 'The deadline check throws as page construction begins.',
+      expectedResult: 'The same reason escapes and the segments are never read.',
+    },
+    deadlineDuringCounting: {
+      id: 'unit.buildTranscriptPage.deadlineDuringCounting',
+      title: 'forwards the same deadline check to every kind of character count',
+      condition: 'A segment fits the raw text limit but its serialized form needs a partial page.',
+      expectedResult:
+        'The frame, whole segment, fragment, and final page counts all receive the request check.',
+    },
+    deadlineAfterSegment: {
+      id: 'unit.buildTranscriptPage.deadlineAfterSegment',
+      title: 'checks the deadline before returning an impossible page after segment scanning',
+      condition:
+        'The deadline expires right after counting a null-text segment with a large error.',
+      expectedResult: 'The same reason escapes before the function can return null.',
+    },
+    deadlineDuringSearch: {
+      id: 'unit.buildTranscriptPage.deadlineDuringSearch',
+      title: 'detects the deadline when a fragment candidate ends at the end of the segment',
+      condition: 'A one-character segment has an error too large to fit in a page.',
+      expectedResult:
+        'The same reason escapes without slicing another candidate or returning a page result.',
+      patterns: {
+        first: {
+          label: 'the first candidate',
+          condition: 'The deadline expires during the first candidate slice.',
+        },
+        last: {
+          label: 'the last candidate',
+          condition: 'The deadline expires during the final one-grapheme candidate slice.',
+        },
+      },
+    },
     isolated: {
       id: 'unit.buildTranscriptPage.isolated',
       title: 'isolates returned objects from the source and later pages',

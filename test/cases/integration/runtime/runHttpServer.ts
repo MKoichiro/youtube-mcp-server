@@ -1,9 +1,17 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** HTTP runner の起動中停止に対応する固定 ID と説明． */
+/** HTTP runner の字幕保持と起動中停止に対応する固定 ID と説明． */
 export const runHttpServerSuite = {
   testFile: 'test/integration/runtime/runHttpServer.test.ts',
   cases: {
+    transcriptAcrossRequests: {
+      id: 'integration.runHttpServer.transcriptAcrossRequests',
+      title: 'shares the saved transcript across separate HTTP tool calls',
+      condition:
+        'The real HTTP runner starts on loopback. A modern MCP client requests fixed subtitles larger than one page and sends the returned cursor in a second HTTP request.',
+      expectedResult:
+        'The second request returns the final page, the joined segments recover the original subtitle text, and the subtitles are fetched only once.',
+    },
     lateStartupAfterStop: {
       id: 'integration.runHttpServer.lateStartupAfterStop',
       title: 'waits for a late startup handle to close before ending logging',

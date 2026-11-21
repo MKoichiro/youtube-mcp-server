@@ -24,6 +24,42 @@ export const convertWebVttSuite = {
       },
       id: 'unit.convertWebVtt.empty',
     },
+    cancelBeforeParsing: {
+      title: 'stops before starting the parser when the request is already cancelled',
+      condition: 'The deadline check throws before conversion starts.',
+      expectedResult: 'Propagates the same reason without calling the cue parser.',
+      id: 'unit.convertWebVtt.cancelBeforeParsing',
+    },
+    cancelAfterReading: {
+      title: 'checks for cancellation before using the result of reading a cue',
+      condition: 'The request is cancelled while the parser reads its next result.',
+      expectedResult:
+        'Propagates the same reason without formatting text or returning a parser failure.',
+      patterns: {
+        valid: { label: 'valid cue', condition: 'The parser reads a valid cue.' },
+        invalid: {
+          label: 'structure failure',
+          condition: 'The parser finds an invalid signature.',
+        },
+      },
+      id: 'unit.convertWebVtt.cancelAfterReading',
+    },
+    cancelAfterFormatting: {
+      title: 'stops before asking the parser for another cue after formatting the first',
+      condition: 'The request is cancelled while the first of two cue bodies is being formatted.',
+      expectedResult: 'Propagates the same reason without resuming the parser for the next cue.',
+      id: 'unit.convertWebVtt.cancelAfterFormatting',
+    },
+    cancelAtEnd: {
+      title: 'checks for cancellation after the parser reaches the end of the document',
+      condition: 'The request is cancelled while the parser finishes the document.',
+      expectedResult: 'Propagates the same reason before returning a successful result.',
+      patterns: {
+        empty: { label: 'no cues', condition: 'The document contains a comment and no cues.' },
+        trailingComment: { label: 'after a cue', condition: 'A comment follows the last cue.' },
+      },
+      id: 'unit.convertWebVtt.cancelAtEnd',
+    },
     composed: {
       title: 'combines real cue parsing and text formatting',
       condition:
