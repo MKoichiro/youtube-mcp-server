@@ -673,3 +673,17 @@ YouTube API の HTTP 非成功応答では，本文の読み取り・解析が�
 | [テストとケース管理](docs/testing.md)      | ケースの定義，ID の照合，一覧の生成                  |
 | [依存パッケージ一覧](docs/dependencies.md) | 直接依存の用途と更新時の確認事項                     |
 | [ログの仕様](docs/logging.md)              | イベント，出力項目，伏字，終了時の扱い               |
+
+## ライセンス
+
+YouTube MCP Server 本体は [MIT License](LICENSE) で配布します．
+
+### 字幕取得用の yt-dlp
+
+字幕機能は，npm パッケージとは別に，利用者の環境で `yt-dlp` の公式実行ファイル（固定版 `2026.10.26`）を GitHub Releases から取得します．
+`yt-dlp` 自体のソースコードには `Unlicense` が適用されます．
+第三者のコードを含む公式実行ファイル全体には `GPL-3.0-or-later`（GNU GPL 第 3 版以降）が適用されます．
+詳細は [公式のライセンス説明][yt-dlp-license] と [同梱部品のライセンス一覧][yt-dlp-third-party-licenses] を参照してください．
+
+[yt-dlp-license]: https://github.com/yt-dlp/yt-dlp/blob/2026.10.26/README.md#licensing
+[yt-dlp-third-party-licenses]: https://github.com/yt-dlp/yt-dlp/blob/2026.10.26/THIRD_PARTY_LICENSES.txt
