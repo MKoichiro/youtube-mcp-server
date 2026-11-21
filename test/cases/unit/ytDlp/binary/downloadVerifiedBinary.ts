@@ -9,7 +9,7 @@ export const downloadVerifiedBinarySuite = {
       title: 'publishes the verified bytes at the final path',
       condition: 'The fetched bytes have the expected SHA256.',
       expectedResult:
-        'Only the verified binary remains, with owner-only execution permissions on POSIX.',
+        'Returns success with undefined data. Only the verified binary remains, with owner-only execution permissions on POSIX.',
       patterns: {
         missing: {
           label: 'first download',
@@ -22,19 +22,28 @@ export const downloadVerifiedBinarySuite = {
       id: 'unit.downloadVerifiedBinary.mismatch',
       title: 'keeps the previous file on a checksum mismatch',
       condition: 'The response contains bytes with a different checksum.',
-      expectedResult: 'Rejects, removes the temporary data and preserves the previous bytes.',
+      expectedResult:
+        'Returns error 3101 with the mismatch checksum status in its cause, removes temporary data and keeps the previous file.',
+    },
+    missingDownload: {
+      id: 'unit.downloadVerifiedBinary.missingDownload',
+      title: 'keeps the previous file when the downloaded file is missing at verification',
+      condition: 'The checksum check reports that the temporary file is missing.',
+      expectedResult:
+        'Returns error 3101 with the missing checksum status in its cause, removes temporary data and keeps the previous file.',
     },
     httpError: {
       id: 'unit.downloadVerifiedBinary.httpError',
       title: 'reports the HTTP status and discards the body',
       condition: 'The server returns 503 and cancelling its body rejects.',
-      expectedResult: 'Preserves the HTTP status and removes the temporary directory.',
+      expectedResult:
+        'Returns error 3101 with HTTP status 503 in its cause and removes the temporary directory.',
     },
     missingBody: {
       id: 'unit.downloadVerifiedBinary.missingBody',
-      title: 'rejects a successful HTTP response without a body',
+      title: 'reports a successful HTTP response without a body as a preparation failure',
       condition: 'The HTTP status is 200 and the response body is null.',
-      expectedResult: 'Rejects and leaves the cache directory empty.',
+      expectedResult: 'Returns error 3101 without a cause and leaves the cache directory empty.',
     },
     transferError: {
       id: 'unit.downloadVerifiedBinary.transferError',
@@ -64,6 +73,13 @@ export const downloadVerifiedBinarySuite = {
       title: 'stops before preparing the download',
       condition: 'The supplied signal was aborted before the call.',
       expectedResult: 'Rejects with the original reason and creates no directory or HTTP request.',
+    },
+    httpAbort: {
+      id: 'unit.downloadVerifiedBinary.httpAbort',
+      title: 'preserves cancellation while discarding an HTTP error response',
+      condition: 'The request is cancelled while the body of an HTTP 503 response is discarded.',
+      expectedResult:
+        'Rejects with the original signal reason, removes the temporary directory and keeps only the previous file.',
     },
     transferAbort: {
       id: 'unit.downloadVerifiedBinary.transferAbort',

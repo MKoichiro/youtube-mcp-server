@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from 'vitest'
 
+import { AppError } from '#src/errors/index'
 import { createFirstTranscriptPage } from '#src/tools/getVideoTranscript/createFirstTranscriptPage'
 import { createTranscriptStore } from '#src/tools/getVideoTranscript/createTranscriptStore'
 import { readNextTranscriptPage } from '#src/tools/getVideoTranscript/readNextTranscriptPage'
@@ -7,6 +8,7 @@ import type { TranscriptPage } from '#src/tools/getVideoTranscript/transcriptPag
 import type { TranscriptPageResult } from '#src/tools/getVideoTranscript/transcriptPageResult'
 import { caseTitle } from '#test/cases/helpers'
 import { transcriptPaginationSuite } from '#test/cases/integration/tools/getVideoTranscript/transcriptPagination'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = transcriptPaginationSuite.cases
 const metadata = { videoId: 'dQw4w9WgXcQ', language: null, subtitleType: 'automatic' } as const
@@ -86,9 +88,11 @@ describe('transcript pagination', () => {
     now += 1
     expect(expectPage(readNextTranscriptPage(cursor, store))).toStrictEqual(expected)
     now += 1_800_000
-    expect(readNextTranscriptPage(cursor, store)).toStrictEqual({
-      ok: false,
-      error: 'transcript-unavailable',
-    })
+    const error = expectFailureResult(readNextTranscriptPage(cursor, store))
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe('TRANSCRIPT_RESULT_UNAVAILABLE')
+    expect(error.code).toBe(3117)
+    expect(error.params).toStrictEqual({})
+    expect(error.cause).toBeUndefined()
   })
 })

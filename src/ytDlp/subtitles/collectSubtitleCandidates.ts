@@ -1,9 +1,8 @@
 import { classifyAutomaticCaptionUrl } from '#src/ytDlp/subtitles/classifyAutomaticCaptionUrl'
-import type { parseSubtitleInfo } from '#src/ytDlp/subtitles/parseSubtitleInfo'
+import type { SubtitleInfo } from '#src/ytDlp/subtitles/parseSubtitleInfo'
 import { normalizeSubtitleLanguage } from '#src/ytDlp/subtitles/subtitleLanguage'
 
-/** 一覧 JSON の検証後に残る動画情報． */
-export type SubtitleInfo = ReturnType<typeof parseSubtitleInfo>
+export type { SubtitleInfo }
 
 /** 取得元の字幕タグに，そのタグで提供される形式の配列を対応付けた一覧． */
 export type SubtitleList = NonNullable<SubtitleInfo['subtitles']>

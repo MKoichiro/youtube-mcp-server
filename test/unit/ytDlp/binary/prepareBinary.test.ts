@@ -3,6 +3,9 @@ import { access } from 'node:fs/promises'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { AppError } from '#src/errors/index'
+import type { Result } from '#src/result/index'
+import { failure, success } from '#src/result/index'
 import { checkBinaryChecksum } from '#src/ytDlp/binary/checkBinaryChecksum'
 import { downloadVerifiedBinary } from '#src/ytDlp/binary/downloadVerifiedBinary'
 import { prepareBinary } from '#src/ytDlp/binary/prepareBinary'
@@ -11,6 +14,7 @@ import { resolveBinaryPath } from '#src/ytDlp/binary/resolveBinaryPath'
 import { resolveCurrentYtDlpRelease } from '#src/ytDlp/binary/resolveCurrentYtDlpRelease'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { prepareBinarySuite } from '#test/cases/unit/ytDlp/binary/prepareBinary'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 vi.mock('node:fs/promises', () => ({ access: vi.fn() }))
 vi.mock('#src/ytDlp/binary/checkBinaryChecksum', () => ({ checkBinaryChecksum: vi.fn() }))
@@ -31,7 +35,7 @@ beforeEach(() => {
   vi.mocked(resolveCurrentYtDlpRelease).mockResolvedValue(release)
   vi.mocked(resolveBinaryPath).mockReturnValue(path)
   vi.mocked(checkBinaryChecksum).mockResolvedValue('missing')
-  vi.mocked(downloadVerifiedBinary).mockResolvedValue(undefined)
+  vi.mocked(downloadVerifiedBinary).mockResolvedValue(success(undefined))
   vi.mocked(access).mockResolvedValue(undefined)
 })
 
@@ -52,16 +56,15 @@ const deferred = <T>() => {
 
 const holdDownload = () => {
   const started = deferred<AbortSignal>()
-  const finish = deferred<void>()
-  vi.mocked(downloadVerifiedBinary).mockImplementationOnce(async (_release, _path, signal) => {
+  const finish = deferred<Result<void>>()
+  vi.mocked(downloadVerifiedBinary).mockImplementationOnce((_release, _path, signal) => {
     started.resolve(signal)
-    await finish.promise
-    signal.throwIfAborted()
+    return finish.promise
   })
   return { started: started.promise, finish }
 }
 
-const request = (): Promise<string> => prepareBinary(new AbortController().signal)
+const request = () => prepareBinary(new AbortController().signal)
 
 describe('prepareBinary', () => {
   it.each(
@@ -73,7 +76,7 @@ describe('prepareBinary', () => {
   )('$name', async ({ data: status }) => {
     vi.mocked(checkBinaryChecksum).mockResolvedValue(status)
     const { signal } = new AbortController()
-    await expect(prepareBinary(signal)).resolves.toBe(path)
+    await expect(prepareBinary(signal)).resolves.toStrictEqual(success(path))
     expect(resolveCurrentYtDlpRelease).toHaveBeenCalledExactlyOnceWith(signal)
     expect(resolveBinaryPath).toHaveBeenCalledExactlyOnceWith(release)
     expect(checkBinaryChecksum).toHaveBeenCalledExactlyOnceWith(
@@ -83,7 +86,7 @@ describe('prepareBinary', () => {
     )
     expect(access).toHaveBeenCalledExactlyOnceWith(path, constants.X_OK)
     if (status === 'verified') {
-      await expect(request()).resolves.toBe(path)
+      await expect(request()).resolves.toStrictEqual(success(path))
       expect(checkBinaryChecksum).toHaveBeenCalledTimes(2)
       expect(downloadVerifiedBinary).not.toHaveBeenCalled()
     } else {
@@ -101,7 +104,13 @@ describe('prepareBinary', () => {
       } else {
         vi.mocked(resolveBinaryPath).mockReturnValue(undefined)
       }
-      await expect(request()).rejects.toThrow(missing === 'release' ? /release/ : /cache path/)
+      const error = expectFailureResult(await request())
+      expect(error).toBeInstanceOf(AppError)
+      expect(error.name).toBe('TRANSCRIPT_PREPARATION_FAILED')
+      expect(error.code).toBe(3101)
+      expect(error.params).toStrictEqual({})
+      expect(Object.hasOwn(error, 'cause')).toBe(false)
+      expect(access).not.toHaveBeenCalled()
       expect(checkBinaryChecksum).not.toHaveBeenCalled()
       expect(downloadVerifiedBinary).not.toHaveBeenCalled()
     },
@@ -135,7 +144,7 @@ describe('prepareBinary', () => {
     vi.mocked(resolveCurrentYtDlpRelease).mockResolvedValue(windowsRelease)
     vi.mocked(resolveBinaryPath).mockReturnValue(windowsPath)
     vi.mocked(checkBinaryChecksum).mockResolvedValue('verified')
-    await expect(request()).resolves.toBe(windowsPath)
+    await expect(request()).resolves.toStrictEqual(success(windowsPath))
     expect(access).not.toHaveBeenCalled()
   })
 
@@ -143,10 +152,30 @@ describe('prepareBinary', () => {
     const download = holdDownload()
     const callers = [request(), request()]
     await download.started
-    download.finish.resolve()
-    await expect(Promise.all(callers)).resolves.toEqual([path, path])
+    download.finish.resolve(success(undefined))
+    await expect(Promise.all(callers)).resolves.toStrictEqual([success(path), success(path)])
     expect(checkBinaryChecksum).toHaveBeenCalledOnce()
     expect(downloadVerifiedBinary).toHaveBeenCalledOnce()
+  })
+
+  it(caseTitle(cases.sharedDownloadFailure), async () => {
+    const download = holdDownload()
+    const callers = [request(), request()]
+    await download.started
+    const failed = failure('TRANSCRIPT_PREPARATION_FAILED', { cause: { httpStatus: 503 } })
+    download.finish.resolve(failed)
+
+    const [first, second] = await Promise.all(callers)
+    expect(first).toBe(failed)
+    expect(second).toBe(failed)
+    expect(checkBinaryChecksum).toHaveBeenCalledOnce()
+    expect(downloadVerifiedBinary).toHaveBeenCalledOnce()
+    expect(access).not.toHaveBeenCalled()
+
+    await expect(request()).resolves.toStrictEqual(success(path))
+    expect(checkBinaryChecksum).toHaveBeenCalledTimes(2)
+    expect(downloadVerifiedBinary).toHaveBeenCalledTimes(2)
+    expect(access).toHaveBeenCalledExactlyOnceWith(path, constants.X_OK)
   })
 
   it(caseTitle(cases.independent), async () => {
@@ -157,16 +186,22 @@ describe('prepareBinary', () => {
     vi.mocked(resolveBinaryPath).mockReturnValue(secondPath)
     vi.mocked(checkBinaryChecksum).mockResolvedValue('verified')
     try {
-      await expect(request()).resolves.toBe(secondPath)
+      await expect(request()).resolves.toStrictEqual(success(secondPath))
     } finally {
-      download.finish.resolve()
+      download.finish.resolve(success(undefined))
       await first
     }
     expect(checkBinaryChecksum).toHaveBeenCalledTimes(2)
     expect(downloadVerifiedBinary).toHaveBeenCalledOnce()
   })
 
-  it(caseTitle(cases.leave), async () => {
+  it.each([
+    { name: caseTitle(cases.leave), failed: false },
+    { name: caseTitle(cases.leaveBeforeFailure), failed: true },
+  ])('$name', async ({ failed }) => {
+    const outcome = failed
+      ? failure('TRANSCRIPT_PREPARATION_FAILED', { cause: { checksumStatus: 'mismatch' } })
+      : success(undefined)
     const download = holdDownload()
     const first = new AbortController()
     const other = new AbortController()
@@ -181,14 +216,22 @@ describe('prepareBinary', () => {
       expect(shared).not.toBe(other.signal)
       expect(shared.aborted).toBe(false)
     } finally {
-      download.finish.resolve()
+      download.finish.resolve(outcome)
       await remaining
     }
-    await expect(remaining).resolves.toBe(path)
+    if (outcome.ok) {
+      await expect(remaining).resolves.toStrictEqual(success(path))
+    } else {
+      await expect(remaining).resolves.toBe(outcome)
+      expect(access).not.toHaveBeenCalled()
+    }
     expect(downloadVerifiedBinary).toHaveBeenCalledOnce()
   })
 
-  it(caseTitle(cases.restart), async () => {
+  it.each([
+    { name: caseTitle(cases.restart), lateFailure: false },
+    { name: caseTitle(cases.restartAfterFailure), lateFailure: true },
+  ])('$name', async ({ lateFailure }) => {
     const download = holdDownload()
     const first = new AbortController()
     const second = new AbortController()
@@ -216,25 +259,28 @@ describe('prepareBinary', () => {
     try {
       expect(checkBinaryChecksum).toHaveBeenCalledOnce()
     } finally {
-      download.finish.resolve()
+      if (lateFailure) {
+        download.finish.resolve(failure('TRANSCRIPT_PREPARATION_FAILED'))
+      } else {
+        download.finish.reject(new Error('shared download cancelled'))
+      }
     }
-    await expect(next).resolves.toBe(path)
+    await expect(next).resolves.toStrictEqual(success(path))
     expect(checkBinaryChecksum).toHaveBeenCalledTimes(2)
     expect(downloadVerifiedBinary).toHaveBeenCalledTimes(2)
+    expect(access).toHaveBeenCalledExactlyOnceWith(path, constants.X_OK)
   })
 
   it(caseTitle(cases.failure), async () => {
     const download = holdDownload()
     const error = new Error('download failed')
-    const outcomes = Promise.allSettled([request(), request()])
+    const first = request()
+    const second = request()
     await download.started
     download.finish.reject(error)
-    await expect(outcomes).resolves.toEqual([
-      { status: 'rejected', reason: error },
-      { status: 'rejected', reason: error },
-    ])
+    await Promise.all([expect(first).rejects.toBe(error), expect(second).rejects.toBe(error)])
     expect(downloadVerifiedBinary).toHaveBeenCalledOnce()
-    await expect(request()).resolves.toBe(path)
+    await expect(request()).resolves.toStrictEqual(success(path))
     expect(downloadVerifiedBinary).toHaveBeenCalledTimes(2)
   })
 })

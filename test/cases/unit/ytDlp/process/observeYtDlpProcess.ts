@@ -22,7 +22,7 @@ export const observeYtDlpProcessSuite = {
       title: 'reports output overflow before the process closes',
       condition: 'One output exceeds its own byte limit by one byte.',
       expectedResult:
-        'The result rejects immediately; the independent close promise waits for the close event.',
+        'The result rejects with a YtDlpOutputLimitError naming the stream and its byte limit before close resolves.',
       patterns: {
         stdout: { label: 'stdout', condition: 'Standard output exceeds its limit.' },
         stderr: { label: 'stderr', condition: 'Standard error exceeds its limit.' },
@@ -31,7 +31,8 @@ export const observeYtDlpProcessSuite = {
     readError: {
       id: 'unit.observeYtDlpProcess.readError',
       title: 'preserves a stream read error',
-      condition: 'The stderr stream fails before the process closes.',
+      condition:
+        'The stderr stream fails with a RangeError whose message matches an output limit error.',
       expectedResult:
         'The result rejects with that error while the close status remains available.',
     },
@@ -39,7 +40,7 @@ export const observeYtDlpProcessSuite = {
       id: 'unit.observeYtDlpProcess.invalid',
       title: 'rejects invalid byte limits',
       condition: 'The streams are empty and one byte limit is invalid.',
-      expectedResult: 'Rejects with an error naming the invalid limit.',
+      expectedResult: 'Rejects with a plain RangeError naming the invalid limit.',
       patterns: {
         negative: { label: 'negative', condition: 'The stdout limit is negative.' },
         fraction: { label: 'fraction', condition: 'The stderr limit is fractional.' },

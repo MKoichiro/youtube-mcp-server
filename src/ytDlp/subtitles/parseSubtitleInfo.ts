@@ -1,5 +1,8 @@
 import { z } from 'zod'
 
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import type { Result } from '#src/result/index'
+import { failure, success } from '#src/result/index'
 import { VIDEO_ID_REGEX } from '#src/videoId'
 
 // 動画全体と字幕形式の両方で使う HTTP ヘッダー．未指定と明示的な null を保持する．
@@ -57,18 +60,41 @@ const subtitleInfoSchema = z.object({
 })
 
 /**
+ * 検証済みの字幕一覧から，配信状態の判定と字幕選択に使う項目．
+ *
+ * @useDeclaredType
+ */
+export type SubtitleInfo = z.infer<typeof subtitleInfoSchema>
+
+/**
  * yt-dlp が動画 1 本について出力した JSON から，字幕選択に使う項目を読み取る．
  *
  * @param stdout - 一覧取得コマンドが正常終了したときの標準出力．
  * @param expectedVideoId - 今回の字幕要求で指定した，正規化済みの動画 ID．
- * @returns 対象動画の配信状態と，字幕タグごとの形式一覧．省略された一覧と空の一覧を区別する．
- * @throws JSON または項目の形式が不正な場合，あるいは動画 ID が要求と異なる場合のエラー．
+ * @returns 成功時は配信状態と字幕タグごとの形式一覧を返し，省略された一覧と空の一覧を区別する．
+ * JSON の構文不正，項目の形式不正，要求した動画 ID との不一致は TRANSCRIPT_LIST_INVALID を返す．
+ * @throws 解析中に生じた想定外の例外をそのまま伝える．
  */
-export const parseSubtitleInfo = (stdout: string, expectedVideoId: string) => {
-  const data: unknown = JSON.parse(stdout)
-  const info = subtitleInfoSchema.parse(data)
-  if (info.id !== expectedVideoId) {
-    throw new Error('Unexpected video ID in yt-dlp subtitle information')
+export const parseSubtitleInfo = (
+  stdout: string,
+  expectedVideoId: string,
+): Result<SubtitleInfo> => {
+  let data: unknown
+  try {
+    data = JSON.parse(stdout)
+  } catch (cause) {
+    if (cause instanceof SyntaxError) {
+      return failure(EN.TRANSCRIPT_LIST_INVALID, { cause })
+    }
+    throw cause
   }
-  return info
+
+  const info = subtitleInfoSchema.safeParse(data)
+  if (!info.success) {
+    return failure(EN.TRANSCRIPT_LIST_INVALID, { cause: info.error })
+  }
+  if (info.data.id !== expectedVideoId) {
+    return failure(EN.TRANSCRIPT_LIST_INVALID)
+  }
+  return success(info.data)
 }

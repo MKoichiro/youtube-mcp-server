@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ZodError } from 'zod'
 
+import { AppError } from '#src/errors/index'
 import { runYtDlp } from '#src/ytDlp/process/runYtDlp'
 import { fetchSubtitleInfo } from '#src/ytDlp/subtitles/fetchSubtitleInfo'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { fetchSubtitleInfoSuite } from '#test/cases/unit/ytDlp/subtitles/fetchSubtitleInfo'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 vi.mock('#src/ytDlp/process/runYtDlp', () => ({ runYtDlp: vi.fn() }))
 
@@ -23,6 +26,21 @@ const success = {
   stderr: 'warning',
 }
 
+const expectInvalidList = async (stdout: string) => {
+  vi.mocked(runYtDlp).mockReturnValue({
+    result: Promise.resolve({ ...success, stdout }),
+    cleanup: closed,
+  })
+  const request = fetchSubtitleInfo(binaryPath, videoId, new AbortController().signal)
+  const error = expectFailureResult(await request.result)
+  expect(error).toBeInstanceOf(AppError)
+  expect(error.name).toBe('TRANSCRIPT_LIST_INVALID')
+  expect(error.code).toBe(3103)
+  expect(error.params).toStrictEqual({})
+  expect(request.cleanup).toBe(closed)
+  return error
+}
+
 beforeEach(() => {
   vi.mocked(runYtDlp).mockReset()
 })
@@ -33,9 +51,8 @@ describe('fetchSubtitleInfo', () => {
     const signal = new AbortController().signal
     const request = fetchSubtitleInfo(binaryPath, videoId, signal)
     await expect(request.result).resolves.toStrictEqual({
-      id: videoId,
-      subtitles: {},
-      automatic_captions: {},
+      ok: true,
+      data: { id: videoId, subtitles: {}, automatic_captions: {} },
     })
     expect(request.cleanup).toBe(closed)
     expect(runYtDlp).toHaveBeenCalledExactlyOnceWith(
@@ -54,30 +71,39 @@ describe('fetchSubtitleInfo', () => {
 
   it.each(
     caseRows(cases.abnormalExit, {
-      code: { exitCode: 7, exitSignal: null },
-      signal: { exitCode: null, exitSignal: 'SIGTERM' },
+      code: { exitCode: 7, exitSignal: null, stdout: success.stdout },
+      signal: { exitCode: null, exitSignal: 'SIGTERM', stdout: success.stdout },
+      invalidOutput: { exitCode: 1, exitSignal: null, stdout: '{' },
     } as const),
   )('$name', async ({ data }) => {
-    // 有効な字幕一覧が標準出力に残っていても，失敗したプロセスの結果を返さない．
+    const { exitCode, exitSignal } = data
     vi.mocked(runYtDlp).mockReturnValue({
       result: Promise.resolve({ ...success, ...data, stderr: 'diagnostic' }),
       cleanup: closed,
     })
     const request = fetchSubtitleInfo(binaryPath, videoId, new AbortController().signal)
-    await expect(request.result).rejects.toMatchObject({
-      message: 'yt-dlp failed to retrieve subtitle information',
-      cause: { ...data, stderr: 'diagnostic' },
-    })
+    const error = expectFailureResult(await request.result)
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe('TRANSCRIPT_LIST_FAILED')
+    expect(error.code).toBe(3102)
+    expect(error.params).toStrictEqual({})
+    expect(error.cause).toStrictEqual({ exitCode, exitSignal, stderr: 'diagnostic' })
     await expect(request.cleanup).resolves.toEqual({ status: 'closed' })
   })
 
+  it.each(
+    caseRows(cases.invalidOutput, {
+      syntax: { stdout: '{', causeType: SyntaxError },
+      schema: { stdout: JSON.stringify({ id: videoId, subtitles: null }), causeType: ZodError },
+    }),
+  )('$name', async ({ data: { stdout, causeType } }) => {
+    const error = await expectInvalidList(stdout)
+    expect(error.cause).toBeInstanceOf(causeType)
+  })
+
   it(caseTitle(cases.wrongVideo), async () => {
-    vi.mocked(runYtDlp).mockReturnValue({
-      result: Promise.resolve({ ...success, stdout: JSON.stringify({ id: 'abcdefghijk' }) }),
-      cleanup: closed,
-    })
-    const request = fetchSubtitleInfo(binaryPath, videoId, new AbortController().signal)
-    await expect(request.result).rejects.toThrow('Unexpected video ID')
+    const error = await expectInvalidList(JSON.stringify({ id: 'abcdefghijk' }))
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
   })
 
   it(caseTitle(cases.startFailure), () => {

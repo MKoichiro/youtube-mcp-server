@@ -28,6 +28,29 @@ export const errorParamsSuite = {
       expectedResult:
         'Both creation signatures accept omitted options and arbitrary causes, while the options type and both signatures reject params.',
     },
+    transcriptSelectionParameters: {
+      id: 'unit.error-params.transcriptSelectionParameters',
+      title: 'accepts only the stream states and subtitle types used in selection failures',
+      condition:
+        'The constructor and failure signatures receive supported states or subtitle types, omitted options, or unsupported values.',
+      expectedResult:
+        'Both signatures require live or upcoming for the stream state and manual or automatic for the subtitle type.',
+    },
+    transcriptLimitParameters: {
+      id: 'unit.error-params.transcriptLimitParameters',
+      title: 'requires the units and output identifiers of each transcript limit',
+      condition:
+        'Output options are checked for stage, stream, and byte limit. Other limit arguments use bytes, characters, or milliseconds.',
+      expectedResult:
+        'Process output requires the listed stage, stream, and numeric byte limit. File, storage, page, and timeout errors require their own numeric fields.',
+    },
+    transcriptNoParameters: {
+      id: 'unit.error-params.transcriptNoParameters',
+      title: 'allows only an optional cause for transcript errors without parameters',
+      condition:
+        'The options of each transcript classification with a fixed public message are compared with cause-only options.',
+      expectedResult: 'Each classification accepts a cause and excludes params.',
+    },
     optionalParameters: {
       id: 'unit.error-params.optionalParameters',
       title: 'allows omitted response diagnostics and validates their supplied shape',

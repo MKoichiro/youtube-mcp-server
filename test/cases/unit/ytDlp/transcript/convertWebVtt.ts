@@ -5,10 +5,9 @@ export const convertWebVttSuite = {
   testFile: 'test/unit/ytDlp/transcript/convertWebVtt.test.ts',
   cases: {
     empty: {
-      title: 'returns an empty array for recognized documents without cues',
+      title: 'returns a successful result for recognized documents without cues',
       condition: 'The input has a valid WebVTT header and no subtitle cues.',
-      expectedResult:
-        'Returns an empty array without reporting missing subtitles or a parsing failure.',
+      expectedResult: 'Returns a successful result with an empty array.',
       patterns: {
         header: {
           label: 'header only',
@@ -30,7 +29,7 @@ export const convertWebVttSuite = {
       condition:
         'A fixed WebVTT example contains a cue identifier, settings, a voice, ruby, decoration, timing markup, escaped text, and a line break.',
       expectedResult:
-        'Returns one normal segment with seconds and the complete formatted text, without an error key.',
+        'Returns a successful result containing one segment with seconds and the complete formatted text, without an error key.',
       id: 'unit.convertWebVtt.composed',
     },
     middleTimingError: {
@@ -38,7 +37,7 @@ export const convertWebVttSuite = {
       condition:
         'The middle cue has an invalid start time, and no blank line separates it from the last cue.',
       expectedResult:
-        'Keeps all three cues in order, the readable end and text, and both repeated lines.',
+        'Returns a successful result with all three cues in order, the readable end and text, and both repeated lines.',
       id: 'unit.convertWebVtt.middleTimingError',
     },
     partialTimes: {
@@ -82,7 +81,7 @@ export const convertWebVttSuite = {
       title: 'returns identifiable cues even when every cue has timing errors',
       condition: 'Two cues have invalid timing fields but readable text.',
       expectedResult:
-        'Returns both partial results in the original order instead of failing the entire document.',
+        'Returns a successful result with both partial segments in the original order.',
       id: 'unit.convertWebVtt.allErrors',
     },
     emptyText: {
@@ -110,9 +109,10 @@ export const convertWebVttSuite = {
       id: 'unit.convertWebVtt.repeatedOrder',
     },
     structureFailure: {
-      title: 'propagates document structure errors instead of returning partial success',
+      title: 'returns a document failure for invalid WebVTT structure',
       condition: 'The WebVTT structure cannot be identified.',
-      expectedResult: 'Throws the parser error rather than returning an array.',
+      expectedResult:
+        'Returns error 3114 with empty parameters and no data, including when earlier cues were valid.',
       patterns: {
         signature: {
           label: 'invalid signature',
@@ -129,19 +129,23 @@ export const convertWebVttSuite = {
       },
       id: 'unit.convertWebVtt.structureFailure',
     },
+    parserFailure: {
+      title: 'forwards the same failure result supplied by the cue parser',
+      condition: 'The parser yields a known failure result for an unrecognized block.',
+      expectedResult: 'Returns that exact result object.',
+      id: 'unit.convertWebVtt.parserFailure',
+    },
     bodyFailure: {
-      title: 'retains times and surrounding cues when text formatting throws once',
-      condition:
-        "Only the middle cue's text formatter throws; the other cues use the real formatter.",
+      title: 'propagates an unexpected formatter exception and stops converting cues',
+      condition: 'The formatter throws a TypeError on the middle of three cues.',
       expectedResult:
-        'Returns all cues in order with null only for the middle text and a public conversion reason.',
+        'Throws the same exception, skips the last cue, and can convert a subsequent document.',
       id: 'unit.convertWebVtt.bodyFailure',
     },
     combinedFailure: {
-      title: 'combines timing and text conversion errors for the same cue',
-      condition: 'A cue has an unreadable start time and its text formatter throws.',
-      expectedResult:
-        'Preserves the readable end time, sets text and start to null, and joins both reasons in one message.',
+      title: 'propagates an unexpected formatter exception when a cue also has an invalid time',
+      condition: 'A cue has an unreadable start time and its text formatter throws a TypeError.',
+      expectedResult: 'Throws the same formatter exception when converting this cue.',
       id: 'unit.convertWebVtt.combinedFailure',
     },
     multipleSeparators: {

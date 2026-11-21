@@ -8,20 +8,22 @@ export const readNextTranscriptPageSuite = {
       id: 'unit.readNextTranscriptPage.malformed',
       title: 'rejects a malformed cursor before accessing the store',
       condition: 'The cursor contains an illegal character.',
-      expectedResult: 'Returns invalid-cursor without calling a store operation.',
+      expectedResult:
+        'Returns INPUT_INVALID_TRANSCRIPT_CURSOR (2006) with empty params and no cause before any store operation.',
     },
     missing: {
       id: 'unit.readNextTranscriptPage.missing',
       title: 'reports an unavailable saved transcript',
       condition: 'The cursor is valid but its ID cannot be found.',
       expectedResult:
-        'Looks up the decoded ID once, returns transcript-unavailable, and does not touch it.',
+        'Looks up the decoded ID once and returns TRANSCRIPT_RESULT_UNAVAILABLE (3117) with empty params and no cause, without touching the ID.',
     },
     invalidPosition: {
       id: 'unit.readNextTranscriptPage.invalidPosition',
       title: 'rejects positions outside the readable transcript',
       condition: 'A valid cursor identifies a stored transcript.',
-      expectedResult: 'Returns invalid-cursor after looking up the ID, without updating its usage.',
+      expectedResult:
+        'Returns INPUT_INVALID_TRANSCRIPT_CURSOR (2006) with empty params and no cause after lookup, without updating usage.',
       patterns: {
         noSegments: {
           label: 'empty transcript',
@@ -84,19 +86,21 @@ export const readNextTranscriptPageSuite = {
       id: 'unit.readNextTranscriptPage.pageLimit',
       title: 'reports a page that cannot fit without recording usage',
       condition: 'The position exists but the entire error message cannot fit in a page.',
-      expectedResult: 'Returns page-too-large after looking up the ID without updating its usage.',
+      expectedResult:
+        'Returns TRANSCRIPT_PAGE_TOO_LARGE (3115) with limitCharacters set to 50000 and no cause after lookup, without updating usage.',
     },
     expiryDuringRead: {
       id: 'unit.readNextTranscriptPage.expiryDuringRead',
       title: 'discards the page if the saved transcript expires during the read',
       condition: 'The store clock reaches the deadline between lookup and usage update.',
-      expectedResult: 'Returns transcript-unavailable and leaves the expired ID absent.',
+      expectedResult:
+        'Returns TRANSCRIPT_RESULT_UNAVAILABLE (3117) with empty params and no cause and leaves the expired ID absent.',
     },
     unexpected: {
       id: 'unit.readNextTranscriptPage.unexpected',
       title: 'propagates an unexpected store exception',
       condition: 'Updating usage throws after a successful lookup.',
-      expectedResult: 'The exception reaches the caller.',
+      expectedResult: 'The original exception reaches the caller by reference.',
     },
   },
 } satisfies CaseSuite

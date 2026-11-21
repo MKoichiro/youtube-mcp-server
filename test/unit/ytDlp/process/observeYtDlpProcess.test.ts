@@ -6,7 +6,7 @@ import { PassThrough, Readable } from 'node:stream'
 
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { observeYtDlpProcess } from '#src/ytDlp/process/observeYtDlpProcess'
+import { observeYtDlpProcess, YtDlpOutputLimitError } from '#src/ytDlp/process/observeYtDlpProcess'
 import { startYtDlpProcess } from '#src/ytDlp/process/startYtDlpProcess'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { observeYtDlpProcessSuite } from '#test/cases/unit/ytDlp/process/observeYtDlpProcess'
@@ -67,7 +67,14 @@ describe('observeYtDlpProcess', () => {
       })
       const closed = vi.fn()
       void observed.closed.then(closed)
-      await expect(observed.result).rejects.toThrow(`yt-dlp ${name} exceeded 3 bytes`)
+      await expect(observed.result).rejects.toBeInstanceOf(YtDlpOutputLimitError)
+      await expect(observed.result).rejects.toBeInstanceOf(RangeError)
+      await expect(observed.result).rejects.toMatchObject({
+        name: 'YtDlpOutputLimitError',
+        message: `yt-dlp ${name} exceeded 3 bytes`,
+        stream: name,
+        limitBytes: 3,
+      })
       expect(closed).not.toHaveBeenCalled()
       child.emit('close', 1, null)
       await expect(observed.closed).resolves.toEqual({
@@ -82,7 +89,7 @@ describe('observeYtDlpProcess', () => {
     const stderr = new PassThrough()
     const child = createChild(Readable.from([]), stderr)
     const observed = observeYtDlpProcess(child, zeroLimits)
-    const failure = new Error('stderr failed')
+    const failure = new RangeError('yt-dlp stderr exceeded 0 bytes')
     stderr.destroy(failure)
     await expect(observed.result).rejects.toBe(failure)
     child.emit('close', 0, null)
@@ -104,6 +111,8 @@ describe('observeYtDlpProcess', () => {
     const limits = { ...zeroLimits, [`${name}Bytes`]: limit }
     const observed = observeYtDlpProcess(child, limits)
     child.emit('close', 0, null)
+    await expect(observed.result).rejects.toBeInstanceOf(RangeError)
+    await expect(observed.result).rejects.not.toBeInstanceOf(YtDlpOutputLimitError)
     await expect(observed.result).rejects.toThrow(`Invalid byte limit for yt-dlp ${name}`)
   })
 

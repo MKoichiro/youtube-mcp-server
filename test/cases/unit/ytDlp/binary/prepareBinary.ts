@@ -8,7 +8,8 @@ export const prepareBinarySuite = {
       id: 'unit.prepareBinary.cache',
       title: 'checks the cache before returning an executable path',
       condition: 'A supported POSIX runtime has a cache path.',
-      expectedResult: 'Returns the cache path after checking execute permission.',
+      expectedResult:
+        'Returns the cache path in a successful result after checking execute permission.',
       patterns: {
         verified: {
           label: 'verified cache',
@@ -29,9 +30,10 @@ export const prepareBinarySuite = {
     },
     environment: {
       id: 'unit.prepareBinary.environment',
-      title: 'rejects when the environment cannot supply a binary path',
-      condition: 'Environment resolution cannot finish.',
-      expectedResult: 'Rejects before checking the checksum or downloading.',
+      title: 'returns a preparation failure when the release or cache path is unavailable',
+      condition: 'The runtime release or its cache path cannot be determined.',
+      expectedResult:
+        'Returns error 3101 with empty parameters and no cause. Skips checksum, download, and execute permission checks.',
       patterns: {
         release: {
           label: 'unsupported runtime',
@@ -59,25 +61,43 @@ export const prepareBinarySuite = {
       id: 'unit.prepareBinary.windows',
       title: 'skips the POSIX executable check on Windows',
       condition: 'The Windows cache entry has a verified checksum.',
-      expectedResult: 'Returns the path without requesting POSIX execute access.',
+      expectedResult:
+        'Returns the path in a successful result without requesting POSIX execute access.',
     },
     share: {
       id: 'unit.prepareBinary.share',
       title: 'joins an active download for the same path',
       condition: 'Two live requests overlap on a missing binary.',
-      expectedResult: 'Both return the same path from a single check and download.',
+      expectedResult:
+        'Both receive a successful result with the same path from a single check and download.',
+    },
+    sharedDownloadFailure: {
+      id: 'unit.prepareBinary.sharedDownloadFailure',
+      title: 'shares a known download failure and permits a later retry',
+      condition: 'Two active callers wait for one download that returns error 3101.',
+      expectedResult:
+        'Both receive the same failure result. Skips the execute access check and downloads again for the next request.',
     },
     independent: {
       id: 'unit.prepareBinary.independent',
       title: 'prepares different cache paths independently',
       condition: 'One path is still downloading when another verified path is requested.',
-      expectedResult: 'The verified path completes before the first download is released.',
+      expectedResult:
+        'The second request succeeds with its own path before the first download is released.',
     },
     leave: {
       id: 'unit.prepareBinary.leave',
       title: 'keeps a shared download alive for remaining callers',
       condition: 'One of two callers aborts while the download is pending.',
-      expectedResult: 'Only that caller receives its reason and the remaining caller succeeds.',
+      expectedResult:
+        'Only the cancelled caller receives its reason. The remaining caller succeeds with the path.',
+    },
+    leaveBeforeFailure: {
+      id: 'unit.prepareBinary.leaveBeforeFailure',
+      title: 'keeps the download failure for the caller still waiting',
+      condition: 'One of two callers cancels before the shared download returns error 3101.',
+      expectedResult:
+        'The cancelled caller gets its original reason. The remaining caller receives the same failure result without an execute access check.',
     },
     restart: {
       id: 'unit.prepareBinary.restart',
@@ -86,11 +106,20 @@ export const prepareBinarySuite = {
       expectedResult:
         'Aborts the shared work and starts one new check after the previous operation settles.',
     },
+    restartAfterFailure: {
+      id: 'unit.prepareBinary.restartAfterFailure',
+      title: 'retries after abandoned work returns a late failure',
+      condition:
+        'Both callers leave, then a new caller arrives before the abandoned download returns error 3101.',
+      expectedResult:
+        'Both original requests keep their cancellation reasons. The new request starts a fresh download and checks execute access only after it succeeds.',
+    },
     failure: {
       id: 'unit.prepareBinary.failure',
       title: 'shares an ordinary failure and permits a later retry',
       condition: 'An overlap receives a download error before either caller cancels.',
-      expectedResult: 'Both receive the same error; a later request performs a new download.',
+      expectedResult:
+        'Both receive the same error. A later request starts a new download and succeeds with the path.',
     },
   },
 } as const satisfies CaseSuite

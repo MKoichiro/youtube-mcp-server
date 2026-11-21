@@ -32,6 +32,7 @@ import { createFirstTranscriptPageSuite } from './unit/tools/getVideoTranscript/
 import { createTranscriptStoreSuite } from './unit/tools/getVideoTranscript/createTranscriptStore.ts'
 import { fetchVideoSubtitlesSuite } from './unit/tools/getVideoTranscript/fetchVideoSubtitles.ts'
 import { readNextTranscriptPageSuite } from './unit/tools/getVideoTranscript/readNextTranscriptPage.ts'
+import { runTranscriptStageSuite } from './unit/tools/getVideoTranscript/runTranscriptStage.ts'
 import { sliceTranscriptTextSuite } from './unit/tools/getVideoTranscript/sliceTranscriptText.ts'
 import { transcriptCursorCodecSuite } from './unit/tools/getVideoTranscript/transcriptCursorCodec.ts'
 import { registerToolsSuite } from './unit/tools/registerTools.ts'
@@ -60,6 +61,7 @@ import { signalRunningYtDlpGroupSuite } from './unit/ytDlp/process/signalRunning
 import { startYtDlpProcessSuite } from './unit/ytDlp/process/startYtDlpProcess.ts'
 import { terminateWindowsYtDlpTreeSuite } from './unit/ytDlp/process/terminateWindowsYtDlpTree.ts'
 import { assessSubtitleAvailabilitySuite } from './unit/ytDlp/subtitles/assessSubtitleAvailability.ts'
+import { checkSubtitleCommandExitSuite } from './unit/ytDlp/subtitles/checkSubtitleCommandExit.ts'
 import { classifyAutomaticCaptionUrlSuite } from './unit/ytDlp/subtitles/classifyAutomaticCaptionUrl.ts'
 import { collectSubtitleCandidatesSuite } from './unit/ytDlp/subtitles/collectSubtitleCandidates.ts'
 import { fetchSelectedWebVttSuite } from './unit/ytDlp/subtitles/fetchSelectedWebVtt.ts'
@@ -131,6 +133,7 @@ export const unitCases = {
   terminateWindowsYtDlpTree: terminateWindowsYtDlpTreeSuite,
   runYtDlp: runYtDlpSuite,
   parseSubtitleInfo: parseSubtitleInfoSuite,
+  checkSubtitleCommandExit: checkSubtitleCommandExitSuite,
   fetchSubtitleInfo: fetchSubtitleInfoSuite,
   classifyAutomaticCaptionUrl: classifyAutomaticCaptionUrlSuite,
   collectSubtitleCandidates: collectSubtitleCandidatesSuite,
@@ -139,6 +142,7 @@ export const unitCases = {
   subtitleLanguage: subtitleLanguageSuite,
   fetchSelectedWebVtt: fetchSelectedWebVttSuite,
   fetchVideoSubtitles: fetchVideoSubtitlesSuite,
+  runTranscriptStage: runTranscriptStageSuite,
   parseWebVttTimestamp: parseWebVttTimestampSuite,
   parseWebVttCues: parseWebVttCuesSuite,
   formatWebVttCueText: formatWebVttCueTextSuite,

@@ -1,12 +1,32 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, assert, describe, expect, it, vi } from 'vitest'
 
+import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
+import { failure } from '#src/result/index'
 import { convertWebVtt } from '#src/ytDlp/transcript/convertWebVtt'
 import * as cueText from '#src/ytDlp/transcript/formatWebVttCueText'
+import * as cueParser from '#src/ytDlp/transcript/parseWebVttCues'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { convertWebVttSuite } from '#test/cases/unit/ytDlp/transcript/convertWebVtt'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = convertWebVttSuite.cases
 const document = (body: string) => 'WEBVTT\n\n' + body
+
+const convertSuccessfully = (webVtt: string) => {
+  const result = convertWebVtt(webVtt)
+  assert(result.ok)
+  return result.data
+}
+
+const expectFormatterFailure = (webVtt: string, cause: TypeError) => {
+  let thrown: unknown
+  try {
+    convertWebVtt(webVtt)
+  } catch (error) {
+    thrown = error
+  }
+  expect(thrown).toBe(cause)
+}
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -22,7 +42,7 @@ describe('convertWebVtt', () => {
       ),
     }),
   )('$name', ({ data }) => {
-    expect(convertWebVtt(data)).toStrictEqual([])
+    expect(convertWebVtt(data)).toStrictEqual({ ok: true, data: [] })
   })
 
   it(caseTitle(cases.composed), () => {
@@ -38,7 +58,7 @@ describe('convertWebVtt', () => {
       '',
     ].join('\n')
 
-    expect(convertWebVtt(input)).toStrictEqual([
+    expect(convertSuccessfully(input)).toStrictEqual([
       {
         startSeconds: 1.25,
         endSeconds: 8.5,
@@ -61,7 +81,7 @@ describe('convertWebVtt', () => {
       'again',
     ].join('\r\n')
 
-    expect(convertWebVtt(input)).toStrictEqual([
+    expect(convertSuccessfully(input)).toStrictEqual([
       { startSeconds: 0, endSeconds: 3, text: 'before' },
       {
         startSeconds: null,
@@ -95,14 +115,16 @@ describe('convertWebVtt', () => {
       },
     }),
   )('$name', ({ data }) => {
-    expect(convertWebVtt(document(data.line + '\n<b>kept &amp; readable</b>'))).toStrictEqual([
-      {
-        startSeconds: data.startSeconds,
-        endSeconds: data.endSeconds,
-        text: 'kept & readable',
-        error: { message: data.message },
-      },
-    ])
+    expect(convertSuccessfully(document(data.line + '\n<b>kept &amp; readable</b>'))).toStrictEqual(
+      [
+        {
+          startSeconds: data.startSeconds,
+          endSeconds: data.endSeconds,
+          text: 'kept & readable',
+          error: { message: data.message },
+        },
+      ],
+    )
   })
 
   it.each(
@@ -111,7 +133,7 @@ describe('convertWebVtt', () => {
       reverse: { line: '00:00:08.000 --> 00:00:03.000', startSeconds: 8, endSeconds: 3 },
     }),
   )('$name', ({ data }) => {
-    expect(convertWebVtt(document(data.line + '\n<b>kept</b>'))).toStrictEqual([
+    expect(convertSuccessfully(document(data.line + '\n<b>kept</b>'))).toStrictEqual([
       {
         startSeconds: data.startSeconds,
         endSeconds: data.endSeconds,
@@ -123,7 +145,7 @@ describe('convertWebVtt', () => {
 
   it(caseTitle(cases.allErrors), () => {
     expect(
-      convertWebVtt(
+      convertSuccessfully(
         document('invalid --> invalid\nfirst\n\n00:00:01.000 --> invalid\n<b>second</b>'),
       ),
     ).toStrictEqual([
@@ -150,14 +172,14 @@ describe('convertWebVtt', () => {
       markup: '00:00:01.000 --> 00:00:02.000\n<b></b>',
     }),
   )('$name', ({ data }) => {
-    expect(convertWebVtt(document(data))).toStrictEqual([
+    expect(convertSuccessfully(document(data))).toStrictEqual([
       { startSeconds: 1, endSeconds: 2, text: '' },
     ])
   })
 
   it(caseTitle(cases.repeatedOrder), () => {
     expect(
-      convertWebVtt(
+      convertSuccessfully(
         document('00:00:05.000 --> 00:00:08.000\nsame\n\n00:00:01.000 --> 00:00:03.000\nsame'),
       ),
     ).toStrictEqual([
@@ -168,72 +190,67 @@ describe('convertWebVtt', () => {
 
   it.each(
     caseRows(cases.structureFailure, {
-      signature: { input: 'invalid', message: 'Missing WebVTT signature' },
-      firstBlock: { input: document('unknown content'), message: 'Unrecognized WebVTT block' },
-      laterBlock: {
-        input: document(
-          '00:00:00.000 --> 00:00:01.000\nfirst\n\nunknown content\n\n' +
-            '00:00:02.000 --> 00:00:03.000\nsecond',
-        ),
-        message: 'Unrecognized WebVTT block',
-      },
+      signature: 'invalid',
+      firstBlock: document('unknown content'),
+      laterBlock: document(
+        '00:00:00.000 --> 00:00:01.000\nfirst\n\nunknown content\n\n' +
+          '00:00:02.000 --> 00:00:03.000\nsecond',
+      ),
     }),
   )('$name', ({ data }) => {
-    expect(() => convertWebVtt(data.input)).toThrow(data.message)
+    const result = convertWebVtt(data)
+    const error = expectFailureResult(result)
+    expect(result).toStrictEqual({ ok: false, error })
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe('TRANSCRIPT_WEBVTT_INVALID')
+    expect(error.code).toBe(3114)
+    expect(error.params).toStrictEqual({})
+  })
+
+  it(caseTitle(cases.parserFailure), () => {
+    const invalid = failure(EN.TRANSCRIPT_WEBVTT_INVALID, { cause: { offset: 8 } })
+    vi.spyOn(cueParser, 'parseWebVttCues').mockImplementationOnce(function* () {
+      yield invalid
+    })
+
+    expect(convertWebVtt(document('unknown content'))).toBe(invalid)
   })
 
   it(caseTitle(cases.bodyFailure), () => {
+    const cause = new TypeError('Private formatter detail')
     const original = cueText.formatWebVttCueText
-    vi.spyOn(cueText, 'formatWebVttCueText')
-      .mockImplementationOnce(original)
-      .mockImplementationOnce(() => {
-        throw new Error('Private formatter detail')
-      })
+    const format = vi.spyOn(cueText, 'formatWebVttCueText')
+    format.mockImplementationOnce(original).mockImplementationOnce(() => {
+      throw cause
+    })
+
+    expectFormatterFailure(
+      document(
+        '00:00:00.000 --> 00:00:01.000\n<b>before</b>\n\n' +
+          '00:00:01.000 --> 00:00:02.000\nmiddle\n\n' +
+          '00:00:02.000 --> 00:00:03.000\n<i>after</i>',
+      ),
+      cause,
+    )
+    expect(format.mock.calls).toStrictEqual([['<b>before</b>'], ['middle']])
 
     expect(
-      convertWebVtt(
-        document(
-          '00:00:00.000 --> 00:00:01.000\n<b>before</b>\n\n' +
-            '00:00:01.000 --> 00:00:02.000\nmiddle\n\n' +
-            '00:00:02.000 --> 00:00:03.000\n<i>after</i>',
-        ),
-      ),
-    ).toStrictEqual([
-      { startSeconds: 0, endSeconds: 1, text: 'before' },
-      {
-        startSeconds: 1,
-        endSeconds: 2,
-        text: null,
-        error: { message: 'Could not convert the cue text.' },
-      },
-      { startSeconds: 2, endSeconds: 3, text: 'after' },
-    ])
-
-    expect(convertWebVtt(document('00:00:00.000 --> 00:00:01.000\n<b>again</b>'))).toStrictEqual([
-      { startSeconds: 0, endSeconds: 1, text: 'again' },
-    ])
+      convertSuccessfully(document('00:00:00.000 --> 00:00:01.000\n<b>again</b>')),
+    ).toStrictEqual([{ startSeconds: 0, endSeconds: 1, text: 'again' }])
   })
 
   it(caseTitle(cases.combinedFailure), () => {
+    const cause = new TypeError('Private formatter detail')
     vi.spyOn(cueText, 'formatWebVttCueText').mockImplementationOnce(() => {
-      throw new Error('Private formatter detail')
+      throw cause
     })
 
-    expect(convertWebVtt(document('invalid --> 00:00:03.000\ntext'))).toStrictEqual([
-      {
-        startSeconds: null,
-        endSeconds: 3,
-        text: null,
-        error: {
-          message: 'Could not parse the cue start time. Could not convert the cue text.',
-        },
-      },
-    ])
+    expectFormatterFailure(document('invalid --> 00:00:03.000\ntext'), cause)
   })
 
   it(caseTitle(cases.multipleSeparators), () => {
     expect(
-      convertWebVtt(document('00:00:01.000 --> 00:00:02.000 --> 00:00:03.000\n<b>kept</b>')),
+      convertSuccessfully(document('00:00:01.000 --> 00:00:02.000 --> 00:00:03.000\n<b>kept</b>')),
     ).toStrictEqual([
       {
         startSeconds: 1,

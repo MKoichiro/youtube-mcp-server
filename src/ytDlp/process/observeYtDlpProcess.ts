@@ -10,15 +10,39 @@ export type CloseResult = {
 }
 
 /**
+ * yt-dlp の標準出力・標準エラーを区別する名前．
+ *
+ * @inline
+ */
+type YtDlpOutputStream = 'stdout' | 'stderr'
+
+/** yt-dlp の出力が指定したバイト数を超えたとき，該当するストリームと上限を保持する． */
+export class YtDlpOutputLimitError extends RangeError {
+  override readonly name = 'YtDlpOutputLimitError'
+  readonly stream: YtDlpOutputStream
+  readonly limitBytes: number
+
+  constructor(stream: YtDlpOutputStream, limitBytes: number) {
+    super(`yt-dlp ${stream} exceeded ${limitBytes} bytes`)
+    this.stream = stream
+    this.limitBytes = limitBytes
+  }
+}
+
+/**
  * 出力をバイト数の上限まで読み，最後にまとめて UTF-8 の文字列にする．
  *
  * @param stream - yt-dlp の標準出力または標準エラーから届くバイト列．
  * @param name - 上限を超えた出力を識別する名前．
  * @param maxBytes - この出力に許す最大バイト数．
- * @returns 出力全体の文字列．出力が空なら空文字列．
- * @throws 上限が不正な場合，出力が上限を超えた場合，または読み取りに失敗した場合のエラー．
+ * @returns 出力全体の文字列．
+ * @throws 上限値が不正なら RangeError，出力が上限を超えたら YtDlpOutputLimitError．読み取り失敗は元の例外を伝える．
  */
-const readOutput = async (stream: AsyncIterable<Uint8Array>, name: string, maxBytes: number) => {
+const readOutput = async (
+  stream: AsyncIterable<Uint8Array>,
+  name: YtDlpOutputStream,
+  maxBytes: number,
+) => {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {
     throw new RangeError(`Invalid byte limit for yt-dlp ${name}: ${maxBytes}`)
   }
@@ -28,11 +52,11 @@ const readOutput = async (stream: AsyncIterable<Uint8Array>, name: string, maxBy
   for await (const chunk of stream) {
     bytes += chunk.byteLength
     if (bytes > maxBytes) {
-      throw new RangeError(`yt-dlp ${name} exceeded ${maxBytes} bytes`)
+      throw new YtDlpOutputLimitError(name, maxBytes)
     }
     chunks.push(chunk)
   }
-  // 1 文字の途中で出力が分割されても，バイト列をつないでから変換すれば文字化けしない．
+  // 1 文字の途中で出力が分割されても，バイト列をまとめてから変換すれば文字化けしない．
   return Buffer.concat(chunks, bytes).toString('utf8')
 }
 
@@ -41,7 +65,8 @@ const readOutput = async (stream: AsyncIterable<Uint8Array>, name: string, maxBy
  *
  * @param child - startYtDlpProcess が返した直後の子プロセス．
  * @param limits - 標準出力と標準エラーにそれぞれ許す最大バイト数．
- * @returns closed はプロセスと入出力が閉じたときに完了する．result は両出力と終了状態を返す．
+ * @returns closed はプロセスと入出力が閉じたときに完了する．
+ * @throws 子プロセスの起動後に発生した error は result から伝える．
  */
 export const observeYtDlpProcess = (
   child: YtDlpProcess,
@@ -60,7 +85,7 @@ export const observeYtDlpProcess = (
     })
   })
 
-  // 終了を待つ間に両方のパイプを読む．片方の出力がたまって子プロセスが止まるのを防ぐ．
+  // 終了を待つ間に両方のパイプを読み，片方の出力が多い場合も詰まらせない．
   const result = Promise.all([
     closed,
     readOutput(child.stdout, 'stdout', limits.stdoutBytes),

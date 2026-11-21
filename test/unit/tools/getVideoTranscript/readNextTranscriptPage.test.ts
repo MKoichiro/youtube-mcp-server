@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { AppError } from '#src/errors/index'
 import {
   createTranscriptStore,
   TRANSCRIPT_STORE_TTL_MS,
@@ -8,8 +9,10 @@ import {
 import { readNextTranscriptPage } from '#src/tools/getVideoTranscript/readNextTranscriptPage'
 import { encodeTranscriptCursor } from '#src/tools/getVideoTranscript/transcriptCursorCodec'
 import type { TranscriptData } from '#src/tools/getVideoTranscript/transcriptData'
+import type { TranscriptPageResult } from '#src/tools/getVideoTranscript/transcriptPageResult'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { readNextTranscriptPageSuite } from '#test/cases/unit/tools/getVideoTranscript/readNextTranscriptPage'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = readNextTranscriptPageSuite.cases
 const transcriptId = 'dc48acd6-925c-4f2b-841c-53c4a159ba82'
@@ -44,13 +47,25 @@ const observeStore = (data: TranscriptData | null) => {
   return { store, operations }
 }
 
+const expectPageFailure = (
+  result: TranscriptPageResult,
+  expected: Pick<AppError, 'name' | 'code' | 'params'>,
+) => {
+  const error = expectFailureResult(result)
+  expect(result).toStrictEqual({ ok: false, error })
+  expect(error).toBeInstanceOf(AppError)
+  expect({ name: error.name, code: error.code, params: error.params }).toStrictEqual(expected)
+  expect(error.cause).toBeUndefined()
+}
+
 describe('readNextTranscriptPage', () => {
   it(caseTitle(cases.malformed), () => {
     const { store, operations } = observeStore(transcript('abc'))
 
-    expect(readNextTranscriptPage('invalid!', store)).toStrictEqual({
-      ok: false,
-      error: 'invalid-cursor',
+    expectPageFailure(readNextTranscriptPage('invalid!', store), {
+      name: 'INPUT_INVALID_TRANSCRIPT_CURSOR',
+      code: 2006,
+      params: {},
     })
     expect(operations).toStrictEqual([])
   })
@@ -58,9 +73,10 @@ describe('readNextTranscriptPage', () => {
   it(caseTitle(cases.missing), () => {
     const { store, operations } = observeStore(null)
 
-    expect(readNextTranscriptPage(cursor(), store)).toStrictEqual({
-      ok: false,
-      error: 'transcript-unavailable',
+    expectPageFailure(readNextTranscriptPage(cursor(), store), {
+      name: 'TRANSCRIPT_RESULT_UNAVAILABLE',
+      code: 3117,
+      params: {},
     })
     expect(operations).toStrictEqual([['peek', transcriptId]])
   })
@@ -80,9 +96,10 @@ describe('readNextTranscriptPage', () => {
     }),
   )('$name', ({ data: { data, index, offset } }) => {
     const { store, operations } = observeStore(data)
-    expect(readNextTranscriptPage(cursor(index, offset), store)).toStrictEqual({
-      ok: false,
-      error: 'invalid-cursor',
+    expectPageFailure(readNextTranscriptPage(cursor(index, offset), store), {
+      name: 'INPUT_INVALID_TRANSCRIPT_CURSOR',
+      code: 2006,
+      params: {},
     })
     expect(operations).toStrictEqual([['peek', transcriptId]])
   })
@@ -140,9 +157,10 @@ describe('readNextTranscriptPage', () => {
         },
       ],
     })
-    expect(readNextTranscriptPage(cursor(), store)).toStrictEqual({
-      ok: false,
-      error: 'page-too-large',
+    expectPageFailure(readNextTranscriptPage(cursor(), store), {
+      name: 'TRANSCRIPT_PAGE_TOO_LARGE',
+      code: 3115,
+      params: { limitCharacters: 50_000 },
     })
     expect(operations).toStrictEqual([['peek', transcriptId]])
   })
@@ -153,9 +171,10 @@ describe('readNextTranscriptPage', () => {
     store.save(transcriptId, transcript('abc'))
     now.mockReturnValueOnce(TRANSCRIPT_STORE_TTL_MS - 1).mockReturnValue(TRANSCRIPT_STORE_TTL_MS)
 
-    expect(readNextTranscriptPage(cursor(), store)).toStrictEqual({
-      ok: false,
-      error: 'transcript-unavailable',
+    expectPageFailure(readNextTranscriptPage(cursor(), store), {
+      name: 'TRANSCRIPT_RESULT_UNAVAILABLE',
+      code: 3117,
+      params: {},
     })
     expect(store.peek(transcriptId)).toBeNull()
   })
@@ -170,7 +189,13 @@ describe('readNextTranscriptPage', () => {
       },
     }
 
-    expect(() => readNextTranscriptPage(cursor(), failingStore)).toThrow(error)
+    let thrown: unknown
+    try {
+      readNextTranscriptPage(cursor(), failingStore)
+    } catch (cause) {
+      thrown = cause
+    }
+    expect(thrown).toBe(error)
     expect(operations).toStrictEqual([['peek', transcriptId]])
   })
 })

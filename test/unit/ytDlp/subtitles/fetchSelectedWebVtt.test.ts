@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { AppError } from '#src/errors/index'
 import { runYtDlp } from '#src/ytDlp/process/runYtDlp'
 import type {
   SubtitleCandidate,
@@ -14,6 +15,7 @@ import type {
 import { fetchSelectedWebVtt } from '#src/ytDlp/subtitles/fetchSelectedWebVtt'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { fetchSelectedWebVttSuite } from '#test/cases/unit/ytDlp/subtitles/fetchSelectedWebVtt'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const { openSubtitle } = vi.hoisted(() => ({ openSubtitle: vi.fn<() => Readable>() }))
 vi.mock('node:fs', () => ({ createReadStream: openSubtitle }))
@@ -81,7 +83,7 @@ describe('fetchSelectedWebVtt', () => {
   )('$name', async ({ data }) => {
     const { signal } = new AbortController()
     const request = fetchSelected(data.candidate, signal)
-    await expect(request.result).resolves.toBe(text)
+    await expect(request.result).resolves.toStrictEqual({ ok: true, data: text })
     expect(mkdtemp).toHaveBeenCalledExactlyOnceWith(join(tmpdir(), 'youtube-mcp-subtitle-'))
     const written = vi.mocked(writeFile).mock.calls[0]
     expect(writeFile).toHaveBeenCalledExactlyOnceWith(infoPath, expect.any(String), {
@@ -162,15 +164,26 @@ describe('fetchSelectedWebVtt', () => {
     } as const),
   )('$name', async ({ data }) => {
     const diagnostics = { ...data, stderr: 'download failed' }
+    let finish!: (state: typeof closed) => void
+    const cleanup = new Promise<typeof closed>((resolve) => {
+      finish = resolve
+    })
     vi.mocked(runYtDlp).mockReturnValue({
       result: Promise.resolve({ ...success, ...diagnostics }),
-      cleanup: Promise.resolve(closed),
+      cleanup,
     })
     const request = fetchSelected()
-    await expect(request.result).rejects.toMatchObject({ cause: diagnostics })
-    await expect(request.cleanup).resolves.toEqual(closed)
+    const error = expectFailureResult(await request.result)
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe('TRANSCRIPT_DOWNLOAD_FAILED')
+    expect(error.code).toBe(3111)
+    expect(error.params).toStrictEqual({})
+    expect(error.cause).toStrictEqual(diagnostics)
     expect(openSubtitle).not.toHaveBeenCalled()
-    expect(rm).toHaveBeenCalledOnce()
+    expect(rm).not.toHaveBeenCalled()
+    finish(closed)
+    await expect(request.cleanup).resolves.toEqual(closed)
+    expect(rm).toHaveBeenCalledExactlyOnceWith(directory, { recursive: true, force: true })
   })
 
   it.each(caseRows(cases.signature, { html: '<html>', prefix: 'WEBVTT!' }))(
@@ -178,9 +191,13 @@ describe('fetchSelectedWebVtt', () => {
     async ({ data }) => {
       openSubtitle.mockImplementation(() => Readable.from([Buffer.from(data)]))
       const request = fetchSelected()
-      await expect(request.result).rejects.toThrow('no WebVTT signature')
+      const error = expectFailureResult(await request.result)
+      expect(error).toBeInstanceOf(AppError)
+      expect(error.name).toBe('TRANSCRIPT_WEBVTT_INVALID')
+      expect(error.code).toBe(3114)
+      expect(error.params).toStrictEqual({})
       await expect(request.cleanup).resolves.toEqual(closed)
-      expect(rm).toHaveBeenCalledOnce()
+      expect(rm).toHaveBeenCalledExactlyOnceWith(directory, { recursive: true, force: true })
     },
   )
 
@@ -209,11 +226,18 @@ describe('fetchSelectedWebVtt', () => {
       openSubtitle.mockImplementation(() => Readable.from([bytes]))
       const request = fetchSelected()
       if (excess === 0) {
-        await expect(request.result).resolves.toHaveLength(maxBytes)
+        const result = await request.result
+        assert(result.ok)
+        expect(result.data).toHaveLength(maxBytes)
       } else {
-        await expect(request.result).rejects.toThrow(RangeError)
+        const error = expectFailureResult(await request.result)
+        expect(error).toBeInstanceOf(AppError)
+        expect(error.name).toBe('TRANSCRIPT_WEBVTT_TOO_LARGE')
+        expect(error.code).toBe(3113)
+        expect(error.params).toStrictEqual({ limitBytes: maxBytes })
       }
       await expect(request.cleanup).resolves.toEqual(closed)
+      expect(rm).toHaveBeenCalledExactlyOnceWith(directory, { recursive: true, force: true })
     },
   )
 
@@ -275,7 +299,7 @@ describe('fetchSelectedWebVtt', () => {
     const cause = new Error('removal failed')
     vi.mocked(rm).mockRejectedValue(cause)
     const request = fetchSelected()
-    await expect(request.result).resolves.toBe(text)
+    await expect(request.result).resolves.toStrictEqual({ ok: true, data: text })
     await expect(request.cleanup).resolves.toStrictEqual({
       status: 'unconfirmed',
       cause,

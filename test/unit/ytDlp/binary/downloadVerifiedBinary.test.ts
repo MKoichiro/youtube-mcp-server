@@ -6,10 +6,13 @@ import { ReadableStream } from 'node:stream/web'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { AppError } from '#src/errors/index'
+import * as checksum from '#src/ytDlp/binary/checkBinaryChecksum'
 import { downloadVerifiedBinary } from '#src/ytDlp/binary/downloadVerifiedBinary'
 import { getYtDlpRelease } from '#src/ytDlp/binary/release'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { downloadVerifiedBinarySuite } from '#test/cases/unit/ytDlp/binary/downloadVerifiedBinary'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = downloadVerifiedBinarySuite.cases
 const payload = Uint8Array.from([0, 0xfe, 0xff, 0x42])
@@ -47,6 +50,16 @@ const expectPreviousOnly = async (): Promise<void> => {
   expect(await readdir(cacheDirectory)).toEqual([release.fileName])
 }
 
+const expectPreparationFailure = async () => {
+  const result = await downloadVerifiedBinary(release, binaryPath, new AbortController().signal)
+  const error = expectFailureResult(result)
+  expect(error).toBeInstanceOf(AppError)
+  expect(error.name).toBe('TRANSCRIPT_PREPARATION_FAILED')
+  expect(error.code).toBe(3101)
+  expect(error.params).toStrictEqual({})
+  return error
+}
+
 describe('downloadVerifiedBinary', () => {
   it.each(caseRows(cases.publish, { missing: false, replace: true }))(
     '$name',
@@ -57,8 +70,9 @@ describe('downloadVerifiedBinary', () => {
       const { signal } = new AbortController()
       fetchMock.mockResolvedValue(new Response(payload))
 
-      await downloadVerifiedBinary(release, binaryPath, signal)
+      const result = await downloadVerifiedBinary(release, binaryPath, signal)
 
+      expect(result).toStrictEqual({ ok: true, data: undefined })
       expect(fetchMock).toHaveBeenCalledExactlyOnceWith(release.downloadUrl, { signal })
       expect(await readFile(binaryPath)).toEqual(Buffer.from(payload))
       expect(await readdir(cacheDirectory)).toEqual([release.fileName])
@@ -71,9 +85,19 @@ describe('downloadVerifiedBinary', () => {
   it(caseTitle(cases.mismatch), async () => {
     await savePrevious()
     fetchMock.mockResolvedValue(new Response('unexpected bytes'))
-    await expect(
-      downloadVerifiedBinary(release, binaryPath, new AbortController().signal),
-    ).rejects.toThrow(/checksum.*mismatch/)
+    const error = await expectPreparationFailure()
+    expect(error.cause).toStrictEqual({ checksumStatus: 'mismatch' })
+    await expectPreviousOnly()
+  })
+
+  it(caseTitle(cases.missingDownload), async () => {
+    await savePrevious()
+    fetchMock.mockResolvedValue(new Response(payload))
+    using check = vi.spyOn(checksum, 'checkBinaryChecksum')
+    check.mockResolvedValueOnce('missing')
+
+    const error = await expectPreparationFailure()
+    expect(error.cause).toStrictEqual({ checksumStatus: 'missing' })
     await expectPreviousOnly()
   })
 
@@ -82,18 +106,16 @@ describe('downloadVerifiedBinary', () => {
     fetchMock.mockResolvedValue(
       new Response(new ReadableStream<Uint8Array>({ cancel }), { status: 503 }),
     )
-    await expect(
-      downloadVerifiedBinary(release, binaryPath, new AbortController().signal),
-    ).rejects.toThrow(/HTTP 503/)
+    const error = await expectPreparationFailure()
+    expect(error.cause).toStrictEqual({ httpStatus: 503 })
     expect(cancel).toHaveBeenCalledOnce()
     expect(await readdir(cacheDirectory)).toEqual([])
   })
 
   it(caseTitle(cases.missingBody), async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 200 }))
-    await expect(
-      downloadVerifiedBinary(release, binaryPath, new AbortController().signal),
-    ).rejects.toThrow(/response body/i)
+    const error = await expectPreparationFailure()
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
     expect(await readdir(cacheDirectory)).toEqual([])
   })
 
@@ -146,6 +168,21 @@ describe('downloadVerifiedBinary', () => {
     ).rejects.toBe(reason)
     expect(fetchMock).not.toHaveBeenCalled()
     expect(await readdir(testDirectory)).toEqual([])
+  })
+
+  it(caseTitle(cases.httpAbort), async () => {
+    await savePrevious()
+    const controller = new AbortController()
+    const reason = new Error('cancelled while discarding the response')
+    const cancel = vi.fn(() => controller.abort(reason))
+    fetchMock.mockResolvedValue(
+      new Response(new ReadableStream<Uint8Array>({ cancel }), { status: 503 }),
+    )
+    await expect(downloadVerifiedBinary(release, binaryPath, controller.signal)).rejects.toBe(
+      reason,
+    )
+    expect(cancel).toHaveBeenCalledOnce()
+    await expectPreviousOnly()
   })
 
   it(caseTitle(cases.transferAbort), async () => {

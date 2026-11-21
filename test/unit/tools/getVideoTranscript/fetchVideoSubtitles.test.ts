@@ -1,17 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { AppError } from '#src/errors/index'
+import { logger } from '#src/logging/index'
 import { failure, success } from '#src/result/index'
 import { fetchVideoSubtitles } from '#src/tools/getVideoTranscript/fetchVideoSubtitles'
 import { fetchDefaultAudioLanguage } from '#src/youtubeDataApi/audioLanguage/fetchDefaultAudioLanguage'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { prepareBinary } from '#src/ytDlp/binary/prepareBinary'
+import { YtDlpOutputLimitError } from '#src/ytDlp/process/observeYtDlpProcess'
 import type { SubtitleInfo } from '#src/ytDlp/subtitles/collectSubtitleCandidates'
 import { fetchSelectedWebVtt } from '#src/ytDlp/subtitles/fetchSelectedWebVtt'
 import { fetchSubtitleInfo } from '#src/ytDlp/subtitles/fetchSubtitleInfo'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { fetchVideoSubtitlesSuite } from '#test/cases/unit/tools/getVideoTranscript/fetchVideoSubtitles'
 import { YTF } from '#test/fixtures/youtube'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
+vi.mock('#src/logging/index', () => ({ logger: { debug: vi.fn(), warn: vi.fn() } }))
 vi.mock('#src/ytDlp/binary/prepareBinary', () => ({ prepareBinary: vi.fn() }))
 vi.mock('#src/ytDlp/subtitles/fetchSubtitleInfo', () => ({ fetchSubtitleInfo: vi.fn() }))
 vi.mock('#src/ytDlp/subtitles/fetchSelectedWebVtt', () => ({ fetchSelectedWebVtt: vi.fn() }))
@@ -31,6 +36,7 @@ const format = (language: string, type: 'manual' | 'automatic' = 'manual') => ({
 })
 const english = [format('en-US')]
 const japanese = [format('ja')]
+const japaneseSrt = [{ ...format('ja'), ext: 'srt' }]
 const automaticEnglish = [format('en-US', 'automatic')]
 const info: SubtitleInfo = {
   id,
@@ -43,18 +49,57 @@ const download = vi.mocked(fetchSelectedWebVtt)
 const lookup = vi.mocked(fetchDefaultAudioLanguage)
 const provideList = (data: SubtitleInfo) =>
   list.mockReturnValue({
-    result: Promise.resolve(data),
+    result: Promise.resolve(success(data)),
     cleanup: Promise.resolve(closed),
   })
 const start = (signal = new AbortController().signal, knownAudioLanguage?: string | null) =>
   fetchVideoSubtitles(id, client, signal, knownAudioLanguage)
 
+const expectStageLogs = (
+  outcomes: Partial<Record<'prepare' | 'list' | 'download', 'success' | 'failure' | 'cancelled'>>,
+) => {
+  expect(vi.mocked(logger.debug).mock.calls).toStrictEqual(
+    Object.entries(outcomes).flatMap(([stage, outcome]) => [
+      ['transcript.stage.started', { params: { stage } }],
+      [
+        'transcript.stage.completed',
+        { params: { stage }, outcome, durationMs: expect.any(Number) as unknown },
+      ],
+    ]),
+  )
+}
+
+const expectCommandLogs = (stage: 'list' | 'download', outcome: 'failure' | 'cancelled') => {
+  expectStageLogs(
+    stage === 'list'
+      ? { prepare: 'success', list: outcome }
+      : { prepare: 'success', list: 'success', download: outcome },
+  )
+}
+
+const expectCleanupWarnings = (...stages: ('list' | 'download')[]) => {
+  expect(vi.mocked(logger.warn).mock.calls).toStrictEqual(
+    stages.map((stage) => ['transcript.cleanup.unconfirmed', { params: { stage } }]),
+  )
+}
+
+const deferred = <T>() => {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
 beforeEach(() => {
   vi.resetAllMocks()
-  vi.mocked(prepareBinary).mockResolvedValue(binary)
+  vi.mocked(prepareBinary).mockResolvedValue(success(binary))
   provideList(info)
   lookup.mockResolvedValue(success('ja'))
-  download.mockReturnValue({ result: Promise.resolve(body), cleanup: Promise.resolve(closed) })
+  download.mockReturnValue({
+    result: Promise.resolve(success(body)),
+    cleanup: Promise.resolve(closed),
+  })
 })
 
 describe('fetchVideoSubtitles', () => {
@@ -106,6 +151,7 @@ describe('fetchVideoSubtitles', () => {
         webVtt: body,
       }),
     )
+    expectStageLogs({ prepare: 'success', list: 'success', download: 'success' })
     expect(prepareBinary).toHaveBeenCalledExactlyOnceWith(signal)
     expect(list).toHaveBeenCalledExactlyOnceWith(binary, id, signal)
     expect(lookup).toHaveBeenCalledTimes(data.requests)
@@ -196,23 +242,47 @@ describe('fetchVideoSubtitles', () => {
 
   it.each(
     caseRows(cases.stop, {
-      live: { fields: { live_status: 'is_live' }, expected: { status: 'live' } },
-      upcoming: { fields: { live_status: 'is_upcoming' }, expected: { status: 'upcoming' } },
+      live: {
+        fields: { live_status: 'is_live' },
+        name: 'TRANSCRIPT_STREAM_UNAVAILABLE',
+        code: 3105,
+        params: { state: 'live' },
+      },
+      upcoming: {
+        fields: { live_status: 'is_upcoming' },
+        name: 'TRANSCRIPT_STREAM_UNAVAILABLE',
+        code: 3105,
+        params: { state: 'upcoming' },
+      },
       unknown: {
         fields: { live_status: 'was_live', is_live: true },
-        expected: { status: 'unknown-live-status' },
+        name: 'TRANSCRIPT_LIVE_STATUS_UNKNOWN',
+        code: 3104,
+        params: {},
       },
       archive: {
         fields: { live_status: 'post_live', subtitles: {}, automatic_captions: {} },
-        expected: { status: 'archive-processing' },
+        name: 'TRANSCRIPT_ARCHIVE_PROCESSING',
+        code: 3106,
+        params: {},
       },
       empty: {
         fields: { live_status: 'not_live', subtitles: {}, automatic_captions: {} },
-        expected: { status: 'no-subtitles' },
+        name: 'TRANSCRIPT_NO_SUBTITLES',
+        code: 3109,
+        params: {},
       },
       missing: {
         fields: { live_status: 'not_live', subtitles: {} },
-        expected: { status: 'missing-list', subtitleType: 'automatic' },
+        name: 'TRANSCRIPT_LIST_MISSING',
+        code: 3107,
+        params: { subtitleType: 'automatic' },
+      },
+      missingManual: {
+        fields: { live_status: 'not_live', automatic_captions: { en: automaticEnglish } },
+        name: 'TRANSCRIPT_LIST_MISSING',
+        code: 3107,
+        params: { subtitleType: 'manual' },
       },
       unresolved: {
         fields: {
@@ -220,20 +290,83 @@ describe('fetchVideoSubtitles', () => {
           subtitles: {},
           automatic_captions: { first: [], second: [] },
         },
-        expected: {
-          status: 'unresolved-tags',
-          subtitleType: 'automatic',
-          tags: ['first', 'second'],
+        name: 'TRANSCRIPT_CANDIDATES_UNRESOLVED',
+        code: 3108,
+        params: { subtitleType: 'automatic' },
+      },
+      unresolvedManual: {
+        fields: {
+          live_status: 'not_live',
+          subtitles: { first: [], second: [] },
+          automatic_captions: { en: automaticEnglish },
         },
+        name: 'TRANSCRIPT_CANDIDATES_UNRESOLVED',
+        code: 3108,
+        params: { subtitleType: 'manual' },
       },
     }),
   )('$name', async ({ data }) => {
     provideList({ id, ...data.fields })
     const request = start()
-    await expect(request.result).resolves.toStrictEqual(success(data.expected))
+    const error = expectFailureResult(await request.result)
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe(data.name)
+    expect(error.code).toBe(data.code)
+    expectStageLogs({ prepare: 'success', list: 'success' })
+    expect(error.params).toStrictEqual(data.params)
     expect(lookup).not.toHaveBeenCalled()
     expect(download).not.toHaveBeenCalled()
     await expect(request.cleanup).resolves.toStrictEqual({ list: closed, download: undefined })
+  })
+
+  it.each(
+    caseRows(cases.webVttUnavailable, {
+      preferredLanguage: {
+        subtitles: { jp: japaneseSrt, us: english },
+        automatic_captions: {},
+        lookups: 1,
+      },
+      missingUrl: {
+        subtitles: { jp: [{ ext: 'vtt' }] },
+        automatic_captions: { us: automaticEnglish },
+        lookups: 0,
+      },
+      automatic: {
+        subtitles: {},
+        automatic_captions: { jp: [{ ...format('ja', 'automatic'), ext: 'srt' }] },
+        lookups: 0,
+      },
+    }),
+  )('$name', async ({ data }) => {
+    provideList({ ...info, subtitles: data.subtitles, automatic_captions: data.automatic_captions })
+    const request = start()
+    const error = expectFailureResult(await request.result)
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe('TRANSCRIPT_WEBVTT_UNAVAILABLE')
+    expect(error.code).toBe(3110)
+    expect(error.params).toStrictEqual({})
+    expect(lookup).toHaveBeenCalledTimes(data.lookups)
+    expect(download).not.toHaveBeenCalled()
+    await expect(request.cleanup).resolves.toStrictEqual({ list: closed, download: undefined })
+  })
+
+  it(caseTitle(cases.unselectedWithoutWebVtt), async () => {
+    provideList({ ...info, subtitles: { jp: japaneseSrt, us: english } })
+    const request = start(new AbortController().signal, 'en-US')
+    await expect(request.result).resolves.toStrictEqual(
+      success({
+        status: 'retrieved',
+        videoId: id,
+        language: 'en-US',
+        subtitleType: 'manual',
+        webVtt: body,
+      }),
+    )
+    expect(lookup).not.toHaveBeenCalled()
+    expect(download).toHaveBeenCalledOnce()
+    expect(download.mock.calls[0]?.[2].tag).toBe('us')
+    await expect(request.cleanup).resolves.toStrictEqual({ list: closed, download: closed })
+    expectCleanupWarnings()
   })
 
   it(caseTitle(cases.apiFailure), async () => {
@@ -243,6 +376,19 @@ describe('fetchVideoSubtitles', () => {
     await expect(request.result).resolves.toBe(error)
     expect(download).not.toHaveBeenCalled()
     await expect(request.cleanup).resolves.toStrictEqual({ list: closed, download: undefined })
+  })
+
+  it(caseTitle(cases.prepareFailureResult), async () => {
+    const failed = failure('TRANSCRIPT_PREPARATION_FAILED')
+    vi.mocked(prepareBinary).mockResolvedValue(failed)
+    const request = start()
+    await expect(request.result).resolves.toBe(failed)
+    expectStageLogs({ prepare: 'failure' })
+    expect(list).not.toHaveBeenCalled()
+    expect(lookup).not.toHaveBeenCalled()
+    expect(download).not.toHaveBeenCalled()
+    await expect(request.cleanup).resolves.toStrictEqual({ list: undefined, download: undefined })
+    expectCleanupWarnings()
   })
 
   it(caseTitle(cases.prepareFailure), async () => {
@@ -255,8 +401,140 @@ describe('fetchVideoSubtitles', () => {
     await expect(request.cleanup).resolves.toStrictEqual({ list: undefined, download: undefined })
   })
 
+  it.each(
+    caseRows(cases.commandExit, {
+      list: { stage: 'list', name: 'TRANSCRIPT_LIST_FAILED' },
+      download: { stage: 'download', name: 'TRANSCRIPT_DOWNLOAD_FAILED' },
+    } as const),
+  )('$name', async ({ data: { stage, name } }) => {
+    const cause = { exitCode: 1, exitSignal: null, stderr: 'command failed' }
+    const exit = failure(name, { cause })
+    let finish!: (value: typeof closed) => void
+    const cleanup = new Promise<typeof closed>((resolve) => {
+      finish = resolve
+    })
+    const operation = { result: Promise.resolve(exit), cleanup }
+    if (stage === 'list') {
+      list.mockReturnValue(operation)
+    } else {
+      download.mockReturnValue(operation)
+    }
+
+    const request = start()
+    await expect(request.result).resolves.toBe(exit)
+    expectCommandLogs(stage, 'failure')
+    expect(lookup).toHaveBeenCalledTimes(stage === 'download' ? 1 : 0)
+    expect(download).toHaveBeenCalledTimes(stage === 'download' ? 1 : 0)
+    const state = { status: 'closed' as const }
+    finish(state)
+    const completed = await request.cleanup
+    expect(completed[stage]).toBe(state)
+    expect(completed).toStrictEqual({
+      list: stage === 'list' ? state : closed,
+      download: stage === 'download' ? state : undefined,
+    })
+  })
+
+  it.each(caseRows(cases.commandStartFailure, { list: 'list', download: 'download' } as const))(
+    '$name',
+    async ({ data: stage }) => {
+      const cause = new Error('command failed to start')
+      const failToStart = () => {
+        throw cause
+      }
+      if (stage === 'list') {
+        list.mockImplementation(failToStart)
+      } else {
+        download.mockImplementation(failToStart)
+      }
+      const request = start()
+      await expect(request.result).rejects.toBe(cause)
+      expectCommandLogs(stage, 'failure')
+      await expect(request.cleanup).resolves.toStrictEqual({
+        list: stage === 'list' ? undefined : closed,
+        download: undefined,
+      })
+    },
+  )
+
+  it.each(
+    caseRows(cases.outputLimit, {
+      listStdout: { stage: 'list', stream: 'stdout', limitBytes: 100 },
+      listStderr: { stage: 'list', stream: 'stderr', limitBytes: 200 },
+      downloadStdout: { stage: 'download', stream: 'stdout', limitBytes: 300 },
+      downloadStderr: { stage: 'download', stream: 'stderr', limitBytes: 400 },
+    } as const),
+  )('$name', async ({ data }) => {
+    const { stage, stream, limitBytes } = data
+    const cause = new YtDlpOutputLimitError(stream, limitBytes)
+    const listState = { status: 'unconfirmed' as const, cause: new Error('process still running') }
+    const downloadState = { ...listState, directory: '/tmp/subtitle-test' }
+    let finish!: () => void
+    const cleanup = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    if (stage === 'list') {
+      list.mockImplementation(() => ({
+        result: Promise.reject(cause),
+        cleanup: cleanup.then(() => listState),
+      }))
+    } else {
+      download.mockImplementation(() => ({
+        result: Promise.reject(cause),
+        cleanup: cleanup.then(() => downloadState),
+      }))
+    }
+
+    const request = start()
+    const error = expectFailureResult(await request.result)
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe('TRANSCRIPT_PROCESS_OUTPUT_TOO_LARGE')
+    expect(error.code).toBe(3112)
+    expect(error.params).toStrictEqual(data)
+    expect(error.cause).toBe(cause)
+    expect(lookup).toHaveBeenCalledTimes(stage === 'download' ? 1 : 0)
+    expect(download).toHaveBeenCalledTimes(stage === 'download' ? 1 : 0)
+    expectCleanupWarnings()
+    finish()
+    await expect(request.cleanup).resolves.toStrictEqual({
+      list: stage === 'list' ? listState : closed,
+      download: stage === 'download' ? downloadState : undefined,
+    })
+    expectCleanupWarnings(stage)
+  })
+
+  it.each(caseRows(cases.abortOutputLimit, { list: 'list', download: 'download' } as const))(
+    '$name',
+    async ({ data: stage }) => {
+      const controller = new AbortController()
+      const reason = new Error('request cancelled')
+      const fail = () => {
+        controller.abort(reason)
+        return {
+          result: Promise.reject(new YtDlpOutputLimitError('stderr', 100)),
+          cleanup: Promise.resolve(closed),
+        }
+      }
+      if (stage === 'list') {
+        list.mockImplementation(fail)
+      } else {
+        download.mockImplementation(fail)
+      }
+
+      const request = start(controller.signal)
+      await expect(request.result).rejects.toBe(reason)
+      expectCommandLogs(stage, 'cancelled')
+      expect(lookup).toHaveBeenCalledTimes(stage === 'download' ? 1 : 0)
+      expect(download).toHaveBeenCalledTimes(stage === 'download' ? 1 : 0)
+      await expect(request.cleanup).resolves.toStrictEqual({
+        list: closed,
+        download: stage === 'download' ? closed : undefined,
+      })
+    },
+  )
+
   it(caseTitle(cases.listFailure), async () => {
-    const error = new Error('list failed')
+    const error = new RangeError(new YtDlpOutputLimitError('stdout', 100).message)
     const state = { status: 'unconfirmed' as const, cause: new Error('process still running') }
     list.mockImplementation(() => ({
       result: Promise.reject(error),
@@ -270,7 +548,7 @@ describe('fetchVideoSubtitles', () => {
   })
 
   it(caseTitle(cases.downloadFailure), async () => {
-    const error = new Error('download failed')
+    const error = new RangeError(new YtDlpOutputLimitError('stderr', 400).message)
     const state = {
       status: 'unconfirmed' as const,
       cause: new Error('directory remains'),
@@ -287,15 +565,68 @@ describe('fetchVideoSubtitles', () => {
     await expect(request.cleanup).resolves.toStrictEqual({ list: closed, download: state })
   })
 
+  it(caseTitle(cases.independentCleanupWarnings), async () => {
+    const listState = { status: 'unconfirmed' as const, cause: new Error('private list cause') }
+    const downloadState = {
+      status: 'unconfirmed' as const,
+      cause: new Error('private download cause'),
+      directory: '/private/subtitles',
+    }
+    const listCleanup = deferred<typeof listState>()
+    const downloadResult = deferred<string>()
+    const firstWarning = deferred<void>()
+    vi.mocked(logger.warn).mockImplementationOnce(() => firstWarning.resolve())
+    list.mockReturnValue({ result: Promise.resolve(success(info)), cleanup: listCleanup.promise })
+    download.mockReturnValue({
+      result: downloadResult.promise.then((text) => success(text)),
+      cleanup: Promise.resolve(downloadState),
+    })
+
+    const request = start()
+    await firstWarning.promise
+    expectCleanupWarnings('download')
+    downloadResult.resolve(body)
+    await expect(request.result).resolves.toMatchObject({ ok: true, data: { webVtt: body } })
+
+    listCleanup.resolve(listState)
+    const completed = await request.cleanup
+    expect(completed.download).toBe(downloadState)
+    expect(completed.list).toBe(listState)
+    await expect(request.cleanup).resolves.toBe(completed)
+    expectCleanupWarnings('download', 'list')
+  })
+
+  it(caseTitle(cases.cancelledCleanupWarning), async () => {
+    const controller = new AbortController()
+    const reason = new Error('private cancellation reason')
+    const state = { status: 'unconfirmed' as const, cause: new Error('private cleanup cause') }
+    const cleanup = deferred<typeof state>()
+    list.mockImplementation(() => {
+      controller.abort(reason)
+      return { result: Promise.reject(reason), cleanup: cleanup.promise }
+    })
+
+    const request = start(controller.signal)
+    await expect(request.result).rejects.toBe(reason)
+    expectCleanupWarnings()
+    cleanup.resolve(state)
+    const completed = await request.cleanup
+    expect(completed.list).toBe(state)
+    expect(completed.download).toBeUndefined()
+    expectCleanupWarnings('list')
+  })
+
   it(caseTitle(cases.preAbort), () => {
     const reason = new Error('request cancelled')
     expect(() => start(AbortSignal.abort(reason))).toThrow(reason)
+    expectStageLogs({})
     expect(prepareBinary).not.toHaveBeenCalled()
   })
 
   it.each(
     caseRows(cases.abort, {
       prepare: 'prepare',
+      prepareFailure: 'prepareFailure',
       list: 'list',
       lookup: 'lookup',
       download: 'download',
@@ -309,28 +640,37 @@ describe('fetchVideoSubtitles', () => {
     }
     switch (stage) {
       case 'prepare':
-        vi.mocked(prepareBinary).mockImplementation(() => abort(binary))
+        vi.mocked(prepareBinary).mockImplementation(() => abort(success(binary)))
+        break
+      case 'prepareFailure':
+        vi.mocked(prepareBinary).mockImplementation(() =>
+          abort(failure('TRANSCRIPT_PREPARATION_FAILED')),
+        )
         break
       case 'list':
-        list.mockImplementation(() => ({ result: abort(info), cleanup: Promise.resolve(closed) }))
+        list.mockImplementation(() => ({
+          result: abort(success(info)),
+          cleanup: Promise.resolve(closed),
+        }))
         break
       case 'lookup':
         lookup.mockImplementation(() => abort(failure('YOUTUBE_NETWORK_ERROR')))
         break
       case 'download':
         download.mockImplementation(() => ({
-          result: abort(body),
+          result: abort(success(body)),
           cleanup: Promise.resolve(closed),
         }))
         break
     }
     const request = start(controller.signal)
     await expect(request.result).rejects.toBe(reason)
-    expect(list).toHaveBeenCalledTimes(stage === 'prepare' ? 0 : 1)
+    const listStarted = stage !== 'prepare' && stage !== 'prepareFailure'
+    expect(list).toHaveBeenCalledTimes(listStarted ? 1 : 0)
     expect(lookup).toHaveBeenCalledTimes(stage === 'lookup' || stage === 'download' ? 1 : 0)
     expect(download).toHaveBeenCalledTimes(stage === 'download' ? 1 : 0)
     await expect(request.cleanup).resolves.toStrictEqual({
-      list: stage === 'prepare' ? undefined : closed,
+      list: listStarted ? closed : undefined,
       download: stage === 'download' ? closed : undefined,
     })
   })

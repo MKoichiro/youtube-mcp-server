@@ -1,6 +1,7 @@
-import { failure, success } from '#lib/result/index'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure, success } from '#src/result/index'
 
-import { buildTranscriptPage } from './buildTranscriptPage.ts'
+import { buildTranscriptPage, MAX_TRANSCRIPT_PAGE_CHARACTERS } from './buildTranscriptPage.ts'
 import type { TranscriptStore } from './createTranscriptStore.ts'
 import type { TranscriptPosition } from './transcriptCursor.ts'
 import { decodeTranscriptCursor } from './transcriptCursorCodec.ts'
@@ -49,23 +50,25 @@ export const readNextTranscriptPage = (
 ): TranscriptPageResult => {
   const payload = decodeTranscriptCursor(cursor)
   if (payload === null) {
-    return failure('invalid-cursor')
+    return failure(EN.INPUT_INVALID_TRANSCRIPT_CURSOR)
   }
 
   const transcript = store.peek(payload.transcriptId)
   if (transcript === null) {
-    return failure('transcript-unavailable')
+    return failure(EN.TRANSCRIPT_RESULT_UNAVAILABLE)
   }
   if (!isReadablePosition(transcript, payload.position)) {
-    return failure('invalid-cursor')
+    return failure(EN.INPUT_INVALID_TRANSCRIPT_CURSOR)
   }
 
   const page = buildTranscriptPage(transcript, payload.transcriptId, payload.position)
   if (page === null) {
-    return failure('page-too-large')
+    return failure(EN.TRANSCRIPT_PAGE_TOO_LARGE, {
+      params: { limitCharacters: MAX_TRANSCRIPT_PAGE_CHARACTERS },
+    })
   }
   if (!store.touch(payload.transcriptId)) {
-    return failure('transcript-unavailable')
+    return failure(EN.TRANSCRIPT_RESULT_UNAVAILABLE)
   }
   return success(page)
 }

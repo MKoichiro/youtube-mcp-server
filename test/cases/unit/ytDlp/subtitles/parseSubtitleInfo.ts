@@ -10,7 +10,7 @@ export const parseSubtitleInfoSuite = {
       condition:
         'Manual and automatic subtitles contain multiple tags and formats, including translated URLs.',
       expectedResult:
-        'Preserves both categories, tag order, format order, URLs, protocol, and live state without selecting candidates.',
+        'Returns both categories, tag order, format order, URLs, protocol, and live state in the success data.',
     },
     downloadSettings: {
       id: 'unit.parseSubtitleInfo.downloadSettings',
@@ -30,7 +30,7 @@ export const parseSubtitleInfoSuite = {
       id: 'unit.parseSubtitleInfo.invalidDownloadSettings',
       title: 'rejects invalid subtitle download settings',
       condition: 'The document contains malformed video headers or format settings.',
-      expectedResult: 'Throws a validation error.',
+      expectedResult: 'Returns failure 3103 with the validation error as its cause.',
       patterns: {
         videoHeaderValue: {
           label: 'numeric video header',
@@ -99,13 +99,19 @@ export const parseSubtitleInfoSuite = {
       id: 'unit.parseSubtitleInfo.invalidJson',
       title: 'rejects malformed JSON',
       condition: 'The standard output is not complete JSON.',
-      expectedResult: 'Throws a SyntaxError.',
+      expectedResult: 'Returns failure 3103 with the JSON syntax error as its cause.',
+    },
+    unexpectedException: {
+      id: 'unit.parseSubtitleInfo.unexpectedException',
+      title: 'propagates an unexpected exception from the JSON parser',
+      condition: 'The JSON parser throws a TypeError.',
+      expectedResult: 'Throws the same exception instance.',
     },
     invalidDocument: {
       id: 'unit.parseSubtitleInfo.invalidDocument',
       title: 'rejects a non-object document',
       condition: 'The standard output is valid JSON.',
-      expectedResult: 'Throws a validation error instead of returning subtitle information.',
+      expectedResult: 'Returns failure 3103 with the validation error as its cause.',
       patterns: {
         null: { label: 'null', condition: 'The document is null.' },
         array: { label: 'array', condition: 'The document is an array.' },
@@ -116,7 +122,7 @@ export const parseSubtitleInfoSuite = {
       id: 'unit.parseSubtitleInfo.invalidId',
       title: 'rejects missing or malformed video IDs',
       condition: 'The document is an object.',
-      expectedResult: 'Throws a validation error.',
+      expectedResult: 'Returns failure 3103 with the validation error as its cause.',
       patterns: {
         missing: { label: 'missing ID', condition: 'The ID key is absent.' },
         short: { label: 'short ID', condition: 'The ID has fewer than eleven characters.' },
@@ -130,14 +136,13 @@ export const parseSubtitleInfoSuite = {
       id: 'unit.parseSubtitleInfo.unexpectedId',
       title: 'rejects a valid ID belonging to a different video',
       condition: 'The response ID is valid but differs from the requested video ID.',
-      expectedResult: 'Throws an error identifying the unexpected video ID.',
+      expectedResult: 'Returns failure 3103 with empty parameters and no cause.',
     },
     invalidLists: {
       id: 'unit.parseSubtitleInfo.invalidLists',
       title: 'rejects malformed subtitle lists',
       condition: 'The response belongs to the requested video.',
-      expectedResult:
-        'Throws a validation error instead of treating malformed data as no subtitles.',
+      expectedResult: 'Returns failure 3103 with the validation error as its cause.',
       patterns: {
         manualNull: { label: 'null manual list', condition: 'The manual subtitle list is null.' },
         automaticNull: {
@@ -160,7 +165,7 @@ export const parseSubtitleInfoSuite = {
       id: 'unit.parseSubtitleInfo.invalidFormat',
       title: 'rejects malformed subtitle formats',
       condition: 'A subtitle tag contains a format object.',
-      expectedResult: 'Throws a validation error without discarding the invalid format silently.',
+      expectedResult: 'Returns failure 3103 with the validation error as its cause.',
       patterns: {
         missingExtension: {
           label: 'missing extension',
@@ -186,7 +191,7 @@ export const parseSubtitleInfoSuite = {
       id: 'unit.parseSubtitleInfo.invalidLiveState',
       title: 'rejects live state values of the wrong type',
       condition: 'The response belongs to the requested video.',
-      expectedResult: 'Throws a validation error without coercing the value.',
+      expectedResult: 'Returns failure 3103 with the validation error as its cause.',
       patterns: {
         status: { label: 'numeric status', condition: 'The live status is a number.' },
         flag: { label: 'string flag', condition: 'The live flag is a string.' },

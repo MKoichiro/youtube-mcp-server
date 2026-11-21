@@ -10,7 +10,7 @@ export const fetchSelectedWebVttSuite = {
       condition:
         'The video contains both manual and automatic subtitles. Its headers and each format may differ.',
       expectedResult:
-        'Passes only the selected format under a fixed tag, preserves the download settings, returns the complete UTF-8 text, and removes the directory.',
+        'Passes only the selected format under a fixed tag, preserves the download settings, returns the complete UTF-8 text in a successful result, and removes the directory.',
       patterns: {
         manual: {
           label: 'manual subtitle',
@@ -46,10 +46,10 @@ export const fetchSelectedWebVttSuite = {
     },
     abnormalExit: {
       id: 'unit.fetchSelectedWebVtt.abnormalExit',
-      title: 'reports abnormal exits with process diagnostics',
-      condition: 'The process starts and closes after an unsuccessful download.',
+      title: 'returns a download failure when the subtitle command exits unsuccessfully',
+      condition: 'The command exits unsuccessfully before process cleanup confirms closure.',
       expectedResult:
-        'Rejects with the exit code, signal, and diagnostic output, skips the file read, and removes the directory.',
+        'Returns error 3111 with the exit code, signal, and standard error in its cause. Skips the file read and removes the directory after closure is confirmed.',
       patterns: {
         code: { label: 'nonzero exit', condition: 'The process exits with code two.' },
         signal: { label: 'termination signal', condition: 'The process terminates on a signal.' },
@@ -57,9 +57,9 @@ export const fetchSelectedWebVttSuite = {
     },
     signature: {
       id: 'unit.fetchSelectedWebVtt.signature',
-      title: 'rejects output without a WebVTT signature',
+      title: 'returns a failure for output without a valid WebVTT signature',
       condition: 'The process exits successfully and the local file can be read.',
-      expectedResult: 'Rejects the file as invalid and removes the directory.',
+      expectedResult: 'Returns error 3114 with empty parameters and removes the directory.',
       patterns: {
         html: { label: 'HTML response', condition: 'The response starts with an HTML tag.' },
         prefix: {
@@ -78,7 +78,8 @@ export const fetchSelectedWebVttSuite = {
       id: 'unit.fetchSelectedWebVtt.size',
       title: 'applies the byte limit when reading the downloaded subtitle',
       condition: 'The subtitle starts with a valid signature.',
-      expectedResult: 'Returns text up to the limit and rejects larger input with a range error.',
+      expectedResult:
+        'Returns the text at the limit or error 3113 with the byte limit for larger input. Removes the directory in both cases.',
       patterns: {
         exact: { label: 'exactly at the limit', condition: 'The file contains exactly 64 MiB.' },
         over: {
@@ -122,7 +123,8 @@ export const fetchSelectedWebVttSuite = {
       id: 'unit.fetchSelectedWebVtt.removeFailure',
       title: 'reports a removal error independently of the subtitle text',
       condition: 'The download succeeds but removing the temporary directory fails.',
-      expectedResult: 'Returns the UTF-8 subtitle and reports the cleanup error and directory.',
+      expectedResult:
+        'Returns the UTF-8 subtitle in a successful result and reports the cleanup error and directory.',
     },
   },
 } as const satisfies CaseSuite

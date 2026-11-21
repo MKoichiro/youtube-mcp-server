@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { AppError } from '#src/errors/index'
 import { createFirstTranscriptPage } from '#src/tools/getVideoTranscript/createFirstTranscriptPage'
 import { createTranscriptStore } from '#src/tools/getVideoTranscript/createTranscriptStore'
 import { decodeTranscriptCursor } from '#src/tools/getVideoTranscript/transcriptCursorCodec'
 import type { TranscriptData } from '#src/tools/getVideoTranscript/transcriptData'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { createFirstTranscriptPageSuite } from '#test/cases/unit/tools/getVideoTranscript/createFirstTranscriptPage'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = createFirstTranscriptPageSuite.cases
 const metadata = { videoId: 'dQw4w9WgXcQ', language: 'ja', subtitleType: 'manual' } as const
@@ -78,10 +80,12 @@ describe('createFirstTranscriptPage', () => {
       ],
     }
 
-    expect(createFirstTranscriptPage(input, store)).toStrictEqual({
-      ok: false,
-      error: 'page-too-large',
-    })
+    const error = expectFailureResult(createFirstTranscriptPage(input, store))
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe('TRANSCRIPT_PAGE_TOO_LARGE')
+    expect(error.code).toBe(3115)
+    expect(error.params).toStrictEqual({ limitCharacters: 50_000 })
+    expect(error.cause).toBeUndefined()
     expect(save).not.toHaveBeenCalled()
   })
 
@@ -90,10 +94,12 @@ describe('createFirstTranscriptPage', () => {
     const save = vi.spyOn(store, 'save').mockReturnValue(false)
     const input = { ...metadata, segments: [cue('字幕')] }
 
-    expect(createFirstTranscriptPage(input, store)).toStrictEqual({
-      ok: false,
-      error: 'transcript-too-large',
-    })
+    const error = expectFailureResult(createFirstTranscriptPage(input, store))
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe('TRANSCRIPT_STORE_LIMIT_EXCEEDED')
+    expect(error.code).toBe(3116)
+    expect(error.params).toStrictEqual({ limitBytes: 64 * 1024 * 1024 })
+    expect(error.cause).toBeUndefined()
     expect(save).toHaveBeenCalledTimes(1)
   })
 
@@ -104,6 +110,12 @@ describe('createFirstTranscriptPage', () => {
       throw error
     })
 
-    expect(() => createFirstTranscriptPage({ ...metadata, segments: [] }, store)).toThrow(error)
+    let thrown: unknown
+    try {
+      createFirstTranscriptPage({ ...metadata, segments: [] }, store)
+    } catch (cause) {
+      thrown = cause
+    }
+    expect(thrown).toBe(error)
   })
 })

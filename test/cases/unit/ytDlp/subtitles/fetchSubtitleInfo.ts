@@ -10,27 +10,43 @@ export const fetchSubtitleInfoSuite = {
       condition:
         'The process exits successfully with a JSON document for the requested video and a warning.',
       expectedResult:
-        'Requests the video once in simulation mode with bounded output and the request signal. Returns the parsed lists and the cleanup promise.',
+        'Requests the video once in simulation mode with bounded output and the request signal. Returns the validated lists in a successful result and preserves the cleanup promise.',
     },
     abnormalExit: {
       id: 'unit.fetchSubtitleInfo.abnormalExit',
-      title: 'rejects an unsuccessful process even when its output contains valid JSON',
-      condition: 'The process produces subtitle information before it ends.',
+      title: 'returns a list failure when the subtitle command exits unsuccessfully',
+      condition: 'The command produces output and ends with an exit error or a signal.',
       expectedResult:
-        'Reports the exit code, exit signal and diagnostic output, independently of confirmed closure.',
+        'Returns error 3102 with the exit code, exit signal and standard error in its cause. Cleanup still reports confirmed closure.',
       patterns: {
-        code: { label: 'nonzero exit', condition: 'The process exits with code seven.' },
+        code: { label: 'nonzero exit', condition: 'Valid JSON is present at exit code seven.' },
         signal: {
           label: 'termination signal',
-          condition: 'The process ends after a termination signal.',
+          condition: 'The process produces valid JSON before a termination signal.',
         },
+        invalidOutput: {
+          label: 'incomplete JSON',
+          condition: 'The process exits with code one after writing an incomplete JSON document.',
+        },
+      },
+    },
+    invalidOutput: {
+      id: 'unit.fetchSubtitleInfo.invalidOutput',
+      title: 'returns an invalid list failure after a successful command with invalid output',
+      condition: 'The command exits successfully.',
+      expectedResult:
+        'Returns error 3103 with empty parameters and the parser error as its cause. Preserves the process cleanup promise.',
+      patterns: {
+        syntax: { label: 'invalid JSON', condition: 'The JSON document is incomplete.' },
+        schema: { label: 'invalid list', condition: 'The manual subtitle list is null.' },
       },
     },
     wrongVideo: {
       id: 'unit.fetchSubtitleInfo.wrongVideo',
-      title: 'rejects information about another video',
+      title: 'returns an invalid list failure for another video',
       condition: 'The process exits successfully with valid JSON for another video ID.',
-      expectedResult: 'The result rejects with the ID mismatch from the parser.',
+      expectedResult:
+        'Returns error 3103 with empty parameters and no cause. Preserves the process cleanup promise.',
     },
     startFailure: {
       id: 'unit.fetchSubtitleInfo.startFailure',

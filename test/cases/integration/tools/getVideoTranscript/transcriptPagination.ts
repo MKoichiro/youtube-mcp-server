@@ -18,7 +18,7 @@ export const transcriptPaginationSuite = {
       condition:
         'After a second retrieval of the same video, the original cursor is read just before and at the original deadline, then again after 30 minutes of inactivity.',
       expectedResult:
-        'Both reads return the original final page, then the expired cursor returns transcript-unavailable.',
+        'Both reads return the original final page, then the expired cursor returns TRANSCRIPT_RESULT_UNAVAILABLE (3117) with empty params and no cause.',
     },
   },
 } satisfies CaseSuite

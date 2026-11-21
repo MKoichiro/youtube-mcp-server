@@ -4,6 +4,9 @@ import { dirname, join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import type { Result } from '#src/result/index'
+import { failure, success } from '#src/result/index'
 import { checkBinaryChecksum } from '#src/ytDlp/binary/checkBinaryChecksum'
 import type { YtDlpRelease } from '#src/ytDlp/binary/release'
 
@@ -27,15 +30,15 @@ const createDownloadDirectory = async (cacheDirectory: string) => {
  *
  * @param release - 取得元 URL，配布ファイル名，期待する SHA256 を含む指定版の情報．
  * @param binaryPath - `resolveBinaryPath()` で決めた実行ファイルの最終保存先．
- * @param signal - 字幕取得全体のキャンセルまたは期限を伝えるシグナル．
- * @returns 照合済みのファイルを保存し，一時ディレクトリの後片付けを終えたら完了する．
- * @throws 中止時はその理由．取得・書き込み・照合・保存・後片付けに失敗した場合はエラー．
+ * @param signal - ensureBinary から渡される，共有ダウンロードの中止を通知するシグナル．
+ * @returns 検証済みファイルの保存後は成功．HTTP の異常ステータス，本文欠落，取得後の照合失敗は TRANSCRIPT_PREPARATION_FAILED．
+ * @throws 中止時はその理由．通信，ファイル操作，一時ディレクトリの削除などで生じた例外はそのまま伝える．
  */
 export const downloadVerifiedBinary = async (
   release: YtDlpRelease,
   binaryPath: string,
   signal: AbortSignal,
-): Promise<void> => {
+): Promise<Result<void>> => {
   signal.throwIfAborted()
   try {
     // このブロックを抜けると，一時ディレクトリに残ったファイルも削除される．
@@ -46,10 +49,10 @@ export const downloadVerifiedBinary = async (
     if (!response.ok) {
       // HTTP エラーの本文は使わない．破棄に失敗しても元のステータスを伝える．
       await response.body?.cancel().catch(() => undefined)
-      throw new Error(`yt-dlp download failed: HTTP ${response.status}`)
+      return failure(EN.TRANSCRIPT_PREPARATION_FAILED, { cause: { httpStatus: response.status } })
     }
     if (response.body === null) {
-      throw new Error('No response body for the yt-dlp download')
+      return failure(EN.TRANSCRIPT_PREPARATION_FAILED)
     }
 
     // wx は新規作成専用．届いたデータを順に書き，書き込み完了を待つ．
@@ -59,7 +62,7 @@ export const downloadVerifiedBinary = async (
 
     const status = await checkBinaryChecksum(temporaryPath, release.sha256, signal)
     if (status !== 'verified') {
-      throw new Error(`Downloaded yt-dlp failed checksum verification: ${status}`)
+      return failure(EN.TRANSCRIPT_PREPARATION_FAILED, { cause: { checksumStatus: status } })
     }
 
     // Linux と macOS では，所有者に読み取り・書き込み・実行を許可する．
@@ -68,6 +71,7 @@ export const downloadVerifiedBinary = async (
     }
     signal.throwIfAborted()
     await rename(temporaryPath, binaryPath)
+    return success(undefined)
   } finally {
     signal.throwIfAborted()
   }

@@ -1,15 +1,32 @@
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 import { ZodError } from 'zod'
 
+import { AppError } from '#src/errors/index'
 import { parseSubtitleInfo } from '#src/ytDlp/subtitles/parseSubtitleInfo'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { parseSubtitleInfoSuite } from '#test/cases/unit/ytDlp/subtitles/parseSubtitleInfo'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = parseSubtitleInfoSuite.cases
 const videoId = '12345678901'
 
 // 署名付きの実 URL を保存せず，候補の構造だけを架空の URL で再現する．
 const parse = (data: unknown) => parseSubtitleInfo(JSON.stringify(data), videoId)
+
+const parseSuccess = (data: unknown) => {
+  const result = parse(data)
+  assert(result.ok)
+  return result.data
+}
+
+const expectInvalidList = (result: ReturnType<typeof parseSubtitleInfo>) => {
+  const error = expectFailureResult(result)
+  expect(error).toBeInstanceOf(AppError)
+  expect(error.name).toBe('TRANSCRIPT_LIST_INVALID')
+  expect(error.code).toBe(3103)
+  expect(error.params).toStrictEqual({})
+  return error
+}
 
 describe('parseSubtitleInfo', () => {
   it(caseTitle(cases.candidates), () => {
@@ -26,7 +43,7 @@ describe('parseSubtitleInfo', () => {
         { ext: 'vtt', url: 'https://example.com/automatic.vtt?tlang=ja' },
       ],
     }
-    const info = parse({
+    const result = parse({
       id: videoId,
       live_status: 'not_live',
       is_live: false,
@@ -34,14 +51,18 @@ describe('parseSubtitleInfo', () => {
       automatic_captions: automaticCaptions,
     })
 
-    expect(info).toStrictEqual({
-      id: videoId,
-      live_status: 'not_live',
-      is_live: false,
-      subtitles,
-      automatic_captions: automaticCaptions,
+    expect(result).toStrictEqual({
+      ok: true,
+      data: {
+        id: videoId,
+        live_status: 'not_live',
+        is_live: false,
+        subtitles,
+        automatic_captions: automaticCaptions,
+      },
     })
-    expect(Object.keys(info.subtitles ?? {})).toEqual(['ja', 'en'])
+    assert(result.ok)
+    expect(Object.keys(result.data.subtitles ?? {})).toEqual(['ja', 'en'])
   })
 
   it(caseTitle(cases.downloadSettings), () => {
@@ -64,7 +85,7 @@ describe('parseSubtitleInfo', () => {
       },
     }
 
-    expect(parse(data)).toStrictEqual(data)
+    expect(parseSuccess(data)).toStrictEqual(data)
   })
 
   it(caseTitle(cases.nullVideoHeaders), () => {
@@ -74,7 +95,7 @@ describe('parseSubtitleInfo', () => {
       subtitles: { en: [{ ext: 'vtt', http_headers: { Accept: 'text/vtt' } }] },
     }
 
-    expect(parse(data)).toStrictEqual(data)
+    expect(parseSuccess(data)).toStrictEqual(data)
   })
 
   it.each(
@@ -88,12 +109,12 @@ describe('parseSubtitleInfo', () => {
       },
     }),
   )('$name', ({ data }) => {
-    expect(() => parse({ id: videoId, ...data })).toThrow(ZodError)
+    expect(expectInvalidList(parse({ id: videoId, ...data })).cause).toBeInstanceOf(ZodError)
   })
 
   it(caseTitle(cases.unrelatedFields), () => {
     expect(
-      parse({
+      parseSuccess({
         id: videoId,
         title: 'Video title',
         subtitles: {
@@ -107,14 +128,14 @@ describe('parseSubtitleInfo', () => {
   })
 
   it(caseTitle(cases.missingLists), () => {
-    const info = parse({ id: videoId })
+    const info = parseSuccess({ id: videoId })
     expect(info).toStrictEqual({ id: videoId })
     expect(Object.hasOwn(info, 'subtitles')).toBe(false)
     expect(Object.hasOwn(info, 'automatic_captions')).toBe(false)
   })
 
   it(caseTitle(cases.emptyLists), () => {
-    expect(parse({ id: videoId, subtitles: {}, automatic_captions: {} })).toStrictEqual({
+    expect(parseSuccess({ id: videoId, subtitles: {}, automatic_captions: {} })).toStrictEqual({
       id: videoId,
       subtitles: {},
       automatic_captions: {},
@@ -122,7 +143,7 @@ describe('parseSubtitleInfo', () => {
   })
 
   it(caseTitle(cases.emptyFormats), () => {
-    expect(parse({ id: videoId, subtitles: { en: [] } })).toStrictEqual({
+    expect(parseSuccess({ id: videoId, subtitles: { en: [] } })).toStrictEqual({
       id: videoId,
       subtitles: { en: [] },
     })
@@ -139,7 +160,7 @@ describe('parseSubtitleInfo', () => {
       },
     }),
   )('$name', ({ data }) => {
-    expect(parse(data)).toStrictEqual(data)
+    expect(parseSuccess(data)).toStrictEqual(data)
   })
 
   it.each(
@@ -148,17 +169,32 @@ describe('parseSubtitleInfo', () => {
       archive: { live_status: 'was_live', is_live: false },
     }),
   )('$name', ({ data }) => {
-    expect(parse({ id: videoId, ...data })).toStrictEqual({ id: videoId, ...data })
+    expect(parseSuccess({ id: videoId, ...data })).toStrictEqual({ id: videoId, ...data })
   })
 
   it(caseTitle(cases.invalidJson), () => {
-    expect(() => parseSubtitleInfo('{', videoId)).toThrow(SyntaxError)
+    expect(expectInvalidList(parseSubtitleInfo('{', videoId)).cause).toBeInstanceOf(SyntaxError)
+  })
+
+  it(caseTitle(cases.unexpectedException), () => {
+    const cause = new TypeError('unexpected parser failure')
+    using parseJson = vi.spyOn(JSON, 'parse')
+    parseJson.mockImplementationOnce(() => {
+      throw cause
+    })
+    let thrown: unknown
+    try {
+      parseSubtitleInfo('{}', videoId)
+    } catch (error) {
+      thrown = error
+    }
+    expect(thrown).toBe(cause)
   })
 
   it.each(caseRows(cases.invalidDocument, { null: null, array: [], primitive: 1 }))(
     '$name',
     ({ data }) => {
-      expect(() => parse(data)).toThrow(ZodError)
+      expect(expectInvalidList(parse(data)).cause).toBeInstanceOf(ZodError)
     },
   )
 
@@ -169,13 +205,12 @@ describe('parseSubtitleInfo', () => {
       invalidCharacter: { id: '1234567890!' },
     }),
   )('$name', ({ data }) => {
-    expect(() => parse(data)).toThrow(ZodError)
+    expect(expectInvalidList(parse(data)).cause).toBeInstanceOf(ZodError)
   })
 
   it(caseTitle(cases.unexpectedId), () => {
-    expect(() => parse({ id: '10987654321' })).toThrow(
-      'Unexpected video ID in yt-dlp subtitle information',
-    )
+    const error = expectInvalidList(parse({ id: '10987654321' }))
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
   })
 
   it.each(
@@ -188,7 +223,7 @@ describe('parseSubtitleInfo', () => {
       nullFormat: { automatic_captions: { en: [null] } },
     }),
   )('$name', ({ data }) => {
-    expect(() => parse({ id: videoId, ...data })).toThrow(ZodError)
+    expect(expectInvalidList(parse({ id: videoId, ...data })).cause).toBeInstanceOf(ZodError)
   })
 
   it.each(
@@ -201,7 +236,9 @@ describe('parseSubtitleInfo', () => {
       invalidProtocol: { ext: 'vtt', protocol: true },
     }),
   )('$name', ({ data }) => {
-    expect(() => parse({ id: videoId, subtitles: { en: [data] } })).toThrow(ZodError)
+    expect(
+      expectInvalidList(parse({ id: videoId, subtitles: { en: [data] } })).cause,
+    ).toBeInstanceOf(ZodError)
   })
 
   it.each(
@@ -210,6 +247,6 @@ describe('parseSubtitleInfo', () => {
       flag: { is_live: 'false' },
     }),
   )('$name', ({ data }) => {
-    expect(() => parse({ id: videoId, ...data })).toThrow(ZodError)
+    expect(expectInvalidList(parse({ id: videoId, ...data })).cause).toBeInstanceOf(ZodError)
   })
 })

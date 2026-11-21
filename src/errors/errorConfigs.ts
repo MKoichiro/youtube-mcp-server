@@ -24,20 +24,16 @@ export type ErrorParams = {
   INPUT_UNSUPPORTED_HOST: undefined
   INPUT_UNSUPPORTED_URL: undefined
   INPUT_INVALID_VIDEO_ID: undefined
-
+  INPUT_INVALID_TRANSCRIPT_CURSOR: undefined
   YOUTUBE_TIMEOUT: {
     readonly timeoutMs: number
   }
-
   YOUTUBE_NETWORK_ERROR: undefined
-
   YOUTUBE_HTTP_ERROR: {
     readonly httpStatus: number
   }
-
   YOUTUBE_BODY_ERROR: undefined
   VIDEO_UNAVAILABLE: undefined
-
   // params 全体は省略可能．渡す場合は details を必要とする．
   YOUTUBE_RESPONSE_INVALID:
     | {
@@ -47,31 +43,60 @@ export type ErrorParams = {
         }[]
       }
     | undefined
-
   YOUTUBE_QUOTA_EXCEEDED: {
     readonly httpStatus: number
   }
-
   YOUTUBE_AUTH_ERROR: {
     readonly httpStatus: number
   }
-
   YOUTUBE_PERMISSION_ERROR: {
     readonly httpStatus: number
   }
-
   YOUTUBE_API_ERROR: {
     readonly httpStatus: number
   }
-
   YOUTUBE_RATE_LIMITED: {
     readonly httpStatus: number
   }
-
   YOUTUBE_LANGUAGE_REJECTED: {
     readonly httpStatus: number
   }
-
+  TRANSCRIPT_PREPARATION_FAILED: undefined
+  TRANSCRIPT_LIST_FAILED: undefined
+  TRANSCRIPT_LIST_INVALID: undefined
+  TRANSCRIPT_LIVE_STATUS_UNKNOWN: undefined
+  TRANSCRIPT_STREAM_UNAVAILABLE: {
+    readonly state: 'live' | 'upcoming'
+  }
+  TRANSCRIPT_ARCHIVE_PROCESSING: undefined
+  TRANSCRIPT_LIST_MISSING: {
+    readonly subtitleType: 'manual' | 'automatic'
+  }
+  TRANSCRIPT_CANDIDATES_UNRESOLVED: {
+    readonly subtitleType: 'manual' | 'automatic'
+  }
+  TRANSCRIPT_NO_SUBTITLES: undefined
+  TRANSCRIPT_WEBVTT_UNAVAILABLE: undefined
+  TRANSCRIPT_DOWNLOAD_FAILED: undefined
+  TRANSCRIPT_PROCESS_OUTPUT_TOO_LARGE: {
+    readonly stage: 'list' | 'download'
+    readonly stream: 'stdout' | 'stderr'
+    readonly limitBytes: number
+  }
+  TRANSCRIPT_WEBVTT_TOO_LARGE: {
+    readonly limitBytes: number
+  }
+  TRANSCRIPT_WEBVTT_INVALID: undefined
+  TRANSCRIPT_PAGE_TOO_LARGE: {
+    readonly limitCharacters: number
+  }
+  TRANSCRIPT_STORE_LIMIT_EXCEEDED: {
+    readonly limitBytes: number
+  }
+  TRANSCRIPT_RESULT_UNAVAILABLE: undefined
+  TRANSCRIPT_TIMEOUT: {
+    readonly timeoutMs: number
+  }
   UNEXPECTED_ERROR: undefined
   MCP_RUNTIME_ERROR: undefined
   HTTP_SERVER_ERROR: undefined
@@ -144,6 +169,12 @@ export const errorConfigs = {
     level: 'info',
     message: 'The video ID must contain exactly 11 ASCII letters, digits, hyphens, or underscores.',
   },
+  INPUT_INVALID_TRANSCRIPT_CURSOR: {
+    code: 2006,
+    level: 'info',
+    message:
+      'Invalid transcript cursor. Use the nextCursor from a previous page or start again with video.',
+  },
   YOUTUBE_TIMEOUT: {
     code: 3001,
     level: 'warn',
@@ -206,6 +237,97 @@ export const errorConfigs = {
     code: 3012,
     level: 'info',
     message: 'YouTube rejected the requested language. Use another language code or omit language.',
+  },
+  TRANSCRIPT_PREPARATION_FAILED: {
+    code: 3101,
+    level: 'error',
+    message: 'The server could not prepare yt-dlp for subtitle retrieval.',
+  },
+  TRANSCRIPT_LIST_FAILED: {
+    code: 3102,
+    level: 'warn',
+    message: 'Failed to retrieve the subtitle list.',
+  },
+  TRANSCRIPT_LIST_INVALID: {
+    code: 3103,
+    level: 'error',
+    message: 'yt-dlp returned invalid subtitle list data for the requested video.',
+  },
+  TRANSCRIPT_LIVE_STATUS_UNKNOWN: {
+    code: 3104,
+    level: 'warn',
+    message: 'Could not determine the live status of the video.',
+  },
+  TRANSCRIPT_STREAM_UNAVAILABLE: {
+    code: 3105,
+    level: 'info',
+    message: 'Transcripts are unavailable while the stream is {state}.',
+  },
+  TRANSCRIPT_ARCHIVE_PROCESSING: {
+    code: 3106,
+    level: 'info',
+    message: 'The recording is still being processed. Try again later.',
+  },
+  TRANSCRIPT_LIST_MISSING: {
+    code: 3107,
+    level: 'warn',
+    message: 'The {subtitleType} subtitle list is missing.',
+  },
+  TRANSCRIPT_CANDIDATES_UNRESOLVED: {
+    code: 3108,
+    level: 'warn',
+    message: 'Could not determine which subtitles in the {subtitleType} list are eligible.',
+  },
+  TRANSCRIPT_NO_SUBTITLES: {
+    code: 3109,
+    level: 'info',
+    message: 'No eligible subtitles are available for this video.',
+  },
+  TRANSCRIPT_WEBVTT_UNAVAILABLE: {
+    code: 3110,
+    level: 'warn',
+    message: 'The selected subtitle has no downloadable WebVTT format.',
+  },
+  TRANSCRIPT_DOWNLOAD_FAILED: {
+    code: 3111,
+    level: 'warn',
+    message: 'Failed to retrieve the selected subtitle.',
+  },
+  TRANSCRIPT_PROCESS_OUTPUT_TOO_LARGE: {
+    code: 3112,
+    level: 'warn',
+    message: 'The subtitle {stage} command exceeded its {stream} limit of {limitBytes} bytes.',
+  },
+  TRANSCRIPT_WEBVTT_TOO_LARGE: {
+    code: 3113,
+    level: 'warn',
+    message: 'The WebVTT subtitle exceeds the input limit of {limitBytes} bytes.',
+  },
+  TRANSCRIPT_WEBVTT_INVALID: {
+    code: 3114,
+    level: 'warn',
+    message: 'The selected subtitle is not a valid WebVTT document.',
+  },
+  TRANSCRIPT_PAGE_TOO_LARGE: {
+    code: 3115,
+    level: 'warn',
+    message:
+      'Cannot build a transcript page within the response limit of {limitCharacters} characters.',
+  },
+  TRANSCRIPT_STORE_LIMIT_EXCEEDED: {
+    code: 3116,
+    level: 'warn',
+    message: 'The transcript exceeds the storage limit of {limitBytes} bytes for a single result.',
+  },
+  TRANSCRIPT_RESULT_UNAVAILABLE: {
+    code: 3117,
+    level: 'info',
+    message: 'The saved transcript is unavailable. Start a new request with video.',
+  },
+  TRANSCRIPT_TIMEOUT: {
+    code: 3118,
+    level: 'warn',
+    message: 'The transcript request timed out after {timeoutMs} ms.',
   },
   UNEXPECTED_ERROR: {
     code: 9001,
