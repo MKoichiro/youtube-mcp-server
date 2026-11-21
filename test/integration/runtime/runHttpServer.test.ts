@@ -1,18 +1,27 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { logger, shutdownLogging } from '#src/logging/index'
+import { success } from '#src/result/index'
 import { runApplication } from '#src/runtime/runApplication'
+import { createHttpRunner } from '#src/runtime/runHttpServer'
+import { fetchVideoSubtitles } from '#src/tools/getVideoTranscript/fetchVideoSubtitles'
+import { getVideoTranscriptOutputSchema } from '#src/tools/getVideoTranscript/schema/structuredContentSchema'
 import { type HttpServerHandle, startHttpServer } from '#src/transport/http'
+import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { caseTitle } from '#test/cases/helpers'
 import { runHttpServerSuite } from '#test/cases/integration/runtime/runHttpServer'
+import { YTF } from '#test/fixtures/youtube'
 
 // runner・lifecycle・終了方針は実物を使い，出力先と HTTP 起動の完了時点だけを制御する．
-vi.mock('#src/logging/index', () => ({
+vi.mock('#src/logging/index', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#src/logging/index')>()),
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
   shutdownLogging: vi.fn().mockResolvedValue(undefined),
   abortLogging: vi.fn(),
 }))
 vi.mock('#src/transport/http', () => ({ startHttpServer: vi.fn() }))
+vi.mock('#src/tools/getVideoTranscript/fetchVideoSubtitles')
 
 const cases = runHttpServerSuite.cases
 const originalExitCode = process.exitCode
@@ -106,7 +115,71 @@ const startRunner = async (): Promise<{ signal: AbortSignal; stop: () => void }>
   return { signal: options.shutdownSignal, stop: () => stop('SIGTERM') }
 }
 
-describe('HTTP runner startup shutdown', () => {
+describe('HTTP runner', () => {
+  // 実 runner の factory が HTTP 要求ごとに新しい字幕保持領域を作ると，続きの取得に失敗する．
+  it(caseTitle(cases.transcriptAcrossRequests), async () => {
+    vi.useRealTimers()
+    const { startHttpServer: listen } =
+      await vi.importActual<typeof import('#src/transport/http')>('#src/transport/http')
+    const listening = createGate<HttpServerHandle>()
+    vi.mocked(startHttpServer).mockImplementationOnce((...args) => {
+      const started = listen(...args)
+      void started.then(listening.resolve, listening.reject)
+      return started
+    })
+    const text = 'x'.repeat(60_000)
+    vi.mocked(fetchVideoSubtitles).mockReturnValueOnce({
+      result: Promise.resolve(
+        success({
+          status: 'retrieved',
+          videoId: YTF.VIDEO_ID.DEFAULT,
+          language: 'en',
+          subtitleType: 'manual',
+          webVtt: `WEBVTT\n\n00:00:00.000 --> 00:00:01.000\n${text}\n`,
+        }),
+      ),
+      cleanup: Promise.resolve({ list: { status: 'closed' }, download: { status: 'closed' } }),
+    })
+
+    const runner = createHttpRunner()
+    const client = new Client(
+      { name: 'transcript-http-test', version: '1.0.0' },
+      { versionNegotiation: { mode: { pin: '2026-07-28' } } },
+    )
+    runner.start(createYoutubeClient(YTF.API_KEY.DUMMY), {
+      youtubeApiKey: YTF.API_KEY.DUMMY,
+      http: { port: 0, allowedHostnames: ['127.0.0.1'], allowedOriginHostnames: ['localhost'] },
+    })
+    try {
+      const { host, port, path } = await listening.promise
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL(`http://${host}:${port}${path}`)),
+      )
+      const first = await client.callTool({
+        name: 'get-video-transcript',
+        arguments: { video: YTF.VIDEO_ID.DEFAULT },
+      })
+      expect(first.isError).toBe(false)
+      const firstPage = getVideoTranscriptOutputSchema.parse(first.structuredContent)
+      assert(typeof firstPage.nextCursor === 'string')
+      const next = await client.callTool({
+        name: 'get-video-transcript',
+        arguments: { cursor: firstPage.nextCursor },
+      })
+      expect(next.isError).toBe(false)
+      const lastPage = getVideoTranscriptOutputSchema.parse(next.structuredContent)
+      expect(lastPage.nextCursor).toBeNull()
+      expect(
+        [...firstPage.segments, ...lastPage.segments].map((segment) => segment.text).join(''),
+      ).toBe(text)
+      expect(fetchVideoSubtitles).toHaveBeenCalledOnce()
+    } finally {
+      // 終了期限タイマーがテストプロセスを終了しないよう，停止時はテスト用の時計に戻す．
+      vi.useFakeTimers()
+      await Promise.all([client.close(), runner.shutdown.stop('SIGTERM')])
+    }
+  })
+
   it(caseTitle(cases.lateStartupAfterStop), async () => {
     const { signal, stop } = await startRunner()
     expect(signal.aborted).toBe(false)

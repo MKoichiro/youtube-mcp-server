@@ -4,6 +4,7 @@ import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 import { logger } from '#src/logging/index'
 import { createMcpServer } from '#src/server/createMcpServer'
 import { createMcpServerLifecycle } from '#src/server/lifecycle'
+import { createTranscriptStore } from '#src/tools/getVideoTranscript/createTranscriptStore'
 import { startStdioServer } from '#src/transport/stdio'
 
 import { createDuplicateErrorCheck } from './createDuplicateErrorCheck.ts'
@@ -51,8 +52,9 @@ export const createStdioRunner = () => {
 
   const start = (youtubeClient: youtube_v3.Youtube): void => {
     logger.info('server.starting')
+    const store = createTranscriptStore()
     handle = startStdioServer(
-      () => createMcpServer(youtubeClient, lifecycle, reportError),
+      () => createMcpServer(youtubeClient, store, lifecycle, reportError),
       () => void shutdown.stop('CONNECTION_CLOSED'),
       reportError,
     )

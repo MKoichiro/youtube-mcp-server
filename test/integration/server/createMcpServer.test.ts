@@ -2,9 +2,10 @@ import type { Readable } from 'node:stream'
 
 import type { StreamMethodOptions, youtube_v3 } from '@googleapis/youtube'
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { logger } from '#src/logging/index'
+import { success } from '#src/result/index'
 import { createMcpServer } from '#src/server/createMcpServer'
 import {
   createMcpServerLifecycle,
@@ -12,6 +13,14 @@ import {
   type ReportError,
 } from '#src/server/lifecycle'
 import { SERVER_INFO } from '#src/serverInfo'
+import {
+  createTranscriptStore,
+  type TranscriptStore,
+} from '#src/tools/getVideoTranscript/createTranscriptStore'
+import {
+  fetchVideoSubtitles,
+  type VideoSubtitleResult,
+} from '#src/tools/getVideoTranscript/fetchVideoSubtitles'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { caseTitle } from '#test/cases/helpers'
 import { createMcpServerSuite } from '#test/cases/integration/server/createMcpServer'
@@ -28,6 +37,11 @@ vi.mock('#src/logging/index', async (importOriginal) => ({
     warn: vi.fn(),
     error: vi.fn(),
   },
+}))
+
+// 字幕の外部取得だけを固定し，変換・保持・ページ生成と終了待機は実装を通す．
+vi.mock('#src/tools/getVideoTranscript/fetchVideoSubtitles', () => ({
+  fetchVideoSubtitles: vi.fn(),
 }))
 
 type StreamList = (
@@ -59,10 +73,11 @@ const outputFields = [
 
 let youtubeClient: youtube_v3.Youtube
 let videos: { list: StreamList }
+let store: TranscriptStore
 let lifecycle: McpServerLifecycle
 
 const connectServer = async () => {
-  const server = createMcpServer(youtubeClient, lifecycle, reportError)
+  const server = createMcpServer(youtubeClient, store, lifecycle, reportError)
   const client = new Client({ name: 'server-factory-test', version: '1.0.0' })
   clients.push(client)
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
@@ -78,6 +93,7 @@ beforeEach(() => {
   vi.spyOn(videos, 'list').mockImplementation(() => {
     throw new Error('Unexpected SDK request')
   })
+  store = createTranscriptStore()
   lifecycle = createMcpServerLifecycle(reportError)
 })
 
@@ -108,8 +124,13 @@ describe('createMcpServer', () => {
       name: SERVER_INFO.NAME,
       version: SERVER_INFO.VERSION,
     })
-    expect(tools).toHaveLength(1)
-    expect(tools[0]).toMatchObject({
+    expect(tools.map((tool) => tool.name).sort()).toEqual([
+      'get-video-info',
+      'get-video-transcript',
+    ])
+    const info = tools.find((tool) => tool.name === 'get-video-info')
+    const transcript = tools.find((tool) => tool.name === 'get-video-transcript')
+    expect(info).toMatchObject({
       name: 'get-video-info',
       title: 'Get YouTube video information',
       annotations: { readOnlyHint: true },
@@ -135,9 +156,104 @@ describe('createMcpServer', () => {
         },
       },
     })
-    expect(Object.keys(tools[0]?.inputSchema.properties ?? {})).toEqual(['videos', 'globalOptions'])
+    expect(Object.keys(info?.inputSchema.properties ?? {})).toEqual(['videos', 'globalOptions'])
+    expect(transcript).toMatchObject({
+      title: 'Get YouTube video transcript',
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        type: 'object',
+        minProperties: 1,
+        maxProperties: 1,
+        properties: { video: { type: 'string' }, cursor: { type: 'string' } },
+      },
+      outputSchema: {
+        type: 'object',
+        required: ['videoId', 'language', 'subtitleType', 'segments', 'nextCursor'],
+      },
+    })
+    expect(fetchVideoSubtitles).not.toHaveBeenCalled()
     expect(JSON.stringify(tools)).not.toContain(YTF.API_KEY.DUMMY)
     expect(videos.list).not.toHaveBeenCalled()
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.sharedTranscript), async () => {
+    const trackCleanup = vi.spyOn(lifecycle, 'trackCleanup')
+    const closed = { list: { status: 'closed' }, download: { status: 'closed' } } as const
+    let releaseCleanup!: () => void
+    const cleanup = new Promise<typeof closed>((resolve) => {
+      releaseCleanup = () => resolve(closed)
+    })
+    releaseRequests.push(releaseCleanup)
+    const videoId = YTF.VIDEO_ID.DEFAULT
+    const metadata = { videoId, language: 'en', subtitleType: 'manual' } as const
+    const firstText = 'a'.repeat(30_000)
+    const secondText = 'b'.repeat(30_000)
+    vi.mocked(fetchVideoSubtitles).mockReturnValue({
+      cleanup,
+      result: Promise.resolve(
+        success<VideoSubtitleResult>({
+          ...metadata,
+          status: 'retrieved',
+          webVtt: [
+            'WEBVTT',
+            '',
+            '00:00:00.000 --> 00:00:01.000',
+            firstText,
+            '',
+            '00:00:01.000 --> 00:00:02.000',
+            secondText,
+          ].join('\n'),
+        }),
+      ),
+    })
+
+    const first = await connectServer()
+    const firstPage = await first.client.callTool({
+      name: 'get-video-transcript',
+      arguments: { video: videoId },
+    })
+    expect(firstPage.isError).toBe(false)
+    const content = firstPage.structuredContent
+    assert(typeof content === 'object' && content !== null && 'nextCursor' in content)
+    const cursor = content.nextCursor
+    assert(typeof cursor === 'string')
+    expect(firstPage.structuredContent).toEqual({
+      ...metadata,
+      segments: [{ startSeconds: 0, endSeconds: 1, text: firstText }],
+      nextCursor: cursor,
+    })
+    await first.server.close()
+
+    const second = await connectServer()
+    expect(second.server).not.toBe(first.server)
+    const secondPage = await second.client.callTool({
+      name: 'get-video-transcript',
+      arguments: { cursor },
+    })
+    expect(secondPage.isError).toBe(false)
+    expect(secondPage.structuredContent).toEqual({
+      ...metadata,
+      segments: [{ startSeconds: 1, endSeconds: 2, text: secondText }],
+      nextCursor: null,
+    })
+    expect(fetchVideoSubtitles).toHaveBeenCalledExactlyOnceWith(
+      videoId,
+      youtubeClient,
+      expect.any(AbortSignal),
+    )
+    expect(trackCleanup).toHaveBeenCalledTimes(1)
+    expect(trackCleanup.mock.calls[0]?.[0]).toBe(cleanup)
+
+    // 接続は両方とも閉じた．残っている待機対象は初回取得の後片付けだけ．
+    await second.server.close()
+    const completed = vi.fn()
+    const shutdown = lifecycle.close().then(completed)
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    expect(completed).not.toHaveBeenCalled()
+    releaseCleanup()
+    await shutdown
+    expect(completed).toHaveBeenCalledTimes(1)
     expect(reportError).not.toHaveBeenCalled()
   })
 
@@ -146,7 +262,7 @@ describe('createMcpServer', () => {
     const closing = lifecycle.close()
 
     expect(lifecycle.stopping).toBe(true)
-    expect(() => createMcpServer(youtubeClient, lifecycle, reportError)).toThrow(
+    expect(() => createMcpServer(youtubeClient, store, lifecycle, reportError)).toThrow(
       'Cannot create an MCP server during shutdown.',
     )
     await closing
@@ -198,7 +314,10 @@ describe('createMcpServer', () => {
     await second.server.close()
     expect(signal.aborted).toBe(false)
     expect(lifecycle.stopping).toBe(false)
-    expect((await first.client.listTools()).tools).toHaveLength(1)
+    expect((await first.client.listTools()).tools.map((tool) => tool.name).sort()).toEqual([
+      'get-video-info',
+      'get-video-transcript',
+    ])
     expect(logger.info).not.toHaveBeenCalled()
 
     let closed = false

@@ -5,6 +5,7 @@ import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 import { logger } from '#src/logging/index'
 import { createMcpServer } from '#src/server/createMcpServer'
 import { createMcpServerLifecycle } from '#src/server/lifecycle'
+import { createTranscriptStore } from '#src/tools/getVideoTranscript/createTranscriptStore'
 import { type HttpServerHandle, startHttpServer } from '#src/transport/http'
 
 import { createDuplicateErrorCheck } from './createDuplicateErrorCheck.ts'
@@ -81,8 +82,10 @@ export const createHttpRunner = () => {
           return
         }
 
+        // HTTP 要求ごとに作る MCP インスタンスに，同じ字幕保持領域を渡す．
+        const store = createTranscriptStore()
         const started = await startHttpServer(
-          () => createMcpServer(youtubeClient, lifecycle, reportError),
+          () => createMcpServer(youtubeClient, store, lifecycle, reportError),
           config.http,
           {
             shutdownSignal: startupController.signal,
