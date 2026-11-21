@@ -91,6 +91,67 @@ export const createTranscriptStoreSuite = {
       condition: 'touch is called at the deadline and again afterward.',
       expectedResult: 'Both calls return false and the result remains absent.',
     },
+    deadlineAtEntry: {
+      id: 'unit.createTranscriptStore.deadlineAtEntry',
+      title: 'checks the request deadline before reading the input',
+      condition: 'The request is already interrupted when save starts.',
+      expectedResult: 'The original reason escapes, the segments are unread, and the ID is absent.',
+    },
+    deadlineDuringCopy: {
+      id: 'unit.createTranscriptStore.deadlineDuringCopy',
+      title: 'interrupts copying between transcript segments',
+      condition: 'The deadline expires while copying the first of two segments.',
+      expectedResult:
+        'The original reason escapes before reading the second text or storing the ID.',
+    },
+    deadlineBeforeJson: {
+      id: 'unit.createTranscriptStore.deadlineBeforeJson',
+      title: 'checks the deadline between copying and serializing',
+      condition: 'The deadline expires as the input metadata is copied.',
+      expectedResult: 'The original reason escapes before JSON serialization or insertion.',
+    },
+    deadlineAfterJson: {
+      id: 'unit.createTranscriptStore.deadlineAfterJson',
+      title: 'checks the deadline before measuring the stored JSON',
+      condition: 'The deadline expires during JSON serialization.',
+      expectedResult:
+        'The original reason escapes before measuring the byte length or inserting the ID.',
+    },
+    deadlineOnOversize: {
+      id: 'unit.createTranscriptStore.deadlineOnOversize',
+      title: 'propagates the request interruption when sizing an oversized result',
+      condition:
+        'Measuring the byte length reports one byte over capacity and expires the request.',
+      expectedResult: 'The original reason escapes before returning false and the ID is absent.',
+    },
+    deadlineBeforeEviction: {
+      id: 'unit.createTranscriptStore.deadlineBeforeEviction',
+      title: 'leaves a full store intact when interrupted before eviction',
+      condition:
+        'The first ID was touched and the deadline expires as save reads the storage clock.',
+      expectedResult:
+        'All original IDs survive; the next successful save evicts only the second ID.',
+    },
+    deadlineBeforeTouch: {
+      id: 'unit.createTranscriptStore.deadlineBeforeTouch',
+      title: 'interrupts touch without recording successful use',
+      condition:
+        'An oldest entry is touched just before expiry and the clock read expires the request.',
+      expectedResult:
+        'The same reason escapes and the previous usage time and order are preserved.',
+      patterns: {
+        expiry: {
+          label: 'original expiry',
+          condition: 'The clock advances to the original expiration time.',
+          expectedResult: 'The touched entry expires at its original deadline.',
+        },
+        order: {
+          label: 'original eviction order',
+          condition: 'Another result is saved before any entry expires.',
+          expectedResult: 'The touched entry is still the oldest and is evicted first.',
+        },
+      },
+    },
     duplicate: {
       id: 'unit.createTranscriptStore.duplicate',
       title: 'rejects duplicate IDs without replacing data or refreshing time',

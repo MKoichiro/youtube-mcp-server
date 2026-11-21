@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { countTranscriptJsonCharacters } from '#src/tools/getVideoTranscript/countTranscriptJsonCharacters'
 import { encodeTranscriptCursor } from '#src/tools/getVideoTranscript/transcriptCursorCodec'
@@ -29,6 +29,10 @@ const nextCursor = encodeTranscriptCursor({
   version: 1,
   transcriptId: '12345678-1234-4234-8234-123456789abc',
   position: { segmentIndex: 1, textOffset: 0 },
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 describe('countTranscriptJsonCharacters', () => {
@@ -102,6 +106,68 @@ describe('countTranscriptJsonCharacters', () => {
     expect(countTranscriptJsonCharacters(value, 1000)).toBe(expected)
     expect(countTranscriptJsonCharacters(value, expected)).toBe(expected)
     expect(countTranscriptJsonCharacters(value, expected - 2)).toBe(expected - 1)
+  })
+
+  it(caseTitle(cases.beforeSerialization), () => {
+    const readText = vi.fn(() => '')
+    const value = {
+      ...segment,
+      get text() {
+        return readText()
+      },
+    }
+    const reason = new Error('deadline reached')
+    const count = vi.fn(() =>
+      countTranscriptJsonCharacters(value, 100, () => {
+        throw reason
+      }),
+    )
+
+    expect(count).toThrow(reason)
+    expect(count.mock.results[0]?.value).toBe(reason)
+    expect(readText).not.toHaveBeenCalled()
+  })
+
+  it.each(
+    caseRows(cases.scanDeadline, {
+      beforeFirstRead: { text: '', maxChars: 100, expiresAfterReads: 0, expectedReads: 0 },
+      duringScan: {
+        text: 'a'.repeat(3_000),
+        maxChars: 4_000,
+        expiresAfterReads: 1_025,
+        expectedReads: 2_048,
+      },
+      afterEnd: { text: '', maxChars: 100, expiresAfterReads: 44, expectedReads: 44 },
+      afterLimit: { text: '', maxChars: 2, expiresAfterReads: 3, expectedReads: 3 },
+    }),
+  )('$name', ({ data: { text, maxChars, expiresAfterReads, expectedReads } }) => {
+    const readText = vi.fn(() => text)
+    const value = {
+      ...segment,
+      get text() {
+        return readText()
+      },
+    }
+    // 本物の書記素イテレーターを使い，実時間ではなく next の呼び出しで期限を進める．
+    const segments = new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(
+      JSON.stringify({ ...segment, text }),
+    )
+    const iterator = segments[Symbol.iterator]()
+    const next = vi.spyOn(iterator, 'next')
+    vi.spyOn(segments, Symbol.iterator).mockReturnValueOnce(iterator)
+    vi.spyOn(Intl.Segmenter.prototype, 'segment').mockReturnValueOnce(segments)
+    const reason = new Error('deadline reached')
+    const count = vi.fn(() =>
+      countTranscriptJsonCharacters(value, maxChars, () => {
+        if (readText.mock.calls.length > 0 && next.mock.calls.length >= expiresAfterReads) {
+          throw reason
+        }
+      }),
+    )
+
+    expect(count).toThrow(reason)
+    expect(count.mock.results[0]?.value).toBe(reason)
+    expect(next).toHaveBeenCalledTimes(expectedReads)
   })
 
   it(caseTitle(cases.frozenInput), () => {

@@ -9,19 +9,29 @@ export const MAX_STORED_TRANSCRIPTS = 100
 /** 保持する TranscriptData の JSON を UTF-8 にしたバイト数の合計上限． */
 export const MAX_TRANSCRIPT_STORE_BYTES = 64 * 1024 * 1024
 
-/** 保存・参照・成功した利用の記録を分けた，字幕の一時保持 API． */
+/**
+ * 保存・参照・成功した利用の記録を分けた，字幕の一時保持 API．
+ * save と touch に渡す checkDeadline は，字幕要求が期限切れまたは中止済みならその理由を投げる．
+ */
 export type TranscriptStore = {
   /**
    * 新しい取得結果をコピーして保存する．ID は取得ごとに発行した UUID v4 を渡す．
    *
    * @returns 保存成功なら true，1 件だけで容量上限を超える場合は false．
-   * @throws 既に保持している ID が渡された場合の Error．
+   * @throws 既に保持している ID が渡された場合の Error．checkDeadline が投げた理由もそのまま伝える．
    */
-  readonly save: (transcriptId: string, transcript: TranscriptData) => boolean
+  readonly save: (
+    transcriptId: string,
+    transcript: TranscriptData,
+    checkDeadline?: () => void,
+  ) => boolean
   /** 有効な保存結果を返す．未保存・失効済みなら null．期限と利用順は更新しない． */
   readonly peek: (transcriptId: string) => TranscriptData | null
-  /** ページ生成成功後に期限と利用順を更新する．未保存・失効済みなら false． */
-  readonly touch: (transcriptId: string) => boolean
+  /**
+   * ページ生成成功後に保持期限と利用順を更新する．未保存・失効済みなら false．
+   * @throws checkDeadline が投げた理由を，利用を更新する前にそのまま伝える．
+   */
+  readonly touch: (transcriptId: string, checkDeadline?: () => void) => boolean
 }
 
 type StoredTranscript = {
@@ -31,9 +41,10 @@ type StoredTranscript = {
 }
 
 /** 保存元を変更せず，保持するオブジェクトを配列・区間・error までコピーして凍結する． */
-const copyTranscript = (transcript: TranscriptData): TranscriptData => {
-  const segments = transcript.segments.map((segment): TranscriptSegment =>
-    Object.freeze(
+const copyTranscript = (transcript: TranscriptData, checkDeadline?: () => void): TranscriptData => {
+  const segments = transcript.segments.map((segment): TranscriptSegment => {
+    checkDeadline?.()
+    return Object.freeze(
       segment.error === undefined
         ? {
             startSeconds: segment.startSeconds,
@@ -46,8 +57,8 @@ const copyTranscript = (transcript: TranscriptData): TranscriptData => {
             text: segment.text,
             error: Object.freeze({ message: segment.error.message }),
           },
-    ),
-  )
+    )
+  })
 
   return Object.freeze({
     videoId: transcript.videoId,
@@ -93,18 +104,25 @@ export const createTranscriptStore = (
   }
 
   return {
-    save: (transcriptId, transcript) => {
+    save: (transcriptId, transcript, checkDeadline) => {
+      checkDeadline?.()
       if (entries.has(transcriptId)) {
         throw new Error('Expected a new transcript ID for each saved result.')
       }
 
-      const data = copyTranscript(transcript)
-      const bytes = Buffer.byteLength(JSON.stringify(data), 'utf8')
+      const data = copyTranscript(transcript, checkDeadline)
+      checkDeadline?.()
+      const json = JSON.stringify(data)
+      checkDeadline?.()
+      const bytes = Buffer.byteLength(json, 'utf8')
       if (bytes > MAX_TRANSCRIPT_STORE_BYTES) {
+        checkDeadline?.()
         return false
       }
 
       const at = now()
+      // 期限を確認してから既存の結果を整理し，新しい結果の登録まで同期的に終える．
+      checkDeadline?.()
       pruneExpired(at)
       while (
         entries.size >= MAX_STORED_TRANSCRIPTS ||
@@ -125,8 +143,9 @@ export const createTranscriptStore = (
       pruneExpired(now())
       return entries.get(transcriptId)?.data ?? null
     },
-    touch: (transcriptId) => {
+    touch: (transcriptId, checkDeadline) => {
       const at = now()
+      checkDeadline?.()
       pruneExpired(at)
       const entry = entries.get(transcriptId)
       if (entry === undefined) {

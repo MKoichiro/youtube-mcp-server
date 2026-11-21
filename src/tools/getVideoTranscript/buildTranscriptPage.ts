@@ -38,16 +38,21 @@ const copySegment = (segment: TranscriptSegment): TranscriptSegment =>
  * @param transcript - ページ分割前の字幕データ．
  * @param transcriptId - この保存結果に発行済みの UUID v4．
  * @param position - 読出し位置．省略すると先頭．保存結果に照らして検証した位置を渡す．
+ * @param checkDeadline - 字幕要求が期限切れまたは中止済みなら，その理由を投げる関数．
  * @returns 完成ページ．文字数上限内のページを作れない場合は null．
  * 空の字幕は，空配列と nextCursor: null のページを返す．
- * @throws 読出し位置が不正な場合の RangeError．
+ * @throws 読出し位置が不正な場合の RangeError．checkDeadline が投げた理由もそのまま伝える．
  */
 export const buildTranscriptPage = (
   transcript: TranscriptData,
   transcriptId: string,
   position: TranscriptPosition = { segmentIndex: 0, textOffset: 0 },
+  checkDeadline?: () => void,
 ): TranscriptPage | null => {
+  checkDeadline?.()
   const limit = MAX_TRANSCRIPT_PAGE_CHARACTERS
+  const countCharacters = (value: TranscriptPage | TranscriptPageSegment): number =>
+    countTranscriptJsonCharacters(value, limit, checkDeadline)
   const createPage = (
     segments: readonly TranscriptPageSegment[],
     nextCursor: string | null,
@@ -59,7 +64,7 @@ export const buildTranscriptPage = (
     nextCursor,
   })
   const finishPage = (page: TranscriptPage): TranscriptPage | null =>
-    countTranscriptJsonCharacters(page, limit) <= limit ? page : null
+    countCharacters(page) <= limit ? page : null
   const createCursor = (segmentIndex: number, textOffset: number): string =>
     encodeTranscriptCursor({
       version: 1,
@@ -88,7 +93,7 @@ export const buildTranscriptPage = (
   const firstSlice = first.text === null ? null : sliceTranscriptText(first.text, textOffset, limit)
 
   // [] に区間の JSON オブジェクトとコンマを挿入するため，この境界では計数を加算できる．
-  const frameChars = countTranscriptJsonCharacters(createPage([], null), limit)
+  const frameChars = countCharacters(createPage([], null))
   if (frameChars > limit) {
     return null
   }
@@ -104,6 +109,7 @@ export const buildTranscriptPage = (
   let acceptedCursor: string | null = null
 
   for (let index = segmentIndex; index < transcript.segments.length; index += 1) {
+    checkDeadline?.()
     const original = transcript.segments[index]
     if (original === undefined) {
       throw new RangeError('Expected a transcript without missing segments.')
@@ -125,7 +131,7 @@ export const buildTranscriptPage = (
       index === segmentIndex && textOffset > 0 && textSlice !== null
         ? { ...copied, text: textSlice.text, partial: true }
         : copied
-    const nextSegmentChars = segmentChars + countTranscriptJsonCharacters(segment, limit)
+    const nextSegmentChars = segmentChars + countCharacters(segment)
     if (!fits(nextSegmentChars, segments.length + 1, null)) {
       break
     }
@@ -140,6 +146,7 @@ export const buildTranscriptPage = (
     // 実際のカーソルでは超過しても，残り全部と null なら収まる可能性があるため走査を続ける．
   }
 
+  checkDeadline?.()
   if (acceptedCount > 0) {
     return finishPage(createPage(segments.slice(0, acceptedCount), acceptedCursor))
   }
@@ -154,6 +161,7 @@ export const buildTranscriptPage = (
   let bestPage: TranscriptPage | null = null
 
   while (lower <= upper) {
+    checkDeadline?.()
     const middle = Math.floor((lower + upper) / 2)
     const fragmentText = sliceTranscriptText(firstSlice.text, 0, middle).text
     const nextTextOffset = textOffset + fragmentText.length
@@ -166,7 +174,7 @@ export const buildTranscriptPage = (
 
     const fragment: TranscriptPageSegment = { ...copied, text: fragmentText, partial: true }
     const nextCursor = createCursor(segmentIndex, nextTextOffset)
-    if (fits(countTranscriptJsonCharacters(fragment, limit), 1, nextCursor)) {
+    if (fits(countCharacters(fragment), 1, nextCursor)) {
       bestPage = createPage([fragment], nextCursor)
       lower = middle + 1
     } else {
@@ -174,5 +182,6 @@ export const buildTranscriptPage = (
     }
   }
 
+  checkDeadline?.()
   return bestPage === null ? null : finishPage(bestPage)
 }

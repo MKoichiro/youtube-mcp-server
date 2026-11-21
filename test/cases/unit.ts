@@ -31,8 +31,12 @@ import { countTranscriptJsonCharactersSuite } from './unit/tools/getVideoTranscr
 import { createFirstTranscriptPageSuite } from './unit/tools/getVideoTranscript/createFirstTranscriptPage.ts'
 import { createTranscriptStoreSuite } from './unit/tools/getVideoTranscript/createTranscriptStore.ts'
 import { fetchVideoSubtitlesSuite } from './unit/tools/getVideoTranscript/fetchVideoSubtitles.ts'
+import { handleGetVideoTranscriptSuite } from './unit/tools/getVideoTranscript/handleGetVideoTranscript.ts'
 import { readNextTranscriptPageSuite } from './unit/tools/getVideoTranscript/readNextTranscriptPage.ts'
 import { runTranscriptStageSuite } from './unit/tools/getVideoTranscript/runTranscriptStage.ts'
+import { runWithTranscriptDeadlineSuite } from './unit/tools/getVideoTranscript/runWithTranscriptDeadline.ts'
+import { getVideoTranscriptInputSchemaSuite } from './unit/tools/getVideoTranscript/schema/inputSchema.ts'
+import { getVideoTranscriptOutputSchemaSuite } from './unit/tools/getVideoTranscript/schema/structuredContentSchema.ts'
 import { sliceTranscriptTextSuite } from './unit/tools/getVideoTranscript/sliceTranscriptText.ts'
 import { transcriptCursorCodecSuite } from './unit/tools/getVideoTranscript/transcriptCursorCodec.ts'
 import { registerToolsSuite } from './unit/tools/registerTools.ts'
@@ -97,12 +101,15 @@ export const unitCases = {
   registerTools: registerToolsSuite,
   runTool: runToolSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
+  handleGetVideoTranscript: handleGetVideoTranscriptSuite,
   transcriptCursorCodec: transcriptCursorCodecSuite,
   buildTranscriptPage: buildTranscriptPageSuite,
   countTranscriptJsonCharacters: countTranscriptJsonCharactersSuite,
   createTranscriptStore: createTranscriptStoreSuite,
   createFirstTranscriptPage: createFirstTranscriptPageSuite,
   readNextTranscriptPage: readNextTranscriptPageSuite,
+  getVideoTranscriptInputSchema: getVideoTranscriptInputSchemaSuite,
+  getVideoTranscriptOutputSchema: getVideoTranscriptOutputSchemaSuite,
   sliceTranscriptText: sliceTranscriptTextSuite,
   durationSchema: durationSchemaSuite,
   createVideosListParams: createVideosListParamsSuite,
@@ -143,6 +150,7 @@ export const unitCases = {
   fetchSelectedWebVtt: fetchSelectedWebVttSuite,
   fetchVideoSubtitles: fetchVideoSubtitlesSuite,
   runTranscriptStage: runTranscriptStageSuite,
+  runWithTranscriptDeadline: runWithTranscriptDeadlineSuite,
   parseWebVttTimestamp: parseWebVttTimestampSuite,
   parseWebVttCues: parseWebVttCuesSuite,
   formatWebVttCueText: formatWebVttCueTextSuite,
