@@ -25,19 +25,21 @@ export const createFirstTranscriptPageSuite = {
       id: 'unit.createFirstTranscriptPage.pageFailure',
       title: 'skips saving a transcript when the first page cannot be returned',
       condition: 'An error message alone fills the whole page budget.',
-      expectedResult: 'Returns page-too-large without calling save.',
+      expectedResult:
+        'Returns TRANSCRIPT_PAGE_TOO_LARGE (3115) with limitCharacters set to 50,000 and no cause. The store never receives a save call.',
     },
     storeRefusal: {
       id: 'unit.createFirstTranscriptPage.storeRefusal',
       title: 'rejects a representable first page when the store refuses the input',
       condition: 'The store returns false for a short final page.',
-      expectedResult: 'Returns transcript-too-large after one save attempt.',
+      expectedResult:
+        'Returns TRANSCRIPT_STORE_LIMIT_EXCEEDED (3116) with limitBytes set to 64 MiB and no cause after one save attempt.',
     },
     storeException: {
       id: 'unit.createFirstTranscriptPage.storeException',
       title: 'propagates an unexpected exception during save',
       condition: 'The store throws an unexpected error.',
-      expectedResult: 'The error reaches the caller.',
+      expectedResult: 'The original error reaches the caller by reference.',
     },
   },
 } satisfies CaseSuite

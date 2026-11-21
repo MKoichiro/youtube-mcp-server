@@ -1,14 +1,32 @@
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 
+import { AppError } from '#src/errors/index'
 import { parseWebVttCues } from '#src/ytDlp/transcript/parseWebVttCues'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { parseWebVttCuesSuite } from '#test/cases/unit/ytDlp/transcript/parseWebVttCues'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = parseWebVttCuesSuite.cases
-const parse = (input: string) => [...parseWebVttCues(input)]
+const parse = (input: string) =>
+  [...parseWebVttCues(input)].map((result) => {
+    assert(result.ok)
+    return result.data
+  })
 const document = (body: string) => 'WEBVTT\n\n' + body
 const firstBlock = '00:00:00.000 --> 00:00:01.000\nfirst'
 const firstCue = { startSeconds: 0, endSeconds: 1, rawText: 'first', timingErrors: [] }
+
+const expectFinalFailure = (iterator: ReturnType<typeof parseWebVttCues>) => {
+  const next = iterator.next()
+  assert(!next.done)
+  const error = expectFailureResult(next.value)
+  expect(error).toBeInstanceOf(AppError)
+  expect(error.name).toBe('TRANSCRIPT_WEBVTT_INVALID')
+  expect(error.code).toBe(3114)
+  expect(error.params).toStrictEqual({})
+  expect(iterator.next()).toStrictEqual({ value: undefined, done: true })
+  return error
+}
 
 describe('parseWebVttCues', () => {
   it(caseTitle(cases.normal), () => {
@@ -50,8 +68,8 @@ describe('parseWebVttCues', () => {
       formFeed: 'WEBVTT\f\n\n' + firstBlock,
     }),
   )('$name', ({ data }) => {
-    const iterator = parseWebVttCues(data)
-    expect(() => iterator.next()).toThrow('Missing WebVTT signature')
+    const error = expectFinalFailure(parseWebVttCues(data))
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
   })
 
   it.each(
@@ -105,7 +123,8 @@ describe('parseWebVttCues', () => {
   it.each(caseRows(cases.unknownMarker, { note: 'NOTES', style: 'STYLES', region: 'REGIONS' }))(
     '$name',
     ({ data }) => {
-      expect(() => parse(document(data + '\nunknown content'))).toThrow('Unrecognized WebVTT block')
+      const iterator = parseWebVttCues(document(data + '\nunknown content'))
+      expect(expectFinalFailure(iterator).cause).toStrictEqual({ offset: document('').length })
     },
   )
 
@@ -272,17 +291,26 @@ describe('parseWebVttCues', () => {
   })
 
   it(caseTitle(cases.unknownBlock), () => {
-    expect(() => parse(document('unknown content\nanother line'))).toThrow(
-      'Unrecognized WebVTT block',
-    )
+    const iterator = parseWebVttCues(document('unknown content\nanother line'))
+    expect(expectFinalFailure(iterator).cause).toStrictEqual({ offset: document('').length })
   })
 
   it(caseTitle(cases.laterUnknownBlock), () => {
     const iterator = parseWebVttCues(
       document(firstBlock + '\n\nunknown content\n\n00:00:02.000 --> 00:00:03.000\nsecond'),
     )
-    expect(iterator.next()).toStrictEqual({ value: firstCue, done: false })
-    expect(() => iterator.next()).toThrow('Unrecognized WebVTT block')
+    expect(iterator.next()).toStrictEqual({ value: { ok: true, data: firstCue }, done: false })
+    expect(expectFinalFailure(iterator).cause).toStrictEqual({
+      offset: document(firstBlock + '\n\n').length,
+    })
+  })
+
+  it(caseTitle(cases.normalizedOffset), () => {
+    const prefix = 'WEBVTT\n\nNOTE 字🎵\n\n'
+    const input = prefix.replaceAll('\n', '\r\n') + 'unknown content'
+    expect(expectFinalFailure(parseWebVttCues(input)).cause).toStrictEqual({
+      offset: prefix.length,
+    })
   })
 
   it(caseTitle(cases.repeatedText), () => {

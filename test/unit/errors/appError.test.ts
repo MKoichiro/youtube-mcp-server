@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { errorConfigs } from '#src/errors/errorConfigs'
 import { AppError, type AppErrorArgs } from '#src/errors/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { appErrorSuite } from '#test/cases/unit/errors/appError'
@@ -193,5 +194,171 @@ describe('AppError', () => {
     expect(error.name).toBe(args[0])
     expect(error.code).toBe(code)
     expect(error.level).toBe(level)
+  })
+
+  it.each(
+    caseRows(cases.transcriptClassification, {
+      invalidCursor: {
+        args: ['INPUT_INVALID_TRANSCRIPT_CURSOR'],
+        code: 2006,
+        level: 'info',
+        message:
+          'Invalid transcript cursor. Use the nextCursor from a previous page or start again with video.',
+      },
+      preparation: {
+        args: ['TRANSCRIPT_PREPARATION_FAILED'],
+        code: 3101,
+        level: 'error',
+        message: 'The server could not prepare yt-dlp for subtitle retrieval.',
+      },
+      listFailure: {
+        args: ['TRANSCRIPT_LIST_FAILED'],
+        code: 3102,
+        level: 'warn',
+        message: 'Failed to retrieve the subtitle list.',
+      },
+      invalidList: {
+        args: ['TRANSCRIPT_LIST_INVALID'],
+        code: 3103,
+        level: 'error',
+        message: 'yt-dlp returned invalid subtitle list data for the requested video.',
+      },
+      unknownLiveStatus: {
+        args: ['TRANSCRIPT_LIVE_STATUS_UNKNOWN'],
+        code: 3104,
+        level: 'warn',
+        message: 'Could not determine the live status of the video.',
+      },
+      live: {
+        args: ['TRANSCRIPT_STREAM_UNAVAILABLE', { params: { state: 'live' } }],
+        code: 3105,
+        level: 'info',
+        message: 'Transcripts are unavailable while the stream is live.',
+      },
+      upcoming: {
+        args: ['TRANSCRIPT_STREAM_UNAVAILABLE', { params: { state: 'upcoming' } }],
+        code: 3105,
+        level: 'info',
+        message: 'Transcripts are unavailable while the stream is upcoming.',
+      },
+      archiveProcessing: {
+        args: ['TRANSCRIPT_ARCHIVE_PROCESSING'],
+        code: 3106,
+        level: 'info',
+        message: 'The recording is still being processed. Try again later.',
+      },
+      missingManualList: {
+        args: ['TRANSCRIPT_LIST_MISSING', { params: { subtitleType: 'manual' } }],
+        code: 3107,
+        level: 'warn',
+        message: 'The manual subtitle list is missing.',
+      },
+      missingAutomaticList: {
+        args: ['TRANSCRIPT_LIST_MISSING', { params: { subtitleType: 'automatic' } }],
+        code: 3107,
+        level: 'warn',
+        message: 'The automatic subtitle list is missing.',
+      },
+      unresolvedManual: {
+        args: ['TRANSCRIPT_CANDIDATES_UNRESOLVED', { params: { subtitleType: 'manual' } }],
+        code: 3108,
+        level: 'warn',
+        message: 'Could not determine which subtitles in the manual list are eligible.',
+      },
+      unresolvedAutomatic: {
+        args: ['TRANSCRIPT_CANDIDATES_UNRESOLVED', { params: { subtitleType: 'automatic' } }],
+        code: 3108,
+        level: 'warn',
+        message: 'Could not determine which subtitles in the automatic list are eligible.',
+      },
+      noSubtitles: {
+        args: ['TRANSCRIPT_NO_SUBTITLES'],
+        code: 3109,
+        level: 'info',
+        message: 'No eligible subtitles are available for this video.',
+      },
+      noWebVtt: {
+        args: ['TRANSCRIPT_WEBVTT_UNAVAILABLE'],
+        code: 3110,
+        level: 'warn',
+        message: 'The selected subtitle has no downloadable WebVTT format.',
+      },
+      download: {
+        args: ['TRANSCRIPT_DOWNLOAD_FAILED'],
+        code: 3111,
+        level: 'warn',
+        message: 'Failed to retrieve the selected subtitle.',
+      },
+      listOutput: {
+        args: [
+          'TRANSCRIPT_PROCESS_OUTPUT_TOO_LARGE',
+          { params: { stage: 'list', stream: 'stdout', limitBytes: 8192 } },
+        ],
+        code: 3112,
+        level: 'warn',
+        message: 'The subtitle list command exceeded its stdout limit of 8192 bytes.',
+      },
+      downloadDiagnostics: {
+        args: [
+          'TRANSCRIPT_PROCESS_OUTPUT_TOO_LARGE',
+          { params: { stage: 'download', stream: 'stderr', limitBytes: 4096 } },
+        ],
+        code: 3112,
+        level: 'warn',
+        message: 'The subtitle download command exceeded its stderr limit of 4096 bytes.',
+      },
+      webVttSize: {
+        args: ['TRANSCRIPT_WEBVTT_TOO_LARGE', { params: { limitBytes: 6000 } }],
+        code: 3113,
+        level: 'warn',
+        message: 'The WebVTT subtitle exceeds the input limit of 6000 bytes.',
+      },
+      invalidWebVtt: {
+        args: ['TRANSCRIPT_WEBVTT_INVALID'],
+        code: 3114,
+        level: 'warn',
+        message: 'The selected subtitle is not a valid WebVTT document.',
+      },
+      pageSize: {
+        args: ['TRANSCRIPT_PAGE_TOO_LARGE', { params: { limitCharacters: 2000 } }],
+        code: 3115,
+        level: 'warn',
+        message: 'Cannot build a transcript page within the response limit of 2000 characters.',
+      },
+      storeSize: {
+        args: ['TRANSCRIPT_STORE_LIMIT_EXCEEDED', { params: { limitBytes: 9000 } }],
+        code: 3116,
+        level: 'warn',
+        message: 'The transcript exceeds the storage limit of 9000 bytes for a single result.',
+      },
+      missingResult: {
+        args: ['TRANSCRIPT_RESULT_UNAVAILABLE'],
+        code: 3117,
+        level: 'info',
+        message: 'The saved transcript is unavailable. Start a new request with video.',
+      },
+      timeout: {
+        args: ['TRANSCRIPT_TIMEOUT', { params: { timeoutMs: 4500 } }],
+        code: 3118,
+        level: 'warn',
+        message: 'The transcript request timed out after 4500 ms.',
+      },
+    } satisfies Record<
+      string,
+      { args: AppErrorArgs; code: number; level: 'info' | 'warn' | 'error'; message: string }
+    >),
+  )('$name', ({ data: { args, code, level, message } }) => {
+    const error = new AppError(...args)
+
+    expect(error.name).toBe(args[0])
+    expect(error.code).toBe(code)
+    expect(error.level).toBe(level)
+    expect(error.message).toBe(message)
+  })
+
+  it(caseTitle(cases.uniqueCodes), () => {
+    const codes = Object.values(errorConfigs).map(({ code }) => code)
+
+    expect(new Set(codes).size).toBe(codes.length)
   })
 })

@@ -8,8 +8,8 @@ import { handleGetVideoInfo } from '#src/tools/getVideoInfo/handleGetVideoInfo'
 import type { VideoResultItem } from '#src/tools/getVideoInfo/schema/structuredContentSchema'
 import { normalizeVideoId } from '#src/videoId'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
-import { fetchVideos } from '#src/youtubeDataApi/videos/fetchVideos'
-import type { VideoMetadata, VideosRequest } from '#src/youtubeDataApi/videos/types'
+import { fetchVideos } from '#src/youtubeDataApi/videoInfo/fetchVideos'
+import type { VideoMetadata, VideosRequest } from '#src/youtubeDataApi/videoInfo/types'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { handleGetVideoInfoSuite } from '#test/cases/unit/tools/getVideoInfo/handleGetVideoInfo'
 import { YTF } from '#test/fixtures/youtube'
@@ -19,7 +19,7 @@ const cases = handleGetVideoInfoSuite.cases
 
 // 下位の正規化・取得を置き換え，各段階の結果を Tool がどう返すかを分離して確認する．
 vi.mock('#src/videoId')
-vi.mock('#src/youtubeDataApi/videos/fetchVideos')
+vi.mock('#src/youtubeDataApi/videoInfo/fetchVideos')
 
 const normalizeVideoIdMock = vi.mocked(normalizeVideoId)
 const fetchVideosMock = vi.mocked(fetchVideos)

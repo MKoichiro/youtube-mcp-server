@@ -208,5 +208,162 @@ export const appErrorSuite = {
         },
       },
     },
+    transcriptClassification: {
+      id: 'unit.errors.transcriptClassification',
+      title: 'reports the public transcript error with its code, level, and message',
+      condition: 'An application error is constructed for a known transcript failure.',
+      expectedResult:
+        'The error exposes the expected name, code, level, and complete public message with any supplied parameters substituted.',
+      patterns: {
+        invalidCursor: {
+          label: 'invalid cursor',
+          condition: 'The supplied cursor is invalid.',
+          expectedResult:
+            'The error has code 2006, level info, and the public message for this condition.',
+        },
+        preparation: {
+          label: 'preparation failure',
+          condition: 'The server cannot prepare yt-dlp.',
+          expectedResult:
+            'The error has code 3101, level error, and the public message for this condition.',
+        },
+        listFailure: {
+          label: 'list retrieval failure',
+          condition: 'The subtitle list cannot be retrieved.',
+          expectedResult:
+            'The error has code 3102, level warn, and the public message for this condition.',
+        },
+        invalidList: {
+          label: 'invalid list data',
+          condition: 'The retrieved list is invalid for the video.',
+          expectedResult:
+            'The error has code 3103, level error, and the public message for this condition.',
+        },
+        unknownLiveStatus: {
+          label: 'unknown live status',
+          condition: 'The live status of the video cannot be determined.',
+          expectedResult:
+            'The error has code 3104, level warn, and the public message for this condition.',
+        },
+        live: {
+          label: 'live stream',
+          condition: 'The stream is currently live.',
+          expectedResult:
+            'The error has code 3105, level info, and the public message for this condition.',
+        },
+        upcoming: {
+          label: 'upcoming stream',
+          condition: 'The stream has not started.',
+          expectedResult:
+            'The error has code 3105, level info, and the public message for this condition.',
+        },
+        archiveProcessing: {
+          label: 'recording in progress',
+          condition: 'The stream has ended and the recording is still being processed.',
+          expectedResult:
+            'The error has code 3106, level info, and the public message for this condition.',
+        },
+        missingManualList: {
+          label: 'missing manual list',
+          condition: 'The response contains no manual subtitle list.',
+          expectedResult:
+            'The error has code 3107, level warn, and the public message for this condition.',
+        },
+        missingAutomaticList: {
+          label: 'missing automatic list',
+          condition: 'The response contains no automatic subtitle list.',
+          expectedResult:
+            'The error has code 3107, level warn, and the public message for this condition.',
+        },
+        unresolvedManual: {
+          label: 'unresolved manual subtitles',
+          condition: 'Eligibility cannot be determined for the manual list.',
+          expectedResult:
+            'The error has code 3108, level warn, and the public message for this condition.',
+        },
+        unresolvedAutomatic: {
+          label: 'unresolved automatic subtitles',
+          condition: 'Eligibility cannot be determined for the automatic list.',
+          expectedResult:
+            'The error has code 3108, level warn, and the public message for this condition.',
+        },
+        noSubtitles: {
+          label: 'no eligible subtitles',
+          condition: 'Both lists have been checked and contain no eligible subtitles.',
+          expectedResult:
+            'The error has code 3109, level info, and the public message for this condition.',
+        },
+        noWebVtt: {
+          label: 'no WebVTT format',
+          condition: 'The selected subtitle has no downloadable WebVTT format.',
+          expectedResult:
+            'The error has code 3110, level warn, and the public message for this condition.',
+        },
+        download: {
+          label: 'download failure',
+          condition: 'Retrieving the selected subtitle failed.',
+          expectedResult:
+            'The error has code 3111, level warn, and the public message for this condition.',
+        },
+        listOutput: {
+          label: 'list output exceeds limit',
+          condition:
+            'Standard output for the list command exceeds its configured limit of 8192 bytes.',
+          expectedResult:
+            'The error has code 3112, level warn, and the public message for this condition.',
+        },
+        downloadDiagnostics: {
+          label: 'download diagnostics exceed limit',
+          condition:
+            'Standard error for the download command exceeds its configured limit of 4096 bytes.',
+          expectedResult:
+            'The error has code 3112, level warn, and the public message for this condition.',
+        },
+        webVttSize: {
+          label: 'WebVTT input too large',
+          condition: 'Reading the WebVTT file exceeds the configured limit of 6000 bytes.',
+          expectedResult:
+            'The error has code 3113, level warn, and the public message for this condition.',
+        },
+        invalidWebVtt: {
+          label: 'invalid WebVTT',
+          condition: 'The WebVTT document cannot be parsed.',
+          expectedResult:
+            'The error has code 3114, level warn, and the public message for this condition.',
+        },
+        pageSize: {
+          label: 'page too large',
+          condition:
+            'No transcript page fits within the configured response limit of 2000 characters.',
+          expectedResult:
+            'The error has code 3115, level warn, and the public message for this condition.',
+        },
+        storeSize: {
+          label: 'transcript too large to store',
+          condition: 'The entire transcript exceeds the configured storage limit of 9000 bytes.',
+          expectedResult:
+            'The error has code 3116, level warn, and the public message for this condition.',
+        },
+        missingResult: {
+          label: 'saved result unavailable',
+          condition: 'A valid cursor refers to a transcript that the store can no longer provide.',
+          expectedResult:
+            'The error has code 3117, level info, and the public message for this condition.',
+        },
+        timeout: {
+          label: 'request timeout',
+          condition: 'The entire transcript request exceeded its configured deadline of 4500 ms.',
+          expectedResult:
+            'The error has code 3118, level warn, and the public message for this condition.',
+        },
+      },
+    },
+    uniqueCodes: {
+      id: 'unit.errors.uniqueCodes',
+      title: 'assigns a distinct public code to every error classification',
+      condition: 'The error catalog includes all existing and transcript classifications.',
+      expectedResult:
+        'The number of distinct codes equals the number of configured classifications.',
+    },
   },
 } as const satisfies CaseSuite

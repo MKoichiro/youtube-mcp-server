@@ -7,7 +7,8 @@ export const parseWebVttCuesSuite = {
     normal: {
       title: 'reads cues in file order with independent times and unchanged text',
       condition: 'Two timed cues include an optional identifier and display settings.',
-      expectedResult: 'Returns both cues in order with seconds, raw text, and no timing errors.',
+      expectedResult:
+        'Yields both cues as success results in order with seconds, raw text, and no timing errors.',
       id: 'unit.parseWebVttCues.normal',
     },
     headerMetadata: {
@@ -37,9 +38,9 @@ export const parseWebVttCuesSuite = {
       id: 'unit.parseWebVttCues.signatureVariants',
     },
     invalidSignature: {
-      title: 'rejects a missing or malformed signature during iteration',
+      title: 'yields a failure for a missing or malformed signature',
       condition: 'The document does not have a valid WebVTT signature.',
-      expectedResult: 'Iteration throws a signature error.',
+      expectedResult: 'Yields error 3114 without a cause and ends iteration.',
       patterns: {
         empty: {
           label: 'empty input',
@@ -145,7 +146,8 @@ export const parseWebVttCuesSuite = {
     unknownMarker: {
       title: 'does not classify a prefix match as a metadata block',
       condition: 'A body block has no timing line and only resembles a recognized marker.',
-      expectedResult: 'Throws an unrecognized-block error.',
+      expectedResult:
+        'Yields error 3114 with the start offset of the unknown block and ends iteration.',
       patterns: {
         note: {
           label: 'NOTE suffix',
@@ -225,7 +227,7 @@ export const parseWebVttCuesSuite = {
       title: 'retains a damaged cue between two valid cues',
       condition: 'Only the middle cue has an unreadable start time.',
       expectedResult:
-        'Returns all three cues in order and preserves the middle end time and body with a start-time error.',
+        'Yields three success results in order and preserves the middle end time and body with a start-time error.',
       id: 'unit.parseWebVttCues.damagedMiddle',
     },
     timingParts: {
@@ -306,17 +308,26 @@ export const parseWebVttCuesSuite = {
       id: 'unit.parseWebVttCues.allTimingErrors',
     },
     unknownBlock: {
-      title: 'rejects an unidentified body block instead of returning empty success',
+      title: 'reports an unidentified body block during iteration',
       condition: 'A nonempty body block has neither timings nor a recognized metadata marker.',
-      expectedResult: 'Throws an unrecognized-block error.',
+      expectedResult:
+        'Yields error 3114 with the start offset of the unknown block and ends iteration.',
       id: 'unit.parseWebVttCues.unknownBlock',
     },
     laterUnknownBlock: {
       title: 'reports a structural failure when iteration reaches an unknown block',
       condition: 'A valid cue is followed by an unidentified block and then another valid cue.',
       expectedResult:
-        'Yields the first cue, then throws rather than silently skipping the unknown block.',
+        'Yields the successful first cue, then error 3114 with the unknown block offset and no further cues.',
       id: 'unit.parseWebVttCues.laterUnknownBlock',
+    },
+    normalizedOffset: {
+      title: 'reports the unknown block offset in normalized UTF-16 code units',
+      condition:
+        'The prefix before the block contains CRLF line endings, Japanese text, and an emoji.',
+      expectedResult:
+        'The 3114 cause offset equals the length of the prefix after CRLF is normalized to LF.',
+      id: 'unit.parseWebVttCues.normalizedOffset',
     },
     repeatedText: {
       title: 'keeps repeated text in separate cues',

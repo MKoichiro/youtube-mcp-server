@@ -1,3 +1,6 @@
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import type { Result } from '#src/result/index'
+import { failure, success } from '#src/result/index'
 import { parseWebVttTimestamp } from '#src/ytDlp/transcript/parseWebVttTimestamp'
 
 /** 表示区間 1 件の時刻と，タグ・文字参照を含む元の本文．timingErrors には時刻行から判明した理由を格納する． */
@@ -61,14 +64,17 @@ const parseTimingLine = (line: string) => {
  * WebVTT の各表示区間をファイル順に読み出す．
  *
  * @param webVtt - 取得した WebVTT 全文．
- * @returns 読めた時刻，時刻行のエラー，未変換の本文を順に返すイテレーター．
- * @throws 反復中にヘッダーまたは表示区間の構造を識別できなかった場合のエラー．
+ * @returns 識別できた区間を成功 Result として順に返すイテレーター．
+ * 署名不正または識別不能なブロックでは TRANSCRIPT_WEBVTT_INVALID を 1 件返して反復を終える．
+ * ブロックを識別できない場合，cause.offset は改行を LF にそろえた文字列内の UTF-16 コード単位の位置．
+ * @throws 解析中に生じた想定外の例外をそのまま伝える．
  */
-export function* parseWebVttCues(webVtt: string): Generator<WebVttCue, void> {
+export function* parseWebVttCues(webVtt: string): Generator<Result<WebVttCue>, void> {
   const input = webVtt.replace(/\r\n?/gu, '\n').replaceAll('\0', '\uFFFD')
   const header = readLine(input, 0)
   if (!/^\uFEFF?WEBVTT(?:[ \t]|$)/u.test(header.text)) {
-    throw new Error('Missing WebVTT signature')
+    yield failure(EN.TRANSCRIPT_WEBVTT_INVALID)
+    return
   }
 
   // YouTube がヘッダー内に出す Kind や Language などの行を読み飛ばす．
@@ -90,7 +96,8 @@ export function* parseWebVttCues(webVtt: string): Generator<WebVttCue, void> {
         position = findBoundary(input, position)
         continue
       } else {
-        throw new Error('Unrecognized WebVTT block at offset ' + blockStart)
+        yield failure(EN.TRANSCRIPT_WEBVTT_INVALID, { cause: { offset: blockStart } })
+        return
       }
     }
 
@@ -98,6 +105,6 @@ export function* parseWebVttCues(webVtt: string): Generator<WebVttCue, void> {
     position = findBoundary(input, bodyStart)
     // 最後の行終端だけを除き，本文中の改行やスペースだけの行も保持する．
     const bodyEnd = position > bodyStart && input[position - 1] === '\n' ? position - 1 : position
-    yield { ...parseTimingLine(line.text), rawText: input.slice(bodyStart, bodyEnd) }
+    yield success({ ...parseTimingLine(line.text), rawText: input.slice(bodyStart, bodyEnd) })
   }
 }

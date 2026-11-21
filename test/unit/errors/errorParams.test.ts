@@ -92,6 +92,73 @@ describe('Application error parameter types', () => {
     >()
   })
 
+  it(caseTitle(cases.transcriptSelectionParameters), () => {
+    type SubtitleType = 'manual' | 'automatic'
+    type ValidArgs =
+      | ['TRANSCRIPT_STREAM_UNAVAILABLE', { params: { state: 'live' | 'upcoming' } }]
+      | ['TRANSCRIPT_LIST_MISSING', { params: { subtitleType: SubtitleType } }]
+      | ['TRANSCRIPT_CANDIDATES_UNRESOLVED', { params: { subtitleType: SubtitleType } }]
+
+    type InvalidArgs =
+      | ['TRANSCRIPT_STREAM_UNAVAILABLE']
+      | ['TRANSCRIPT_STREAM_UNAVAILABLE', { params: { state: 'post_live' } }]
+      | ['TRANSCRIPT_LIST_MISSING', { params: { subtitleType: 'translated' } }]
+      | ['TRANSCRIPT_CANDIDATES_UNRESOLVED', { params: { subtitleType: string } }]
+
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+  })
+
+  it(caseTitle(cases.transcriptLimitParameters), () => {
+    type OutputLimit = {
+      readonly stage: 'list' | 'download'
+      readonly stream: 'stdout' | 'stderr'
+      readonly limitBytes: number
+    }
+    expectTypeOf<AppErrorOptions<'TRANSCRIPT_PROCESS_OUTPUT_TOO_LARGE'>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params: OutputLimit }
+    >()
+
+    type ValidArgs =
+      | ['TRANSCRIPT_WEBVTT_TOO_LARGE', { params: { limitBytes: number } }]
+      | ['TRANSCRIPT_STORE_LIMIT_EXCEEDED', { params: { limitBytes: number } }]
+      | ['TRANSCRIPT_PAGE_TOO_LARGE', { params: { limitCharacters: number } }]
+      | ['TRANSCRIPT_TIMEOUT', { params: { timeoutMs: number } }]
+
+    type InvalidArgs =
+      | ['TRANSCRIPT_WEBVTT_TOO_LARGE', { params: { limitCharacters: number } }]
+      | ['TRANSCRIPT_STORE_LIMIT_EXCEEDED', { params: { limitBytes: string } }]
+      | ['TRANSCRIPT_PAGE_TOO_LARGE', { params: { limitBytes: number } }]
+      | ['TRANSCRIPT_TIMEOUT', { cause: unknown }]
+      | ['TRANSCRIPT_TIMEOUT', { params: { timeoutMs: string } }]
+
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+  })
+
+  it(caseTitle(cases.transcriptNoParameters), () => {
+    type Name =
+      | 'INPUT_INVALID_TRANSCRIPT_CURSOR'
+      | 'TRANSCRIPT_PREPARATION_FAILED'
+      | 'TRANSCRIPT_LIST_FAILED'
+      | 'TRANSCRIPT_LIST_INVALID'
+      | 'TRANSCRIPT_LIVE_STATUS_UNKNOWN'
+      | 'TRANSCRIPT_ARCHIVE_PROCESSING'
+      | 'TRANSCRIPT_NO_SUBTITLES'
+      | 'TRANSCRIPT_WEBVTT_UNAVAILABLE'
+      | 'TRANSCRIPT_DOWNLOAD_FAILED'
+      | 'TRANSCRIPT_WEBVTT_INVALID'
+      | 'TRANSCRIPT_RESULT_UNAVAILABLE'
+
+    expectTypeOf<AppErrorOptions<Name>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params?: never }
+    >()
+  })
+
   it(caseTitle(cases.optionalParameters), () => {
     type ValidArgs =
       | ['YOUTUBE_RESPONSE_INVALID']

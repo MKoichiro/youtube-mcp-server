@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 
-import { failure, success } from '#lib/result/index'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure, success } from '#src/result/index'
 
-import { buildTranscriptPage } from './buildTranscriptPage.ts'
-import type { TranscriptStore } from './createTranscriptStore.ts'
+import { buildTranscriptPage, MAX_TRANSCRIPT_PAGE_CHARACTERS } from './buildTranscriptPage.ts'
+import { MAX_TRANSCRIPT_STORE_BYTES, type TranscriptStore } from './createTranscriptStore.ts'
 import type { TranscriptData } from './transcriptData.ts'
 import type { TranscriptPageResult } from './transcriptPageResult.ts'
 
@@ -28,10 +29,14 @@ export const createFirstTranscriptPage = (
   const transcriptId = randomUUID()
   const page = buildTranscriptPage(transcript, transcriptId)
   if (page === null) {
-    return failure('page-too-large')
+    return failure(EN.TRANSCRIPT_PAGE_TOO_LARGE, {
+      params: { limitCharacters: MAX_TRANSCRIPT_PAGE_CHARACTERS },
+    })
   }
   if (!store.save(transcriptId, transcript)) {
-    return failure('transcript-too-large')
+    return failure(EN.TRANSCRIPT_STORE_LIMIT_EXCEEDED, {
+      params: { limitBytes: MAX_TRANSCRIPT_STORE_BYTES },
+    })
   }
   return success(page)
 }
