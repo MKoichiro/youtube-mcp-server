@@ -1,0 +1,156 @@
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
+
+import { failure, type Result, success } from '#lib/result/index'
+import type { AuthStoreAccessError } from '#src/auth/readAuthStoreState'
+import {
+  findWslAuthStoreItem,
+  type WslAuthStoreItemLocation,
+} from '#src/auth/wsl/findWslAuthStoreItem'
+import { resolveWslAuthStoreCollection } from '#src/auth/wsl/resolveWslAuthStoreCollection'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { findWslAuthStoreItemSuite } from '#test/cases/unit/auth/wsl/findWslAuthStoreItem'
+
+const { execute } = vi.hoisted(() => ({
+  execute: vi.fn<(file: string, args: string[], options: object) => Promise<{ stdout: string }>>(),
+}))
+vi.mock('node:child_process', async () => {
+  const { promisify } = await import('node:util')
+  return { execFile: Object.assign(vi.fn(), { [promisify.custom]: execute }) }
+})
+vi.mock('#src/auth/wsl/resolveWslAuthStoreCollection', () => ({
+  resolveWslAuthStoreCollection: vi.fn(),
+}))
+
+const cases = findWslAuthStoreItemSuite.cases
+const collectionPath = '/org/freedesktop/secrets/collection/Example_2'
+const itemPath = '/org/freedesktop/secrets/item/7'
+const reply = (type: string, data: unknown) => ({ stdout: JSON.stringify({ type, data }) })
+const search = (...paths: string[]) => reply('ao', [paths])
+const locked = reply('b', true)
+const unlocked = reply('b', false)
+const problem = new Error('metadata query failed')
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  vi.mocked(resolveWslAuthStoreCollection).mockResolvedValue(success(collectionPath))
+})
+
+describe('findWslAuthStoreItem', () => {
+  it(caseTitle(cases.locationType), () => {
+    expectTypeOf<WslAuthStoreItemLocation>().toEqualTypeOf<{
+      readonly collectionPath: string
+      readonly itemPath: string | null
+    }>()
+    expectTypeOf(findWslAuthStoreItem).returns.resolves.toEqualTypeOf<
+      Result<WslAuthStoreItemLocation, AuthStoreAccessError>
+    >()
+  })
+
+  it(caseTitle(cases.single), async () => {
+    execute
+      .mockResolvedValueOnce(search(itemPath))
+      .mockResolvedValueOnce(unlocked)
+      .mockResolvedValueOnce(unlocked)
+    expect(await findWslAuthStoreItem()).toStrictEqual(success({ collectionPath, itemPath }))
+    const prefix = ['--user', '--json=short']
+    const service = 'org.freedesktop.secrets'
+    expect(execute.mock.calls.map(([, args]) => args)).toStrictEqual([
+      [
+        ...prefix,
+        'call',
+        service,
+        collectionPath,
+        'org.freedesktop.Secret.Collection',
+        'SearchItems',
+        'a{ss}',
+        '2',
+        'application',
+        'youtube-mcp-server',
+        'record',
+        'auth-state',
+      ],
+      [
+        ...prefix,
+        'get-property',
+        service,
+        collectionPath,
+        'org.freedesktop.Secret.Collection',
+        'Locked',
+      ],
+      [...prefix, 'get-property', service, itemPath, 'org.freedesktop.Secret.Item', 'Locked'],
+    ])
+  })
+
+  it(caseTitle(cases.absent), async () => {
+    execute.mockResolvedValueOnce(search()).mockResolvedValueOnce(unlocked)
+    expect(await findWslAuthStoreItem()).toStrictEqual(success({ collectionPath, itemPath: null }))
+    expect(execute).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(caseRows(cases.resolution, { locked: 'locked', unavailable: 'unavailable' } as const))(
+    '$name',
+    async ({ data: reason }) => {
+      vi.mocked(resolveWslAuthStoreCollection).mockResolvedValueOnce(failure(reason))
+      expect(await findWslAuthStoreItem()).toStrictEqual(failure(reason))
+      expect(execute).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each(caseRows(cases.relocked, { noMatch: search(), match: search(itemPath), failed: null }))(
+    '$name',
+    async ({ data }) => {
+      if (data === null) {
+        execute.mockRejectedValueOnce(problem)
+      } else {
+        execute.mockResolvedValueOnce(data)
+      }
+      execute.mockResolvedValueOnce(locked)
+      expect(await findWslAuthStoreItem()).toStrictEqual(failure('locked'))
+      expect(execute).toHaveBeenCalledTimes(2)
+    },
+  )
+
+  it.each(
+    caseRows(cases.invalid, {
+      ambiguous: search(itemPath, '/org/freedesktop/secrets/item/8'),
+      root: search('/'),
+      relative: search('relative'),
+      signature: reply('as', [[itemPath]]),
+      flat: reply('ao', [itemPath]),
+      missing: reply('ao', []),
+      malformed: { stdout: '{' },
+      rejected: null,
+    }),
+  )('$name', async ({ data }) => {
+    if (data === null) {
+      execute.mockRejectedValueOnce(problem)
+    } else {
+      execute.mockResolvedValueOnce(data)
+    }
+    execute.mockResolvedValueOnce(unlocked)
+    expect(await findWslAuthStoreItem()).toStrictEqual(failure('unavailable'))
+    expect(execute).toHaveBeenCalledTimes(2)
+  })
+
+  it(caseTitle(cases.itemLocked), async () => {
+    execute
+      .mockResolvedValueOnce(search(itemPath))
+      .mockResolvedValueOnce(unlocked)
+      .mockResolvedValueOnce(locked)
+    expect(await findWslAuthStoreItem()).toStrictEqual(failure('locked'))
+    expect(execute).toHaveBeenCalledTimes(3)
+  })
+
+  it.each(caseRows(cases.propertyFailure, { collection: false, item: true }))(
+    '$name',
+    async ({ data: failItem }) => {
+      execute.mockResolvedValueOnce(search(itemPath))
+      if (failItem) {
+        execute.mockResolvedValueOnce(unlocked)
+      }
+      execute.mockRejectedValueOnce(problem)
+      expect(await findWslAuthStoreItem()).toStrictEqual(failure('unavailable'))
+      expect(execute).toHaveBeenCalledTimes(failItem ? 3 : 2)
+    },
+  )
+})

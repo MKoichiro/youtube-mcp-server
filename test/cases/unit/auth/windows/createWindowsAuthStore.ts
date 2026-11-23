@@ -1,0 +1,51 @@
+import type { CaseSuite } from '#test/cases/types'
+
+/** Windows 保管庫が同じ保存先を読み書きし，保存完了までロックを保持することを検証する． */
+export const createWindowsAuthStoreSuite = {
+  testFile: 'test/unit/auth/windows/createWindowsAuthStore.test.ts',
+  cases: {
+    root: {
+      id: 'unit.createWindowsAuthStore.root',
+      title: 'binds reads, writes and the lock to the same root',
+      condition: 'The environment changes after creating the store.',
+      expectedResult:
+        'Reads directly using the original root and passes the matching reader and writer to one locked operation.',
+      patterns: {
+        explicit: { label: 'explicit root', condition: 'The caller supplies a custom root.' },
+        environment: { label: 'default root', condition: 'The environment supplies the root.' },
+      },
+    },
+    acquireFailure: {
+      id: 'unit.createWindowsAuthStore.acquireFailure',
+      title: 'skips the operation if the lock cannot be acquired',
+      condition: 'Acquiring the write lock returns unavailable.',
+      expectedResult: 'Returns unavailable without reading, writing or releasing a lock.',
+    },
+    completion: {
+      id: 'unit.createWindowsAuthStore.completion',
+      title: 'holds the lock until the write settles and waits for release',
+      condition: 'The write and the lock release complete independently.',
+      expectedResult:
+        'Starts release after saving and returns the original result only after release.',
+    },
+    operationFailure: {
+      id: 'unit.createWindowsAuthStore.operationFailure',
+      title: 'preserves a failure result from the operation',
+      condition: 'The operation returns a registration change failure.',
+      expectedResult: 'Releases the lock and returns the original failure result.',
+    },
+    exception: {
+      id: 'unit.createWindowsAuthStore.exception',
+      title: 'preserves an exception from the operation',
+      condition: 'The operation cannot return a result.',
+      expectedResult: 'Releases the lock and rejects with the original exception.',
+      patterns: {
+        synchronous: { label: 'synchronous throw', condition: 'The operation throws directly.' },
+        rejected: {
+          label: 'rejected promise',
+          condition: 'The operation returns a rejected promise.',
+        },
+      },
+    },
+  },
+} as const satisfies CaseSuite

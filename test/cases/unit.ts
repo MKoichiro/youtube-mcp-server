@@ -1,4 +1,22 @@
 import type { CaseCatalog } from './types.ts'
+import { authStoreStateSuite } from './unit/auth/authStoreState.ts'
+import { authStoreStateCodecSuite } from './unit/auth/authStoreStateCodec.ts'
+import { desktopClientConfigSuite } from './unit/auth/desktopClientConfig.ts'
+import { readAuthStoreStateSuite } from './unit/auth/readAuthStoreState.ts'
+import { resolveAuthStoreSuite } from './unit/auth/resolveAuthStore.ts'
+import { updateAuthStoreStateSuite } from './unit/auth/updateAuthStoreState.ts'
+import { acquireWindowsAuthStoreWriteLockSuite } from './unit/auth/windows/acquireWindowsAuthStoreWriteLock.ts'
+import { createWindowsAuthStoreSuite } from './unit/auth/windows/createWindowsAuthStore.ts'
+import { createWindowsAuthStoreReaderSuite } from './unit/auth/windows/createWindowsAuthStoreReader.ts'
+import { createWindowsAuthStoreWriterSuite } from './unit/auth/windows/createWindowsAuthStoreWriter.ts'
+import { windowsAuthStoreProtectionSuite } from './unit/auth/windows/windowsAuthStoreProtection.ts'
+import { acquireWslAuthStoreWriteLockSuite } from './unit/auth/wsl/acquireWslAuthStoreWriteLock.ts'
+import { createWslAuthStoreReaderSuite } from './unit/auth/wsl/createWslAuthStoreReader.ts'
+import { createWslAuthStoreWriterSuite } from './unit/auth/wsl/createWslAuthStoreWriter.ts'
+import { findWslAuthStoreItemSuite } from './unit/auth/wsl/findWslAuthStoreItem.ts'
+import { readWslAuthStoreRecordSuite } from './unit/auth/wsl/readWslAuthStoreRecord.ts'
+import { resolveWslAuthStoreCollectionSuite } from './unit/auth/wsl/resolveWslAuthStoreCollection.ts'
+import { wslAuthStoreSuite } from './unit/auth/wsl/wslAuthStore.ts'
 import { caseCatalogSuite } from './unit/cases/catalog.ts'
 import { caseCheckSuite } from './unit/cases/check.ts'
 import { caseRenderSuite } from './unit/cases/render.ts'
@@ -81,6 +99,24 @@ import { parseWebVttTimestampSuite } from './unit/ytDlp/transcript/parseWebVttTi
 /** 単体テストの説明定義を，一覧の出力順に集約する． */
 export const unitCases = {
   config: configSuite,
+  desktopClientConfig: desktopClientConfigSuite,
+  authStoreState: authStoreStateSuite,
+  authStoreStateCodec: authStoreStateCodecSuite,
+  readAuthStoreState: readAuthStoreStateSuite,
+  resolveAuthStore: resolveAuthStoreSuite,
+  updateAuthStoreState: updateAuthStoreStateSuite,
+  acquireWindowsAuthStoreWriteLock: acquireWindowsAuthStoreWriteLockSuite,
+  createWindowsAuthStore: createWindowsAuthStoreSuite,
+  createWindowsAuthStoreReader: createWindowsAuthStoreReaderSuite,
+  createWindowsAuthStoreWriter: createWindowsAuthStoreWriterSuite,
+  windowsAuthStoreProtection: windowsAuthStoreProtectionSuite,
+  acquireWslAuthStoreWriteLock: acquireWslAuthStoreWriteLockSuite,
+  createWslAuthStoreReader: createWslAuthStoreReaderSuite,
+  createWslAuthStoreWriter: createWslAuthStoreWriterSuite,
+  findWslAuthStoreItem: findWslAuthStoreItemSuite,
+  readWslAuthStoreRecord: readWslAuthStoreRecordSuite,
+  resolveWslAuthStoreCollection: resolveWslAuthStoreCollectionSuite,
+  wslAuthStore: wslAuthStoreSuite,
   message: messageSuite,
   truncateText: truncateTextSuite,
   summarizeCause: summarizeCauseSuite,
