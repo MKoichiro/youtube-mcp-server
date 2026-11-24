@@ -1,3 +1,10 @@
+import { completeChannelLoginSuite } from './integration/auth/completeChannelLogin.ts'
+import { exchangeGoogleLoginCodeSuite } from './integration/auth/exchangeGoogleLoginCode.ts'
+import { fetchLoginChannelSuite } from './integration/auth/fetchLoginChannel.ts'
+import { handleLoginCallbackRequestSuite } from './integration/auth/handleLoginCallbackRequest.ts'
+import { resolveLoginRefreshTokenSuite } from './integration/auth/resolveLoginRefreshToken.ts'
+import { runChannelLoginSuite } from './integration/auth/runChannelLogin.ts'
+import { startLoginCallbackListenerSuite } from './integration/auth/startLoginCallbackListener.ts'
 import { wslAuthStoreLockSuite } from './integration/auth/wsl/acquireWslAuthStoreWriteLock.ts'
 import { wslSecretServiceWriteSuite } from './integration/auth/wsl/createWslAuthStoreWriter.ts'
 import { wslSecretServiceSuite } from './integration/auth/wsl/readWslAuthStoreRecord.ts'
@@ -18,6 +25,13 @@ import type { CaseCatalog } from './types.ts'
 
 /** 結合テストの説明定義を，一覧の出力順に集約する． */
 export const integrationCases = {
+  completeChannelLogin: completeChannelLoginSuite,
+  exchangeGoogleLoginCode: exchangeGoogleLoginCodeSuite,
+  fetchLoginChannel: fetchLoginChannelSuite,
+  handleLoginCallbackRequest: handleLoginCallbackRequestSuite,
+  resolveLoginRefreshToken: resolveLoginRefreshTokenSuite,
+  runChannelLogin: runChannelLoginSuite,
+  startLoginCallbackListener: startLoginCallbackListenerSuite,
   wslAuthStore: wslAuthStoreSuite,
   wslAuthStoreLock: wslAuthStoreLockSuite,
   wslSecretService: wslSecretServiceSuite,

@@ -1,9 +1,16 @@
 import type { CaseCatalog } from './types.ts'
 import { authStoreStateSuite } from './unit/auth/authStoreState.ts'
 import { authStoreStateCodecSuite } from './unit/auth/authStoreStateCodec.ts'
+import { createGoogleLoginRequestSuite } from './unit/auth/createGoogleLoginRequest.ts'
 import { desktopClientConfigSuite } from './unit/auth/desktopClientConfig.ts'
+import { parseGoogleLoginTokensSuite } from './unit/auth/parseGoogleLoginTokens.ts'
+import { parseLoginCallbackSuite } from './unit/auth/parseLoginCallback.ts'
+import { parseLoginChannelSuite } from './unit/auth/parseLoginChannel.ts'
 import { readAuthStoreStateSuite } from './unit/auth/readAuthStoreState.ts'
+import { readDesktopClientFileSuite } from './unit/auth/readDesktopClientFile.ts'
 import { resolveAuthStoreSuite } from './unit/auth/resolveAuthStore.ts'
+import { resolveLoginClientConfigSuite } from './unit/auth/resolveLoginClientConfig.ts'
+import { saveLoginChannelSuite } from './unit/auth/saveLoginChannel.ts'
 import { updateAuthStoreStateSuite } from './unit/auth/updateAuthStoreState.ts'
 import { acquireWindowsAuthStoreWriteLockSuite } from './unit/auth/windows/acquireWindowsAuthStoreWriteLock.ts'
 import { createWindowsAuthStoreSuite } from './unit/auth/windows/createWindowsAuthStore.ts'
@@ -99,11 +106,18 @@ import { parseWebVttTimestampSuite } from './unit/ytDlp/transcript/parseWebVttTi
 /** 単体テストの説明定義を，一覧の出力順に集約する． */
 export const unitCases = {
   config: configSuite,
+  createGoogleLoginRequest: createGoogleLoginRequestSuite,
   desktopClientConfig: desktopClientConfigSuite,
+  readDesktopClientFile: readDesktopClientFileSuite,
   authStoreState: authStoreStateSuite,
   authStoreStateCodec: authStoreStateCodecSuite,
   readAuthStoreState: readAuthStoreStateSuite,
   resolveAuthStore: resolveAuthStoreSuite,
+  resolveLoginClientConfig: resolveLoginClientConfigSuite,
+  parseGoogleLoginTokens: parseGoogleLoginTokensSuite,
+  parseLoginCallback: parseLoginCallbackSuite,
+  parseLoginChannel: parseLoginChannelSuite,
+  saveLoginChannel: saveLoginChannelSuite,
   updateAuthStoreState: updateAuthStoreStateSuite,
   acquireWindowsAuthStoreWriteLock: acquireWindowsAuthStoreWriteLockSuite,
   createWindowsAuthStore: createWindowsAuthStoreSuite,
