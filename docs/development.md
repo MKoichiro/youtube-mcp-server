@@ -61,7 +61,7 @@ TypeDoc が `docs/api/` へコピーしたテストファイルは，実行対�
 | `npm run inspect`           | ビルド後，MCP Inspector を起動                                             |
 | `npm run check`             | 型・lint・整形・綴り・ビルド・全テスト・ケース照合・API ドキュメントを検査 |
 | `npm run docs:build`        | TypeDoc で API ドキュメントを生成・検証                                    |
-| `npm run deps:graph`        | `src` の主なモジュール間の依存を Mermaid の図で出力                        |
+| `npm run deps:graph`        | `src` の依存を Mermaid の全体図とディレクトリ別の図で出力                  |
 
 `npm run format:diff` は，[差分表示スクリプト](../scripts/format-diff.sh)を Bash で実行します．
 差分の有無にかかわらず正常終了し，整形処理や差分表示の実行エラーでは非ゼロで終了します．
@@ -71,8 +71,20 @@ TypeDoc が `docs/api/` へコピーしたテストファイルは，実行対�
 生成物は Git の管理対象外です．
 TypeDoc の警告も失敗として扱います．
 
-`npm run deps:graph` の出力先は `.cache/dep-graph/layers.mmd` で，Git の管理対象外です．
-解析の設定は `.dependency-cruiser.mjs` で管理し，`import type` など型だけの参照は図に含めません．
+`npm run deps:graph` は，`src/` 内のモジュール間の依存を解析し，Mermaid の図を `.cache/dep-graph/` に生成します．
+図の矢印は，参照するモジュールから参照先へ向かいます．
+対象は JavaScript への変換後に残る依存で，`import type` など型だけの参照と，`src/errors/`・`src/result/`・`src/logging/` 配下は除外します．
+
+| 出力先                                  | 表示する範囲                                                               |
+| --------------------------------------- | -------------------------------------------------------------------------- |
+| `all.mmd`                               | 解析対象全体                                                               |
+| `by-directory/<ソースディレクトリ>.mmd` | 指定のディレクトリ直下のモジュールを強調し，その直接の参照元と参照先も表示 |
+
+分割図は，解析対象のファイルを直接置く各ディレクトリについて自動で生成します．
+例えば，字幕取得ツールの実装を見るには `by-directory/src/tools/getVideoTranscript.mmd` を開きます．
+`src/` 直下のファイルを見るには `by-directory/src.mmd` を開きます．
+`by-directory/` は分割図の生成専用で，再実行時に現在のソース構成に対応しない `.mmd` を削除します．
+生成物は Git の管理対象外です．
 
 ## コードの規約と整形
 

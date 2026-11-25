@@ -48,7 +48,7 @@
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run spellcheck && npm run test && npm run test:cases:check && npm run docs:build",
     "prepare": "husky",
     "docs:build": "typedoc",
-    "deps:graph": "mkdir -p .cache/dep-graph && depcruise src --include-only '^src/' --exclude '^src/(errors|result|logging)/' --output-type mermaid --output-to .cache/dep-graph/layers.mmd",
+    "deps:graph": "node scripts/generate-dependency-graphs.mjs",
     "inspect": "npm run build && mcp-inspector node --env-file=.env --enable-source-maps dist/src/index.js",
     "test:e2e": "npm run build && vitest run test/e2e"
   },
