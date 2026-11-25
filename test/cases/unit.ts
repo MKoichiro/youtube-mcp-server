@@ -34,6 +34,9 @@ import { wslAuthStoreSuite } from './unit/auth/wsl/wslAuthStore.ts'
 import { caseCatalogSuite } from './unit/cases/catalog.ts'
 import { caseCheckSuite } from './unit/cases/check.ts'
 import { caseRenderSuite } from './unit/cases/render.ts'
+import { authTerminalSuite } from './unit/cli/authTerminal.ts'
+import { parseCliArgsSuite } from './unit/cli/parseCliArgs.ts'
+import { runAuthCliSuite } from './unit/cli/runAuthCli.ts'
 import { configSuite } from './unit/config.ts'
 import { appErrorSuite } from './unit/errors/appError.ts'
 import { errorParamsSuite } from './unit/errors/errorParams.ts'
@@ -113,6 +116,9 @@ import { parseWebVttTimestampSuite } from './unit/ytDlp/transcript/parseWebVttTi
 /** 単体テストの説明定義を，一覧の出力順に集約する． */
 export const unitCases = {
   config: configSuite,
+  authTerminal: authTerminalSuite,
+  parseCliArgs: parseCliArgsSuite,
+  runAuthCli: runAuthCliSuite,
   createGoogleLoginRequest: createGoogleLoginRequestSuite,
   desktopClientConfig: desktopClientConfigSuite,
   readDesktopClientFile: readDesktopClientFileSuite,

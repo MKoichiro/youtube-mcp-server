@@ -12,6 +12,7 @@ import { wslSecretServiceWriteSuite } from './integration/auth/wsl/createWslAuth
 import { wslSecretServiceSuite } from './integration/auth/wsl/readWslAuthStoreRecord.ts'
 import { wslAuthStoreSuite } from './integration/auth/wsl/wslAuthStore.ts'
 import { caseCheckSuite } from './integration/cases/check.ts'
+import { runAuthCommandSuite } from './integration/cli/runAuthCommand.ts'
 import { eslintSuite } from './integration/config/eslint.ts'
 import { loggingSuite } from './integration/logging/logger.ts'
 import { runHttpServerSuite } from './integration/runtime/runHttpServer.ts'
@@ -42,6 +43,7 @@ export const integrationCases = {
   wslSecretServiceWrite: wslSecretServiceWriteSuite,
   getVideoInfoCancellation: getVideoInfoCancellationSuite,
   caseCheck: caseCheckSuite,
+  runAuthCommand: runAuthCommandSuite,
   eslint: eslintSuite,
   logging: loggingSuite,
   createMcpServer: createMcpServerSuite,

@@ -1,3 +1,4 @@
+import { authCliSuite } from './e2e/authCli.ts'
 import { httpSuite } from './e2e/http.ts'
 import { httpShutdownSuite } from './e2e/httpShutdown.ts'
 import { serverSuite } from './e2e/server.ts'
@@ -6,6 +7,7 @@ import type { CaseCatalog } from './types.ts'
 
 /** E2E テストの説明定義を，一覧の出力順に集約する． */
 export const e2eCases = {
+  authCli: authCliSuite,
   http: httpSuite,
   httpShutdown: httpShutdownSuite,
   server: serverSuite,
