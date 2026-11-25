@@ -1,7 +1,7 @@
-import { resolveAuthStore } from '#src/auth/resolveAuthStore'
-import { runChannelLogin } from '#src/auth/runChannelLogin'
-import { runChannelLogout } from '#src/auth/runChannelLogout'
-import { runChannelSelection } from '#src/auth/runChannelSelection'
+import { runChannelSelection } from '#src/auth/channelSelection/runChannelSelection'
+import { runChannelLogin } from '#src/auth/login/runChannelLogin'
+import { runChannelLogout } from '#src/auth/logout/runChannelLogout'
+import { resolveAuthStore } from '#src/auth/store/resolveAuthStore'
 import { type Result, success } from '#src/result/index'
 
 import {

@@ -1,11 +1,11 @@
 import { registerHooks } from 'node:module'
 
-import type { AuthStore } from '#src/auth/authStore'
-import { type AuthStoreState, authStoreStateSchema } from '#src/auth/authStoreState'
+import type { AuthStore } from '#src/auth/store/authStore'
+import { type AuthStoreState, authStoreStateSchema } from '#src/auth/store/authStoreState'
 import { success } from '#src/result/index'
 
 // ビルド済み CLI が選ぶ OS 保管庫だけを，この子プロセス内の記録に置き換える．
-const realStoreUrl = import.meta.resolve('#src/auth/resolveAuthStore')
+const realStoreUrl = import.meta.resolve('#src/auth/store/resolveAuthStore')
 registerHooks({
   resolve(specifier, context, nextResolve) {
     const resolved = nextResolve(specifier, context)

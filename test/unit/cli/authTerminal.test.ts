@@ -3,7 +3,7 @@ import { PassThrough, Readable } from 'node:stream'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ChannelChoice } from '#src/auth/buildChannelChoices'
+import type { ChannelChoice } from '#src/auth/channelSelection/buildChannelChoices'
 import {
   chooseChannelInTerminal,
   quoteChannelField,

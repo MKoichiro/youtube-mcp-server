@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AuthStore } from '#src/auth/authStore'
-import { resolveAuthStore } from '#src/auth/resolveAuthStore'
-import { runChannelLogin } from '#src/auth/runChannelLogin'
-import { runChannelLogout } from '#src/auth/runChannelLogout'
-import { runChannelSelection } from '#src/auth/runChannelSelection'
+import { runChannelSelection } from '#src/auth/channelSelection/runChannelSelection'
+import { runChannelLogin } from '#src/auth/login/runChannelLogin'
+import { runChannelLogout } from '#src/auth/logout/runChannelLogout'
+import type { AuthStore } from '#src/auth/store/authStore'
+import { resolveAuthStore } from '#src/auth/store/resolveAuthStore'
 import { chooseChannelInTerminal, writeAuthTerminal } from '#src/cli/authTerminal'
 import type { CliCommand } from '#src/cli/parseCliArgs'
 import { runAuthCommand } from '#src/cli/runAuthCommand'
@@ -13,10 +13,10 @@ import { failure, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { runAuthCommandSuite } from '#test/cases/integration/cli/runAuthCommand'
 
-vi.mock('#src/auth/resolveAuthStore', () => ({ resolveAuthStore: vi.fn() }))
-vi.mock('#src/auth/runChannelLogin', () => ({ runChannelLogin: vi.fn() }))
-vi.mock('#src/auth/runChannelLogout', () => ({ runChannelLogout: vi.fn() }))
-vi.mock('#src/auth/runChannelSelection', () => ({ runChannelSelection: vi.fn() }))
+vi.mock('#src/auth/store/resolveAuthStore', () => ({ resolveAuthStore: vi.fn() }))
+vi.mock('#src/auth/login/runChannelLogin', () => ({ runChannelLogin: vi.fn() }))
+vi.mock('#src/auth/logout/runChannelLogout', () => ({ runChannelLogout: vi.fn() }))
+vi.mock('#src/auth/channelSelection/runChannelSelection', () => ({ runChannelSelection: vi.fn() }))
 vi.mock('#src/cli/authTerminal', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#src/cli/authTerminal')>()),
   writeAuthTerminal: vi.fn(),

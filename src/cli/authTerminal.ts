@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import type { Readable } from 'node:stream'
 
-import type { ChannelChoice } from '#src/auth/buildChannelChoices'
+import type { ChannelChoice } from '#src/auth/channelSelection/buildChannelChoices'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
 
