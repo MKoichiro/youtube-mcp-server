@@ -9,19 +9,19 @@ export const resolveWslAuthStoreCollectionSuite = {
       title: 'checks the default collection and its lock state on each request',
       condition: 'The same collection is initially unlocked and then locked.',
       expectedResult:
-        'Returns the collection path first and locked on the next call. Both requests query only the default alias and its lock property.',
+        'Returns the collection path first and AUTH_STORE_LOCKED (3203) on the next call. Both requests query only the default alias and its lock property.',
     },
     unsupported: {
       id: 'unit.resolveWslAuthStoreCollection.unsupported',
       title: 'rejects an unsupported platform',
       condition: 'The process is running on Windows.',
-      expectedResult: 'Returns unavailable without starting a child process.',
+      expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204) without starting a child process.',
     },
     alias: {
       id: 'unit.resolveWslAuthStoreCollection.alias',
       title: 'rejects a missing collection or an invalid alias reply',
       condition: 'The alias query does not identify a single named collection.',
-      expectedResult: 'Returns unavailable before querying the lock property.',
+      expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204) before querying the lock property.',
       patterns: {
         unset: { label: 'unset alias', condition: 'The service returns the root object path.' },
         empty: { label: 'no value', condition: 'The reply contains an empty array.' },
@@ -39,7 +39,8 @@ export const resolveWslAuthStoreCollectionSuite = {
       id: 'unit.resolveWslAuthStoreCollection.lockProperty',
       title: 'rejects a malformed lock property',
       condition: 'The default collection is identified but the lock reply is invalid.',
-      expectedResult: 'Returns unavailable without treating the collection as unlocked.',
+      expectedResult:
+        'Returns AUTH_STORE_UNAVAILABLE (3204) without treating the collection as unlocked.',
       patterns: {
         signature: { label: 'incorrect signature', condition: 'The signature describes a string.' },
         wrapped: { label: 'wrapped boolean', condition: 'The boolean is inside an array.' },
@@ -52,7 +53,7 @@ export const resolveWslAuthStoreCollectionSuite = {
       id: 'unit.resolveWslAuthStoreCollection.queryFailure',
       title: 'handles a failed metadata query',
       condition: 'The child process rejects a metadata query.',
-      expectedResult: 'Returns unavailable and stops after the failed query.',
+      expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204) and stops after the failed query.',
       patterns: {
         alias: { label: 'alias query', condition: 'The first command fails.' },
         property: { label: 'lock query', condition: 'The second command fails.' },

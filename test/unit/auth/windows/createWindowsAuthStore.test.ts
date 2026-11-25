@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { failure, success } from '#lib/result/index'
 import { acquireWindowsAuthStoreWriteLock } from '#src/auth/windows/acquireWindowsAuthStoreWriteLock'
 import { createWindowsAuthStore } from '#src/auth/windows/createWindowsAuthStore'
 import { createWindowsAuthStoreReader } from '#src/auth/windows/createWindowsAuthStoreReader'
 import { createWindowsAuthStoreWriter } from '#src/auth/windows/createWindowsAuthStoreWriter'
 import { unprotectWindowsAuthRecord } from '#src/auth/windows/windowsAuthStoreProtection'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { createWindowsAuthStoreSuite } from '#test/cases/unit/auth/windows/createWindowsAuthStore'
 
@@ -79,10 +80,11 @@ describe('createWindowsAuthStore', () => {
   })
 
   it(caseTitle(cases.acquireFailure), async () => {
-    acquire.mockResolvedValueOnce(failure('unavailable'))
+    const problem = failure(EN.AUTH_STORE_UNAVAILABLE)
+    acquire.mockResolvedValueOnce(problem)
     const operation = vi.fn()
     const store = createWindowsAuthStore()
-    expect(await store.withWriteLock(operation)).toStrictEqual(failure('unavailable'))
+    expect(await store.withWriteLock(operation)).toBe(problem)
     expect(operation).not.toHaveBeenCalled()
     expect(read).not.toHaveBeenCalled()
     expect(write).not.toHaveBeenCalled()
@@ -125,7 +127,7 @@ describe('createWindowsAuthStore', () => {
   })
 
   it(caseTitle(cases.operationFailure), async () => {
-    const problem = failure('registration-changed' as const)
+    const problem = failure(EN.AUTH_REGISTRATION_CHANGED)
     const store = createWindowsAuthStore()
     expect(await store.withWriteLock(() => Promise.resolve(problem))).toBe(problem)
     expect(release).toHaveBeenCalledOnce()

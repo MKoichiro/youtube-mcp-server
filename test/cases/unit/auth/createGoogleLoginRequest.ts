@@ -29,13 +29,15 @@ export const createGoogleLoginRequestSuite = {
       id: 'unit.createGoogleLoginRequest.emptyState',
       title: 'rejects an empty state before generating a verifier',
       condition: 'The state is an empty string.',
-      expectedResult: 'Returns only login-request-failed without requesting a verifier.',
+      expectedResult:
+        'Returns AUTH_LOGIN_REQUEST_FAILED (3216) with empty params and no cause. No verifier is requested.',
     },
     missingChallenge: {
       id: 'unit.createGoogleLoginRequest.missingChallenge',
       title: 'stops when the SDK supplies no usable code challenge',
       condition: 'The SDK returns a verifier without a usable challenge.',
-      expectedResult: 'Returns only login-request-failed without constructing a consent URL.',
+      expectedResult:
+        'Returns AUTH_LOGIN_REQUEST_FAILED (3216) with empty params and no cause. No consent URL is constructed.',
       patterns: {
         omitted: { label: 'missing challenge', condition: 'The challenge property is absent.' },
         empty: { label: 'empty challenge', condition: 'The challenge is an empty string.' },
@@ -45,13 +47,15 @@ export const createGoogleLoginRequestSuite = {
       id: 'unit.createGoogleLoginRequest.proofError',
       title: 'reports a verifier generation failure',
       condition: 'Verifier generation rejects with a diagnostic.',
-      expectedResult: 'Returns only login-request-failed.',
+      expectedResult:
+        'Returns AUTH_LOGIN_REQUEST_FAILED (3216) with empty params and no cause. The message excludes the SDK diagnostic and login inputs.',
     },
     urlError: {
       id: 'unit.createGoogleLoginRequest.urlError',
       title: 'reports a consent URL generation failure',
       condition: 'The SDK throws while constructing the URL.',
-      expectedResult: 'Returns only login-request-failed.',
+      expectedResult:
+        'Returns AUTH_LOGIN_REQUEST_FAILED (3216) with empty params and no cause. The message excludes the SDK diagnostic and login inputs.',
     },
   },
 } as const satisfies CaseSuite

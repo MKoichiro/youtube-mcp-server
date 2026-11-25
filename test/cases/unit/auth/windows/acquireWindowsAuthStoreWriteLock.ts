@@ -30,13 +30,15 @@ export const acquireWindowsAuthStoreWriteLockSuite = {
       id: 'unit.acquireWindowsAuthStoreWriteLock.timeout',
       title: 'stops waiting at the lock deadline',
       condition: 'A competing owner holds the pipe throughout all attempts.',
-      expectedResult: 'Returns unavailable after thirty seconds without disposing another owner.',
+      expectedResult:
+        'Returns AUTH_STORE_UNAVAILABLE (3204) after thirty seconds without disposing another owner.',
     },
     unsupported: {
       id: 'unit.acquireWindowsAuthStoreWriteLock.unsupported',
       title: 'rejects an unusable environment',
       condition: 'The lock cannot be located for this process.',
-      expectedResult: 'Returns unavailable before accessing the file system or opening a pipe.',
+      expectedResult:
+        'Returns AUTH_STORE_UNAVAILABLE (3204) before accessing the file system or opening a pipe.',
       patterns: {
         platform: { label: 'unsupported platform', condition: 'The platform is Linux.' },
         relative: {
@@ -49,7 +51,8 @@ export const acquireWindowsAuthStoreWriteLockSuite = {
       id: 'unit.acquireWindowsAuthStoreWriteLock.storage',
       title: 'rejects an inaccessible store directory',
       condition: 'Preparing or identifying the store directory fails.',
-      expectedResult: 'Returns unavailable before attempting to acquire the pipe.',
+      expectedResult:
+        'Returns AUTH_STORE_UNAVAILABLE (3204) before attempting to acquire the pipe.',
       patterns: {
         root: { label: 'unreachable root', condition: 'Inspecting the root fails.' },
         regularFile: { label: 'regular file', condition: 'The root is a regular file.' },
@@ -67,7 +70,7 @@ export const acquireWindowsAuthStoreWriteLockSuite = {
       id: 'unit.acquireWindowsAuthStoreWriteLock.bindFailure',
       title: 'returns immediately on a pipe error other than contention',
       condition: 'Binding the named pipe fails with access denied.',
-      expectedResult: 'Returns unavailable after one attempt without waiting.',
+      expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204) after one attempt without waiting.',
     },
   },
 } as const satisfies CaseSuite

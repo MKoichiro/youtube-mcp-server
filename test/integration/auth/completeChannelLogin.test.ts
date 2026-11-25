@@ -3,13 +3,17 @@ import { createHash } from 'node:crypto'
 import type { OAuth2ClientOptions } from 'google-auth-library'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { failure, success } from '#lib/result/index'
+import type { WithAuthStoreWriteLock } from '#src/auth/authStore'
 import type { AuthStoreState } from '#src/auth/authStoreState'
 import { completeChannelLogin } from '#src/auth/completeChannelLogin'
 import { createGoogleLoginRequest } from '#src/auth/createGoogleLoginRequest'
-import type { WithAuthStoreWriteLock } from '#src/auth/updateAuthStoreState'
+import * as loginChannel from '#src/auth/fetchLoginChannel'
+import * as loginRegistration from '#src/auth/saveLoginChannel'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { completeChannelLoginSuite } from '#test/cases/integration/auth/completeChannelLogin'
+import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const cases = completeChannelLoginSuite.cases
 const clientConfig = { clientId: 'example-id', clientSecret: 'example-secret' }
@@ -64,7 +68,7 @@ const prepare = async (signal: AbortSignal) => {
     signal,
   )
   if (!prepared.ok) {
-    throw new Error(prepared.error)
+    throw prepared.error
   }
   return prepared.data
 }
@@ -174,20 +178,40 @@ describe('completeChannelLogin', () => {
 
   it.each(
     caseRows(cases.stopped, {
-      aborted: { initial: ready, aborted: true, bodies: [], error: 'login-aborted' },
-      revoking: { initial: revoking, aborted: false, bodies: [], error: 'revocation-in-progress' },
-      exchange: { initial: ready, aborted: false, bodies: [{}], error: 'invalid-token-response' },
+      aborted: {
+        initial: ready,
+        aborted: true,
+        bodies: [],
+        name: EN.AUTH_LOGIN_ABORTED,
+        expectedCode: 3208,
+      },
+      revoking: {
+        initial: revoking,
+        aborted: false,
+        bodies: [],
+        name: EN.AUTH_REVOCATION_IN_PROGRESS,
+        expectedCode: 3209,
+      },
+      exchange: {
+        initial: ready,
+        aborted: false,
+        bodies: [{}],
+        name: EN.AUTH_TOKEN_RESPONSE_INVALID,
+        expectedCode: 3226,
+      },
       channel: {
         initial: ready,
         aborted: false,
         bodies: [issued, { items: [] }],
-        error: 'login-channel-unconfirmed',
+        name: EN.AUTH_CHANNEL_UNCONFIRMED,
+        expectedCode: 3205,
       },
       refresh: {
         initial: ready,
         aborted: false,
         bodies: [tokens, channel],
-        error: 'refresh-token-required',
+        name: EN.AUTH_REFRESH_TOKEN_REQUIRED,
+        expectedCode: 3228,
       },
     }),
   )('$name', async ({ data }) => {
@@ -198,17 +222,35 @@ describe('completeChannelLogin', () => {
     if (data.aborted) {
       controller.abort()
     }
-    expect(
-      await completeChannelLogin(
-        store.lock,
-        { initialState: data.initial, clientConfig, request, code },
-        controller.signal,
-      ),
-    ).toStrictEqual(failure(data.error))
+    const result = await completeChannelLogin(
+      store.lock,
+      { initialState: data.initial, clientConfig, request, code },
+      controller.signal,
+    )
+    expectAuthFailure(result, data.name, data.expectedCode)
     expect(send).toHaveBeenCalledTimes(data.bodies.length)
     expect(store.read).not.toHaveBeenCalled()
     expect(store.write).not.toHaveBeenCalled()
     expect(store.saved()).toStrictEqual(data.initial)
+  })
+
+  it(caseTitle(cases.propagation), async () => {
+    const signal = new AbortController().signal
+    const request = await prepare(signal)
+    const store = createStore(ready)
+    respond(issued)
+    const expected = failure(EN.YOUTUBE_QUOTA_EXCEEDED, { params: { httpStatus: 403 } })
+    using fetchChannel = vi.spyOn(loginChannel, 'fetchLoginChannel').mockResolvedValueOnce(expected)
+    expect(
+      await completeChannelLogin(
+        store.lock,
+        { initialState: ready, clientConfig, request, code },
+        signal,
+      ),
+    ).toBe(expected)
+    expect(fetchChannel).toHaveBeenCalledExactlyOnceWith(tokens.access_token, signal)
+    expect(store.read).not.toHaveBeenCalled()
+    expect(store.write).not.toHaveBeenCalled()
   })
 
   it.each(
@@ -216,27 +258,30 @@ describe('completeChannelLogin', () => {
       changed: {
         current: { ...ready, channels: [first] },
         abort: false,
-        error: 'registration-changed',
+        name: EN.AUTH_REGISTRATION_CHANGED,
+        expectedCode: 3210,
       },
-      cancelled: { current: ready, abort: true, error: 'login-aborted' },
+      cancelled: { current: ready, abort: true, name: EN.AUTH_LOGIN_ABORTED, expectedCode: 3208 },
     }),
   )('$name', async ({ data }) => {
     const controller = new AbortController()
     const request = await prepare(controller.signal)
     respond(issued, channel)
+    using save = vi.spyOn(loginRegistration, 'saveLoginChannel')
     const store = createStore(data.current, () => {
       expect(send).toHaveBeenCalledTimes(2)
       if (data.abort) {
         controller.abort()
       }
     })
-    expect(
-      await completeChannelLogin(
-        store.lock,
-        { initialState: ready, clientConfig, request, code },
-        controller.signal,
-      ),
-    ).toStrictEqual(failure(data.error))
+    const result = await completeChannelLogin(
+      store.lock,
+      { initialState: ready, clientConfig, request, code },
+      controller.signal,
+    )
+    expect(save).toHaveBeenCalledOnce()
+    expect(result).toBe(await save.mock.results[0]!.value)
+    expectAuthFailure(result, data.name, data.expectedCode)
     expect(store.read).toHaveBeenCalledOnce()
     expect(store.write).not.toHaveBeenCalled()
     expect(store.saved()).toStrictEqual(data.current)

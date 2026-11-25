@@ -8,7 +8,8 @@ export const wslSecretServiceSuite = {
       id: 'integration.wslSecretService.read',
       title: 'reads only the matching item on the same service connection',
       condition: 'The initial lookup supplies paths and a fake service answers the Python reader.',
-      expectedResult: 'The reader checks the current match and reports the value or access error.',
+      expectedResult:
+        'Checks the current match and returns the value, AUTH_STORE_LOCKED (3203) for a relocked item or AUTH_STORE_UNAVAILABLE (3204) for an ambiguous or replaced item.',
       patterns: {
         found: {
           label: 'unique item',

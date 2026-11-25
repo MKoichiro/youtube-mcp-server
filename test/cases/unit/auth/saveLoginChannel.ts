@@ -68,7 +68,8 @@ export const saveLoginChannelSuite = {
       id: 'unit.saveLoginChannel.tokenMismatch',
       title: 'rejects a token that does not belong to the target registration',
       condition: 'Two distinct channels already have saved tokens.',
-      expectedResult: 'Returns channel-token-mismatch and leaves the saved record intact.',
+      expectedResult:
+        'Returns AUTH_CHANNEL_TOKEN_MISMATCH (3211) with empty params and no cause, and leaves the saved record intact.',
       patterns: {
         unregistered: {
           label: 'unregistered channel',
@@ -92,7 +93,8 @@ export const saveLoginChannelSuite = {
       id: 'unit.saveLoginChannel.changed',
       title: 'rejects registration changes during consent',
       condition: 'The locked snapshot or supplied client config differs from the login snapshot.',
-      expectedResult: 'Returns registration-changed without writing over the current record.',
+      expectedResult:
+        'Returns AUTH_REGISTRATION_CHANGED (3210) with empty params and no cause, preserving the current record.',
       patterns: {
         created: {
           label: 'record created',
@@ -126,7 +128,7 @@ export const saveLoginChannelSuite = {
       title: 'refuses to register during revocation',
       condition: 'At least one snapshot records pending revocation.',
       expectedResult:
-        'Returns revocation-in-progress without writing or changing the latest record.',
+        'Returns AUTH_REVOCATION_IN_PROGRESS (3209) with empty params and no cause, preserving the latest record.',
       patterns: {
         initial: {
           label: 'revocation at start',
@@ -142,19 +144,22 @@ export const saveLoginChannelSuite = {
       id: 'unit.saveLoginChannel.alreadyAborted',
       title: 'skips the lock after cancellation',
       condition: 'The signal is aborted before saving starts.',
-      expectedResult: 'Returns login-aborted without requesting a write lock.',
+      expectedResult:
+        'Returns AUTH_LOGIN_ABORTED (3208) with empty params and no cause, without requesting a write lock.',
     },
     abortDuringRead: {
       id: 'unit.saveLoginChannel.abortDuringRead',
       title: 'honors cancellation before updating the locked record',
       condition: 'The signal is aborted while reading the latest registration.',
-      expectedResult: 'Returns login-aborted and preserves the record without writing.',
+      expectedResult:
+        'Returns AUTH_LOGIN_ABORTED (3208) with empty params and no cause, preserving the record without writing.',
     },
     readFailure: {
       id: 'unit.saveLoginChannel.readFailure',
-      title: 'preserves the reason a store cannot be read',
+      title: 'preserves a store read or decode failure',
       condition: 'The locked reader fails or returns an invalid record.',
-      expectedResult: 'Returns the original read or decode error without writing.',
+      expectedResult:
+        'Returns the identical read failure or AUTH_STORE_RECORD_INVALID (3207) with its decode reason, without writing.',
       patterns: {
         locked: {
           label: 'locked store',
@@ -175,7 +180,7 @@ export const saveLoginChannelSuite = {
       title: 'propagates a failed registration write',
       condition: 'The store rejects the write adding a third channel.',
       expectedResult:
-        'Returns unavailable after one write attempt and retains the original record.',
+        'Returns the identical AUTH_STORE_UNAVAILABLE failure after one write attempt and retains the original record.',
     },
   },
 } as const satisfies CaseSuite

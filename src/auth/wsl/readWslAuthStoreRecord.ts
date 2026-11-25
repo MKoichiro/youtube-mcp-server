@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process'
 import { buffer } from 'node:stream/consumers'
 
-import { failure, success } from '#lib/result/index'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure, success } from '#src/result/index'
 
 import { createWslAuthStoreReader, type ReadWslItemSecret } from './createWslAuthStoreReader.ts'
 import { wslAuthStoreAttributes } from './findWslAuthStoreItem.ts'
@@ -39,11 +40,11 @@ const readItemSecret: ReadWslItemSecret = async (collectionPath, itemPath) => {
     })
     const [code, bytes] = await Promise.all([exited, buffer(child.stdout)])
     if (code === lockedExitCode) {
-      return failure('locked')
+      return failure(EN.AUTH_STORE_LOCKED)
     }
-    return code === 0 ? success(bytes) : failure('unavailable')
+    return code === 0 ? success(bytes) : failure(EN.AUTH_STORE_UNAVAILABLE)
   } catch {
-    return failure('unavailable')
+    return failure(EN.AUTH_STORE_UNAVAILABLE)
   }
 }
 

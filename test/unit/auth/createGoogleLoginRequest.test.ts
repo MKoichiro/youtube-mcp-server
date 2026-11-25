@@ -3,21 +3,36 @@ import { createHash } from 'node:crypto'
 import { OAuth2Client } from 'google-auth-library'
 import { describe, expect, it, vi } from 'vitest'
 
-import { failure } from '#lib/result/index'
 import { createGoogleLoginRequest } from '#src/auth/createGoogleLoginRequest'
+import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
+import type { Result } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { createGoogleLoginRequestSuite } from '#test/cases/unit/auth/createGoogleLoginRequest'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = createGoogleLoginRequestSuite.cases
 const config = { clientId: 'example-client', clientSecret: 'example-secret' }
 const redirectUri = 'http://127.0.0.1:49152/'
 const state = 'example-state'
-const failed = failure('login-request-failed')
+
+const expectPreparationFailure = (result: Result<unknown>) => {
+  const error = expectFailureResult(result)
+  expect(error).toBeInstanceOf(AppError)
+  expect(error.name).toBe(EN.AUTH_LOGIN_REQUEST_FAILED)
+  expect(error.code).toBe(3216)
+  expect(error.params).toStrictEqual({})
+  expect(error).not.toHaveProperty('cause')
+  expect(error.message).not.toContain(config.clientSecret)
+  expect(error.message).not.toContain(state)
+  expect(error.message).not.toContain(redirectUri)
+  expect(error.message).not.toContain('example-verifier')
+  expect(error.message).not.toContain('private diagnostic')
+}
 
 const createRequest = async (expectedState = state) => {
   const result = await createGoogleLoginRequest(config, redirectUri, expectedState)
   if (!result.ok) {
-    throw new Error(result.error)
+    throw result.error
   }
   return result.data
 }
@@ -70,7 +85,7 @@ describe('createGoogleLoginRequest', () => {
 
   it(caseTitle(cases.emptyState), async () => {
     using generate = vi.spyOn(OAuth2Client.prototype, 'generateCodeVerifierAsync')
-    expect(await createGoogleLoginRequest(config, redirectUri, '')).toStrictEqual(failed)
+    expectPreparationFailure(await createGoogleLoginRequest(config, redirectUri, ''))
     expect(generate).not.toHaveBeenCalled()
   })
 
@@ -84,7 +99,7 @@ describe('createGoogleLoginRequest', () => {
       .spyOn(OAuth2Client.prototype, 'generateCodeVerifierAsync')
       .mockResolvedValue(data)
     using generateUrl = vi.spyOn(OAuth2Client.prototype, 'generateAuthUrl')
-    expect(await createGoogleLoginRequest(config, redirectUri, state)).toStrictEqual(failed)
+    expectPreparationFailure(await createGoogleLoginRequest(config, redirectUri, state))
     expect(proof).toHaveBeenCalledOnce()
     expect(generateUrl).not.toHaveBeenCalled()
   })
@@ -93,7 +108,7 @@ describe('createGoogleLoginRequest', () => {
     using generate = vi
       .spyOn(OAuth2Client.prototype, 'generateCodeVerifierAsync')
       .mockRejectedValue(new Error('private diagnostic'))
-    expect(await createGoogleLoginRequest(config, redirectUri, state)).toStrictEqual(failed)
+    expectPreparationFailure(await createGoogleLoginRequest(config, redirectUri, state))
     expect(generate).toHaveBeenCalledOnce()
   })
 
@@ -101,7 +116,7 @@ describe('createGoogleLoginRequest', () => {
     using generate = vi.spyOn(OAuth2Client.prototype, 'generateAuthUrl').mockImplementation(() => {
       throw new Error('private diagnostic')
     })
-    expect(await createGoogleLoginRequest(config, redirectUri, state)).toStrictEqual(failed)
+    expectPreparationFailure(await createGoogleLoginRequest(config, redirectUri, state))
     expect(generate).toHaveBeenCalledOnce()
   })
 })

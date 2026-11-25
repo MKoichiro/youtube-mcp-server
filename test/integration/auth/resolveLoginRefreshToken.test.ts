@@ -1,11 +1,13 @@
 import { AuthClient, type OAuth2ClientOptions } from 'google-auth-library'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { failure, success } from '#lib/result/index'
 import type { AuthStoreState } from '#src/auth/authStoreState'
 import { resolveLoginRefreshToken } from '#src/auth/resolveLoginRefreshToken'
+import { AppError, ERROR_NAMES as EN, type ErrorName } from '#src/errors/index'
+import { type Result, success } from '#src/result/index'
 import { caseRows } from '#test/cases/helpers'
 import { resolveLoginRefreshTokenSuite } from '#test/cases/integration/auth/resolveLoginRefreshToken'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = resolveLoginRefreshTokenSuite.cases
 const scope = 'https://www.googleapis.com/auth/youtube.readonly'
@@ -56,6 +58,18 @@ beforeEach(() => {
 const checkStored = (signal = new AbortController().signal) =>
   resolveLoginRefreshToken(ready, target.channelId, null, signal)
 
+const expectRefreshFailure = (
+  result: Result<unknown>,
+  expected: { name: ErrorName; code: number; params?: Readonly<Record<string, number>> },
+) => {
+  const error = expectFailureResult(result)
+  expect(error).toBeInstanceOf(AppError)
+  expect(error.name).toBe(expected.name)
+  expect(error.code).toBe(expected.code)
+  expect(error.params).toStrictEqual(expected.params ?? {})
+  expect(error).not.toHaveProperty('cause')
+}
+
 const respond = (bodies: readonly unknown[]) => {
   for (const body of bodies) {
     send.mockResolvedValueOnce(Response.json(body))
@@ -77,35 +91,38 @@ describe('resolveLoginRefreshToken', () => {
         id: target.channelId,
         token: null,
         aborted: false,
-        result: failure('refresh-token-required'),
+        error: { name: EN.AUTH_REFRESH_TOKEN_REQUIRED, code: 3228 },
       },
       unregistered: {
         state: ready,
         id: 'missing-channel',
         token: null,
         aborted: false,
-        result: failure('refresh-token-required'),
+        error: { name: EN.AUTH_REFRESH_TOKEN_REQUIRED, code: 3228 },
       },
       revoking: {
         state: revoking,
         id: target.channelId,
         token: 'issued',
         aborted: false,
-        result: failure('revocation-in-progress'),
+        error: { name: EN.AUTH_REVOCATION_IN_PROGRESS, code: 3209 },
       },
       aborted: {
         state: ready,
         id: target.channelId,
         token: 'issued',
         aborted: true,
-        result: failure('login-aborted'),
+        error: { name: EN.AUTH_LOGIN_ABORTED, code: 3208 },
       },
     }),
   )('$name', async ({ data }) => {
     const signal = data.aborted ? AbortSignal.abort() : new AbortController().signal
-    expect(await resolveLoginRefreshToken(data.state, data.id, data.token, signal)).toStrictEqual(
-      data.result,
-    )
+    const result = await resolveLoginRefreshToken(data.state, data.id, data.token, signal)
+    if ('error' in data) {
+      expectRefreshFailure(result, data.error)
+    } else {
+      expect(result).toStrictEqual(data.result)
+    }
     expect(send).not.toHaveBeenCalled()
   })
 
@@ -156,25 +173,31 @@ describe('resolveLoginRefreshToken', () => {
     caseRows(cases.invalidResponse, {
       token: {
         bodies: [{ ...scoped, access_token: 'invalid token' }],
-        error: 'invalid-token-response',
+        error: { name: EN.AUTH_TOKEN_RESPONSE_INVALID, code: 3226 },
       },
-      scope: { bodies: [{ ...tokens, scope: 'email' }], error: 'login-scope-not-granted' },
-      infoScope: { bodies: [tokens, { scope: 'email' }], error: 'login-scope-not-granted' },
+      scope: {
+        bodies: [{ ...tokens, scope: 'email' }],
+        error: { name: EN.AUTH_SCOPE_NOT_GRANTED, code: 3227 },
+      },
+      infoScope: {
+        bodies: [tokens, { scope: 'email' }],
+        error: { name: EN.AUTH_SCOPE_NOT_GRANTED, code: 3227 },
+      },
       otherChannel: {
         bodies: [
           { ...scoped, refresh_token: 'replacement' },
           { items: [{ id: first.channelId, snippet: { title: target.displayName } }] },
         ],
-        error: 'channel-token-mismatch',
+        error: { name: EN.AUTH_CHANNEL_TOKEN_MISMATCH, code: 3211 },
       },
       ambiguousChannel: {
         bodies: [scoped, { items: [{ id: first.channelId }, { id: target.channelId }] }],
-        error: 'login-channel-unconfirmed',
+        error: { name: EN.AUTH_CHANNEL_UNCONFIRMED, code: 3205 },
       },
     }),
   )('$name', async ({ data }) => {
     respond(data.bodies)
-    expect(await checkStored()).toStrictEqual(failure(data.error))
+    expectRefreshFailure(await checkStored(), data.error)
     expect(send).toHaveBeenCalledTimes(data.bodies.length)
   })
 
@@ -184,44 +207,68 @@ describe('resolveLoginRefreshToken', () => {
         prior: [],
         status: 400,
         body: { error: 'invalid_grant' },
-        error: 'stored-token-rejected',
+        error: { name: EN.AUTH_STORED_TOKEN_REJECTED, code: 3202 },
       },
       unavailable: {
         prior: [],
         status: 503,
         body: { error: 'invalid_grant' },
-        error: 'token-refresh-failed',
+        error: { name: EN.AUTH_TOKEN_REFRESH_FAILED, code: 3224 },
       },
       infoFailed: {
         prior: [tokens],
         status: 400,
         body: { error: 'invalid_grant' },
-        error: 'token-refresh-failed',
+        error: { name: EN.AUTH_TOKEN_REFRESH_FAILED, code: 3224 },
       },
       channelDenied: {
         prior: [scoped],
         status: 403,
         body: { error: { message: 'private diagnostic', errors: [{ reason: 'forbidden' }] } },
-        error: 'channel-access-denied',
+        error: { name: EN.AUTH_CHANNEL_ACCESS_DENIED, code: 3229, params: { httpStatus: 403 } },
       },
     }),
   )('$name', async ({ data }) => {
     using log = vi.spyOn(AuthClient.log, 'error')
     respond(data.prior)
     send.mockResolvedValueOnce(Response.json(data.body, { status: data.status }))
-    expect(await checkStored()).toStrictEqual(failure(data.error))
+    expectRefreshFailure(await checkStored(), data.error)
     expect(send).toHaveBeenCalledTimes(data.prior.length + 1)
     expect(log).not.toHaveBeenCalled()
   })
 
   it.each(
     caseRows(cases.stopped, {
-      refreshAbort: { prior: [], error: 'login-aborted' },
-      infoAbort: { prior: [tokens], error: 'login-aborted' },
-      channelAbort: { prior: [scoped], error: 'login-aborted' },
-      refreshTimeout: { prior: [], error: 'login-timeout' },
-      infoTimeout: { prior: [tokens], error: 'login-timeout' },
-      channelTimeout: { prior: [scoped], error: 'login-timeout' },
+      refreshAbort: {
+        prior: [],
+        callerAborts: true,
+        error: { name: EN.AUTH_LOGIN_ABORTED, code: 3208 },
+      },
+      infoAbort: {
+        prior: [tokens],
+        callerAborts: true,
+        error: { name: EN.AUTH_LOGIN_ABORTED, code: 3208 },
+      },
+      channelAbort: {
+        prior: [scoped],
+        callerAborts: true,
+        error: { name: EN.AUTH_LOGIN_ABORTED, code: 3208 },
+      },
+      refreshTimeout: {
+        prior: [],
+        callerAborts: false,
+        error: { name: EN.AUTH_TOKEN_TIMEOUT, code: 3225 },
+      },
+      infoTimeout: {
+        prior: [tokens],
+        callerAborts: false,
+        error: { name: EN.AUTH_TOKEN_TIMEOUT, code: 3225 },
+      },
+      channelTimeout: {
+        prior: [scoped],
+        callerAborts: false,
+        error: { name: EN.YOUTUBE_TIMEOUT, code: 3001, params: { timeoutMs: 10_000 } },
+      },
     }),
   )('$name', async ({ data }) => {
     const caller = new AbortController()
@@ -229,15 +276,15 @@ describe('resolveLoginRefreshToken', () => {
     using timer = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
     respond(data.prior)
     send.mockImplementationOnce((_url, options) => {
-      if (data.error === 'login-timeout') {
-        deadline.abort(new DOMException('private deadline', 'TimeoutError'))
-      } else {
+      if (data.callerAborts) {
         caller.abort(new Error('private interruption'))
+      } else {
+        deadline.abort(new DOMException('private deadline', 'TimeoutError'))
       }
       options?.signal?.throwIfAborted()
       return Promise.resolve(Response.json(channel))
     })
-    expect(await checkStored(caller.signal)).toStrictEqual(failure(data.error))
+    expectRefreshFailure(await checkStored(caller.signal), data.error)
     expect(timer).toHaveBeenCalledWith(10_000)
     expect(send).toHaveBeenCalledTimes(data.prior.length + 1)
   })

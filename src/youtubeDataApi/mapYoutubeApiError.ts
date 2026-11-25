@@ -2,6 +2,9 @@ import { z } from 'zod'
 
 import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 
+/** API キーによる要求，または OAuth によるログイン対象チャンネルの照合． */
+export type YoutubeApiRequestContext = 'api-key' | 'channel-login'
+
 /** 配列自体が欠損・不正なら空として扱い，要素は一件ずつ検証する． */
 const errorResponseSchema = z.object({
   error: z.object({
@@ -76,6 +79,7 @@ const collectReasons = (body: unknown): Set<string> => {
  *
  * @param httpStatus - SDK 応答の HTTP ステータス．requestYoutubeApi が非 2xx を確認して渡す整数．
  * @param body - JSON 解析後の本文．取得や解析に失敗した場合は undefined を渡す．
+ * @param context - ログイン対象の照合では，認証・利用許可の失敗をチャンネルへのアクセス拒否として案内する．
  * @returns 分類済みの AppError．requestYoutubeApi が失敗結果として包む．
  * @throws getter などから発生した想定外の例外をそのまま伝える．
  *
@@ -83,8 +87,16 @@ const collectReasons = (body: unknown): Set<string> => {
  * @see {@link https://developers.google.com/youtube/data/reference/rest/v3/core_errors | Google API 共通の reason（keyInvalid，accessNotConfigured など）}
  * @see {@link https://github.com/googleapis/googleapis/blob/dff1cd0c7ff8c26ff4c9f7a87cbe175fb5124d4e/google/api/error_reason.proto | ErrorInfo の reason（API_KEY_INVALID など．YouTube の実測記録ではない）}
  */
-export const mapYoutubeApiError = (httpStatus: number, body: unknown): AppError => {
+export const mapYoutubeApiError = (
+  httpStatus: number,
+  body: unknown,
+  context: YoutubeApiRequestContext = 'api-key',
+): AppError => {
   const options = { params: { httpStatus } }
+  const authError =
+    context === 'channel-login' ? EN.AUTH_CHANNEL_ACCESS_DENIED : EN.YOUTUBE_AUTH_ERROR
+  const permissionError =
+    context === 'channel-login' ? EN.AUTH_CHANNEL_ACCESS_DENIED : EN.YOUTUBE_PERMISSION_ERROR
 
   // サーバー側の障害は，本文の reason にかかわらず最優先にする．
   if (httpStatus >= 500 && httpStatus <= 599) {
@@ -106,10 +118,10 @@ export const mapYoutubeApiError = (httpStatus: number, body: unknown): AppError 
 
   if (httpStatus === 400 || httpStatus === 403) {
     if (AUTH_REASONS.some((reason) => reasons.has(reason))) {
-      return new AppError(EN.YOUTUBE_AUTH_ERROR, options)
+      return new AppError(authError, options)
     }
     if (PERMISSION_REASONS.some((reason) => reasons.has(reason))) {
-      return new AppError(EN.YOUTUBE_PERMISSION_ERROR, options)
+      return new AppError(permissionError, options)
     }
   }
 
@@ -120,11 +132,11 @@ export const mapYoutubeApiError = (httpStatus: number, body: unknown): AppError 
 
   switch (httpStatus) {
     case 401:
-      return new AppError(EN.YOUTUBE_AUTH_ERROR, options)
+      return new AppError(authError, options)
     case 429:
       return new AppError(EN.YOUTUBE_RATE_LIMITED, options)
     case 403:
-      return new AppError(EN.YOUTUBE_PERMISSION_ERROR, options)
+      return new AppError(permissionError, options)
     default:
       return new AppError(EN.YOUTUBE_HTTP_ERROR, options)
   }

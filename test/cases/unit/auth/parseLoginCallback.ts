@@ -20,20 +20,21 @@ export const parseLoginCallbackSuite = {
     },
     error: {
       id: 'unit.parseLoginCallback.error',
-      title: 'maps the authorization error to a stable reason',
+      title: 'classifies the authorization error returned by Google',
       condition:
         'There is one matching state and one error. The response also supplies a description.',
-      expectedResult: 'Returns only the mapped reason.',
+      expectedResult:
+        'Returns the corresponding AppError with empty params and no cause. Its message excludes the state, provider error and description.',
       patterns: {
         denied: {
           label: 'access denied',
           condition: 'The authorization server reports access_denied.',
-          expectedResult: 'Returns only access-denied.',
+          expectedResult: 'Returns AUTH_CONSENT_DENIED (3220) with empty params and no cause.',
         },
         other: {
           label: 'another error',
           condition: 'The authorization server reports a different error.',
-          expectedResult: 'Returns only authorization-failed.',
+          expectedResult: 'Returns AUTH_CONSENT_FAILED (3221) with empty params and no cause.',
         },
       },
     },
@@ -41,7 +42,8 @@ export const parseLoginCallbackSuite = {
       id: 'unit.parseLoginCallback.state',
       title: 'checks state before interpreting the outcome',
       condition: 'The callback cannot be associated with this login.',
-      expectedResult: 'Returns only state-mismatch.',
+      expectedResult:
+        'Returns AUTH_CALLBACK_INVALID (3219) with only state-mismatch in params.reason and no cause. The message excludes callback values.',
       patterns: {
         missing: { label: 'missing state', condition: 'A code is supplied without state.' },
         empty: { label: 'empty state', condition: 'The supplied state is empty.' },
@@ -64,7 +66,8 @@ export const parseLoginCallbackSuite = {
       id: 'unit.parseLoginCallback.malformed',
       title: 'rejects an ambiguous or incomplete outcome',
       condition: 'There is exactly one matching state.',
-      expectedResult: 'Returns only invalid-callback.',
+      expectedResult:
+        'Returns AUTH_CALLBACK_INVALID (3219) with only invalid-parameters in params.reason and no cause. The message excludes callback values.',
       patterns: {
         neither: { label: 'no outcome', condition: 'Both code and error are absent.' },
         both: { label: 'code and error', condition: 'The response contains both fields.' },

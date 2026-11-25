@@ -1,11 +1,12 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest'
 
-import { failure, success } from '#lib/result/index'
 import { resolveAuthStore } from '#src/auth/resolveAuthStore'
 import { createWindowsAuthStore } from '#src/auth/windows/createWindowsAuthStore'
 import { wslAuthStore } from '#src/auth/wsl/wslAuthStore'
+import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 import { caseRows } from '#test/cases/helpers'
 import { resolveAuthStoreSuite } from '#test/cases/unit/auth/resolveAuthStore'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 vi.mock('#src/auth/windows/createWindowsAuthStore', () => ({ createWindowsAuthStore: vi.fn() }))
 vi.mock('#src/auth/wsl/wslAuthStore', () => ({
@@ -26,14 +27,23 @@ afterEach(() => {
 
 it.each(
   caseRows(resolveAuthStoreSuite.cases.platform, {
-    windows: { platform: 'win32', expected: success(windowsStore), windowsFactoryCalls: 1 },
-    linux: { platform: 'linux', expected: success(wslAuthStore), windowsFactoryCalls: 0 },
-    unsupported: { platform: 'darwin', expected: failure('unavailable'), windowsFactoryCalls: 0 },
+    windows: { platform: 'win32', expectedStore: windowsStore, windowsFactoryCalls: 1 },
+    linux: { platform: 'linux', expectedStore: wslAuthStore, windowsFactoryCalls: 0 },
+    unsupported: { platform: 'darwin', expectedStore: null, windowsFactoryCalls: 0 },
   }),
-)('$name', ({ data: { platform, expected, windowsFactoryCalls } }) => {
+)('$name', ({ data: { platform, expectedStore, windowsFactoryCalls } }) => {
   Object.defineProperty(process, 'platform', { value: platform })
 
-  expect(resolveAuthStore()).toStrictEqual(expected)
+  const result = resolveAuthStore()
+  if (expectedStore === null) {
+    const error = expectFailureResult(result)
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe(EN.AUTH_STORE_UNAVAILABLE)
+    expect(error.code).toBe(3204)
+  } else {
+    assert(result.ok)
+    expect(result.data).toBe(expectedStore)
+  }
   expect(createWindowsAuthStore).toHaveBeenCalledTimes(windowsFactoryCalls)
   for (const store of [windowsStore, wslAuthStore]) {
     expect(store.readRecord).not.toHaveBeenCalled()

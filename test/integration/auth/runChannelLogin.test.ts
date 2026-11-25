@@ -10,13 +10,18 @@ import { setImmediate } from 'node:timers/promises'
 import { OAuth2Client, type OAuth2ClientOptions } from 'google-auth-library'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { failure, success } from '#lib/result/index'
+import type { AuthStore, WriteAuthStoreRecord } from '#src/auth/authStore'
 import type { AuthStoreState } from '#src/auth/authStoreState'
-import type { AuthStore } from '#src/auth/resolveAuthStore'
+import * as googleLogin from '#src/auth/createGoogleLoginRequest'
+import * as loginCallback from '#src/auth/parseLoginCallback'
+import * as desktopClientFile from '#src/auth/readDesktopClientFile'
 import { runChannelLogin } from '#src/auth/runChannelLogin'
-import type { WriteAuthStoreRecord } from '#src/auth/updateAuthStoreState'
+import { ERROR_NAMES as EN, type ErrorName } from '#src/errors/index'
+import { failure, type Result, success } from '#src/result/index'
+import * as youtubeApi from '#src/youtubeDataApi/requestYoutubeApi'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { runChannelLoginSuite } from '#test/cases/integration/auth/runChannelLogin'
+import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const cases = runChannelLoginSuite.cases
 const clientConfig = { clientId: 'example-id', clientSecret: 'example-secret' }
@@ -132,19 +137,43 @@ const expectPortReleased = async (redirect: URL) => {
   await once(probe.listen(Number(redirect.port), redirect.hostname), 'listening')
 }
 
+const expectLoginFailure = (
+  result: Result<unknown>,
+  expected: { name: ErrorName; code: number; reason?: string },
+) => {
+  expectAuthFailure(
+    result,
+    expected.name,
+    expected.code,
+    expected.reason === undefined ? {} : { reason: expected.reason },
+  )
+}
+
 describe('runChannelLogin', () => {
   it.each(
     caseRows(cases.register, {
       first: { initial: null, current: null, error: null },
       additional: { initial: ready, current: ready, error: null },
-      changed: { initial: ready, current: changed, error: 'registration-changed' },
-      ambiguous: { initial: ready, current: ready, error: 'login-channel-unconfirmed' },
-      unavailable: { initial: ready, current: ready, error: 'unavailable' },
+      changed: {
+        initial: ready,
+        current: changed,
+        error: { name: EN.AUTH_REGISTRATION_CHANGED, code: 3210 },
+      },
+      ambiguous: {
+        initial: ready,
+        current: ready,
+        error: { name: EN.AUTH_CHANNEL_UNCONFIRMED, code: 3205 },
+      },
+      unavailable: {
+        initial: ready,
+        current: ready,
+        error: { name: EN.AUTH_STORE_UNAVAILABLE, code: 3204 },
+      },
     }),
   )('$name', async ({ data }) => {
     const store = createStore(data.initial, data.current)
-    if (data.error === 'unavailable') {
-      store.write.mockResolvedValueOnce(failure('unavailable'))
+    if (data.error?.name === EN.AUTH_STORE_UNAVAILABLE) {
+      store.write.mockResolvedValueOnce(failure(EN.AUTH_STORE_UNAVAILABLE))
     }
     const login = begin(store, data.initial === null ? await createClientFile() : undefined)
     const url = await login.consent()
@@ -168,15 +197,13 @@ describe('runChannelLogin', () => {
       .mockResolvedValueOnce(
         Response.json({
           items:
-            data.error === 'login-channel-unconfirmed'
+            data.error?.name === EN.AUTH_CHANNEL_UNCONFIRMED
               ? [{ id: 'a' }, { id: 'b' }]
               : [{ id: channel.channelId, snippet: { title: channel.displayName } }],
         }),
       )
     expect(await sendCallback(redirect, { state, code: 'example-code' })).toBe(200)
-    expect(await login.result).toStrictEqual(
-      data.error === null ? success(channel) : failure(data.error),
-    )
+    const result = await login.result
     expect(login.showAuthorizationUrl).toHaveBeenCalledOnce()
     expect(send).toHaveBeenCalledTimes(2)
     const body = send.mock.calls[0]![1]?.body
@@ -191,12 +218,19 @@ describe('runChannelLogin', () => {
         .digest('base64url'),
     ).toBe(url.searchParams.get('code_challenge'))
     expect(store.lockedRead).toHaveBeenCalledTimes(
-      data.error === 'login-channel-unconfirmed' ? 0 : 1,
+      data.error?.name === EN.AUTH_CHANNEL_UNCONFIRMED ? 0 : 1,
     )
     if (data.error !== null) {
-      expect(store.write).toHaveBeenCalledTimes(data.error === 'unavailable' ? 1 : 0)
+      expectLoginFailure(result, data.error)
+      expect(store.write).toHaveBeenCalledTimes(
+        data.error?.name === EN.AUTH_STORE_UNAVAILABLE ? 1 : 0,
+      )
+      if (data.error.name === EN.AUTH_STORE_UNAVAILABLE) {
+        expect(result).toBe(await store.write.mock.results[0]!.value)
+      }
       expect(store.saved()).toStrictEqual(data.current)
     } else {
+      expect(result).toStrictEqual(success(channel))
       expect(store.write).toHaveBeenCalledOnce()
       expect(store.saved()).toStrictEqual({
         ...ready,
@@ -209,6 +243,95 @@ describe('runChannelLogin', () => {
     }
   })
 
+  it(caseTitle(cases.quotaPropagation), async () => {
+    const quota = failure(EN.YOUTUBE_QUOTA_EXCEEDED, { params: { httpStatus: 403 } })
+    using request = vi.spyOn(youtubeApi, 'requestYoutubeApi').mockResolvedValueOnce(quota)
+    const store = createStore(ready)
+    const login = begin(store)
+    const url = await login.consent()
+    send.mockResolvedValueOnce(
+      Response.json({
+        token_type: 'Bearer',
+        access_token: 'issued-access',
+        refresh_token: 'issued-refresh',
+      }),
+    )
+    expect(
+      await sendCallback(callbackUrl(url), {
+        state: url.searchParams.get('state') ?? '',
+        code: 'example-code',
+      }),
+    ).toBe(200)
+    expect(await login.result).toBe(quota)
+    expect(request).toHaveBeenCalledOnce()
+    expect(store.lockedRead).not.toHaveBeenCalled()
+    expect(store.write).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.clientFilePropagation), async () => {
+    const path = await createClientFile()
+    await writeFile(path, '{')
+    using read = vi.spyOn(desktopClientFile, 'readDesktopClientFile')
+    using listen = vi.spyOn(Server.prototype, 'listen')
+    const store = createStore(null)
+    const login = begin(store, path)
+    const result = await login.result
+
+    expect(read).toHaveBeenCalledExactlyOnceWith(path)
+    expect(result).toBe(await read.mock.results[0]!.value)
+    expectLoginFailure(result, {
+      name: EN.AUTH_CLIENT_FILE_INVALID,
+      code: 3215,
+      reason: 'invalid-client-json',
+    })
+    expect(listen).not.toHaveBeenCalled()
+    expect(login.showAuthorizationUrl).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
+    expect(store.lockedRead).not.toHaveBeenCalled()
+    expect(store.write).not.toHaveBeenCalled()
+  })
+
+  it.each(
+    caseRows(cases.invalidRecord, {
+      syntax: { text: '{', reason: 'invalid-json' },
+      state: { text: '{}', reason: 'invalid-state' },
+    }),
+  )('$name', async ({ data }) => {
+    const store = createStore(null)
+    store.readRecord.mockResolvedValueOnce(success(data.text))
+    using listen = vi.spyOn(Server.prototype, 'listen')
+    const login = begin(store)
+
+    expectAuthFailure(await login.result, EN.AUTH_STORE_RECORD_INVALID, 3207, {
+      reason: data.reason,
+    })
+    expect(listen).not.toHaveBeenCalled()
+    expect(login.showAuthorizationUrl).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
+    expect(store.lockedRead).not.toHaveBeenCalled()
+    expect(store.write).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.preparationFailure), async () => {
+    using prepare = vi.spyOn(googleLogin, 'createGoogleLoginRequest')
+    using generate = vi
+      .spyOn(OAuth2Client.prototype, 'generateCodeVerifierAsync')
+      .mockRejectedValueOnce(new Error('Test verifier generation failure.'))
+    const store = createStore(ready)
+    const login = begin(store)
+    const result = await login.result
+
+    expect(prepare).toHaveBeenCalledOnce()
+    expect(generate).toHaveBeenCalledOnce()
+    expect(result).toBe(await prepare.mock.results[0]!.value)
+    expectLoginFailure(result, { name: EN.AUTH_LOGIN_REQUEST_FAILED, code: 3216 })
+    await expectPortReleased(new URL(prepare.mock.calls[0]![1]))
+    expect(login.showAuthorizationUrl).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
+    expect(store.lockedRead).not.toHaveBeenCalled()
+    expect(store.write).not.toHaveBeenCalled()
+  })
+
   it.each(
     caseRows(cases.preflight, {
       aborted: {
@@ -216,39 +339,47 @@ describe('runChannelLogin', () => {
         abort: true,
         locked: false,
         path: undefined,
-        error: 'login-aborted',
+        error: { name: EN.AUTH_LOGIN_ABORTED, code: 3208 },
       },
-      locked: { initial: ready, abort: false, locked: true, path: undefined, error: 'locked' },
+      locked: {
+        initial: ready,
+        abort: false,
+        locked: true,
+        path: undefined,
+        error: { name: EN.AUTH_STORE_LOCKED, code: 3203 },
+      },
       missingFile: {
         initial: null,
         abort: false,
         locked: false,
         path: undefined,
-        error: 'client-file-required',
+        error: { name: EN.AUTH_CLIENT_FILE_REQUIRED, code: 3212 },
       },
       unexpectedFile: {
         initial: ready,
         abort: false,
         locked: false,
         path: 'unexpected.json',
-        error: 'client-file-unexpected',
+        error: { name: EN.AUTH_CLIENT_FILE_UNEXPECTED, code: 3213 },
       },
     }),
   )('$name', async ({ data }) => {
     const store = createStore(data.initial)
     if (data.locked) {
-      store.readRecord.mockResolvedValueOnce(failure('locked'))
+      store.readRecord.mockResolvedValueOnce(failure(EN.AUTH_STORE_LOCKED))
     }
     using listen = vi.spyOn(Server.prototype, 'listen')
     const showAuthorizationUrl = vi.fn<() => undefined>()
-    expect(
-      await runChannelLogin(store, {
-        signal: data.abort ? AbortSignal.abort() : new AbortController().signal,
-        showAuthorizationUrl,
-        ...(data.path === undefined ? {} : { clientFilePath: data.path }),
-      }),
-    ).toStrictEqual(failure(data.error))
+    const result = await runChannelLogin(store, {
+      signal: data.abort ? AbortSignal.abort() : new AbortController().signal,
+      showAuthorizationUrl,
+      ...(data.path === undefined ? {} : { clientFilePath: data.path }),
+    })
+    expectLoginFailure(result, data.error)
     expect(store.readRecord).toHaveBeenCalledTimes(data.abort ? 0 : 1)
+    if (data.locked) {
+      expect(result).toBe(await store.readRecord.mock.results[0]!.value)
+    }
     expect(listen).not.toHaveBeenCalled()
     expect(showAuthorizationUrl).not.toHaveBeenCalled()
     expect(send).not.toHaveBeenCalled()
@@ -257,13 +388,20 @@ describe('runChannelLogin', () => {
 
   it.each(
     caseRows(cases.stop, {
-      denied: { action: 'deny', error: 'access-denied' },
-      mismatch: { action: 'mismatch', error: 'state-mismatch' },
-      aborted: { action: 'abort', error: 'login-aborted' },
-      displayFailed: { action: 'throw', error: 'login-url-display-failed' },
+      denied: { action: 'deny', error: { name: EN.AUTH_CONSENT_DENIED, code: 3220 } },
+      mismatch: {
+        action: 'mismatch',
+        error: { name: EN.AUTH_CALLBACK_INVALID, code: 3219, reason: 'state-mismatch' },
+      },
+      aborted: { action: 'abort', error: { name: EN.AUTH_LOGIN_ABORTED, code: 3208 } },
+      displayFailed: {
+        action: 'throw',
+        error: { name: EN.AUTH_LOGIN_URL_DISPLAY_FAILED, code: 3218 },
+      },
     }),
   )('$name', async ({ data }) => {
     const store = createStore(ready)
+    using parse = vi.spyOn(loginCallback, 'parseLoginCallback')
     const login = begin(store, undefined, () => {
       if (data.action === 'throw') {
         throw new Error('Test display failure.')
@@ -283,10 +421,62 @@ describe('runChannelLogin', () => {
     } else if (data.action === 'mismatch') {
       expect(await sendCallback(redirect, { state: 'different', code: 'example-code' })).toBe(400)
     }
-    expect(await login.result).toStrictEqual(failure(data.error))
+    const result = await login.result
+    expectLoginFailure(result, data.error)
+    if (data.action === 'deny' || data.action === 'mismatch') {
+      expect(parse).toHaveBeenCalledOnce()
+      expect(result).toBe(parse.mock.results[0]!.value)
+    }
     await expectPortReleased(redirect)
+    expect(login.showAuthorizationUrl).toHaveBeenCalledOnce()
     expect(send).not.toHaveBeenCalled()
     expect(store.lockedRead).not.toHaveBeenCalled()
+    expect(store.write).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { name: caseTitle(cases.earlyCallback), denied: false },
+    { name: caseTitle(cases.earlyDenial), denied: true },
+  ])('$name', async ({ denied }) => {
+    using parse = vi.spyOn(loginCallback, 'parseLoginCallback')
+    using prepare = vi.spyOn(googleLogin, 'createGoogleLoginRequest')
+    const resume = new AbortController()
+    using generate = vi
+      .spyOn(OAuth2Client.prototype, 'generateCodeVerifierAsync')
+      .mockImplementationOnce(async () => {
+        await once(resume.signal, 'abort')
+        return { codeChallenge: 'example-challenge', codeVerifier: 'example-verifier' }
+      })
+    const store = createStore(ready)
+    const login = begin(store)
+    try {
+      await vi.waitFor(() => expect(generate).toHaveBeenCalledOnce())
+      const [, redirectUri, state] = prepare.mock.calls[0]!
+      const redirect = new URL(redirectUri)
+      const params: Record<string, string> = denied
+        ? { state, error: 'access_denied' }
+        : { state, code: 'early-code' }
+      expect(await sendCallback(redirect, params)).toBe(200)
+      const result = await login.result
+      if (denied) {
+        expect(parse).toHaveBeenCalledOnce()
+        expect(result).toBe(parse.mock.results[0]!.value)
+        expectLoginFailure(result, { name: EN.AUTH_CONSENT_DENIED, code: 3220 })
+      } else {
+        expectLoginFailure(result, {
+          name: EN.AUTH_CALLBACK_INVALID,
+          code: 3219,
+          reason: 'early-callback',
+        })
+      }
+      await expectPortReleased(redirect)
+      expect(login.showAuthorizationUrl).not.toHaveBeenCalled()
+      expect(send).not.toHaveBeenCalled()
+      expect(store.lockedRead).not.toHaveBeenCalled()
+      expect(store.write).not.toHaveBeenCalled()
+    } finally {
+      resume.abort()
+    }
   })
 
   it(caseTitle(cases.deadlineDuringPreparation), async () => {
@@ -308,7 +498,7 @@ describe('runChannelLogin', () => {
       })
     const store = createStore(ready)
     const login = begin(store)
-    expect(await login.result).toStrictEqual(failure('login-timeout'))
+    expectLoginFailure(await login.result, { name: EN.AUTH_CALLBACK_TIMEOUT, code: 3222 })
     await setImmediate()
     expect(timer).toHaveBeenCalledWith(600_000)
     expect(generate).toHaveBeenCalledOnce()
@@ -327,10 +517,9 @@ describe('runChannelLogin', () => {
     expect(a.searchParams.get('state')).not.toBe(b.searchParams.get('state'))
     first.controller.abort()
     second.controller.abort()
-    expect(await Promise.all([first.result, second.result])).toStrictEqual([
-      failure('login-aborted'),
-      failure('login-aborted'),
-    ])
+    for (const result of await Promise.all([first.result, second.result])) {
+      expectLoginFailure(result, { name: EN.AUTH_LOGIN_ABORTED, code: 3208 })
+    }
     await Promise.all([expectPortReleased(firstRedirect), expectPortReleased(secondRedirect)])
     expect(send).not.toHaveBeenCalled()
   })

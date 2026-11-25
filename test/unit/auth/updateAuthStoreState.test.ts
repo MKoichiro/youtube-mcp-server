@@ -1,16 +1,17 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
-import { failure, type Result, success } from '#lib/result/index'
+import type {
+  ReadAuthStoreRecord,
+  WithAuthStoreWriteLock,
+  WriteAuthStoreRecord,
+} from '#src/auth/authStore'
 import type { AuthStoreState } from '#src/auth/authStoreState'
-import type { AuthStoreAccessError, ReadAuthStoreRecord } from '#src/auth/readAuthStoreState'
-import {
-  type StoreError,
-  updateAuthStoreState,
-  type WithAuthStoreWriteLock,
-  type WriteAuthStoreRecord,
-} from '#src/auth/updateAuthStoreState'
+import { updateAuthStoreState } from '#src/auth/updateAuthStoreState'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure, type Result, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { updateAuthStoreStateSuite } from '#test/cases/unit/auth/updateAuthStoreState'
+import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const cases = updateAuthStoreStateSuite.cases
 const channel = { channelId: 'example-channel', displayName: null, refreshToken: 'example-token' }
@@ -31,25 +32,18 @@ const revoking = {
 
 const createStore = (record: string | null) => {
   const read = vi.fn<ReadAuthStoreRecord>().mockResolvedValue(success(record))
-  const write = vi
-    .fn<(text: string) => Promise<Result<void, AuthStoreAccessError>>>()
-    .mockResolvedValue(success(undefined))
+  const write = vi.fn<WriteAuthStoreRecord>().mockResolvedValue(success(undefined))
   const lock: WithAuthStoreWriteLock = (operation) => operation(read, write)
   return { read, write, lock }
 }
 
 describe('updateAuthStoreState', () => {
   it(caseTitle(cases.publicTypes), () => {
-    type LockedOperation = Parameters<WithAuthStoreWriteLock>[0]
-    expectTypeOf<Parameters<LockedOperation>[1]>().toEqualTypeOf<WriteAuthStoreRecord>()
-    expectTypeOf<WriteAuthStoreRecord>().toEqualTypeOf<
-      (text: string) => Promise<Result<void, AuthStoreAccessError>>
-    >()
-    expectTypeOf<StoreError>().toEqualTypeOf<
-      AuthStoreAccessError | 'invalid-json' | 'invalid-state'
-    >()
-    expectTypeOf(updateAuthStoreState<'registration-changed'>).returns.resolves.toEqualTypeOf<
-      Result<void, StoreError | 'registration-changed'>
+    expectTypeOf(updateAuthStoreState).toEqualTypeOf<
+      (
+        withWriteLock: WithAuthStoreWriteLock,
+        change: (current: AuthStoreState | null) => Result<AuthStoreState | 'unchanged'>,
+      ) => Promise<Result<void>>
     >()
   })
 
@@ -105,24 +99,26 @@ describe('updateAuthStoreState', () => {
       store.read.mockResolvedValue(success(JSON.stringify(revoking)))
       return operation(store.read, store.write)
     }
+    const changed = failure(EN.AUTH_REGISTRATION_CHANGED)
     const outcome = await updateAuthStoreState(lock, (current) =>
-      current?.status === 'ready' ? success(ready) : failure('registration-changed' as const),
+      current?.status === 'ready' ? success(ready) : changed,
     )
-    expect(outcome).toStrictEqual(failure('registration-changed'))
+    expect(outcome).toBe(changed)
     expect(store.read).toHaveBeenCalledTimes(1)
     expect(store.write).not.toHaveBeenCalled()
   })
 
   it(caseTitle(cases.lockFailure), async () => {
-    const lock: WithAuthStoreWriteLock = () => Promise.resolve(failure('unavailable'))
+    const unavailable = failure(EN.AUTH_STORE_UNAVAILABLE)
+    const lock: WithAuthStoreWriteLock = () => Promise.resolve(unavailable)
     const change = vi.fn(() => success(ready))
-    expect(await updateAuthStoreState(lock, change)).toStrictEqual(failure('unavailable'))
+    expect(await updateAuthStoreState(lock, change)).toBe(unavailable)
     expect(change).not.toHaveBeenCalled()
   })
 
   it.each(
     caseRows(cases.invalidCurrent, {
-      locked: { record: failure('locked' as const), reason: 'locked' },
+      locked: { record: failure(EN.AUTH_STORE_LOCKED), reason: undefined },
       malformed: { record: success(''), reason: 'invalid-json' },
       invalidState: { record: success('null'), reason: 'invalid-state' },
     }),
@@ -130,7 +126,12 @@ describe('updateAuthStoreState', () => {
     const store = createStore(null)
     store.read.mockResolvedValue(data.record)
     const change = vi.fn(() => success(ready))
-    expect(await updateAuthStoreState(store.lock, change)).toStrictEqual(failure(data.reason))
+    const result = await updateAuthStoreState(store.lock, change)
+    if (data.record.ok) {
+      expectAuthFailure(result, EN.AUTH_STORE_RECORD_INVALID, 3207, { reason: data.reason })
+    } else {
+      expect(result).toBe(data.record)
+    }
     expect(change).not.toHaveBeenCalled()
     expect(store.write).not.toHaveBeenCalled()
   })
@@ -146,16 +147,20 @@ describe('updateAuthStoreState', () => {
   it(caseTitle(cases.invalidNext), async () => {
     const store = createStore(JSON.stringify(ready))
     const change = () => success({ ...ready, activeChannelId: 'unknown-channel' })
-    expect(await updateAuthStoreState(store.lock, change)).toStrictEqual(failure('invalid-state'))
+    expectAuthFailure(
+      await updateAuthStoreState(store.lock, change),
+      EN.AUTH_STORE_RECORD_INVALID,
+      3207,
+      { reason: 'invalid-state' },
+    )
     expect(store.write).not.toHaveBeenCalled()
   })
 
   it(caseTitle(cases.writeFailure), async () => {
     const store = createStore(JSON.stringify(ready))
-    store.write.mockResolvedValue(failure('unavailable'))
-    expect(await updateAuthStoreState(store.lock, () => success(revoking))).toStrictEqual(
-      failure('unavailable'),
-    )
+    const unavailable = failure(EN.AUTH_STORE_UNAVAILABLE)
+    store.write.mockResolvedValue(unavailable)
+    expect(await updateAuthStoreState(store.lock, () => success(revoking))).toBe(unavailable)
     expect(store.write).toHaveBeenCalledExactlyOnceWith(JSON.stringify(revoking))
   })
 

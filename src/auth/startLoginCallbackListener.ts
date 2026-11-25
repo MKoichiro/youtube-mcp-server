@@ -1,34 +1,21 @@
 import { addAbortListener, once } from 'node:events'
 import { createServer, type Server } from 'node:http'
 
-import { failure, type Result, success } from '#lib/result/index'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import type { Result } from '#src/result/index'
+import { failure, success } from '#src/result/index'
 
 import { handleLoginCallbackRequest } from './handleLoginCallbackRequest.ts'
-import type { LoginCallbackError } from './parseLoginCallback.ts'
 
 const HOST = '127.0.0.1'
 const LOGIN_TIMEOUT_MS = 10 * 60_000
 const RESPONSE_GRACE_MS = 1_000
 
-/**
- * 認証コードの待受が操作中断，期限切れ，または待受自体の失敗で終了した理由．
- *
- * @inline
- */
-type ListenerError = 'login-aborted' | 'login-timeout' | 'callback-listener-failed'
-
-/**
- * 待受を閉じた後に返す認証コード，または同意の応答や待受から判明した失敗理由．
- *
- * @inline
- */
-type CallbackResult = Result<string, LoginCallbackError | ListenerError>
-
 export interface LoginCallbackListener extends AsyncDisposable {
   /** Google への同意リクエストと，その後のトークン交換で使う同じ戻り先． */
   readonly redirectUri: string
-  /** 待受を閉じた後，最初に確定した認証コードまたは失敗理由を返す． */
-  readonly result: Promise<CallbackResult>
+  /** 待受を閉じた後，最初に確定した認証コードまたは AppError を返す． */
+  readonly result: Promise<Result<string>>
 }
 
 /** 新しい接続を止め，ブラウザーへの応答を送る猶予の後も残る接続を閉じる． */
@@ -46,26 +33,30 @@ const closeListener = (server: Server): Promise<void> =>
  *
  * @param expectedState - 同意リクエストに含める，今回のログイン用の state．
  * @param signal - 端末での操作中断を伝えるシグナル．
- * @returns 待受開始後に戻り先と結果待ちを返す．開始できなければ失敗理由を返す．
+ * @returns 待受開始後に戻り先と結果待ちを返す．開始できなければ AppError を返す．
  * 同意 URL の準備中に処理を抜ける場合も，取得した待受を `await using` で閉じられる．
  */
 export const startLoginCallbackListener = async (
   expectedState: string,
   signal: AbortSignal,
-): Promise<Result<LoginCallbackListener, ListenerError>> => {
+): Promise<Result<LoginCallbackListener>> => {
   if (signal.aborted) {
-    return failure('login-aborted')
+    return failure(EN.AUTH_LOGIN_ABORTED)
   }
 
   const lifetime = new AbortController()
   const deadline = AbortSignal.timeout(LOGIN_TIMEOUT_MS)
   const stop = AbortSignal.any([signal, lifetime.signal, deadline])
-  const serverFailure = Symbol('callback-listener-failed')
-  const stopReason = (): ListenerError => {
+  const serverFailure = Symbol(EN.AUTH_CALLBACK_LISTENER_FAILED)
+  const stopFailure = () => {
     if (stop.reason === serverFailure) {
-      return 'callback-listener-failed'
+      return failure(EN.AUTH_CALLBACK_LISTENER_FAILED)
     }
-    return deadline.aborted && stop.reason === deadline.reason ? 'login-timeout' : 'login-aborted'
+    return failure(
+      deadline.aborted && stop.reason === deadline.reason
+        ? EN.AUTH_CALLBACK_TIMEOUT
+        : EN.AUTH_LOGIN_ABORTED,
+    )
   }
 
   const server = createServer()
@@ -80,22 +71,22 @@ export const startLoginCallbackListener = async (
     }
     redirectUri = new URL(`http://${HOST}:${address.port}/`)
   } catch {
-    const reason = stop.aborted ? stopReason() : 'callback-listener-failed'
+    const result = stop.aborted ? stopFailure() : failure(EN.AUTH_CALLBACK_LISTENER_FAILED)
     await closeListener(server)
-    return failure(reason)
+    return result
   }
 
   let abortListener: Disposable | undefined
-  const result = new Promise<CallbackResult>((resolve) => {
+  const result = new Promise<Result<string>>((resolve) => {
     let settled = false
-    const finish = (outcome: CallbackResult): void => {
+    const finish = (outcome: Result<string>): void => {
       if (!settled) {
         settled = true
         resolve(outcome)
       }
     }
 
-    abortListener = addAbortListener(stop, () => finish(failure(stopReason())))
+    abortListener = addAbortListener(stop, () => finish(stopFailure()))
     server.on('request', (request, response) => {
       if (settled) {
         response.writeHead(410, { Connection: 'close' }).end()

@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { failure, type Result, success } from '#lib/result/index'
 import { readAuthStoreState } from '#src/auth/readAuthStoreState'
 import {
   createWindowsAuthStoreReader,
   resolveWindowsAuthStorePath,
 } from '#src/auth/windows/createWindowsAuthStoreReader'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure, type Result, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { createWindowsAuthStoreReaderSuite } from '#test/cases/unit/auth/windows/createWindowsAuthStoreReader'
+import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const cases = createWindowsAuthStoreReaderSuite.cases
 const root = 'C:\\Users\\Test User\\AppData\\Local'
@@ -20,7 +22,7 @@ const fs = vi.hoisted(() => ({
 }))
 vi.mock('node:fs/promises', () => fs)
 
-const unprotect = vi.fn<(ciphertext: Buffer) => Promise<Result<string, 'unavailable'>>>()
+const unprotect = vi.fn<(ciphertext: Buffer) => Promise<Result<string>>>()
 const fileError = (code: string) => Object.assign(new Error('file access failed'), { code })
 
 beforeEach(() => {
@@ -59,7 +61,11 @@ describe('createWindowsAuthStoreReader', () => {
   )('$name', async ({ data: { platform, directory } }) => {
     Object.defineProperty(process, 'platform', { value: platform })
     vi.stubEnv('LOCALAPPDATA', directory)
-    expect(await createWindowsAuthStoreReader(unprotect)()).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(
+      await createWindowsAuthStoreReader(unprotect)(),
+      EN.AUTH_STORE_UNAVAILABLE,
+      3204,
+    )
     expect(fs.readFile).not.toHaveBeenCalled()
     expect(fs.stat).not.toHaveBeenCalled()
     expect(unprotect).not.toHaveBeenCalled()
@@ -79,9 +85,12 @@ describe('createWindowsAuthStoreReader', () => {
     } else {
       fs.stat.mockRejectedValue(fileError(error))
     }
-    expect(await createWindowsAuthStoreReader(unprotect)()).toStrictEqual(
-      directory ? success(null) : failure('unavailable'),
-    )
+    const result = await createWindowsAuthStoreReader(unprotect)()
+    if (directory) {
+      expect(result).toStrictEqual(success(null))
+    } else {
+      expectAuthFailure(result, EN.AUTH_STORE_UNAVAILABLE, 3204)
+    }
     expect(fs.readFile).toHaveBeenCalledExactlyOnceWith(path)
     expect(fs.stat).toHaveBeenCalledExactlyOnceWith(root)
     expect(unprotect).not.toHaveBeenCalled()
@@ -98,7 +107,11 @@ describe('createWindowsAuthStoreReader', () => {
     } else {
       fs.readFile.mockResolvedValue(Buffer.alloc(0))
     }
-    expect(await createWindowsAuthStoreReader(unprotect)()).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(
+      await createWindowsAuthStoreReader(unprotect)(),
+      EN.AUTH_STORE_UNAVAILABLE,
+      3204,
+    )
     expect(fs.stat).not.toHaveBeenCalled()
     expect(unprotect).not.toHaveBeenCalled()
   })
@@ -136,8 +149,9 @@ describe('createWindowsAuthStoreReader', () => {
   it(caseTitle(cases.decryptionFailure), async () => {
     const ciphertext = Buffer.from([255])
     fs.readFile.mockResolvedValue(ciphertext)
-    unprotect.mockResolvedValue(failure('unavailable'))
-    expect(await createWindowsAuthStoreReader(unprotect)()).toStrictEqual(failure('unavailable'))
+    const problem = failure(EN.AUTH_STORE_UNAVAILABLE)
+    unprotect.mockResolvedValue(problem)
+    expect(await createWindowsAuthStoreReader(unprotect)()).toBe(problem)
     expect(unprotect).toHaveBeenCalledExactlyOnceWith(ciphertext)
     expect(fs.stat).not.toHaveBeenCalled()
   })

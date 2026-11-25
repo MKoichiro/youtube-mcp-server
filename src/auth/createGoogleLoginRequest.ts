@@ -1,6 +1,8 @@
 import { CodeChallengeMethod, OAuth2Client } from 'google-auth-library'
 
-import { failure, type Result, success } from '#lib/result/index'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import type { Result } from '#src/result/index'
+import { failure, success } from '#src/result/index'
 
 import type { OAuthClientConfig } from './desktopClientConfig.ts'
 
@@ -14,6 +16,8 @@ export interface GoogleLoginRequest {
   readonly client: OAuth2Client
   /** 認証コードの交換に使う PKCE の検証値．端末のメモリに保持する． */
   readonly codeVerifier: string
+  /** ログイン操作を中断するシグナル．指定を省略した場合は undefined． */
+  readonly signal: AbortSignal | undefined
 }
 
 /**
@@ -21,18 +25,18 @@ export interface GoogleLoginRequest {
  *
  * @param config - 初回連携または追加・再連携で選んだ OAuth クライアント設定．
  * @param redirectUri - 待受を開始した LoginCallbackListener が返した戻り先．
- * @param state - 今回のログイン用に生成し，待受にも渡した照合値．
+ * @param state - 今回のログイン用に生成し，同意 URL にも含める照合値．
  * @param signal - 端末での操作中断を，認証コードの交換にも伝えるシグナル．
- * @returns 同意 URL と，後で認証コードの交換に使うクライアントと検証値．準備に失敗した場合は理由だけを返す．
+ * @returns 同意 URL と，後で認証コードの交換に使うクライアントと検証値．準備に失敗したら AUTH_LOGIN_REQUEST_FAILED を返す．
  */
 export const createGoogleLoginRequest = async (
   config: OAuthClientConfig,
   redirectUri: string,
   state: string,
   signal?: AbortSignal,
-): Promise<Result<GoogleLoginRequest, 'login-request-failed'>> => {
+): Promise<Result<GoogleLoginRequest>> => {
   if (state === '') {
-    return failure('login-request-failed')
+    return failure(EN.AUTH_LOGIN_REQUEST_FAILED)
   }
 
   try {
@@ -51,7 +55,7 @@ export const createGoogleLoginRequest = async (
     })
     const { codeVerifier, codeChallenge } = await client.generateCodeVerifierAsync()
     if (!codeChallenge) {
-      return failure('login-request-failed')
+      return failure(EN.AUTH_LOGIN_REQUEST_FAILED)
     }
 
     const authorizationUrl = client.generateAuthUrl({
@@ -62,8 +66,8 @@ export const createGoogleLoginRequest = async (
       code_challenge_method: CodeChallengeMethod.S256,
       code_challenge: codeChallenge,
     })
-    return success({ authorizationUrl, client, codeVerifier })
+    return success({ authorizationUrl, client, codeVerifier, signal })
   } catch {
-    return failure('login-request-failed')
+    return failure(EN.AUTH_LOGIN_REQUEST_FAILED)
   }
 }

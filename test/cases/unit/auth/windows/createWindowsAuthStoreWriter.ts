@@ -15,7 +15,7 @@ export const createWindowsAuthStoreWriterSuite = {
       id: 'unit.createWindowsAuthStoreWriter.unsupported',
       title: 'rejects an unusable environment',
       condition: 'The writer cannot use the local application data path.',
-      expectedResult: 'Returns unavailable before encryption or file access.',
+      expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204) before encryption or file access.',
       patterns: {
         platform: { label: 'non-Windows platform', condition: 'The platform is Linux.' },
         path: { label: 'relative root', condition: 'The configured root is relative.' },
@@ -25,17 +25,27 @@ export const createWindowsAuthStoreWriterSuite = {
       id: 'unit.createWindowsAuthStoreWriter.protection',
       title: 'rejects unusable encryption output',
       condition: 'The encryption function cannot provide ciphertext to save.',
-      expectedResult: 'Returns unavailable before accessing the file system.',
+      expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204) before accessing the file system.',
       patterns: {
-        unavailable: { label: 'protection failure', condition: 'Encryption returns unavailable.' },
-        empty: { label: 'empty ciphertext', condition: 'Encryption returns zero bytes.' },
+        unavailable: {
+          label: 'protection failure',
+          condition: 'Encryption returns AUTH_STORE_UNAVAILABLE (3204).',
+          expectedResult:
+            'Returns the original AUTH_STORE_UNAVAILABLE (3204) result before accessing the file system.',
+        },
+        empty: {
+          label: 'empty ciphertext',
+          condition: 'Encryption succeeds with zero bytes.',
+          expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204) before accessing the file system.',
+        },
       },
     },
     beforeOwnership: {
       id: 'unit.createWindowsAuthStoreWriter.beforeOwnership',
       title: 'preserves existing files before acquiring a temporary file',
       condition: 'No new temporary file has been opened.',
-      expectedResult: 'Returns unavailable without writing, renaming or deleting any file.',
+      expectedResult:
+        'Returns AUTH_STORE_UNAVAILABLE (3204) without writing, renaming or deleting any file.',
       patterns: {
         stat: { label: 'root inspection', condition: 'Looking up the root fails.' },
         regularFile: { label: 'regular file', condition: 'The root is a regular file.' },
@@ -54,7 +64,7 @@ export const createWindowsAuthStoreWriterSuite = {
       title: 'handles failure after creating a temporary file',
       condition: 'The writer has exclusively opened its temporary file.',
       expectedResult:
-        'Returns unavailable, closes the handle, and attempts to delete only its own temporary file. Replacement is attempted only after a successful close.',
+        'Returns AUTH_STORE_UNAVAILABLE (3204), closes the handle, and attempts to delete only its own temporary file. Replacement is attempted only after a successful close.',
       patterns: {
         write: { label: 'write failure', condition: 'Writing the ciphertext fails.' },
         sync: { label: 'sync failure', condition: 'Syncing the file fails.' },

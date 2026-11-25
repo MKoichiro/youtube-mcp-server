@@ -97,6 +97,41 @@ export type ErrorParams = {
   TRANSCRIPT_TIMEOUT: {
     readonly timeoutMs: number
   }
+  AUTH_STORED_TOKEN_REJECTED: undefined
+  AUTH_STORE_LOCKED: undefined
+  AUTH_STORE_UNAVAILABLE: undefined
+  AUTH_CHANNEL_UNCONFIRMED: undefined
+  AUTH_STORE_RECORD_INVALID: {
+    readonly reason: 'invalid-json' | 'invalid-state'
+  }
+  AUTH_LOGIN_ABORTED: undefined
+  AUTH_REVOCATION_IN_PROGRESS: undefined
+  AUTH_REGISTRATION_CHANGED: undefined
+  AUTH_CHANNEL_TOKEN_MISMATCH: undefined
+  AUTH_CLIENT_FILE_REQUIRED: undefined
+  AUTH_CLIENT_FILE_UNEXPECTED: undefined
+  AUTH_CLIENT_FILE_UNREADABLE: undefined
+  AUTH_CLIENT_FILE_INVALID: {
+    readonly reason: 'invalid-client-json' | 'invalid-client-config'
+  }
+  AUTH_LOGIN_REQUEST_FAILED: undefined
+  AUTH_CALLBACK_LISTENER_FAILED: undefined
+  AUTH_LOGIN_URL_DISPLAY_FAILED: undefined
+  AUTH_CALLBACK_INVALID: {
+    readonly reason: 'state-mismatch' | 'invalid-parameters' | 'early-callback'
+  }
+  AUTH_CONSENT_DENIED: undefined
+  AUTH_CONSENT_FAILED: undefined
+  AUTH_CALLBACK_TIMEOUT: undefined
+  AUTH_TOKEN_EXCHANGE_FAILED: undefined
+  AUTH_TOKEN_REFRESH_FAILED: undefined
+  AUTH_TOKEN_TIMEOUT: undefined
+  AUTH_TOKEN_RESPONSE_INVALID: undefined
+  AUTH_SCOPE_NOT_GRANTED: undefined
+  AUTH_REFRESH_TOKEN_REQUIRED: undefined
+  AUTH_CHANNEL_ACCESS_DENIED: {
+    readonly httpStatus: number
+  }
   UNEXPECTED_ERROR: undefined
   MCP_RUNTIME_ERROR: undefined
   HTTP_SERVER_ERROR: undefined
@@ -328,6 +363,159 @@ export const errorConfigs = {
     code: 3118,
     level: 'warn',
     message: 'The transcript request timed out after {timeoutMs} ms.',
+  },
+  AUTH_STORED_TOKEN_REJECTED: {
+    code: 3202,
+    level: 'warn',
+    message:
+      'Google rejected the saved refresh token. Run youtube-mcp-server auth login to reauthorize the affected channel.',
+  },
+  AUTH_STORE_LOCKED: {
+    code: 3203,
+    level: 'warn',
+    message: 'The credential store is locked. Unlock it and try again.',
+  },
+  AUTH_STORE_UNAVAILABLE: {
+    code: 3204,
+    level: 'error',
+    message:
+      'Cannot access the credential store. Check that secure storage is available and configured.',
+  },
+  AUTH_CHANNEL_UNCONFIRMED: {
+    code: 3205,
+    level: 'warn',
+    message:
+      'Could not identify a single YouTube channel for this authorization. Restart login and confirm the intended channel.',
+  },
+  AUTH_STORE_RECORD_INVALID: {
+    code: 3207,
+    level: 'error',
+    message:
+      'Invalid Google connection record. Check the server version. If the problem persists, report the error code.',
+  },
+  AUTH_LOGIN_ABORTED: {
+    code: 3208,
+    level: 'info',
+    message: 'Google login was interrupted. Restart login to try again.',
+  },
+  AUTH_REVOCATION_IN_PROGRESS: {
+    code: 3209,
+    level: 'warn',
+    message: 'Google disconnection is in progress. Finish auth logout before restarting login.',
+  },
+  AUTH_REGISTRATION_CHANGED: {
+    code: 3210,
+    level: 'warn',
+    message:
+      'Channel registrations changed during login. Wait for other changes to finish and restart login.',
+  },
+  AUTH_CHANNEL_TOKEN_MISMATCH: {
+    code: 3211,
+    level: 'warn',
+    message:
+      'The credential does not match the channel registration. Restart login and confirm the intended channel.',
+  },
+  AUTH_CLIENT_FILE_REQUIRED: {
+    code: 3212,
+    level: 'info',
+    message:
+      'First-time Google login requires --client-file <path>. Specify the desktop app JSON file.',
+  },
+  AUTH_CLIENT_FILE_UNEXPECTED: {
+    code: 3213,
+    level: 'info',
+    message: 'Google client settings are already saved. Run login again without --client-file.',
+  },
+  AUTH_CLIENT_FILE_UNREADABLE: {
+    code: 3214,
+    level: 'warn',
+    message: 'Cannot read the Google client file. Check the file path and read permissions.',
+  },
+  AUTH_CLIENT_FILE_INVALID: {
+    code: 3215,
+    level: 'warn',
+    message:
+      'Invalid Google client file. Use the JSON file for a desktop app OAuth client and try again.',
+  },
+  AUTH_LOGIN_REQUEST_FAILED: {
+    code: 3216,
+    level: 'error',
+    message:
+      'Could not prepare the Google login request. Restart login. If the problem persists, report the error code.',
+  },
+  AUTH_CALLBACK_LISTENER_FAILED: {
+    code: 3217,
+    level: 'error',
+    message:
+      'The local login listener failed. Check that loopback connections are available and restart login.',
+  },
+  AUTH_LOGIN_URL_DISPLAY_FAILED: {
+    code: 3218,
+    level: 'error',
+    message: 'Could not display the Google consent URL. Check terminal output and restart login.',
+  },
+  AUTH_CALLBACK_INVALID: {
+    code: 3219,
+    level: 'warn',
+    message: 'Invalid Google login callback. Restart login and use the new consent URL.',
+  },
+  AUTH_CONSENT_DENIED: {
+    code: 3220,
+    level: 'info',
+    message: 'Google did not grant access. Restart login if you want to authorize access.',
+  },
+  AUTH_CONSENT_FAILED: {
+    code: 3221,
+    level: 'warn',
+    message:
+      'Google could not complete authorization. Restart login. If the problem persists, check the OAuth client settings.',
+  },
+  AUTH_CALLBACK_TIMEOUT: {
+    code: 3222,
+    level: 'warn',
+    message:
+      'Timed out waiting for the Google login callback. Restart login and complete consent in the browser.',
+  },
+  AUTH_TOKEN_EXCHANGE_FAILED: {
+    code: 3223,
+    level: 'warn',
+    message:
+      'Could not exchange the Google authorization code. Restart login to obtain a new code.',
+  },
+  AUTH_TOKEN_REFRESH_FAILED: {
+    code: 3224,
+    level: 'warn',
+    message:
+      'Could not verify the saved Google credential. Check the connection and restart login.',
+  },
+  AUTH_TOKEN_TIMEOUT: {
+    code: 3225,
+    level: 'warn',
+    message: 'The Google token request timed out. Check the connection and restart login.',
+  },
+  AUTH_TOKEN_RESPONSE_INVALID: {
+    code: 3226,
+    level: 'error',
+    message:
+      'Google returned an invalid token response. Restart login. If the problem persists, report the error code.',
+  },
+  AUTH_SCOPE_NOT_GRANTED: {
+    code: 3227,
+    level: 'warn',
+    message:
+      'YouTube read access was not granted. Restart login and approve the requested YouTube access.',
+  },
+  AUTH_REFRESH_TOKEN_REQUIRED: {
+    code: 3228,
+    level: 'warn',
+    message:
+      'No refresh token is available for this channel. Restart login and approve access for the intended channel.',
+  },
+  AUTH_CHANNEL_ACCESS_DENIED: {
+    code: 3229,
+    level: 'warn',
+    message:
+      'YouTube denied access to channel information (HTTP {httpStatus}). Check the selected account and the YouTube API settings for the OAuth app, then restart login.',
   },
   UNEXPECTED_ERROR: {
     code: 9001,

@@ -37,7 +37,7 @@ export const completeChannelLoginSuite = {
       title: 'stops before reading the store for an update',
       condition: 'A prerequisite fails before the registration can be saved.',
       expectedResult:
-        'Returns the cause without issuing requests for later stages or entering the save operation.',
+        'Returns the classified AppError and its numeric code with empty params and no cause. Later stages and the store update are skipped.',
       patterns: {
         aborted: { label: 'already aborted', condition: 'The signal is already aborted.' },
         revoking: {
@@ -58,22 +58,31 @@ export const completeChannelLoginSuite = {
         },
       },
     },
+    propagation: {
+      id: 'integration.completeChannelLogin.propagation',
+      title: 'forwards the original channel lookup failure',
+      condition:
+        'The code exchange succeeds but the channel lookup returns a YouTube quota error with HTTP status 403.',
+      expectedResult:
+        'Returns the same failure object with its HTTP status and skips the store update.',
+    },
     save: {
       id: 'integration.completeChannelLogin.save',
       title: 'propagates failure from the locked save',
       condition: 'A confirmed channel has an issued refresh token but the save cannot proceed.',
       expectedResult:
-        'Reads the record under the lock and returns the save failure without writing.',
+        'Reads the record under the lock and returns the original save failure with empty params and no cause. The stored record is preserved.',
       patterns: {
         changed: {
           label: 'registration changed',
           condition: 'A registration was removed during the login.',
-          expectedResult: 'Returns registration-changed and preserves the latest record.',
+          expectedResult:
+            'Returns AUTH_REGISTRATION_CHANGED (3210) and preserves the latest record.',
         },
         cancelled: {
           label: 'aborted at the lock',
           condition: 'The operation is aborted when it acquires the lock.',
-          expectedResult: 'Returns login-aborted and preserves the record.',
+          expectedResult: 'Returns AUTH_LOGIN_ABORTED (3208) and preserves the record.',
         },
       },
     },

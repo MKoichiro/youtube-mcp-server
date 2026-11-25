@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { failure, success } from '#lib/result/index'
 import { parseLoginChannel } from '#src/auth/parseLoginChannel'
+import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
+import { success } from '#src/result/index'
 import { caseRows } from '#test/cases/helpers'
 import { parseLoginChannelSuite } from '#test/cases/unit/auth/parseLoginChannel'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = parseLoginChannelSuite.cases
 const item = { id: 'channel-one', snippet: { title: ' Display name ' }, etag: 'private-tag' }
@@ -52,7 +54,12 @@ describe('parseLoginChannel', () => {
       numericId: { items: [{ ...item, id: 1 }] },
     }),
   )('$name', ({ data }) => {
-    expect(parseLoginChannel(data)).toStrictEqual(failure('login-channel-unconfirmed'))
+    const error = expectFailureResult(parseLoginChannel(data))
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe(EN.AUTH_CHANNEL_UNCONFIRMED)
+    expect(error.code).toBe(3205)
+    expect(error.params).toStrictEqual({})
+    expect(error).not.toHaveProperty('cause')
   })
 
   it.each(
@@ -68,6 +75,11 @@ describe('parseLoginChannel', () => {
       stringTotal: { items: [item], pageInfo: { totalResults: '1' } },
     }),
   )('$name', ({ data }) => {
-    expect(parseLoginChannel(data)).toStrictEqual(failure('invalid-channel-response'))
+    const error = expectFailureResult(parseLoginChannel(data))
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe(EN.YOUTUBE_RESPONSE_INVALID)
+    expect(error.code).toBe(3006)
+    expect(error.params).toStrictEqual({})
+    expect(error).not.toHaveProperty('cause')
   })
 })

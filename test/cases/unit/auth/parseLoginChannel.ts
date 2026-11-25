@@ -40,7 +40,8 @@ export const parseLoginChannelSuite = {
       id: 'unit.parseLoginChannel.unconfirmed',
       title: 'requires one unambiguous channel',
       condition: 'The page shape is valid but does not identify exactly one channel.',
-      expectedResult: 'Returns only login-channel-unconfirmed without the input data.',
+      expectedResult:
+        'Returns an AppError named AUTH_CHANNEL_UNCONFIRMED (3205) with empty params and no cause.',
       patterns: {
         none: { label: 'empty page', condition: 'The items array is empty.' },
         multiple: {
@@ -71,7 +72,8 @@ export const parseLoginChannelSuite = {
       id: 'unit.parseLoginChannel.malformed',
       title: 'rejects malformed channel list metadata',
       condition: 'The response does not have the expected list structure.',
-      expectedResult: 'Returns only invalid-channel-response without the input data.',
+      expectedResult:
+        'Returns an AppError named YOUTUBE_RESPONSE_INVALID (3006) with empty params and no cause.',
       patterns: {
         nullBody: { label: 'null body', condition: 'The response is null.' },
         missingItems: {

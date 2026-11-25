@@ -1,13 +1,15 @@
 import { type IncomingMessage, request, type RequestOptions } from 'node:http'
 import { text } from 'node:stream/consumers'
 
-import { beforeEach, describe, expect, it } from 'vitest'
+import { assert, beforeEach, describe, expect, it } from 'vitest'
 
-import { failure, success } from '#lib/result/index'
 import { handleLoginCallbackRequest } from '#src/auth/handleLoginCallbackRequest'
+import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
+import { success } from '#src/result/index'
 import { caseRows } from '#test/cases/helpers'
 import { handleLoginCallbackRequestSuite } from '#test/cases/integration/auth/handleLoginCallbackRequest'
 import { createYoutubeHttpServer, type YoutubeHttpServer } from '#test/fixtures/youtubeHttpServer'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = handleLoginCallbackRequestSuite.cases
 const successBody = 'Authorization code received. Return to the terminal.'
@@ -45,30 +47,34 @@ describe('handleLoginCallbackRequest', () => {
 
   it.each(
     caseRows(cases.callback, {
-      code: { path: validPath, status: 200, body: successBody, result: accepted },
+      code: { path: validPath, status: 200, body: successBody, error: null },
       denied: {
         path: '/?state=example&error=access_denied',
         status: 200,
         body: failureBody,
-        result: failure('access-denied'),
+        error: { name: EN.AUTH_CONSENT_DENIED, code: 3220, params: {} },
       },
       provider: {
         path: '/?state=example&error=server_error&error_description=private-detail',
         status: 200,
         body: failureBody,
-        result: failure('authorization-failed'),
+        error: { name: EN.AUTH_CONSENT_FAILED, code: 3221, params: {} },
       },
       state: {
         path: '/?state=other&code=private-code',
         status: 400,
         body: failureBody,
-        result: failure('state-mismatch'),
+        error: { name: EN.AUTH_CALLBACK_INVALID, code: 3219, params: { reason: 'state-mismatch' } },
       },
       malformed: {
         path: '/?state=example&error=access_denied&code=private-code',
         status: 400,
         body: failureBody,
-        result: failure('invalid-callback'),
+        error: {
+          name: EN.AUTH_CALLBACK_INVALID,
+          code: 3219,
+          params: { reason: 'invalid-parameters' },
+        },
       },
     }),
   )('$name', async ({ data }) => {
@@ -76,7 +82,18 @@ describe('handleLoginCallbackRequest', () => {
     expect(reply.headers['content-type']).toBe('text/plain; charset=utf-8')
     expect(reply.status).toBe(data.status)
     expect(reply.body).toBe(data.body)
-    expect(reply.result).toStrictEqual(data.result)
+    if (data.error === null) {
+      expect(reply.result).toStrictEqual(accepted)
+    } else {
+      assert.isDefined(reply.result)
+      const error = expectFailureResult(reply.result)
+      expect(error).toBeInstanceOf(AppError)
+      expect(error.name).toBe(data.error.name)
+      expect(error.code).toBe(data.error.code)
+      expect(error.params).toStrictEqual(data.error.params)
+      expect(error).not.toHaveProperty('cause')
+      expect(error.message).not.toMatch(/private-code|private-detail|server_error|access_denied/)
+    }
   })
 
   it.each(

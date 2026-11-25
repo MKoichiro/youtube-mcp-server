@@ -8,7 +8,8 @@ export const wslSecretServiceWriteSuite = {
       id: 'integration.wslSecretService.write',
       title: 'writes the complete record to the previously selected location',
       condition: 'The writer receives a location and a JSON record containing multibyte text.',
-      expectedResult: 'Reports the operation result and calls only the expected storage method.',
+      expectedResult:
+        'Calls only the expected storage method and reports success, AUTH_STORE_LOCKED (3203) or AUTH_STORE_UNAVAILABLE (3204).',
       patterns: {
         create: { label: 'create', condition: 'No item was found and none now matches.' },
         update: { label: 'update', condition: 'The original item remains the only match.' },

@@ -3,10 +3,11 @@ import { win32 } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { failure } from '#lib/result/index'
 import { acquireWindowsAuthStoreWriteLock } from '#src/auth/windows/acquireWindowsAuthStoreWriteLock'
+import { ERROR_NAMES as EN } from '#src/errors/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { acquireWindowsAuthStoreWriteLockSuite } from '#test/cases/unit/auth/windows/acquireWindowsAuthStoreWriteLock'
+import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 type PipeOptions = { path: string; exclusive: boolean }
 const mocks = vi.hoisted(() => ({
@@ -124,7 +125,7 @@ describe('acquireWindowsAuthStoreWriteLock', () => {
 
   it(caseTitle(cases.timeout), async () => {
     bind.mockReturnValue('EADDRINUSE')
-    expect(await acquireWindowsAuthStoreWriteLock(root)).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await acquireWindowsAuthStoreWriteLock(root), EN.AUTH_STORE_UNAVAILABLE, 3204)
     expect(performance.now()).toBe(30_000)
     expect(bind).toHaveBeenCalledTimes(300)
     expect(close).not.toHaveBeenCalled()
@@ -137,7 +138,11 @@ describe('acquireWindowsAuthStoreWriteLock', () => {
     }),
   )('$name', async ({ data }) => {
     Object.defineProperty(process, 'platform', { value: data.platform })
-    expect(await acquireWindowsAuthStoreWriteLock(data.path)).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(
+      await acquireWindowsAuthStoreWriteLock(data.path),
+      EN.AUTH_STORE_UNAVAILABLE,
+      3204,
+    )
     expect(mocks.stat).not.toHaveBeenCalled()
     expect(mocks.mkdir).not.toHaveBeenCalled()
     expect(mocks.createServer).not.toHaveBeenCalled()
@@ -153,14 +158,14 @@ describe('acquireWindowsAuthStoreWriteLock', () => {
     }),
   )('$name', async ({ data: fail }) => {
     fail()
-    expect(await acquireWindowsAuthStoreWriteLock(root)).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await acquireWindowsAuthStoreWriteLock(root), EN.AUTH_STORE_UNAVAILABLE, 3204)
     expect(mocks.createServer).not.toHaveBeenCalled()
     expect(mocks.delay).not.toHaveBeenCalled()
   })
 
   it(caseTitle(cases.bindFailure), async () => {
     bind.mockReturnValueOnce('EACCES')
-    expect(await acquireWindowsAuthStoreWriteLock(root)).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await acquireWindowsAuthStoreWriteLock(root), EN.AUTH_STORE_UNAVAILABLE, 3204)
     expect(bind).toHaveBeenCalledOnce()
     expect(mocks.delay).not.toHaveBeenCalled()
     expect(close).not.toHaveBeenCalled()

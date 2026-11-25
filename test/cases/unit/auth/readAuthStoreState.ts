@@ -36,7 +36,7 @@ export const readAuthStoreStateSuite = {
       id: 'unit.readAuthStoreState.accessFailure',
       title: 'preserves the store access failure',
       condition: 'The record reader returns an access error.',
-      expectedResult: 'The same failure reason is returned after one read.',
+      expectedResult: 'Returns the identical access failure result after one read.',
       patterns: {
         locked: { label: 'locked store', condition: 'The reader reports a locked store.' },
         unavailable: {
@@ -49,12 +49,14 @@ export const readAuthStoreStateSuite = {
       id: 'unit.readAuthStoreState.invalidRecord',
       title: 'reports an invalid record after a successful store read',
       condition: 'The store supplies a string for an existing record.',
-      expectedResult: 'The function returns invalid-state after one read.',
+      expectedResult:
+        'Returns AUTH_STORE_RECORD_INVALID (3207) with the invalid-state reason and no cause after one read.',
       patterns: {
         emptyText: {
           label: 'empty text',
           condition: 'The stored string is empty.',
-          expectedResult: 'The function returns invalid-json after one read.',
+          expectedResult:
+            'Returns AUTH_STORE_RECORD_INVALID (3207) with the invalid-json reason and no cause after one read.',
         },
         jsonNull: { label: 'JSON null', condition: 'The JSON document contains the literal null.' },
         unknownSelection: {

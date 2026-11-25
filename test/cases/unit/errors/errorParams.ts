@@ -51,6 +51,36 @@ export const errorParamsSuite = {
         'The options of each transcript classification with a fixed public message are compared with cause-only options.',
       expectedResult: 'Each classification accepts a cause and excludes params.',
     },
+    authStoreAndLoginParameters: {
+      id: 'unit.error-params.authStoreAndLoginParameters',
+      title: 'restricts record errors to two reasons and excludes login error parameters',
+      condition: 'Options for the record and login classifications are checked at compile time.',
+      expectedResult:
+        'Record errors require an invalid-json or invalid-state reason. The four login classifications accept no params.',
+    },
+    authClientFileParameters: {
+      id: 'unit.error-params.authClientFileParameters',
+      title: 'restricts client file diagnostics to the two content validation failures',
+      condition:
+        'The options for the four client file classifications are checked at compile time.',
+      expectedResult:
+        'Content validation requires an invalid-client-json or invalid-client-config reason. Missing, unexpected and unreadable file errors accept no params.',
+    },
+    authConsentParameters: {
+      id: 'unit.error-params.authConsentParameters',
+      title: 'restricts invalid callback reasons and excludes parameters for other consent errors',
+      condition: 'Options for browser consent and callback errors are checked at compile time.',
+      expectedResult:
+        'Invalid callbacks require a state-mismatch, invalid-parameters or early-callback reason. The six other classifications accept no params.',
+    },
+    authTokenAndChannelParameters: {
+      id: 'unit.error-params.authTokenAndChannelParameters',
+      title:
+        'requires the HTTP status for denied channel access and excludes other token diagnostics',
+      condition: 'Options for token and channel verification errors are checked at compile time.',
+      expectedResult:
+        'Denied channel access requires a numeric HTTP status. The eight other token and channel classifications accept no params.',
+    },
     optionalParameters: {
       id: 'unit.error-params.optionalParameters',
       title: 'allows omitted response diagnostics and validates their supplied shape',

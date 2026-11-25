@@ -1,17 +1,15 @@
 import { randomBytes } from 'node:crypto'
 
-import { failure, type Result } from '#lib/result/index'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import type { Result } from '#src/result/index'
+import { failure } from '#src/result/index'
 
-import { completeChannelLogin, type CompleteChannelLoginError } from './completeChannelLogin.ts'
+import type { AuthStore } from './authStore.ts'
+import { completeChannelLogin } from './completeChannelLogin.ts'
 import { createGoogleLoginRequest } from './createGoogleLoginRequest.ts'
-import type { LoginCallbackError } from './parseLoginCallback.ts'
 import type { LoginChannel } from './parseLoginChannel.ts'
 import { readAuthStoreState } from './readAuthStoreState.ts'
-import type { AuthStore } from './resolveAuthStore.ts'
-import {
-  type LoginClientConfigError,
-  resolveLoginClientConfig,
-} from './resolveLoginClientConfig.ts'
+import { resolveLoginClientConfig } from './resolveLoginClientConfig.ts'
 import { startLoginCallbackListener } from './startLoginCallbackListener.ts'
 
 export interface ChannelLoginOptions {
@@ -23,28 +21,20 @@ export interface ChannelLoginOptions {
   readonly signal: AbortSignal
 }
 
-export type ChannelLoginError =
-  | CompleteChannelLoginError
-  | LoginClientConfigError
-  | LoginCallbackError
-  | 'callback-listener-failed'
-  | 'login-request-failed'
-  | 'login-url-display-failed'
-
 /**
  * 端末からの Google 連携を 1 回実行し，ブラウザーで同意したチャンネルを登録する．
  *
  * @param store - この環境の保管庫．同意前に初期状態を読み，登録の保存時に排他更新する．
  * @param options - 初回連携用の設定ファイル，端末に同意 URL を表示する関数，操作中断シグナル．
- * @returns 登録したチャンネルの ID と今回取得した表示名，またはログインが完了しなかった理由．
+ * @returns 登録したチャンネルの ID と今回取得した表示名，またはログインを終了させた AppError．
  */
 export const runChannelLogin = async (
   store: AuthStore,
   options: ChannelLoginOptions,
-): Promise<Result<LoginChannel, ChannelLoginError>> => {
+): Promise<Result<LoginChannel>> => {
   const { clientFilePath, showAuthorizationUrl, signal } = options
   if (signal.aborted) {
-    return failure('login-aborted')
+    return failure(EN.AUTH_LOGIN_ABORTED)
   }
 
   const initial = await readAuthStoreState(store.readRecord)
@@ -52,7 +42,7 @@ export const runChannelLogin = async (
     return initial
   }
   if (signal.aborted) {
-    return failure('login-aborted')
+    return failure(EN.AUTH_LOGIN_ABORTED)
   }
   const config = await resolveLoginClientConfig(initial.data, clientFilePath)
   if (!config.ok) {
@@ -63,7 +53,7 @@ export const runChannelLogin = async (
   try {
     state = randomBytes(32).toString('base64url')
   } catch {
-    return failure('login-request-failed')
+    return failure(EN.AUTH_LOGIN_REQUEST_FAILED)
   }
   const started = await startLoginCallbackListener(state, signal)
   if (!started.ok) {
@@ -74,18 +64,21 @@ export const runChannelLogin = async (
   // 同意 URL の準備中に待受が終了したら，その URL を端末へ表示しない．
   const request = await Promise.race([
     createGoogleLoginRequest(config.data, listener.redirectUri, state, signal),
-    listener.result.then((early) => (early.ok ? failure('invalid-callback' as const) : early)),
+    listener.result.then((early) => (early.ok ? null : early)),
   ])
+  if (request === null) {
+    return failure(EN.AUTH_CALLBACK_INVALID, { params: { reason: 'early-callback' } })
+  }
   if (!request.ok) {
     return request
   }
   if (signal.aborted) {
-    return failure('login-aborted')
+    return failure(EN.AUTH_LOGIN_ABORTED)
   }
   try {
     showAuthorizationUrl(request.data.authorizationUrl)
   } catch {
-    return failure('login-url-display-failed')
+    return failure(EN.AUTH_LOGIN_URL_DISPLAY_FAILED)
   }
 
   const callback = await listener.result

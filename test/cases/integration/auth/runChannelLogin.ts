@@ -25,30 +25,78 @@ export const runChannelLoginSuite = {
         ambiguous: {
           label: 'ambiguous channel',
           condition: 'The channel lookup returns two channel IDs after a successful code exchange.',
-          expectedResult: 'Returns login-channel-unconfirmed without locking or writing the store.',
+          expectedResult:
+            'Returns AUTH_CHANNEL_UNCONFIRMED (3205) without locking or writing the store.',
         },
         unavailable: {
           label: 'write unavailable',
           condition: 'The locked read succeeds and the store reports unavailable on write.',
           expectedResult:
-            'Returns unavailable and preserves the latest registrations and selection.',
+            'Returns the original AUTH_STORE_UNAVAILABLE (3204) write failure and preserves the latest registrations and selection.',
         },
         changed: {
           label: 'registration changed during consent',
           condition:
             'The saved registrations change between the initial read and the locked update.',
-          expectedResult: 'Returns registration-changed and preserves the latest record.',
+          expectedResult:
+            'Returns AUTH_REGISTRATION_CHANGED (3210) and preserves the latest record.',
         },
       },
+    },
+    quotaPropagation: {
+      id: 'integration.runChannelLogin.quotaPropagation',
+      title: 'returns the same failure result from the channel lookup',
+      condition: 'The YouTube API request reports an exhausted quota after code exchange.',
+      expectedResult:
+        'Returns the original quota failure by reference without locking or writing the store.',
+    },
+    clientFilePropagation: {
+      id: 'integration.runChannelLogin.clientFilePropagation',
+      title: 'returns the same failure result from the desktop client file reader',
+      condition: 'The first login reads a client file containing malformed JSON.',
+      expectedResult:
+        'Returns the original AUTH_CLIENT_FILE_INVALID (3215) result with reason invalid-client-json before listening, displaying a URL, contacting Google or saving.',
+    },
+    invalidRecord: {
+      id: 'integration.runChannelLogin.invalidRecord',
+      title: 'stops login when the stored registration cannot be decoded',
+      condition: 'The initial read returns a stored record that cannot be used.',
+      expectedResult:
+        'Returns AUTH_STORE_RECORD_INVALID (3207) before opening the listener, displaying a URL, contacting Google or saving.',
+      patterns: {
+        syntax: {
+          label: 'malformed JSON',
+          condition: 'The stored text is incomplete JSON.',
+          expectedResult: 'Reports only the invalid-json reason and no cause.',
+        },
+        state: {
+          label: 'invalid state',
+          condition: 'The stored JSON is an empty object.',
+          expectedResult: 'Reports only the invalid-state reason and no cause.',
+        },
+      },
+    },
+    preparationFailure: {
+      id: 'integration.runChannelLogin.preparationFailure',
+      title: 'propagates the original consent URL preparation failure',
+      condition: 'The SDK rejects verifier generation after the callback listener starts.',
+      expectedResult:
+        'Returns the original AUTH_LOGIN_REQUEST_FAILED (3216) result, releases the listener and skips URL display, token exchange and saving.',
     },
     preflight: {
       id: 'integration.runChannelLogin.preflight',
       title: 'stops before displaying a consent URL',
       condition: 'The initial login checks cannot proceed.',
-      expectedResult: 'Returns the reason without displaying a URL, contacting Google or saving.',
+      expectedResult:
+        'Returns the classified AppError without displaying a URL, contacting Google or saving.',
       patterns: {
         aborted: { label: 'already aborted', condition: 'The caller has already aborted.' },
-        locked: { label: 'locked store', condition: 'The initial store read reports a lock.' },
+        locked: {
+          label: 'locked store',
+          condition: 'The initial store read reports a lock.',
+          expectedResult:
+            'Returns the original AUTH_STORE_LOCKED (3203) read failure before listening.',
+        },
         missingFile: {
           label: 'missing client file',
           condition: 'The first login supplies no client file.',
@@ -69,10 +117,14 @@ export const runChannelLoginSuite = {
         denied: {
           label: 'consent denied',
           condition: 'The browser returns access_denied with the expected state.',
+          expectedResult:
+            'Replies with HTTP 200, returns the original AUTH_CONSENT_DENIED (3220) parser result and releases the listener without an exchange or save.',
         },
         mismatch: {
           label: 'state mismatch',
           condition: 'The callback supplies a different state.',
+          expectedResult:
+            'Replies with HTTP 400, returns the original AUTH_CALLBACK_INVALID (3219) parser result with reason state-mismatch and releases the listener without an exchange or save.',
         },
         aborted: {
           label: 'aborted during consent',
@@ -84,11 +136,27 @@ export const runChannelLoginSuite = {
         },
       },
     },
+    earlyCallback: {
+      id: 'integration.runChannelLogin.earlyCallback',
+      title: 'rejects a valid callback received before the consent URL is ready',
+      condition: 'A code with the expected state arrives while PKCE preparation is pending.',
+      expectedResult:
+        'Returns AUTH_CALLBACK_INVALID (3219) with reason early-callback, releases the listener and skips URL display, token exchange and saving.',
+    },
+    earlyDenial: {
+      id: 'integration.runChannelLogin.earlyDenial',
+      title: 'propagates a consent denial received before the consent URL is ready',
+      condition:
+        'Google returns access_denied with the expected state while PKCE preparation is pending.',
+      expectedResult:
+        'Replies with HTTP 200, returns the original AUTH_CONSENT_DENIED (3220) parser result, releases the listener and skips URL display, token exchange and saving.',
+    },
     deadlineDuringPreparation: {
       id: 'integration.runChannelLogin.deadlineDuringPreparation',
       title: 'finishes a timed-out login while PKCE preparation is pending',
       condition: 'The callback deadline expires before the consent URL is ready.',
-      expectedResult: 'Returns login-timeout, releases the listener and skips URL display.',
+      expectedResult:
+        'Returns AUTH_CALLBACK_TIMEOUT (3222), releases the listener and skips URL display.',
     },
     concurrent: {
       id: 'integration.runChannelLogin.concurrent',

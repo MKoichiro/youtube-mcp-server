@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { failure, success } from '#lib/result/index'
 import { parseGoogleLoginTokens } from '#src/auth/parseGoogleLoginTokens'
+import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
+import { success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { parseGoogleLoginTokensSuite } from '#test/cases/unit/auth/parseGoogleLoginTokens'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = parseGoogleLoginTokensSuite.cases
 const requestedScope = 'https://www.googleapis.com/auth/youtube.readonly'
@@ -57,9 +59,12 @@ describe('parseGoogleLoginTokens', () => {
       nullScope: { ...tokens, scope: null },
     }),
   )('$name', ({ data }) => {
-    expect(parseGoogleLoginTokens(data, requestedScope)).toStrictEqual(
-      failure('invalid-token-response'),
-    )
+    const error = expectFailureResult(parseGoogleLoginTokens(data, requestedScope))
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe(EN.AUTH_TOKEN_RESPONSE_INVALID)
+    expect(error.code).toBe(3226)
+    expect(error.params).toStrictEqual({})
+    expect(error).not.toHaveProperty('cause')
   })
 
   it.each(
@@ -70,11 +75,16 @@ describe('parseGoogleLoginTokens', () => {
       tab: `email\t${requestedScope}`,
     }),
   )('$name', ({ data }) => {
-    expect(
+    const error = expectFailureResult(
       parseGoogleLoginTokens(
         { ...tokens, scope: data, refresh_token: 'example-refresh' },
         requestedScope,
       ),
-    ).toStrictEqual(failure('login-scope-not-granted'))
+    )
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe(EN.AUTH_SCOPE_NOT_GRANTED)
+    expect(error.code).toBe(3227)
+    expect(error.params).toStrictEqual({})
+    expect(error).not.toHaveProperty('cause')
   })
 })

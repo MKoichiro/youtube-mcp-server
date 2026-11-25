@@ -9,7 +9,7 @@ export const resolveAuthStoreSuite = {
       title: 'selects the auth store without reading a record or acquiring a lock',
       condition: 'The runtime platform determines which store is available.',
       expectedResult:
-        'Selects the matching store or reports unavailable without accessing storage.',
+        'Selects the matching store or returns an AppError without accessing storage.',
       patterns: {
         windows: {
           label: 'Windows',
@@ -24,7 +24,8 @@ export const resolveAuthStoreSuite = {
         unsupported: {
           label: 'unsupported platform',
           condition: 'The Node.js platform is darwin.',
-          expectedResult: 'Returns unavailable without creating or accessing a store.',
+          expectedResult:
+            'Returns AUTH_STORE_UNAVAILABLE (3204) without creating or accessing a store.',
         },
       },
     },

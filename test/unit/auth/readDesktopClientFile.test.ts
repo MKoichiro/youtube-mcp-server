@@ -5,8 +5,10 @@ import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { readDesktopClientFile } from '#src/auth/readDesktopClientFile'
+import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { readDesktopClientFileSuite } from '#test/cases/unit/auth/readDesktopClientFile'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = readDesktopClientFileSuite.cases
 const installed = { client_id: 'Example-ID', client_secret: 'Example-Secret' }
@@ -44,10 +46,15 @@ describe('readDesktopClientFile', () => {
     }),
   )('$name', async ({ data }) => {
     await writeFile(file, data)
-    expect(await readDesktopClientFile(file)).toStrictEqual({
-      ok: false,
-      error: 'invalid-client-json',
-    })
+    const error = expectFailureResult(await readDesktopClientFile(file))
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe(EN.AUTH_CLIENT_FILE_INVALID)
+    expect(error.code).toBe(3215)
+    expect(error.params).toStrictEqual({ reason: 'invalid-client-json' })
+    expect(error).not.toHaveProperty('cause')
+    expect(error.message).not.toContain(file)
+    expect(error.message).not.toContain(installed.client_id)
+    expect(error.message).not.toContain(installed.client_secret)
   })
 
   it.each(
@@ -57,16 +64,24 @@ describe('readDesktopClientFile', () => {
     }),
   )('$name', async ({ data }) => {
     await writeFile(file, JSON.stringify(data))
-    expect(await readDesktopClientFile(file)).toStrictEqual({
-      ok: false,
-      error: 'invalid-client-config',
-    })
+    const error = expectFailureResult(await readDesktopClientFile(file))
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe(EN.AUTH_CLIENT_FILE_INVALID)
+    expect(error.code).toBe(3215)
+    expect(error.params).toStrictEqual({ reason: 'invalid-client-config' })
+    expect(error).not.toHaveProperty('cause')
+    expect(error.message).not.toContain(file)
+    expect(error.message).not.toContain(installed.client_id)
+    expect(error.message).not.toContain(installed.client_secret)
   })
 
   it(caseTitle(cases.missingFile), async () => {
-    expect(await readDesktopClientFile(file)).toStrictEqual({
-      ok: false,
-      error: 'client-file-unreadable',
-    })
+    const error = expectFailureResult(await readDesktopClientFile(file))
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe(EN.AUTH_CLIENT_FILE_UNREADABLE)
+    expect(error.code).toBe(3214)
+    expect(error.params).toStrictEqual({})
+    expect(error).not.toHaveProperty('cause')
+    expect(error.message).not.toContain(file)
   })
 })

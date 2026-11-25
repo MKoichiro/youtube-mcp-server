@@ -3,7 +3,8 @@ import { createServer, type Server } from 'node:net'
 import { win32 } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-import { failure, type Result, success } from '#lib/result/index'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure, type Result, success } from '#src/result/index'
 
 import { resolveWindowsAuthStorePath } from './createWindowsAuthStoreReader.ts'
 
@@ -30,19 +31,19 @@ const tryAcquirePipe = (path: string): Promise<Server | null> =>
  *
  * @param localAppData - 読み書きに使うローカルアプリデータの絶対パス．
  * @returns 成功時はロックの所有権．受け取った側は，状態の読み直しから保存完了まで
- * `await using` で保持する．保管庫に到達できない場合と競合が期限まで続いた場合は unavailable．
+ * `await using` で保持する．保管庫に到達できない場合と競合が期限まで続いた場合は AUTH_STORE_UNAVAILABLE．
  */
 export const acquireWindowsAuthStoreWriteLock = async (
   localAppData: string,
-): Promise<Result<AsyncDisposable, 'unavailable'>> => {
+): Promise<Result<AsyncDisposable>> => {
   const recordPath = resolveWindowsAuthStorePath(localAppData)
   if (process.platform !== 'win32' || recordPath === undefined) {
-    return failure('unavailable')
+    return failure(EN.AUTH_STORE_UNAVAILABLE)
   }
 
   try {
     if (!(await stat(localAppData)).isDirectory()) {
-      return failure('unavailable')
+      return failure(EN.AUTH_STORE_UNAVAILABLE)
     }
     const directory = win32.dirname(recordPath)
     await mkdir(directory, { recursive: true })
@@ -58,7 +59,7 @@ export const acquireWindowsAuthStoreWriteLock = async (
       await delay(retryIntervalMs)
     } while (performance.now() < deadline)
   } catch {
-    return failure('unavailable')
+    return failure(EN.AUTH_STORE_UNAVAILABLE)
   }
-  return failure('unavailable')
+  return failure(EN.AUTH_STORE_UNAVAILABLE)
 }

@@ -1,4 +1,4 @@
-import type { WithAuthStoreWriteLock } from '#src/auth/updateAuthStoreState'
+import type { AuthStore, WithAuthStoreWriteLock } from '#src/auth/authStore'
 
 import { acquireWslAuthStoreWriteLock } from './acquireWslAuthStoreWriteLock.ts'
 import { createWslAuthStoreWriter } from './createWslAuthStoreWriter.ts'
@@ -22,4 +22,4 @@ const withWriteLock: WithAuthStoreWriteLock = async (operation) => {
 }
 
 /** WSL2 の連携記録を読む関数と，読み直しから保存完了まで排他を保つ更新用の関数． */
-export const wslAuthStore = { readRecord: () => readWslAuthStoreRecord(), withWriteLock }
+export const wslAuthStore: AuthStore = { readRecord: () => readWslAuthStoreRecord(), withWriteLock }

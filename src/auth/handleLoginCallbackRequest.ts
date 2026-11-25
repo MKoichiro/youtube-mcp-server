@@ -1,8 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
-import type { Result } from '#lib/result/index'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import type { Result } from '#src/result/index'
 
-import { type LoginCallbackError, parseLoginCallback } from './parseLoginCallback.ts'
+import { parseLoginCallback } from './parseLoginCallback.ts'
 
 /**
  * 端末の一時 HTTP サーバーに届いた要求を処理し，ブラウザーに案内を返す．
@@ -11,14 +12,14 @@ import { type LoginCallbackError, parseLoginCallback } from './parseLoginCallbac
  * @param response - 同じ要求への HTTP 応答．
  * @param redirectUri - 同意リクエストに指定する，待受ポートを含むループバックの戻り先 URL．
  * @param expectedState - 今回のログイン開始時に生成した state．
- * @returns 戻り先への GET なら認証コードまたは失敗理由．別の宛先やメソッドなら `undefined` を返し，待受を続ける．
+ * @returns 戻り先への GET なら認証コードまたは AppError．別の宛先やメソッドなら `undefined` を返し，待受を続ける．
  */
 export const handleLoginCallbackRequest = (
   request: IncomingMessage,
   response: ServerResponse,
   redirectUri: URL,
   expectedState: string,
-): Result<string, LoginCallbackError> | undefined => {
+): Result<string> | undefined => {
   response.setHeader('Cache-Control', 'no-store')
   response.setHeader('Referrer-Policy', 'no-referrer')
   response.setHeader('Connection', 'close')
@@ -37,8 +38,7 @@ export const handleLoginCallbackRequest = (
 
   const params = new URLSearchParams(target.slice(pathname.length))
   const result = parseLoginCallback(params, expectedState)
-  const invalidRequest =
-    !result.ok && (result.error === 'state-mismatch' || result.error === 'invalid-callback')
+  const invalidRequest = !result.ok && result.error.name === EN.AUTH_CALLBACK_INVALID
   response.writeHead(invalidRequest ? 400 : 200, { 'Content-Type': 'text/plain; charset=utf-8' })
   response.end(
     result.ok

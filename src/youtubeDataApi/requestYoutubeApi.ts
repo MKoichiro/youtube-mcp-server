@@ -8,7 +8,7 @@ import { logger } from '#src/logging/index'
 import type { Result } from '#src/result/index'
 import { failure, success } from '#src/result/index'
 
-import { mapYoutubeApiError } from './mapYoutubeApiError.ts'
+import { mapYoutubeApiError, type YoutubeApiRequestContext } from './mapYoutubeApiError.ts'
 
 /** API 通信と本文読み取りに共通で使うタイムアウト時間（ミリ秒）． */
 const REQUEST_TIMEOUT_MS = 10_000
@@ -41,7 +41,7 @@ export type YoutubeApiCall = (options: StreamMethodOptions) => Promise<YoutubeAp
  * HTTP 非成功では本文も解析し，mapYoutubeApiError で分類する．
  * 非成功本文の読み取り・解析・期限切れでは，HTTP ステータスによる分類を維持する．
  * call が投げた例外と拒否は，通信の失敗として分類する．
- * 通信・成功本文の読み取り・JSON 解析の失敗は，分類した AppError に原因を保持する．
+ * API キーによる要求では原因例外を保持する．チャンネル照合では認証情報や応答本文を含み得るため，原因例外を省く．
  * 要求の中止以外で捕捉した想定外の例外は UNEXPECTED_ERROR として返す．
  *
  * 要求の中止だけは Result に変換せず，Promise の拒否として伝播させる．
@@ -55,6 +55,7 @@ export type YoutubeApiCall = (options: StreamMethodOptions) => Promise<YoutubeAp
  * @param call - 共通のオプションを受け取り，API のメソッドを一回呼ぶ関数．
  * メソッド固有のパラメーターは，この関数の外で用意しておく．
  * @param requestSignal - 要求の中止を知らせる signal．省略時はタイムアウトだけを使う．
+ * @param context - API キーによる要求が既定．ログイン対象のチャンネルを OAuth で照合するときは `channel-login`．
  * @returns 通常の完了では，成功時の `data` に構造未検証の JSON 値，
  * 失敗時の `error` に `AppError` を持つ `Result` で解決する `Promise`．
  * @throws 要求の中止を確認した場合，requestSignal.reason で Promise が拒否される．
@@ -62,9 +63,12 @@ export type YoutubeApiCall = (options: StreamMethodOptions) => Promise<YoutubeAp
 export const requestYoutubeApi = async (
   call: YoutubeApiCall,
   requestSignal?: AbortSignal,
+  context: YoutubeApiRequestContext = 'api-key',
 ): Promise<Result<unknown>> => {
   const startedAt = performance.now()
   logger.debug('youtube.request.started')
+
+  const causeOptions = (cause: unknown): ErrorOptions => (context === 'api-key' ? { cause } : {})
 
   /**
    * 要求が継続中なら，取得の成否と経過時間を `debug` で記録し，同じ結果を返す．
@@ -105,8 +109,11 @@ export const requestYoutubeApi = async (
       // 要求も中止されている場合は complete が例外を投げ，中止を優先する．
       return complete(
         timeoutSignal.aborted
-          ? failure(EN.YOUTUBE_TIMEOUT, { params: { timeoutMs: REQUEST_TIMEOUT_MS }, cause })
-          : failure(EN.YOUTUBE_NETWORK_ERROR, { cause }),
+          ? failure(EN.YOUTUBE_TIMEOUT, {
+              params: { timeoutMs: REQUEST_TIMEOUT_MS },
+              ...causeOptions(cause),
+            })
+          : failure(EN.YOUTUBE_NETWORK_ERROR, causeOptions(cause)),
       )
     }
 
@@ -127,8 +134,11 @@ export const requestYoutubeApi = async (
         } catch (cause) {
           requestSignal?.throwIfAborted()
           result = timeoutSignal.aborted
-            ? failure(EN.YOUTUBE_TIMEOUT, { params: { timeoutMs: REQUEST_TIMEOUT_MS }, cause })
-            : failure(EN.YOUTUBE_BODY_ERROR, { cause })
+            ? failure(EN.YOUTUBE_TIMEOUT, {
+                params: { timeoutMs: REQUEST_TIMEOUT_MS },
+                ...causeOptions(cause),
+              })
+            : failure(EN.YOUTUBE_BODY_ERROR, causeOptions(cause))
         }
       } else {
         let data: unknown
@@ -143,7 +153,7 @@ export const requestYoutubeApi = async (
         }
 
         // 本文の失敗は cause に付けず，mapper 自体の想定外例外は外側で処理する．
-        result = { ok: false, error: mapYoutubeApiError(response.status, data) }
+        result = { ok: false, error: mapYoutubeApiError(response.status, data, context) }
       }
     } finally {
       try {
@@ -170,6 +180,6 @@ export const requestYoutubeApi = async (
       requestSignal.throwIfAborted()
     }
 
-    return complete(failure(EN.UNEXPECTED_ERROR, { cause }))
+    return complete(failure(EN.UNEXPECTED_ERROR, causeOptions(cause)))
   }
 }

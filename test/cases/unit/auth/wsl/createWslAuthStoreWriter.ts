@@ -19,7 +19,8 @@ export const createWslAuthStoreWriterSuite = {
       id: 'unit.createWslAuthStoreWriter.exitFailure',
       title: 'maps unsuccessful child termination to an access error',
       condition: 'Input completes but the child does not finish successfully.',
-      expectedResult: 'Returns locked for the lock status and unavailable for other failures.',
+      expectedResult:
+        'Returns AUTH_STORE_LOCKED (3203) for the lock status and AUTH_STORE_UNAVAILABLE (3204) for other failures, with empty params and no cause.',
       patterns: {
         locked: { label: 'locked', condition: 'The child exits with the lock status code.' },
         failed: { label: 'general failure', condition: 'The child exits with an error.' },
@@ -30,37 +31,38 @@ export const createWslAuthStoreWriterSuite = {
       id: 'unit.createWslAuthStoreWriter.interruptedInput',
       title: 'requires a complete input transfer even after a zero exit',
       condition: 'Standard input fails while sending the record, and the child exits with zero.',
-      expectedResult: 'Returns unavailable.',
+      expectedResult:
+        'Returns AUTH_STORE_UNAVAILABLE (3204) without the record or stream diagnostic in the error message.',
     },
     closedLock: {
       id: 'unit.createWslAuthStoreWriter.closedLock',
       title: 'rejects a writer after its lock handle has been closed',
       condition: 'The handle is closed between creating the writer and calling it.',
-      expectedResult: 'Returns unavailable without starting a child.',
+      expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204) without starting a child.',
     },
     missingInput: {
       id: 'unit.createWslAuthStoreWriter.missingInput',
       title: 'rejects a successful exit when the input pipe is missing',
       condition: 'The child has no standard input stream and exits with zero.',
-      expectedResult: 'Returns unavailable because the record could not be sent.',
+      expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204) because the record could not be sent.',
     },
     launchError: {
       id: 'unit.createWslAuthStoreWriter.launchError',
       title: 'handles a failed child launch',
       condition: 'The child emits an error event before closing.',
-      expectedResult: 'Returns unavailable.',
+      expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204).',
     },
     spawnException: {
       id: 'unit.createWslAuthStoreWriter.spawnException',
       title: 'handles a synchronous spawn exception',
       condition: 'Starting the child throws immediately.',
-      expectedResult: 'Returns unavailable.',
+      expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204).',
     },
     unsupported: {
       id: 'unit.createWslAuthStoreWriter.unsupported',
       title: 'rejects an unsupported writer target before spawning',
       condition: 'The writer cannot address the target as a valid WSL item.',
-      expectedResult: 'Returns unavailable without starting a child.',
+      expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204) without starting a child.',
       patterns: {
         otherOs: { label: 'other OS', condition: 'The current platform is Windows.' },
         rootPath: {

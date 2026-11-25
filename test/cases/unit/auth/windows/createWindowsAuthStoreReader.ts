@@ -34,7 +34,7 @@ export const createWindowsAuthStoreReaderSuite = {
       id: 'unit.createWindowsAuthStoreReader.unsupported',
       title: 'rejects an unusable environment before file access',
       condition: 'The environment cannot provide a Windows record path.',
-      expectedResult: 'Returns unavailable without reading or decrypting a file.',
+      expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204) without reading or decrypting a file.',
       patterns: {
         nonWindows: { label: 'non-Windows platform', condition: 'The platform is Linux.' },
         missingPath: {
@@ -48,7 +48,7 @@ export const createWindowsAuthStoreReaderSuite = {
       title: 'checks the local application data root after a missing record',
       condition: 'Reading the record reports ENOENT.',
       expectedResult:
-        'Only a confirmed directory yields successful null. Other outcomes return unavailable.',
+        'Only a confirmed directory yields successful null. Other outcomes return AUTH_STORE_UNAVAILABLE (3204).',
       patterns: {
         directory: {
           label: 'accessible directory',
@@ -66,7 +66,8 @@ export const createWindowsAuthStoreReaderSuite = {
       id: 'unit.createWindowsAuthStoreReader.unreadable',
       title: 'rejects a record that cannot supply ciphertext',
       condition: 'The record cannot be read as a nonempty sequence of bytes.',
-      expectedResult: 'Returns unavailable without inspecting the root or invoking decryption.',
+      expectedResult:
+        'Returns AUTH_STORE_UNAVAILABLE (3204) without inspecting the root or invoking decryption.',
       patterns: {
         denied: {
           label: 'access denied',
@@ -86,8 +87,9 @@ export const createWindowsAuthStoreReaderSuite = {
       id: 'unit.createWindowsAuthStoreReader.decryptionFailure',
       title: 'returns the decryption failure',
       condition:
-        'The file contains bytes that the decryption function rejects with an unavailable result.',
-      expectedResult: 'Returns unavailable without checking the root.',
+        'The file contains bytes that the decryption function rejects with an AUTH_STORE_UNAVAILABLE (3204) result.',
+      expectedResult:
+        'Returns the original AUTH_STORE_UNAVAILABLE (3204) result without checking the root.',
     },
     unexpectedRejection: {
       id: 'unit.createWindowsAuthStoreReader.unexpectedRejection',

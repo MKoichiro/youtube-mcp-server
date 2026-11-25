@@ -2,11 +2,13 @@ import { win32 } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { failure, success } from '#lib/result/index'
 import { createWindowsAuthStoreWriter } from '#src/auth/windows/createWindowsAuthStoreWriter'
 import { protectWindowsAuthRecord } from '#src/auth/windows/windowsAuthStoreProtection'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { createWindowsAuthStoreWriterSuite } from '#test/cases/unit/auth/windows/createWindowsAuthStoreWriter'
+import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const fs = vi.hoisted(() => ({
   stat: vi.fn<(path: string) => Promise<{ isDirectory: () => boolean }>>(),
@@ -92,8 +94,10 @@ describe('createWindowsAuthStoreWriter', () => {
     }),
   )('$name', async ({ data }) => {
     Object.defineProperty(process, 'platform', { value: data.platform })
-    expect(await createWindowsAuthStoreWriter(data.root)(plaintext)).toStrictEqual(
-      failure('unavailable'),
+    expectAuthFailure(
+      await createWindowsAuthStoreWriter(data.root)(plaintext),
+      EN.AUTH_STORE_UNAVAILABLE,
+      3204,
     )
     expect(protect).not.toHaveBeenCalled()
     expect(fs.stat).not.toHaveBeenCalled()
@@ -105,12 +109,17 @@ describe('createWindowsAuthStoreWriter', () => {
 
   it.each(
     caseRows(cases.protection, {
-      unavailable: failure('unavailable' as const),
+      unavailable: failure(EN.AUTH_STORE_UNAVAILABLE),
       empty: success(Buffer.alloc(0)),
     }),
   )('$name', async ({ data }) => {
     protect.mockResolvedValueOnce(data)
-    expect(await createWindowsAuthStoreWriter()(plaintext)).toStrictEqual(failure('unavailable'))
+    const result = await createWindowsAuthStoreWriter()(plaintext)
+    if (data.ok) {
+      expectAuthFailure(result, EN.AUTH_STORE_UNAVAILABLE, 3204)
+    } else {
+      expect(result).toBe(data)
+    }
     expect(protect).toHaveBeenCalledExactlyOnceWith(plaintext)
     expect(fs.stat).not.toHaveBeenCalled()
     expect(fs.mkdir).not.toHaveBeenCalled()
@@ -129,7 +138,11 @@ describe('createWindowsAuthStoreWriter', () => {
     }),
   )('$name', async ({ data: fail }) => {
     fail()
-    expect(await createWindowsAuthStoreWriter()(plaintext)).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(
+      await createWindowsAuthStoreWriter()(plaintext),
+      EN.AUTH_STORE_UNAVAILABLE,
+      3204,
+    )
     expect(handle.writeFile).not.toHaveBeenCalled()
     expect(fs.rename).not.toHaveBeenCalled()
     expect(fs.unlink).not.toHaveBeenCalled()
@@ -156,7 +169,11 @@ describe('createWindowsAuthStoreWriter', () => {
       fs.unlink.mockRejectedValueOnce(fileError)
     }
 
-    expect(await createWindowsAuthStoreWriter()(plaintext)).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(
+      await createWindowsAuthStoreWriter()(plaintext),
+      EN.AUTH_STORE_UNAVAILABLE,
+      3204,
+    )
     const tempPath = fs.open.mock.calls[0]?.[0]
     expect(tempPath).toEqual(expect.any(String))
     expect(fs.open).toHaveBeenCalledExactlyOnceWith(tempPath, 'wx')

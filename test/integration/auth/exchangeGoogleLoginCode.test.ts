@@ -1,11 +1,13 @@
 import { AuthClient } from 'google-auth-library'
 import { describe, expect, it, vi } from 'vitest'
 
-import { failure, success } from '#lib/result/index'
 import { createGoogleLoginRequest } from '#src/auth/createGoogleLoginRequest'
 import { exchangeGoogleLoginCode } from '#src/auth/exchangeGoogleLoginCode'
+import { AppError, ERROR_NAMES as EN, type ErrorName } from '#src/errors/index'
+import { type Result, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { exchangeGoogleLoginCodeSuite } from '#test/cases/integration/auth/exchangeGoogleLoginCode'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = exchangeGoogleLoginCodeSuite.cases
 const config = { clientId: 'example-client', clientSecret: 'example-secret' }
@@ -17,10 +19,19 @@ const tokens = {
   refresh_token: 'example-refresh',
 }
 
+const expectExchangeFailure = (result: Result<unknown>, name: ErrorName, expectedCode: number) => {
+  const error = expectFailureResult(result)
+  expect(error).toBeInstanceOf(AppError)
+  expect(error.name).toBe(name)
+  expect(error.code).toBe(expectedCode)
+  expect(error.params).toStrictEqual({})
+  expect(error).not.toHaveProperty('cause')
+}
+
 const prepare = async (fetchImplementation: typeof fetch, signal?: AbortSignal) => {
   const result = await createGoogleLoginRequest(config, redirectUri, 'example-state', signal)
   if (!result.ok) {
-    throw new Error(result.error)
+    throw result.error
   }
   result.data.client.transporter.defaults.fetchImplementation = fetchImplementation
   return result.data
@@ -60,13 +71,13 @@ describe('exchangeGoogleLoginCode', () => {
 
   it.each(
     caseRows(cases.tokenResponse, {
-      invalid: { body: { token_type: 'Bearer' }, error: 'invalid-token-response' },
-      scope: { body: { ...tokens, scope: 'email' }, error: 'login-scope-not-granted' },
+      invalid: { body: { token_type: 'Bearer' }, name: EN.AUTH_TOKEN_RESPONSE_INVALID, code: 3226 },
+      scope: { body: { ...tokens, scope: 'email' }, name: EN.AUTH_SCOPE_NOT_GRANTED, code: 3227 },
     }),
   )('$name', async ({ data }) => {
     const send = vi.fn<typeof fetch>().mockResolvedValue(Response.json(data.body))
     const request = await prepare(send)
-    expect(await exchangeGoogleLoginCode(request, code)).toStrictEqual(failure(data.error))
+    expectExchangeFailure(await exchangeGoogleLoginCode(request, code), data.name, data.code)
     expect(send).toHaveBeenCalledOnce()
   })
 
@@ -79,8 +90,10 @@ describe('exchangeGoogleLoginCode', () => {
         .fn<typeof fetch>()
         .mockResolvedValue(Response.json({ error: 'private diagnostic' }, { status }))
       const request = await prepare(send)
-      expect(await exchangeGoogleLoginCode(request, code)).toStrictEqual(
-        failure('token-exchange-failed'),
+      expectExchangeFailure(
+        await exchangeGoogleLoginCode(request, code),
+        EN.AUTH_TOKEN_EXCHANGE_FAILED,
+        3223,
       )
       expect(send).toHaveBeenCalledOnce()
       expect(infoLog).not.toHaveBeenCalled()
@@ -91,27 +104,42 @@ describe('exchangeGoogleLoginCode', () => {
   it(caseTitle(cases.connection), async () => {
     const send = vi.fn<typeof fetch>().mockRejectedValue(new Error('private transport diagnostic'))
     const request = await prepare(send)
-    expect(await exchangeGoogleLoginCode(request, code)).toStrictEqual(
-      failure('token-exchange-failed'),
+    expectExchangeFailure(
+      await exchangeGoogleLoginCode(request, code),
+      EN.AUTH_TOKEN_EXCHANGE_FAILED,
+      3223,
     )
     expect(send).toHaveBeenCalledOnce()
   })
 
   it.each(
     caseRows(cases.stopped, {
-      caller: 'login-aborted',
-      deadline: 'login-timeout',
+      caller: {
+        source: 'caller',
+        reason: new Error('Private interruption detail.'),
+        name: EN.AUTH_LOGIN_ABORTED,
+        code: 3208,
+      },
+      callerTimeout: {
+        source: 'caller',
+        reason: new DOMException('Private interruption detail.', 'TimeoutError'),
+        name: EN.AUTH_LOGIN_ABORTED,
+        code: 3208,
+      },
+      deadline: {
+        source: 'deadline',
+        reason: new DOMException('Private deadline detail.', 'TimeoutError'),
+        name: EN.AUTH_TOKEN_TIMEOUT,
+        code: 3225,
+      },
     }),
-  )('$name', async ({ data: error }) => {
+  )('$name', async ({ data }) => {
     const caller = new AbortController()
     const deadline = new AbortController()
     using timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
     const send = vi.fn<typeof fetch>((_url, options) => {
-      if (error === 'login-timeout') {
-        deadline.abort(new DOMException('Private deadline detail.', 'TimeoutError'))
-      } else {
-        caller.abort(new Error('Private interruption detail.'))
-      }
+      const controller = data.source === 'caller' ? caller : deadline
+      controller.abort(data.reason)
       return Promise.resolve().then(() => {
         options?.signal?.throwIfAborted()
         return Response.json(tokens)
@@ -119,8 +147,28 @@ describe('exchangeGoogleLoginCode', () => {
     })
     const request = await prepare(send, caller.signal)
     expect(timeout).not.toHaveBeenCalled()
-    expect(await exchangeGoogleLoginCode(request, code)).toStrictEqual(failure(error))
+    expectExchangeFailure(await exchangeGoogleLoginCode(request, code), data.name, data.code)
     expect(timeout).toHaveBeenCalledExactlyOnceWith(10_000)
+    expect(send).toHaveBeenCalledOnce()
+  })
+
+  it(caseTitle(cases.beforeExchange), async () => {
+    const caller = new AbortController()
+    const send = vi.fn<typeof fetch>().mockResolvedValue(Response.json(tokens))
+    const request = await prepare(send, caller.signal)
+    using getToken = vi.spyOn(request.client, 'getToken')
+    caller.abort(new Error('Private interruption detail.'))
+    expectExchangeFailure(await exchangeGoogleLoginCode(request, code), EN.AUTH_LOGIN_ABORTED, 3208)
+    expect(getToken).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.afterResponse), async () => {
+    const caller = new AbortController()
+    const send = vi.fn<typeof fetch>().mockResolvedValue(Response.json(tokens))
+    const request = await prepare(send, caller.signal)
+    request.client.once('tokens', () => caller.abort(new Error('Private interruption detail.')))
+    expectExchangeFailure(await exchangeGoogleLoginCode(request, code), EN.AUTH_LOGIN_ABORTED, 3208)
     expect(send).toHaveBeenCalledOnce()
   })
 })

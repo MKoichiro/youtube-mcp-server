@@ -21,7 +21,8 @@ export const wslAuthStoreSuite = {
       id: 'unit.wslAuthStore.acquireFailure',
       title: 'skips lookup and update when locking fails',
       condition: 'The write lock cannot be acquired.',
-      expectedResult: 'Returns unavailable before looking up an item or calling the operation.',
+      expectedResult:
+        'Returns the original AUTH_STORE_UNAVAILABLE (3204) failure before looking up an item or calling the operation.',
     },
     lookupFailure: {
       id: 'unit.wslAuthStore.lookupFailure',
@@ -37,7 +38,7 @@ export const wslAuthStoreSuite = {
     operationFailure: {
       id: 'unit.wslAuthStore.operationFailure',
       title: 'preserves an update failure and releases the lock',
-      condition: 'The operation returns a domain failure.',
+      condition: 'The operation returns an AUTH_REGISTRATION_CHANGED failure.',
       expectedResult: 'Returns the original failure after closing the handle.',
     },
     exception: {

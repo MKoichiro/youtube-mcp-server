@@ -22,13 +22,14 @@ export const windowsAuthStoreProtectionSuite = {
       id: 'unit.windowsAuthStoreProtection.invalidUtf8',
       title: 'rejects invalid UTF-8 after decryption',
       condition: 'The child exits successfully but returns malformed UTF-8.',
-      expectedResult: 'Returns unavailable without replacement characters.',
+      expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204) without replacement characters.',
     },
     processFailure: {
       id: 'unit.windowsAuthStoreProtection.processFailure',
       title: 'omits process diagnostics from the failure',
       condition: 'A child process or one of its pipes fails.',
-      expectedResult: 'Returns only the unavailable reason.',
+      expectedResult:
+        'Returns AUTH_STORE_UNAVAILABLE (3204) with empty params and no cause or private process data in its message.',
       patterns: {
         exit: {
           label: 'nonzero exit',
@@ -46,7 +47,7 @@ export const windowsAuthStoreProtectionSuite = {
       id: 'unit.windowsAuthStoreProtection.unsupported',
       title: 'requires Windows and a fully qualified system root',
       condition: 'The platform or the system root is unsuitable.',
-      expectedResult: 'Returns unavailable without starting a child process.',
+      expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204) without starting a child process.',
       patterns: {
         otherOs: { label: 'other platform', condition: 'The platform is Linux.' },
         missing: { label: 'missing system root', condition: 'The root is empty.' },

@@ -356,6 +356,248 @@ describe('AppError', () => {
     expect(error.message).toBe(message)
   })
 
+  it.each(
+    caseRows(cases.authStoreClassification, {
+      locked: {
+        name: 'AUTH_STORE_LOCKED',
+        code: 3203,
+        level: 'warn',
+        message: 'The credential store is locked. Unlock it and try again.',
+      },
+      unavailable: {
+        name: 'AUTH_STORE_UNAVAILABLE',
+        code: 3204,
+        level: 'error',
+        message:
+          'Cannot access the credential store. Check that secure storage is available and configured.',
+      },
+      loginAborted: {
+        name: 'AUTH_LOGIN_ABORTED',
+        code: 3208,
+        level: 'info',
+        message: 'Google login was interrupted. Restart login to try again.',
+      },
+      revocationInProgress: {
+        name: 'AUTH_REVOCATION_IN_PROGRESS',
+        code: 3209,
+        level: 'warn',
+        message: 'Google disconnection is in progress. Finish auth logout before restarting login.',
+      },
+      registrationChanged: {
+        name: 'AUTH_REGISTRATION_CHANGED',
+        code: 3210,
+        level: 'warn',
+        message:
+          'Channel registrations changed during login. Wait for other changes to finish and restart login.',
+      },
+      tokenMismatch: {
+        name: 'AUTH_CHANNEL_TOKEN_MISMATCH',
+        code: 3211,
+        level: 'warn',
+        message:
+          'The credential does not match the channel registration. Restart login and confirm the intended channel.',
+      },
+      clientFileRequired: {
+        name: 'AUTH_CLIENT_FILE_REQUIRED',
+        code: 3212,
+        level: 'info',
+        message:
+          'First-time Google login requires --client-file <path>. Specify the desktop app JSON file.',
+      },
+      clientFileUnexpected: {
+        name: 'AUTH_CLIENT_FILE_UNEXPECTED',
+        code: 3213,
+        level: 'info',
+        message: 'Google client settings are already saved. Run login again without --client-file.',
+      },
+      clientFileUnreadable: {
+        name: 'AUTH_CLIENT_FILE_UNREADABLE',
+        code: 3214,
+        level: 'warn',
+        message: 'Cannot read the Google client file. Check the file path and read permissions.',
+      },
+      requestFailed: {
+        name: 'AUTH_LOGIN_REQUEST_FAILED',
+        code: 3216,
+        level: 'error',
+        message:
+          'Could not prepare the Google login request. Restart login. If the problem persists, report the error code.',
+      },
+      listenerFailed: {
+        name: 'AUTH_CALLBACK_LISTENER_FAILED',
+        code: 3217,
+        level: 'error',
+        message:
+          'The local login listener failed. Check that loopback connections are available and restart login.',
+      },
+      displayFailed: {
+        name: 'AUTH_LOGIN_URL_DISPLAY_FAILED',
+        code: 3218,
+        level: 'error',
+        message:
+          'Could not display the Google consent URL. Check terminal output and restart login.',
+      },
+      consentDenied: {
+        name: 'AUTH_CONSENT_DENIED',
+        code: 3220,
+        level: 'info',
+        message: 'Google did not grant access. Restart login if you want to authorize access.',
+      },
+      consentFailed: {
+        name: 'AUTH_CONSENT_FAILED',
+        code: 3221,
+        level: 'warn',
+        message:
+          'Google could not complete authorization. Restart login. If the problem persists, check the OAuth client settings.',
+      },
+      callbackTimeout: {
+        name: 'AUTH_CALLBACK_TIMEOUT',
+        code: 3222,
+        level: 'warn',
+        message:
+          'Timed out waiting for the Google login callback. Restart login and complete consent in the browser.',
+      },
+      storedTokenRejected: {
+        name: 'AUTH_STORED_TOKEN_REJECTED',
+        code: 3202,
+        level: 'warn',
+        message:
+          'Google rejected the saved refresh token. Run youtube-mcp-server auth login to reauthorize the affected channel.',
+      },
+      channelUnconfirmed: {
+        name: 'AUTH_CHANNEL_UNCONFIRMED',
+        code: 3205,
+        level: 'warn',
+        message:
+          'Could not identify a single YouTube channel for this authorization. Restart login and confirm the intended channel.',
+      },
+      tokenExchangeFailed: {
+        name: 'AUTH_TOKEN_EXCHANGE_FAILED',
+        code: 3223,
+        level: 'warn',
+        message:
+          'Could not exchange the Google authorization code. Restart login to obtain a new code.',
+      },
+      tokenRefreshFailed: {
+        name: 'AUTH_TOKEN_REFRESH_FAILED',
+        code: 3224,
+        level: 'warn',
+        message:
+          'Could not verify the saved Google credential. Check the connection and restart login.',
+      },
+      tokenTimeout: {
+        name: 'AUTH_TOKEN_TIMEOUT',
+        code: 3225,
+        level: 'warn',
+        message: 'The Google token request timed out. Check the connection and restart login.',
+      },
+      tokenResponseInvalid: {
+        name: 'AUTH_TOKEN_RESPONSE_INVALID',
+        code: 3226,
+        level: 'error',
+        message:
+          'Google returned an invalid token response. Restart login. If the problem persists, report the error code.',
+      },
+      scopeNotGranted: {
+        name: 'AUTH_SCOPE_NOT_GRANTED',
+        code: 3227,
+        level: 'warn',
+        message:
+          'YouTube read access was not granted. Restart login and approve the requested YouTube access.',
+      },
+      refreshTokenRequired: {
+        name: 'AUTH_REFRESH_TOKEN_REQUIRED',
+        code: 3228,
+        level: 'warn',
+        message:
+          'No refresh token is available for this channel. Restart login and approve access for the intended channel.',
+      },
+    } as const),
+  )('$name', ({ data: { name, code, level, message } }) => {
+    const error = new AppError(name)
+
+    expect(error.name).toBe(name)
+    expect(error.code).toBe(code)
+    expect(error.level).toBe(level)
+    expect(error.message).toBe(message)
+    expect(error.params).toEqual({})
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+  })
+
+  it.each(
+    caseRows(cases.invalidAuthStoreRecord, {
+      invalidJson: 'invalid-json',
+      invalidState: 'invalid-state',
+    } as const),
+  )('$name', ({ data: reason }) => {
+    const error = new AppError('AUTH_STORE_RECORD_INVALID', { params: { reason } })
+
+    expect(error.name).toBe('AUTH_STORE_RECORD_INVALID')
+    expect(error.code).toBe(3207)
+    expect(error.level).toBe('error')
+    expect(error.message).toBe(
+      'Invalid Google connection record. Check the server version. If the problem persists, report the error code.',
+    )
+    expect(error.params).toEqual({ reason })
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+  })
+
+  it.each(
+    caseRows(cases.invalidAuthClientFile, {
+      invalidJson: 'invalid-client-json',
+      invalidConfig: 'invalid-client-config',
+    } as const),
+  )('$name', ({ data: reason }) => {
+    const error = new AppError('AUTH_CLIENT_FILE_INVALID', { params: { reason } })
+
+    expect(error.name).toBe('AUTH_CLIENT_FILE_INVALID')
+    expect(error.code).toBe(3215)
+    expect(error.level).toBe('warn')
+    expect(error.message).toBe(
+      'Invalid Google client file. Use the JSON file for a desktop app OAuth client and try again.',
+    )
+    expect(error.params).toEqual({ reason })
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+  })
+
+  it.each(
+    caseRows(cases.invalidAuthCallback, {
+      stateMismatch: 'state-mismatch',
+      invalidParameters: 'invalid-parameters',
+      earlyCallback: 'early-callback',
+    } as const),
+  )('$name', ({ data: reason }) => {
+    const error = new AppError('AUTH_CALLBACK_INVALID', { params: { reason } })
+
+    expect(error.name).toBe('AUTH_CALLBACK_INVALID')
+    expect(error.code).toBe(3219)
+    expect(error.level).toBe('warn')
+    expect(error.message).toBe(
+      'Invalid Google login callback. Restart login and use the new consent URL.',
+    )
+    expect(error.params).toEqual({ reason })
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+  })
+
+  it.each(
+    caseRows(cases.authChannelAccessDenied, {
+      badRequest: 400,
+      unauthorized: 401,
+      forbidden: 403,
+    }),
+  )('$name', ({ data: httpStatus }) => {
+    const error = new AppError('AUTH_CHANNEL_ACCESS_DENIED', { params: { httpStatus } })
+
+    expect(error.name).toBe('AUTH_CHANNEL_ACCESS_DENIED')
+    expect(error.code).toBe(3229)
+    expect(error.level).toBe('warn')
+    expect(error.message).toBe(
+      `YouTube denied access to channel information (HTTP ${httpStatus}). Check the selected account and the YouTube API settings for the OAuth app, then restart login.`,
+    )
+    expect(error.params).toEqual({ httpStatus })
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+  })
+
   it(caseTitle(cases.uniqueCodes), () => {
     const codes = Object.values(errorConfigs).map(({ code }) => code)
 

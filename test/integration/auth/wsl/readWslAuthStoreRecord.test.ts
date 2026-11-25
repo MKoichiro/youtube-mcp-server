@@ -1,10 +1,12 @@
 import { expect, it, vi } from 'vitest'
 
-import { failure, success } from '#lib/result/index'
 import { findWslAuthStoreItem } from '#src/auth/wsl/findWslAuthStoreItem'
 import { readWslAuthStoreRecord } from '#src/auth/wsl/readWslAuthStoreRecord'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { success } from '#src/result/index'
 import { caseRows } from '#test/cases/helpers'
 import { wslSecretServiceSuite } from '#test/cases/integration/auth/wsl/readWslAuthStoreRecord'
+import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 import {
   pythonUnavailable,
@@ -24,21 +26,36 @@ vi.mock('#src/auth/wsl/findWslAuthStoreItem', async (original) => ({
 
 const cases = wslSecretServiceSuite.cases
 
+const unavailable = { name: EN.AUTH_STORE_UNAVAILABLE, code: 3204 } as const
+
 it.skipIf(pythonUnavailable).each(
   caseRows(cases.read, {
-    found: { scenario: 'found', result: success('動画'), calls: 'SearchItems\nGetSecret\n' },
-    replaced: { scenario: 'replaced', result: failure('unavailable'), calls: 'SearchItems\n' },
-    duplicate: { scenario: 'duplicate', result: failure('unavailable'), calls: 'SearchItems\n' },
+    found: { scenario: 'found', error: null, calls: 'SearchItems\nGetSecret\n' },
+    replaced: {
+      scenario: 'replaced',
+      error: unavailable,
+      calls: 'SearchItems\n',
+    },
+    duplicate: {
+      scenario: 'duplicate',
+      error: unavailable,
+      calls: 'SearchItems\n',
+    },
     relocked: {
       scenario: 'relocked',
-      result: failure('locked'),
+      error: { name: EN.AUTH_STORE_LOCKED, code: 3203 },
       calls: 'SearchItems\nGetSecret\n',
     },
   }),
-)('$name', async ({ data: { scenario, result, calls } }) => {
+)('$name', async ({ data: { scenario, error, calls } }) => {
   vi.mocked(findWslAuthStoreItem).mockResolvedValueOnce(
     success({ collectionPath: '/test/collection', itemPath: '/test/item' }),
   )
   const actual = await runWithFakeSecretService(spawn, scenario, readWslAuthStoreRecord)
-  expect(actual).toStrictEqual({ result, calls })
+  expect(actual.calls).toBe(calls)
+  if (error === null) {
+    expect(actual.result).toStrictEqual(success('動画'))
+  } else {
+    expectAuthFailure(actual.result, error.name, error.code)
+  }
 })

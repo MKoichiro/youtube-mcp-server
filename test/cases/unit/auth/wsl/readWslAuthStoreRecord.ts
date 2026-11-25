@@ -28,7 +28,8 @@ export const readWslAuthStoreRecordSuite = {
       id: 'unit.readWslAuthStoreRecord.exitFailure',
       title: 'uses the termination status and discards output from an unsuccessful process',
       condition: 'The child writes some bytes before it terminates.',
-      expectedResult: 'Returns only the classified access error.',
+      expectedResult:
+        'Returns AUTH_STORE_LOCKED (3203) for the lock status and AUTH_STORE_UNAVAILABLE (3204) otherwise, with empty params and no cause.',
       patterns: {
         locked: { label: 'locked', condition: 'The child exits with the lock status code.' },
         failed: { label: 'failure', condition: 'The child exits with a general error.' },
@@ -39,20 +40,20 @@ export const readWslAuthStoreRecordSuite = {
       id: 'unit.readWslAuthStoreRecord.launchFailure',
       title: 'classifies a child launch error as unavailable',
       condition: 'The child emits an error event before closing.',
-      expectedResult: 'Returns unavailable without surfacing the error message.',
+      expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204) without surfacing the error message.',
     },
     outputFailure: {
       id: 'unit.readWslAuthStoreRecord.outputFailure',
       title: 'discards partial bytes when the output stream fails',
       condition:
         'The output stream fails after writing some bytes but the child exits successfully.',
-      expectedResult: 'Returns unavailable.',
+      expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204).',
     },
     spawnException: {
       id: 'unit.readWslAuthStoreRecord.spawnException',
       title: 'classifies a synchronous spawn exception as unavailable',
       condition: 'Starting the reader throws before a process exists.',
-      expectedResult: 'Returns unavailable without surfacing the exception.',
+      expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204) without surfacing the exception.',
     },
   },
 } as const satisfies CaseSuite

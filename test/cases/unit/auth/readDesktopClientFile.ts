@@ -18,7 +18,8 @@ export const readDesktopClientFileSuite = {
       id: 'unit.readDesktopClientFile.invalidJson',
       title: 'rejects invalid UTF-8 or JSON',
       condition: 'The file is readable.',
-      expectedResult: 'Returns only the invalid-client-json reason.',
+      expectedResult:
+        'Returns AUTH_CLIENT_FILE_INVALID (3215) with only the invalid-client-json reason and no cause.',
       patterns: {
         empty: { label: 'empty file', condition: 'The file contains zero bytes.' },
         syntax: { label: 'broken JSON', condition: 'The object ends before its closing brace.' },
@@ -32,7 +33,8 @@ export const readDesktopClientFileSuite = {
       id: 'unit.readDesktopClientFile.invalidConfig',
       title: 'rejects an invalid desktop configuration',
       condition: 'The file contains well-formed UTF-8 JSON.',
-      expectedResult: 'Returns only the invalid-client-config reason.',
+      expectedResult:
+        'Returns AUTH_CLIENT_FILE_INVALID (3215) with only the invalid-client-config reason and no cause.',
       patterns: {
         web: { label: 'web client', condition: 'The credentials are under web.' },
         missingSecret: { label: 'missing secret', condition: 'The desktop client has only an ID.' },
@@ -42,7 +44,7 @@ export const readDesktopClientFileSuite = {
       id: 'unit.readDesktopClientFile.missingFile',
       title: 'reports an unreadable file',
       condition: 'The specified path does not exist.',
-      expectedResult: 'Returns only the client-file-unreadable reason.',
+      expectedResult: 'Returns AUTH_CLIENT_FILE_UNREADABLE (3214) with empty params and no cause.',
     },
   },
 } as const satisfies CaseSuite

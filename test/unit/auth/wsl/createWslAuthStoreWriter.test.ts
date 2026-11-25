@@ -6,11 +6,13 @@ import { buffer } from 'node:stream/consumers'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { failure, success } from '#lib/result/index'
 import { createWslAuthStoreWriter } from '#src/auth/wsl/createWslAuthStoreWriter'
 import { wslAuthStoreAttributes } from '#src/auth/wsl/findWslAuthStoreItem'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { createWslAuthStoreWriterSuite } from '#test/cases/unit/auth/wsl/createWslAuthStoreWriter'
+import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const { spawn } = vi.hoisted(() => ({
   spawn: vi.fn<(_path: string, _args: string[], _options: object) => EventEmitter>(),
@@ -79,15 +81,15 @@ describe('createWslAuthStoreWriter', () => {
 
   it.each(
     caseRows(cases.exitFailure, {
-      locked: { code: 3, signal: null, error: 'locked' },
-      failed: { code: 1, signal: null, error: 'unavailable' },
-      signaled: { code: null, signal: 'SIGTERM', error: 'unavailable' },
+      locked: { code: 3, signal: null, name: EN.AUTH_STORE_LOCKED, errorCode: 3203 },
+      failed: { code: 1, signal: null, name: EN.AUTH_STORE_UNAVAILABLE, errorCode: 3204 },
+      signaled: { code: null, signal: 'SIGTERM', name: EN.AUTH_STORE_UNAVAILABLE, errorCode: 3204 },
     } as const),
-  )('$name', async ({ data: { code, signal, error } }) => {
+  )('$name', async ({ data: { code, signal, name, errorCode } }) => {
     const { child } = prepareProcess()
     const result = createWslAuthStoreWriter({ collectionPath, itemPath }, lock)(text)
     child.emit('close', code, signal)
-    expect(await result).toStrictEqual(failure(error))
+    expectAuthFailure(await result, name, errorCode)
   })
 
   it(caseTitle(cases.interruptedInput), async () => {
@@ -95,13 +97,15 @@ describe('createWslAuthStoreWriter', () => {
     const result = createWslAuthStoreWriter({ collectionPath, itemPath }, lock)(text)
     child.stdin.destroy(new Error('input interrupted'))
     child.emit('close', 0)
-    expect(await result).toStrictEqual(failure('unavailable'))
+    const error = expectAuthFailure(await result, EN.AUTH_STORE_UNAVAILABLE, 3204)
+    expect(error.message).not.toContain('input interrupted')
+    expect(error.message).not.toContain('example-private-value')
   })
 
   it(caseTitle(cases.closedLock), async () => {
     const writeRecord = createWslAuthStoreWriter({ collectionPath, itemPath }, lock)
     await lock.close()
-    expect(await writeRecord(text)).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await writeRecord(text), EN.AUTH_STORE_UNAVAILABLE, 3204)
     expect(spawn).not.toHaveBeenCalled()
   })
 
@@ -110,7 +114,7 @@ describe('createWslAuthStoreWriter', () => {
     spawn.mockReturnValueOnce(child)
     const result = createWslAuthStoreWriter({ collectionPath, itemPath }, lock)(text)
     child.emit('close', 0)
-    expect(await result).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await result, EN.AUTH_STORE_UNAVAILABLE, 3204)
   })
 
   it(caseTitle(cases.launchError), async () => {
@@ -118,7 +122,7 @@ describe('createWslAuthStoreWriter', () => {
     const result = createWslAuthStoreWriter({ collectionPath, itemPath }, lock)(text)
     child.emit('error', new Error('launch failed'))
     child.emit('close', -2)
-    expect(await result).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await result, EN.AUTH_STORE_UNAVAILABLE, 3204)
   })
 
   it(caseTitle(cases.spawnException), async () => {
@@ -126,7 +130,7 @@ describe('createWslAuthStoreWriter', () => {
       throw new Error('unable to launch writer')
     })
     const writeRecord = createWslAuthStoreWriter({ collectionPath, itemPath }, lock)
-    expect(await writeRecord(text)).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await writeRecord(text), EN.AUTH_STORE_UNAVAILABLE, 3204)
   })
 
   it.each(
@@ -137,7 +141,7 @@ describe('createWslAuthStoreWriter', () => {
   )('$name', async ({ data }) => {
     Object.defineProperty(process, 'platform', { value: data.platform })
     const writeRecord = createWslAuthStoreWriter({ collectionPath, itemPath: data.itemPath }, lock)
-    expect(await writeRecord(text)).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await writeRecord(text), EN.AUTH_STORE_UNAVAILABLE, 3204)
     expect(spawn).not.toHaveBeenCalled()
   })
 })

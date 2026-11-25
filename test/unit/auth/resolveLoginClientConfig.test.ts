@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { failure, success } from '#lib/result/index'
 import type { AuthStoreState } from '#src/auth/authStoreState'
 import { readDesktopClientFile } from '#src/auth/readDesktopClientFile'
 import { resolveLoginClientConfig } from '#src/auth/resolveLoginClientConfig'
+import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
+import { failure, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { resolveLoginClientConfigSuite } from '#test/cases/unit/auth/resolveLoginClientConfig'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 vi.mock('#src/auth/readDesktopClientFile', () => ({ readDesktopClientFile: vi.fn() }))
 
@@ -39,20 +41,29 @@ describe('resolveLoginClientConfig', () => {
   })
 
   it(caseTitle(cases.missingFileOption), async () => {
-    expect(await resolveLoginClientConfig(null)).toStrictEqual(failure('client-file-required'))
+    const error = expectFailureResult(await resolveLoginClientConfig(null))
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe(EN.AUTH_CLIENT_FILE_REQUIRED)
+    expect(error.code).toBe(3212)
+    expect(error.params).toStrictEqual({})
+    expect(error).not.toHaveProperty('cause')
     expect(readDesktopClientFile).not.toHaveBeenCalled()
   })
 
   it.each(
     caseRows(cases.fileResult, {
       valid: success({ clientId: 'file-id', clientSecret: 'file-secret' }),
-      unreadable: failure('client-file-unreadable' as const),
-      invalidJson: failure('invalid-client-json' as const),
-      invalidConfig: failure('invalid-client-config' as const),
+      unreadable: failure(EN.AUTH_CLIENT_FILE_UNREADABLE),
+      invalidJson: failure(EN.AUTH_CLIENT_FILE_INVALID, {
+        params: { reason: 'invalid-client-json' },
+      }),
+      invalidConfig: failure(EN.AUTH_CLIENT_FILE_INVALID, {
+        params: { reason: 'invalid-client-config' },
+      }),
     }),
   )('$name', async ({ data: result }) => {
     vi.mocked(readDesktopClientFile).mockResolvedValue(result)
-    expect(await resolveLoginClientConfig(null, filePath)).toStrictEqual(result)
+    expect(await resolveLoginClientConfig(null, filePath)).toBe(result)
     expect(readDesktopClientFile).toHaveBeenCalledExactlyOnceWith(filePath)
   })
 
@@ -62,18 +73,24 @@ describe('resolveLoginClientConfig', () => {
   })
 
   it.each(caseRows(cases.unexpectedFile, { configured, registered }))('$name', async ({ data }) => {
-    expect(await resolveLoginClientConfig(data, filePath)).toStrictEqual(
-      failure('client-file-unexpected'),
-    )
+    const error = expectFailureResult(await resolveLoginClientConfig(data, filePath))
+    expect(error).toBeInstanceOf(AppError)
+    expect(error.name).toBe(EN.AUTH_CLIENT_FILE_UNEXPECTED)
+    expect(error.code).toBe(3213)
+    expect(error.params).toStrictEqual({})
+    expect(error).not.toHaveProperty('cause')
     expect(readDesktopClientFile).not.toHaveBeenCalled()
   })
 
   it.each(caseRows(cases.revoking, { omitted: undefined, supplied: filePath }))(
     '$name',
     async ({ data: path }) => {
-      expect(await resolveLoginClientConfig(revoking, path)).toStrictEqual(
-        failure('revocation-in-progress'),
-      )
+      const error = expectFailureResult(await resolveLoginClientConfig(revoking, path))
+      expect(error).toBeInstanceOf(AppError)
+      expect(error.name).toBe(EN.AUTH_REVOCATION_IN_PROGRESS)
+      expect(error.code).toBe(3209)
+      expect(error.params).toStrictEqual({})
+      expect(error).not.toHaveProperty('cause')
       expect(readDesktopClientFile).not.toHaveBeenCalled()
     },
   )

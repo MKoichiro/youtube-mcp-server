@@ -4,13 +4,15 @@ import { buffer } from 'node:stream/consumers'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { failure, type Result, success } from '#lib/result/index'
 import {
   protectWindowsAuthRecord,
   readWindowsAuthStoreRecord,
 } from '#src/auth/windows/windowsAuthStoreProtection'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { type Result, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { windowsAuthStoreProtectionSuite } from '#test/cases/unit/auth/windows/windowsAuthStoreProtection'
+import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const { spawn, ciphertext } = vi.hoisted(() => ({
   spawn: vi.fn<(_path: string, _args: string[], _options: object) => EventEmitter>(),
@@ -18,9 +20,8 @@ const { spawn, ciphertext } = vi.hoisted(() => ({
 }))
 vi.mock('node:child_process', () => ({ spawn }))
 vi.mock('#src/auth/windows/createWindowsAuthStoreReader', () => ({
-  createWindowsAuthStoreReader:
-    (unprotect: (bytes: Buffer) => Promise<Result<string, 'unavailable'>>) => () =>
-      unprotect(ciphertext),
+  createWindowsAuthStoreReader: (unprotect: (bytes: Buffer) => Promise<Result<string>>) => () =>
+    unprotect(ciphertext),
 }))
 
 const cases = windowsAuthStoreProtectionSuite.cases
@@ -94,7 +95,7 @@ describe('Windows auth store protection', () => {
 
   it(caseTitle(cases.invalidUtf8), async () => {
     prepareProcess(Buffer.from([0xc3, 0x28]))
-    expect(await readWindowsAuthStoreRecord()).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await readWindowsAuthStoreRecord(), EN.AUTH_STORE_UNAVAILABLE, 3204)
   })
 
   it.each(
@@ -106,7 +107,12 @@ describe('Windows auth store protection', () => {
     } as const),
   )('$name', async ({ data }) => {
     prepareProcess(Buffer.from(text), data)
-    expect(await protectWindowsAuthRecord(text)).toStrictEqual(failure('unavailable'))
+    const error = expectAuthFailure(
+      await protectWindowsAuthRecord(text),
+      EN.AUTH_STORE_UNAVAILABLE,
+      3204,
+    )
+    expect(error.message).not.toContain('example-private-value')
   })
 
   it.each(
@@ -119,7 +125,7 @@ describe('Windows auth store protection', () => {
   )('$name', async ({ data: { platform, root } }) => {
     Object.defineProperty(process, 'platform', { value: platform })
     vi.stubEnv('SystemRoot', root)
-    expect(await protectWindowsAuthRecord(text)).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await protectWindowsAuthRecord(text), EN.AUTH_STORE_UNAVAILABLE, 3204)
     expect(spawn).not.toHaveBeenCalled()
   })
 })

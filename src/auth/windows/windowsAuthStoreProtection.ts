@@ -4,7 +4,8 @@ import { Readable } from 'node:stream'
 import { buffer } from 'node:stream/consumers'
 import { pipeline } from 'node:stream/promises'
 
-import { failure, type Result, success } from '#lib/result/index'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure, type Result, success } from '#src/result/index'
 
 import { createWindowsAuthStoreReader } from './createWindowsAuthStoreReader.ts'
 
@@ -19,7 +20,7 @@ const timeoutMs = 10_000
 const runDataProtection = async (
   operation: 'Protect' | 'Unprotect',
   input: Buffer,
-): Promise<Result<Buffer, 'unavailable'>> => {
+): Promise<Result<Buffer>> => {
   const systemRoot = process.env.SystemRoot
   if (
     process.platform !== 'win32' ||
@@ -27,7 +28,7 @@ const runDataProtection = async (
     !win32.isAbsolute(systemRoot) ||
     win32.parse(systemRoot).root.length <= 1
   ) {
-    return failure('unavailable')
+    return failure(EN.AUTH_STORE_UNAVAILABLE)
   }
   const powershell = win32.join(
     systemRoot,
@@ -79,20 +80,18 @@ try {
       ),
       buffer(child.stdout).catch(() => null),
     ])
-    return ok && sent && output !== null ? success(output) : failure('unavailable')
+    return ok && sent && output !== null ? success(output) : failure(EN.AUTH_STORE_UNAVAILABLE)
   } catch {
-    return failure('unavailable')
+    return failure(EN.AUTH_STORE_UNAVAILABLE)
   }
 }
 
 /** 検証済みの連携状態の平文 JSON を UTF-8 で暗号化し，state.dpapi に保存するバイト列を返す． */
-export const protectWindowsAuthRecord = (text: string): Promise<Result<Buffer, 'unavailable'>> =>
+export const protectWindowsAuthRecord = (text: string): Promise<Result<Buffer>> =>
   runDataProtection('Protect', Buffer.from(text, 'utf8'))
 
 /** 現在の Windows ユーザーの DPAPI で暗号文を復号し，UTF-8 の JSON 文字列を返す． */
-export const unprotectWindowsAuthRecord = async (
-  ciphertext: Buffer,
-): Promise<Result<string, 'unavailable'>> => {
+export const unprotectWindowsAuthRecord = async (ciphertext: Buffer): Promise<Result<string>> => {
   const result = await runDataProtection('Unprotect', ciphertext)
   if (!result.ok) {
     return result
@@ -100,7 +99,7 @@ export const unprotectWindowsAuthRecord = async (
   try {
     return success(new TextDecoder('utf-8', { fatal: true }).decode(result.data))
   } catch {
-    return failure('unavailable')
+    return failure(EN.AUTH_STORE_UNAVAILABLE)
   }
 }
 

@@ -14,7 +14,7 @@ export const createWslAuthStoreReaderSuite = {
       id: 'unit.createWslAuthStoreReader.lookupFailure',
       title: 'preserves the search failure',
       condition: 'The search fails before it can supply a location.',
-      expectedResult: 'Returns the search failure without reading any item.',
+      expectedResult: 'Returns the original AppError failure result without reading any item.',
       patterns: {
         locked: { label: 'locked', condition: 'The search reports a locked store.' },
         unavailable: { label: 'unavailable', condition: 'The search fails to access the store.' },
@@ -31,7 +31,7 @@ export const createWslAuthStoreReaderSuite = {
       id: 'unit.createWslAuthStoreReader.readFailure',
       title: 'preserves the failure of an item found by the search',
       condition: 'The item was found before the secret reader reports a failure.',
-      expectedResult: 'Returns the access error from the secret reader.',
+      expectedResult: 'Returns the original AppError failure result from the secret reader.',
       patterns: {
         locked: { label: 'relocked item', condition: 'The store locks before the secret is read.' },
         unavailable: { label: 'lost item', condition: 'The item disappears after the search.' },
@@ -41,19 +41,21 @@ export const createWslAuthStoreReaderSuite = {
       id: 'unit.createWslAuthStoreReader.rejected',
       title: 'maps an unexpected secret reader rejection to unavailable',
       condition: 'The secret reader rejects with a transport error.',
-      expectedResult: 'Returns unavailable and omits the underlying diagnostic.',
+      expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204) and omits the underlying diagnostic.',
     },
     invalidBytes: {
       id: 'unit.createWslAuthStoreReader.invalidBytes',
       title: 'rejects malformed UTF-8',
       condition: 'The secret contains a two-byte sequence with an invalid continuation byte.',
-      expectedResult: 'Returns unavailable without substituting a replacement character.',
+      expectedResult:
+        'Returns AUTH_STORE_UNAVAILABLE (3204) without substituting a replacement character.',
     },
     invalidRecord: {
       id: 'unit.createWslAuthStoreReader.invalidRecord',
       title: 'passes decoded text through to state validation',
       condition: 'The item contains valid UTF-8 bytes but no valid state.',
-      expectedResult: 'Returns the decoded string and lets the state reader classify the error.',
+      expectedResult:
+        'Returns the decoded string. The state reader reports AUTH_STORE_RECORD_INVALID (3207) with an invalid-json or invalid-state reason and no cause.',
       patterns: {
         empty: { label: 'empty secret', condition: 'The secret has zero bytes.' },
         syntax: {

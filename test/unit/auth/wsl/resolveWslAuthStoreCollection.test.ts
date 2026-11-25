@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { failure, success } from '#lib/result/index'
 import { resolveWslAuthStoreCollection } from '#src/auth/wsl/resolveWslAuthStoreCollection'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { resolveWslAuthStoreCollectionSuite } from '#test/cases/unit/auth/wsl/resolveWslAuthStoreCollection'
+import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const { execute } = vi.hoisted(() => ({
   execute: vi.fn<(file: string, args: string[], options: object) => Promise<{ stdout: string }>>(),
@@ -36,7 +38,7 @@ describe('resolveWslAuthStoreCollection', () => {
       .mockResolvedValueOnce(reply('o', [collection]))
       .mockResolvedValueOnce(reply('b', true))
     expect(await resolveWslAuthStoreCollection()).toStrictEqual(success(collection))
-    expect(await resolveWslAuthStoreCollection()).toStrictEqual(failure('locked'))
+    expectAuthFailure(await resolveWslAuthStoreCollection(), EN.AUTH_STORE_LOCKED, 3203)
 
     const alias = [
       'call',
@@ -64,7 +66,7 @@ describe('resolveWslAuthStoreCollection', () => {
 
   it(caseTitle(cases.unsupported), async () => {
     Object.defineProperty(process, 'platform', { value: 'win32' })
-    expect(await resolveWslAuthStoreCollection()).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await resolveWslAuthStoreCollection(), EN.AUTH_STORE_UNAVAILABLE, 3204)
     expect(execute).not.toHaveBeenCalled()
   })
 
@@ -80,7 +82,7 @@ describe('resolveWslAuthStoreCollection', () => {
     }),
   )('$name', async ({ data }) => {
     execute.mockResolvedValueOnce(data)
-    expect(await resolveWslAuthStoreCollection()).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await resolveWslAuthStoreCollection(), EN.AUTH_STORE_UNAVAILABLE, 3204)
     expect(execute).toHaveBeenCalledOnce()
   })
 
@@ -94,7 +96,7 @@ describe('resolveWslAuthStoreCollection', () => {
     }),
   )('$name', async ({ data }) => {
     execute.mockResolvedValueOnce(reply('o', [collection])).mockResolvedValueOnce(data)
-    expect(await resolveWslAuthStoreCollection()).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await resolveWslAuthStoreCollection(), EN.AUTH_STORE_UNAVAILABLE, 3204)
     expect(execute).toHaveBeenCalledTimes(2)
   })
 
@@ -105,7 +107,7 @@ describe('resolveWslAuthStoreCollection', () => {
         execute.mockResolvedValueOnce(reply('o', [collection]))
       }
       execute.mockRejectedValueOnce(new Error('metadata query failed'))
-      expect(await resolveWslAuthStoreCollection()).toStrictEqual(failure('unavailable'))
+      expectAuthFailure(await resolveWslAuthStoreCollection(), EN.AUTH_STORE_UNAVAILABLE, 3204)
       expect(execute).toHaveBeenCalledTimes(calls)
     },
   )

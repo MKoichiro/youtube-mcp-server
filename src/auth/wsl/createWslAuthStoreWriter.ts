@@ -3,8 +3,9 @@ import type { FileHandle } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
-import { failure, success } from '#lib/result/index'
-import type { WriteAuthStoreRecord } from '#src/auth/updateAuthStoreState'
+import type { WriteAuthStoreRecord } from '#src/auth/authStore'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure, success } from '#src/result/index'
 
 import { wslAuthStoreAttributes, type WslAuthStoreItemLocation } from './findWslAuthStoreItem.ts'
 import { lockedExitCode, wslAuthStoreSecretSession } from './wslAuthStoreSecretSession.ts'
@@ -38,8 +39,8 @@ with_session(write_item)
  *
  * @param location - 読み出しに使ったコレクションと項目のパス．項目が未作成なら itemPath は null．
  * @param lock - 取得済みのロック．保存を行う Python にも継承させ，その終了まで排他を保つ．
- * @returns 同じ排他区間内で呼ぶ書き込み関数．対象が変わっていれば unavailable，施錠されていれば locked を返す．
- * ロック解放後の呼び出しは unavailable を返す．
+ * @returns 同じ排他区間内で呼ぶ書き込み関数．対象が変わっていれば AUTH_STORE_UNAVAILABLE，施錠されていれば AUTH_STORE_LOCKED を返す．
+ * ロック解放後の呼び出しは AUTH_STORE_UNAVAILABLE を返す．
  */
 export const createWslAuthStoreWriter = (
   { collectionPath, itemPath }: WslAuthStoreItemLocation,
@@ -47,7 +48,7 @@ export const createWslAuthStoreWriter = (
 ): WriteAuthStoreRecord => {
   return async (text) => {
     if (process.platform !== 'linux' || itemPath === '/' || lock.fd < 0) {
-      return failure('unavailable')
+      return failure(EN.AUTH_STORE_UNAVAILABLE)
     }
 
     try {
@@ -78,11 +79,11 @@ export const createWslAuthStoreWriter = (
         )
       const [code, complete] = await Promise.all([exited, sent])
       if (code === lockedExitCode) {
-        return failure('locked')
+        return failure(EN.AUTH_STORE_LOCKED)
       }
-      return code === 0 && complete ? success(undefined) : failure('unavailable')
+      return code === 0 && complete ? success(undefined) : failure(EN.AUTH_STORE_UNAVAILABLE)
     } catch {
-      return failure('unavailable')
+      return failure(EN.AUTH_STORE_UNAVAILABLE)
     }
   }
 }

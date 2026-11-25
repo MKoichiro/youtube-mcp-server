@@ -6,9 +6,10 @@ export const updateAuthStoreStateSuite = {
   cases: {
     publicTypes: {
       id: 'unit.updateAuthStoreState.publicTypes',
-      title: 'exposes the write callback and store error types used by updates',
-      condition: 'TypeScript checks the exported types against the lock and update signatures.',
-      expectedResult: 'The writer accepts text, and updates preserve both store and change errors.',
+      title: 'uses the shared write lock and application result types for updates',
+      condition: 'TypeScript compares the update function with its expected signature.',
+      expectedResult:
+        'The update takes the shared lock and a state change returning an application Result, and resolves to Result<void>.',
     },
     firstRecord: {
       id: 'unit.updateAuthStoreState.firstRecord',
@@ -21,19 +22,22 @@ export const updateAuthStoreStateSuite = {
       id: 'unit.updateAuthStoreState.latestState',
       title: 'uses the latest protected state for an update',
       condition: 'Another operation starts revocation before the lock callback is entered.',
-      expectedResult: 'The change rejects the stale registration and no write occurs.',
+      expectedResult:
+        'Returns the identical AUTH_REGISTRATION_CHANGED failure from the change and does not write.',
     },
     lockFailure: {
       id: 'unit.updateAuthStoreState.lockFailure',
       title: 'forwards a failure to acquire exclusive access',
       condition: 'The backend reports that exclusive access is unavailable.',
-      expectedResult: 'The change is never called and the access failure is returned.',
+      expectedResult:
+        'Returns the identical AUTH_STORE_UNAVAILABLE failure without calling the change.',
     },
     invalidCurrent: {
       id: 'unit.updateAuthStoreState.invalidCurrent',
       title: 'aborts an update when the current state cannot be read',
       condition: 'Reading the protected record fails or its contents cannot be decoded.',
-      expectedResult: 'The original reason is returned without running the change or writing.',
+      expectedResult:
+        'Returns the read failure or AUTH_STORE_RECORD_INVALID (3207) with its decode reason without running the change or writing.',
       patterns: {
         locked: {
           label: 'locked store',
@@ -59,13 +63,14 @@ export const updateAuthStoreStateSuite = {
       id: 'unit.updateAuthStoreState.invalidNext',
       title: 'validates the proposed state before writing',
       condition: 'The change selects a channel outside the registration list.',
-      expectedResult: 'Returns invalid-state and does not write the proposed record.',
+      expectedResult:
+        'Returns AUTH_STORE_RECORD_INVALID (3207) with only the invalid-state reason and no cause, and skips the write.',
     },
     writeFailure: {
       id: 'unit.updateAuthStoreState.writeFailure',
       title: 'forwards a failed write of a valid change',
       condition: 'Saving the encoded revocation state fails.',
-      expectedResult: 'Writes once and returns unavailable.',
+      expectedResult: 'Writes once and returns the identical AUTH_STORE_UNAVAILABLE failure.',
     },
     unexpectedException: {
       id: 'unit.updateAuthStoreState.unexpectedException',

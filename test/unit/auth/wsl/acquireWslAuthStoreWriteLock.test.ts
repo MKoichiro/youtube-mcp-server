@@ -4,10 +4,11 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { failure } from '#lib/result/index'
 import { acquireWslAuthStoreWriteLock } from '#src/auth/wsl/acquireWslAuthStoreWriteLock'
+import { ERROR_NAMES as EN } from '#src/errors/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { acquireWslAuthStoreWriteLockSuite } from '#test/cases/unit/auth/wsl/acquireWslAuthStoreWriteLock'
+import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const mocks = vi.hoisted(() => ({
   userInfo: vi.fn(),
@@ -79,7 +80,7 @@ describe('acquireWslAuthStoreWriteLock', () => {
     }),
   )('$name', async ({ data: prepare }) => {
     prepare()
-    expect(await acquireWslAuthStoreWriteLock()).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await acquireWslAuthStoreWriteLock(), EN.AUTH_STORE_UNAVAILABLE, 3204)
     expect(mocks.mkdir).not.toHaveBeenCalled()
     expect(mocks.open).not.toHaveBeenCalled()
     expect(mocks.spawn).not.toHaveBeenCalled()
@@ -92,7 +93,7 @@ describe('acquireWslAuthStoreWriteLock', () => {
     }),
   )('$name', async ({ data: prepare }) => {
     prepare()
-    expect(await acquireWslAuthStoreWriteLock()).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await acquireWslAuthStoreWriteLock(), EN.AUTH_STORE_UNAVAILABLE, 3204)
     expect(mocks.spawn).not.toHaveBeenCalled()
     expect(handle.close).not.toHaveBeenCalled()
   })
@@ -106,7 +107,7 @@ describe('acquireWslAuthStoreWriteLock', () => {
     }),
   )('$name', async ({ data: prepare }) => {
     prepare()
-    expect(await acquireWslAuthStoreWriteLock()).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await acquireWslAuthStoreWriteLock(), EN.AUTH_STORE_UNAVAILABLE, 3204)
     expect(mocks.spawn).not.toHaveBeenCalled()
     expect(handle.close).toHaveBeenCalledOnce()
   })
@@ -123,7 +124,7 @@ describe('acquireWslAuthStoreWriteLock', () => {
     }),
   )('$name', async ({ data: prepare }) => {
     prepare()
-    expect(await acquireWslAuthStoreWriteLock()).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await acquireWslAuthStoreWriteLock(), EN.AUTH_STORE_UNAVAILABLE, 3204)
     expect(handle.close).toHaveBeenCalledOnce()
   })
 })

@@ -217,6 +217,12 @@ logger.error('server.startup_failed', { error: new AppError(EN.CONFIG_MISSING_AP
 基盤の `Result<T, E>` は失敗の型を選べますが，アプリには `E` を `AppError` に固定した `Result<T>` を公開します．
 基盤の `failure(error)` は既存の値を包み，アプリの `failure(name, options)` は分類名からエラーを生成して包みます．
 
+詳細設計のエラー一覧には，設計時点で把握した分類を記載します．
+実装中に新しい失敗条件が判明したら，失敗の意味と利用者が復帰するための操作を既存の分類で表せるか確認します．
+両方を表せる場合は，その分類を使います．
+新しい分類が必要な場合は，発生条件，既存分類では不足する理由，利用者の復帰操作を示し，詳細設計とエラーカタログの更新を提案します．
+公開エラー番号が未確定でも，アプリの処理が失敗を値として返すときは，`AppError` を持つ共通の `Result<T>` を使います．
+
 ## ログ記録 API
 
 ログを呼ぶ処理は `src/logging/index.ts` の `logger` と `withLogContext` を使います．

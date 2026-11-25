@@ -36,7 +36,8 @@ export const parseGoogleLoginTokensSuite = {
       id: 'unit.parseGoogleLoginTokens.malformed',
       title: 'rejects an invalid token response',
       condition: 'The SDK token data does not match the required format.',
-      expectedResult: 'Returns only invalid-token-response, without including input fields.',
+      expectedResult:
+        'Returns an AppError named AUTH_TOKEN_RESPONSE_INVALID (3226) with empty params and no cause.',
       patterns: {
         missingResponse: { label: 'null response', condition: 'The token data is null.' },
         array: { label: 'array', condition: 'The token data is inside an array.' },
@@ -73,7 +74,8 @@ export const parseGoogleLoginTokensSuite = {
       id: 'unit.parseGoogleLoginTokens.deniedScope',
       title: 'requires an exact match for the requested scope',
       condition: 'The response includes tokens and an explicit scope string.',
-      expectedResult: 'Returns only login-scope-not-granted, without including any tokens.',
+      expectedResult:
+        'Returns an AppError named AUTH_SCOPE_NOT_GRANTED (3227) with empty params and no cause.',
       patterns: {
         other: { label: 'other scope', condition: 'Only a different scope is present.' },
         substring: {

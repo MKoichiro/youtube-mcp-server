@@ -1,13 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { failure, success } from '#lib/result/index'
+import type {
+  ReadAuthStoreRecord,
+  WithAuthStoreWriteLock,
+  WriteAuthStoreRecord,
+} from '#src/auth/authStore'
 import type { AuthStoreState } from '#src/auth/authStoreState'
 import type { LoginChannel } from '#src/auth/parseLoginChannel'
-import type { ReadAuthStoreRecord } from '#src/auth/readAuthStoreState'
 import { saveLoginChannel, type SaveLoginChannelInput } from '#src/auth/saveLoginChannel'
-import type { WithAuthStoreWriteLock, WriteAuthStoreRecord } from '#src/auth/updateAuthStoreState'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { saveLoginChannelSuite } from '#test/cases/unit/auth/saveLoginChannel'
+import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const cases = saveLoginChannelSuite.cases
 const clientConfig = { clientId: 'example-id', clientSecret: 'example-secret' }
@@ -119,8 +124,10 @@ describe('saveLoginChannel', () => {
     }),
   )('$name', async ({ data }) => {
     const store = createStore(both)
-    expect(await saveLoginChannel(store.lock, data, new AbortController().signal)).toStrictEqual(
-      failure('channel-token-mismatch'),
+    expectAuthFailure(
+      await saveLoginChannel(store.lock, data, new AbortController().signal),
+      EN.AUTH_CHANNEL_TOKEN_MISMATCH,
+      3211,
     )
     expect(store.write).not.toHaveBeenCalled()
     expect(store.saved()).toStrictEqual(both)
@@ -146,9 +153,11 @@ describe('saveLoginChannel', () => {
     }),
   )('$name', async ({ data }) => {
     const store = createStore(data.current)
-    expect(
+    expectAuthFailure(
       await saveLoginChannel(store.lock, data.login, new AbortController().signal),
-    ).toStrictEqual(failure('registration-changed'))
+      EN.AUTH_REGISTRATION_CHANGED,
+      3210,
+    )
     expect(store.write).not.toHaveBeenCalled()
     expect(store.saved()).toStrictEqual(data.current)
   })
@@ -160,9 +169,11 @@ describe('saveLoginChannel', () => {
     }),
   )('$name', async ({ data }) => {
     const store = createStore(data.current)
-    expect(
+    expectAuthFailure(
       await saveLoginChannel(store.lock, input(data.initial), new AbortController().signal),
-    ).toStrictEqual(failure('revocation-in-progress'))
+      EN.AUTH_REVOCATION_IN_PROGRESS,
+      3209,
+    )
     expect(store.write).not.toHaveBeenCalled()
     expect(store.saved()).toStrictEqual(data.current)
   })
@@ -171,8 +182,10 @@ describe('saveLoginChannel', () => {
     const lock = vi.fn(() => {
       throw new Error('Unexpected write lock request')
     })
-    expect(await saveLoginChannel(lock, input(null), AbortSignal.abort())).toStrictEqual(
-      failure('login-aborted'),
+    expectAuthFailure(
+      await saveLoginChannel(lock, input(null), AbortSignal.abort()),
+      EN.AUTH_LOGIN_ABORTED,
+      3208,
     )
     expect(lock).not.toHaveBeenCalled()
   })
@@ -184,42 +197,48 @@ describe('saveLoginChannel', () => {
       controller.abort()
       return Promise.resolve(success(JSON.stringify(both)))
     })
-    expect(
+    expectAuthFailure(
       await saveLoginChannel(
         store.lock,
         input(both, third, issued(third.refreshToken)),
         controller.signal,
       ),
-    ).toStrictEqual(failure('login-aborted'))
+      EN.AUTH_LOGIN_ABORTED,
+      3208,
+    )
     expect(store.write).not.toHaveBeenCalled()
     expect(store.saved()).toStrictEqual(both)
   })
 
   it.each(
     caseRows(cases.readFailure, {
-      locked: { record: failure('locked' as const), reason: 'locked' },
+      locked: { record: failure(EN.AUTH_STORE_LOCKED), reason: undefined },
       invalidJson: { record: success('{'), reason: 'invalid-json' },
       invalidState: { record: success('{}'), reason: 'invalid-state' },
     }),
   )('$name', async ({ data }) => {
     const store = createStore(null)
     store.read.mockResolvedValueOnce(data.record)
-    expect(
-      await saveLoginChannel(store.lock, input(null), new AbortController().signal),
-    ).toStrictEqual(failure(data.reason))
+    const result = await saveLoginChannel(store.lock, input(null), new AbortController().signal)
+    if (data.record.ok) {
+      expectAuthFailure(result, EN.AUTH_STORE_RECORD_INVALID, 3207, { reason: data.reason })
+    } else {
+      expect(result).toBe(data.record)
+    }
     expect(store.write).not.toHaveBeenCalled()
   })
 
   it(caseTitle(cases.writeFailure), async () => {
     const store = createStore(both)
-    store.write.mockResolvedValueOnce(failure('unavailable'))
+    const unavailable = failure(EN.AUTH_STORE_UNAVAILABLE)
+    store.write.mockResolvedValueOnce(unavailable)
     expect(
       await saveLoginChannel(
         store.lock,
         input(both, third, issued(third.refreshToken)),
         new AbortController().signal,
       ),
-    ).toStrictEqual(failure('unavailable'))
+    ).toBe(unavailable)
     expect(store.write).toHaveBeenCalledTimes(1)
     expect(store.saved()).toStrictEqual(both)
   })

@@ -13,13 +13,14 @@ export const resolveLoginClientConfigSuite = {
       id: 'unit.resolveLoginClientConfig.missingFileOption',
       title: 'requires a client file for the first login',
       condition: 'No stored state and no file path are available.',
-      expectedResult: 'Returns client-file-required without calling the file reader.',
+      expectedResult:
+        'Returns AUTH_CLIENT_FILE_REQUIRED (3212) with empty params and no cause without reading a file.',
     },
     fileResult: {
       id: 'unit.resolveLoginClientConfig.fileResult',
       title: 'uses the desktop client file for the first login',
       condition: 'A file path is supplied and there is no stored state.',
-      expectedResult: 'Reads the specified path exactly once and returns the reader result.',
+      expectedResult: 'Reads the specified path exactly once and returns the same result object.',
       patterns: {
         valid: { label: 'valid file', condition: 'The reader returns the client configuration.' },
         unreadable: { label: 'unreadable file', condition: 'The reader cannot access the file.' },
@@ -41,14 +42,16 @@ export const resolveLoginClientConfigSuite = {
       id: 'unit.resolveLoginClientConfig.unexpectedFile',
       title: 'rejects an explicit file for an existing configuration',
       condition: 'A file path is supplied for a ready state.',
-      expectedResult: 'Returns client-file-unexpected without calling the file reader.',
+      expectedResult:
+        'Returns AUTH_CLIENT_FILE_UNEXPECTED (3213) with empty params and no cause without reading a file.',
       patterns: readyStates,
     },
     revoking: {
       id: 'unit.resolveLoginClientConfig.revoking',
       title: 'blocks login during revocation',
       condition: 'The stored state contains a pending revocation.',
-      expectedResult: 'Returns revocation-in-progress without calling the file reader.',
+      expectedResult:
+        'Returns AUTH_REVOCATION_IN_PROGRESS (3209) with empty params and no cause without reading a file.',
       patterns: {
         omitted: { label: 'no file path', condition: 'The file option is omitted.' },
         supplied: { label: 'file path present', condition: 'The file option is supplied.' },

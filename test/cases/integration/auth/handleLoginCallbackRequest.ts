@@ -9,7 +9,7 @@ export const handleLoginCallbackRequestSuite = {
       title: 'sends a fixed browser message and returns the login outcome',
       condition: 'A GET reaches the expected host, port and path.',
       expectedResult:
-        'The browser receives plain text with caching and referrers disabled. The handler returns the code or the reason.',
+        'The browser receives plain text with caching and referrers disabled. The handler returns the code or a classified AppError without a cause.',
       patterns: {
         code: {
           label: 'authorization code',
@@ -19,25 +19,26 @@ export const handleLoginCallbackRequestSuite = {
         denied: {
           label: 'consent denied',
           condition: 'The provider reports access_denied with the matching state.',
-          expectedResult: 'Returns access-denied and sends status 200 with the failure message.',
+          expectedResult:
+            'Returns AUTH_CONSENT_DENIED (3220) with empty params and sends status 200 with the failure message.',
         },
         provider: {
           label: 'provider error',
           condition: 'The provider supplies another error and a private description.',
           expectedResult:
-            'Returns authorization-failed and sends status 200 with the fixed failure message.',
+            'Returns AUTH_CONSENT_FAILED (3221) with empty params and sends status 200 with the fixed failure message.',
         },
         state: {
           label: 'different state',
           condition: 'The code is paired with a different state.',
           expectedResult:
-            'Returns state-mismatch and sends status 400 with the fixed failure message.',
+            'Returns AUTH_CALLBACK_INVALID (3219) with params.reason set to state-mismatch and sends status 400 with the fixed failure message.',
         },
         malformed: {
           label: 'malformed callback',
           condition: 'The matching state is paired with both a code and a refusal.',
           expectedResult:
-            'Returns invalid-callback and sends status 400 with the fixed failure message.',
+            'Returns AUTH_CALLBACK_INVALID (3219) with params.reason set to invalid-parameters and sends status 400 with the fixed failure message.',
         },
       },
     },

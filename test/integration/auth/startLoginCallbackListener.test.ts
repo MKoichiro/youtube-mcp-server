@@ -5,10 +5,12 @@ import { text } from 'node:stream/consumers'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { failure, success } from '#lib/result/index'
 import { startLoginCallbackListener } from '#src/auth/startLoginCallbackListener'
+import { AppError, ERROR_NAMES as EN, type ErrorName } from '#src/errors/index'
+import { type Result, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { startLoginCallbackListenerSuite } from '#test/cases/integration/auth/startLoginCallbackListener'
+import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = startLoginCallbackListenerSuite.cases
 const state = 'example'
@@ -16,7 +18,7 @@ const callback = '/?state=example&code=sample'
 const open = async (signal = new AbortController().signal) => {
   const started = await startLoginCallbackListener(state, signal)
   if (!started.ok) {
-    throw new Error(started.error)
+    throw started.error
   }
   return started.data
 }
@@ -44,29 +46,58 @@ const expectPortReleased = async (uri: string) => {
   }
 }
 
+const expectListenerFailure = (
+  result: Result<unknown>,
+  expected: { name: ErrorName; code: number; params?: { reason: string } },
+) => {
+  const error = expectFailureResult(result)
+  expect(error).toBeInstanceOf(AppError)
+  expect(error.name).toBe(expected.name)
+  expect(error.code).toBe(expected.code)
+  expect(error.params).toStrictEqual(expected.params ?? {})
+  expect(error).not.toHaveProperty('cause')
+}
+
 describe('startLoginCallbackListener', () => {
   it.each(
     caseRows(cases.callback, {
-      accepted: { path: callback, status: 200, result: success('sample') },
+      accepted: { path: callback, status: 200, error: null },
       denied: {
         path: '/?state=example&error=access_denied',
         status: 200,
-        result: failure('access-denied'),
+        error: { name: EN.AUTH_CONSENT_DENIED, code: 3220 },
       },
       provider: {
         path: '/?state=example&error=server_error',
         status: 200,
-        result: failure('authorization-failed'),
+        error: { name: EN.AUTH_CONSENT_FAILED, code: 3221 },
       },
-      state: { path: '/?state=other&code=sample', status: 400, result: failure('state-mismatch') },
-      malformed: { path: '/?state=example', status: 400, result: failure('invalid-callback') },
+      state: {
+        path: '/?state=other&code=sample',
+        status: 400,
+        error: { name: EN.AUTH_CALLBACK_INVALID, code: 3219, params: { reason: 'state-mismatch' } },
+      },
+      malformed: {
+        path: '/?state=example',
+        status: 400,
+        error: {
+          name: EN.AUTH_CALLBACK_INVALID,
+          code: 3219,
+          params: { reason: 'invalid-parameters' },
+        },
+      },
     }),
   )('$name', async ({ data }) => {
     await using listener = await open()
     const reply = await send(listener.redirectUri, data.path)
     expect(reply.status).toBe(data.status)
     expect(reply.body).toContain('Return to the terminal.')
-    expect(await listener.result).toStrictEqual(data.result)
+    const result = await listener.result
+    if (data.error === null) {
+      expect(result).toStrictEqual(success('sample'))
+    } else {
+      expectListenerFailure(result, data.error)
+    }
     await expectPortReleased(listener.redirectUri)
   })
 
@@ -80,9 +111,10 @@ describe('startLoginCallbackListener', () => {
 
   it(caseTitle(cases.beforeStart), async () => {
     using listen = vi.spyOn(Server.prototype, 'listen')
-    expect(await startLoginCallbackListener(state, AbortSignal.abort())).toStrictEqual(
-      failure('login-aborted'),
-    )
+    expectListenerFailure(await startLoginCallbackListener(state, AbortSignal.abort()), {
+      name: EN.AUTH_LOGIN_ABORTED,
+      code: 3208,
+    })
     expect(listen).not.toHaveBeenCalled()
   })
 
@@ -91,7 +123,7 @@ describe('startLoginCallbackListener', () => {
     const controller = new AbortController()
     const starting = startLoginCallbackListener(state, controller.signal)
     controller.abort()
-    expect(await starting).toStrictEqual(failure('login-aborted'))
+    expectListenerFailure(await starting, { name: EN.AUTH_LOGIN_ABORTED, code: 3208 })
     const server = listen.mock.contexts[0]
     expect(server).toBeInstanceOf(Server)
     expect(server).toHaveProperty('listening', false)
@@ -101,14 +133,14 @@ describe('startLoginCallbackListener', () => {
     const controller = new AbortController()
     await using listener = await open(controller.signal)
     controller.abort()
-    expect(await listener.result).toStrictEqual(failure('login-aborted'))
+    expectListenerFailure(await listener.result, { name: EN.AUTH_LOGIN_ABORTED, code: 3208 })
     await expectPortReleased(listener.redirectUri)
   })
 
   it(caseTitle(cases.disposed), async () => {
     await using listener = await open()
     await Promise.all([listener[Symbol.asyncDispose](), listener[Symbol.asyncDispose]()])
-    expect(await listener.result).toStrictEqual(failure('login-aborted'))
+    expectListenerFailure(await listener.result, { name: EN.AUTH_LOGIN_ABORTED, code: 3208 })
     await expectPortReleased(listener.redirectUri)
   })
 
@@ -118,7 +150,7 @@ describe('startLoginCallbackListener', () => {
     await using listener = await open()
     expect(timeout).toHaveBeenCalledExactlyOnceWith(600_000)
     deadline.abort(new DOMException('Test deadline.', 'TimeoutError'))
-    expect(await listener.result).toStrictEqual(failure('login-timeout'))
+    expectListenerFailure(await listener.result, { name: EN.AUTH_CALLBACK_TIMEOUT, code: 3222 })
     await expectPortReleased(listener.redirectUri)
   })
 
@@ -130,7 +162,10 @@ describe('startLoginCallbackListener', () => {
       throw new Error('Expected the HTTP listener.')
     }
     server.emit('error', new Error('Test server error.'))
-    expect(await listener.result).toStrictEqual(failure('callback-listener-failed'))
+    expectListenerFailure(await listener.result, {
+      name: EN.AUTH_CALLBACK_LISTENER_FAILED,
+      code: 3217,
+    })
     await expectPortReleased(listener.redirectUri)
   })
 
@@ -138,16 +173,21 @@ describe('startLoginCallbackListener', () => {
     using listen = vi.spyOn(Server.prototype, 'listen').mockImplementationOnce(() => {
       throw new Error('Test startup failure.')
     })
-    expect(await startLoginCallbackListener(state, new AbortController().signal)).toStrictEqual(
-      failure('callback-listener-failed'),
-    )
+    expectListenerFailure(await startLoginCallbackListener(state, new AbortController().signal), {
+      name: EN.AUTH_CALLBACK_LISTENER_FAILED,
+      code: 3217,
+    })
     expect(listen).toHaveBeenCalledOnce()
   })
 
   it.each(
     caseRows(cases.firstResult, {
-      callbackFirst: { abortFirst: false, status: 200, result: success('sample') },
-      abortFirst: { abortFirst: true, status: 410, result: failure('login-aborted') },
+      callbackFirst: { abortFirst: false, status: 200, error: null },
+      abortFirst: {
+        abortFirst: true,
+        status: 410,
+        error: { name: EN.AUTH_LOGIN_ABORTED, code: 3208 },
+      },
     }),
   )('$name', async ({ data }) => {
     using listen = vi.spyOn(Server.prototype, 'listen')
@@ -164,7 +204,12 @@ describe('startLoginCallbackListener', () => {
       server.once('request', abort)
     }
     expect((await send(listener.redirectUri, callback)).status).toBe(data.status)
-    expect(await listener.result).toStrictEqual(data.result)
+    const result = await listener.result
+    if (data.error === null) {
+      expect(result).toStrictEqual(success('sample'))
+    } else {
+      expectListenerFailure(result, data.error)
+    }
     await expectPortReleased(listener.redirectUri)
   })
 

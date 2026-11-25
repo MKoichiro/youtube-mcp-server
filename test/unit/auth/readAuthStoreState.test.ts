@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { failure, success } from '#lib/result/index'
+import type { ReadAuthStoreRecord } from '#src/auth/authStore'
 import type { AuthStoreState } from '#src/auth/authStoreState'
-import { type ReadAuthStoreRecord, readAuthStoreState } from '#src/auth/readAuthStoreState'
+import { readAuthStoreState } from '#src/auth/readAuthStoreState'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { readAuthStoreStateSuite } from '#test/cases/unit/auth/readAuthStoreState'
+import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const cases = readAuthStoreStateSuite.cases
 const clientConfig = { clientId: 'example-id', clientSecret: 'example-secret' }
@@ -51,27 +54,31 @@ describe('readAuthStoreState', () => {
     expect(readRecord).toHaveBeenCalledTimes(2)
   })
 
-  it.each(caseRows(cases.accessFailure, { locked: 'locked', unavailable: 'unavailable' } as const))(
-    '$name',
-    async ({ data: reason }) => {
-      const readRecord = vi.fn<ReadAuthStoreRecord>().mockResolvedValue(failure(reason))
-      expect(await readAuthStoreState(readRecord)).toStrictEqual({ ok: false, error: reason })
-      expect(readRecord).toHaveBeenCalledTimes(1)
-    },
-  )
+  it.each(
+    caseRows(cases.accessFailure, {
+      locked: failure(EN.AUTH_STORE_LOCKED),
+      unavailable: failure(EN.AUTH_STORE_UNAVAILABLE),
+    }),
+  )('$name', async ({ data: accessFailure }) => {
+    const readRecord = vi.fn<ReadAuthStoreRecord>().mockResolvedValue(accessFailure)
+    expect(await readAuthStoreState(readRecord)).toBe(accessFailure)
+    expect(readRecord).toHaveBeenCalledTimes(1)
+  })
 
   it.each(
     caseRows(cases.invalidRecord, {
-      emptyText: { text: '', error: 'invalid-json' },
-      jsonNull: { text: 'null', error: 'invalid-state' },
+      emptyText: { text: '', reason: 'invalid-json' },
+      jsonNull: { text: 'null', reason: 'invalid-state' },
       unknownSelection: {
         text: JSON.stringify({ ...configured, activeChannelId: first.channelId }),
-        error: 'invalid-state',
+        reason: 'invalid-state',
       },
     }),
-  )('$name', async ({ data: { text, error } }) => {
+  )('$name', async ({ data: { text, reason } }) => {
     const readRecord = vi.fn<ReadAuthStoreRecord>().mockResolvedValue(success(text))
-    expect(await readAuthStoreState(readRecord)).toStrictEqual({ ok: false, error })
+    expectAuthFailure(await readAuthStoreState(readRecord), EN.AUTH_STORE_RECORD_INVALID, 3207, {
+      reason,
+    })
     expect(readRecord).toHaveBeenCalledTimes(1)
   })
 

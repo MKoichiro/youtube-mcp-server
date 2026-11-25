@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { AuthStoreState } from '#src/auth/authStoreState'
 import { decodeAuthStoreState, encodeAuthStoreState } from '#src/auth/authStoreStateCodec'
+import { ERROR_NAMES as EN } from '#src/errors/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { authStoreStateCodecSuite } from '#test/cases/unit/auth/authStoreStateCodec'
+import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const cases = authStoreStateCodecSuite.cases
 const empty = {
@@ -60,11 +62,15 @@ describe('authStoreStateCodec', () => {
       exhaustedRevocation: { ...revoking, pendingRefreshTokens: [] },
     }),
   )('$name', ({ data }) => {
-    expect(encodeAuthStoreState(data)).toStrictEqual({ ok: false, error: 'invalid-state' })
-    expect(decodeAuthStoreState(JSON.stringify(data))).toStrictEqual({
-      ok: false,
-      error: 'invalid-state',
+    expectAuthFailure(encodeAuthStoreState(data), EN.AUTH_STORE_RECORD_INVALID, 3207, {
+      reason: 'invalid-state',
     })
+    expectAuthFailure(
+      decodeAuthStoreState(JSON.stringify(data)),
+      EN.AUTH_STORE_RECORD_INVALID,
+      3207,
+      { reason: 'invalid-state' },
+    )
   })
 
   it.each(
@@ -73,7 +79,15 @@ describe('authStoreStateCodec', () => {
       truncated: '{"clientSecret":"example-secret',
     }),
   )('$name', ({ data }) => {
-    expect(decodeAuthStoreState(data)).toStrictEqual({ ok: false, error: 'invalid-json' })
+    const error = expectAuthFailure(
+      decodeAuthStoreState(data),
+      EN.AUTH_STORE_RECORD_INVALID,
+      3207,
+      {
+        reason: 'invalid-json',
+      },
+    )
+    expect(error.message).not.toContain(empty.clientConfig.clientSecret)
   })
 
   it.each(
@@ -83,10 +97,14 @@ describe('authStoreStateCodec', () => {
       unexpectedField: { ...empty, [empty.clientConfig.clientSecret]: channel.refreshToken },
     }),
   )('$name', ({ data }) => {
-    expect(decodeAuthStoreState(JSON.stringify(data))).toStrictEqual({
-      ok: false,
-      error: 'invalid-state',
-    })
+    const error = expectAuthFailure(
+      decodeAuthStoreState(JSON.stringify(data)),
+      EN.AUTH_STORE_RECORD_INVALID,
+      3207,
+      { reason: 'invalid-state' },
+    )
+    expect(error.message).not.toContain(empty.clientConfig.clientSecret)
+    expect(error.message).not.toContain(channel.refreshToken)
   })
 
   it(caseTitle(cases.unexpectedException), () => {

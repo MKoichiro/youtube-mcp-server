@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
-import { failure, type Result, success } from '#lib/result/index'
-import type { AuthStoreAccessError } from '#src/auth/readAuthStoreState'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure, type Result, success } from '#src/result/index'
 
 import {
   isWslAuthStoreObjectLocked,
@@ -18,14 +18,12 @@ const collectionReply = z.object({
 /**
  * WSL2 の Secret Service で，既定のコレクションと現在のロック状態を確認する．
  *
- * @returns 解錠済みなら記録の検索に使う D-Bus オブジェクトパス．ロック中は `locked`，
- * 保存先が未設定，または状態を確認できない場合は `unavailable`．
+ * @returns 解錠済みなら記録の検索に使う D-Bus オブジェクトパス．ロック中は `AUTH_STORE_LOCKED`，
+ * 保存先が未設定，または状態を確認できない場合は `AUTH_STORE_UNAVAILABLE`．
  */
-export const resolveWslAuthStoreCollection = async (): Promise<
-  Result<string, AuthStoreAccessError>
-> => {
+export const resolveWslAuthStoreCollection = async (): Promise<Result<string>> => {
   if (process.platform !== 'linux') {
-    return failure('unavailable')
+    return failure(EN.AUTH_STORE_UNAVAILABLE)
   }
 
   try {
@@ -39,9 +37,9 @@ export const resolveWslAuthStoreCollection = async (): Promise<
     )
     const [collection] = collectionReply.parse(reply).data
     return (await isWslAuthStoreObjectLocked(collection, 'Collection'))
-      ? failure('locked')
+      ? failure(EN.AUTH_STORE_LOCKED)
       : success(collection)
   } catch {
-    return failure('unavailable')
+    return failure(EN.AUTH_STORE_UNAVAILABLE)
   }
 }

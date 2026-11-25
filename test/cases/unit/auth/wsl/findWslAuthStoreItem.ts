@@ -8,7 +8,8 @@ export const findWslAuthStoreItemSuite = {
       id: 'unit.findWslAuthStoreItem.locationType',
       title: 'exposes the location type returned by a successful search',
       condition: 'TypeScript checks the exported location type against the search result.',
-      expectedResult: 'Both path fields are required and only the item path can be null.',
+      expectedResult:
+        'The application Result carries the location on success. Both path fields are required and only the item path can be null.',
     },
     single: {
       id: 'unit.findWslAuthStoreItem.single',
@@ -27,7 +28,8 @@ export const findWslAuthStoreItemSuite = {
       id: 'unit.findWslAuthStoreItem.resolution',
       title: 'propagates a failure resolving the collection',
       condition: 'The collection cannot be resolved.',
-      expectedResult: 'Returns the original reason without searching for any item.',
+      expectedResult:
+        'Returns the original AppError failure result without searching for any item.',
       patterns: {
         locked: { label: 'locked collection', condition: 'The collection is locked.' },
         unavailable: { label: 'unavailable collection', condition: 'The service is unavailable.' },
@@ -37,7 +39,7 @@ export const findWslAuthStoreItemSuite = {
       id: 'unit.findWslAuthStoreItem.relocked',
       title: 'reports a collection locked during the search',
       condition: 'The lock check after the search confirms the collection is locked.',
-      expectedResult: 'Returns locked and stops before querying any item.',
+      expectedResult: 'Returns AUTH_STORE_LOCKED (3203) and stops before querying any item.',
       patterns: {
         noMatch: { label: 'empty result', condition: 'The search returns zero matches.' },
         match: { label: 'one match', condition: 'The search still returns an item path.' },
@@ -48,7 +50,8 @@ export const findWslAuthStoreItemSuite = {
       id: 'unit.findWslAuthStoreItem.invalid',
       title: 'rejects a failed or invalid search of an unlocked collection',
       condition: 'The collection is confirmed unlocked after the search.',
-      expectedResult: 'Returns unavailable without querying an item or reporting a missing record.',
+      expectedResult:
+        'Returns AUTH_STORE_UNAVAILABLE (3204) without querying an item or reporting a missing record.',
       patterns: {
         ambiguous: { label: 'ambiguous items', condition: 'Two distinct items match.' },
         root: { label: 'root object', condition: 'The match is the root object path.' },
@@ -73,13 +76,14 @@ export const findWslAuthStoreItemSuite = {
       id: 'unit.findWslAuthStoreItem.itemLocked',
       title: 'checks the lock on a matching item',
       condition: 'The collection remains unlocked but the only matching item is locked.',
-      expectedResult: 'Returns locked after reading the lock state of the matched item.',
+      expectedResult:
+        'Returns AUTH_STORE_LOCKED (3203) after reading the lock state of the matched item.',
     },
     propertyFailure: {
       id: 'unit.findWslAuthStoreItem.propertyFailure',
       title: 'rejects an unconfirmed lock state after a match',
       condition: 'The search succeeds but a lock property query fails.',
-      expectedResult: 'Returns unavailable instead of an item location.',
+      expectedResult: 'Returns AUTH_STORE_UNAVAILABLE (3204) instead of an item location.',
       patterns: {
         collection: { label: 'collection query', condition: 'The collection lock query rejects.' },
         item: {

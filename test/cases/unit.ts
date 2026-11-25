@@ -1,4 +1,5 @@
 import type { CaseCatalog } from './types.ts'
+import { authStoreSuite } from './unit/auth/authStore.ts'
 import { authStoreStateSuite } from './unit/auth/authStoreState.ts'
 import { authStoreStateCodecSuite } from './unit/auth/authStoreStateCodec.ts'
 import { createGoogleLoginRequestSuite } from './unit/auth/createGoogleLoginRequest.ts'
@@ -109,6 +110,7 @@ export const unitCases = {
   createGoogleLoginRequest: createGoogleLoginRequestSuite,
   desktopClientConfig: desktopClientConfigSuite,
   readDesktopClientFile: readDesktopClientFileSuite,
+  authStore: authStoreSuite,
   authStoreState: authStoreStateSuite,
   authStoreStateCodec: authStoreStateCodecSuite,
   readAuthStoreState: readAuthStoreStateSuite,

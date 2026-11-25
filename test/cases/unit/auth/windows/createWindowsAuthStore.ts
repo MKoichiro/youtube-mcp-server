@@ -18,8 +18,9 @@ export const createWindowsAuthStoreSuite = {
     acquireFailure: {
       id: 'unit.createWindowsAuthStore.acquireFailure',
       title: 'skips the operation if the lock cannot be acquired',
-      condition: 'Acquiring the write lock returns unavailable.',
-      expectedResult: 'Returns unavailable without reading, writing or releasing a lock.',
+      condition: 'Acquiring the write lock returns AUTH_STORE_UNAVAILABLE (3204).',
+      expectedResult:
+        'Returns the same failure result without reading, writing or releasing a lock.',
     },
     completion: {
       id: 'unit.createWindowsAuthStore.completion',
@@ -31,7 +32,7 @@ export const createWindowsAuthStoreSuite = {
     operationFailure: {
       id: 'unit.createWindowsAuthStore.operationFailure',
       title: 'preserves a failure result from the operation',
-      condition: 'The operation returns a registration change failure.',
+      condition: 'The operation returns AUTH_REGISTRATION_CHANGED (3210).',
       expectedResult: 'Releases the lock and returns the original failure result.',
     },
     exception: {

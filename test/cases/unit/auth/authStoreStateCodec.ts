@@ -32,7 +32,8 @@ export const authStoreStateCodecSuite = {
       id: 'unit.authStoreStateCodec.inconsistentState',
       title: 'returns a fixed state error for inconsistent registrations',
       condition: 'The fields have valid types but their values violate a state rule.',
-      expectedResult: 'Encoding and decoding both return only the invalid-state reason.',
+      expectedResult:
+        'Encoding and decoding return AUTH_STORE_RECORD_INVALID (3207) with only the invalid-state reason and no cause.',
       patterns: {
         unregisteredSelection: {
           label: 'unregistered selection',
@@ -48,7 +49,8 @@ export const authStoreStateCodecSuite = {
       id: 'unit.authStoreStateCodec.malformedJson',
       title: 'returns a fixed JSON error for malformed stored text',
       condition: 'The text read from storage cannot be parsed as JSON.',
-      expectedResult: 'Returns only the invalid-json reason without parser diagnostics.',
+      expectedResult:
+        'Returns AUTH_STORE_RECORD_INVALID (3207) with only the invalid-json reason, no parser cause, and no secret in the message.',
       patterns: {
         emptyText: { label: 'empty stored text', condition: 'The stored string is empty.' },
         truncated: {
@@ -61,7 +63,8 @@ export const authStoreStateCodecSuite = {
       id: 'unit.authStoreStateCodec.invalidDocument',
       title: 'returns a fixed state error for a valid JSON document with an invalid shape',
       condition: 'The stored JSON parses but cannot represent a valid persisted state.',
-      expectedResult: 'Returns only the invalid-state reason without data or validation details.',
+      expectedResult:
+        'Returns AUTH_STORE_RECORD_INVALID (3207) with only the invalid-state reason, no validation cause, and no secret or refresh token in the message.',
       patterns: {
         null: { label: 'JSON null', condition: 'The stored text is the JSON literal null.' },
         missingConfig: {

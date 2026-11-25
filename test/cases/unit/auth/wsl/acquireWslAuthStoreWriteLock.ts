@@ -15,7 +15,8 @@ export const acquireWslAuthStoreWriteLockSuite = {
       id: 'unit.acquireWslAuthStoreWriteLock.environment',
       title: 'rejects a process without a usable Linux account home',
       condition: 'The process cannot use the required account directory.',
-      expectedResult: 'Returns unavailable before touching storage or starting a helper.',
+      expectedResult:
+        'Returns AUTH_STORE_UNAVAILABLE (3204) before touching storage or starting a helper.',
       patterns: {
         platform: { label: 'unsupported platform', condition: 'The process runs on Windows.' },
         account: { label: 'account lookup failed', condition: 'Looking up the account throws.' },
@@ -27,7 +28,7 @@ export const acquireWslAuthStoreWriteLockSuite = {
       title: 'handles directory preparation errors before a descriptor is acquired',
       condition: 'The lock directory cannot be opened.',
       expectedResult:
-        'Returns unavailable without starting the helper or closing an unowned descriptor.',
+        'Returns AUTH_STORE_UNAVAILABLE (3204) without starting the helper or closing an unowned descriptor.',
       patterns: {
         mkdir: { label: 'directory creation failed', condition: 'Creating the directory fails.' },
         open: { label: 'open rejected', condition: 'Opening the directory fails.' },
@@ -37,7 +38,8 @@ export const acquireWslAuthStoreWriteLockSuite = {
       id: 'unit.acquireWslAuthStoreWriteLock.identity',
       title: 'validates the directory through its open handle',
       condition: 'The handle cannot establish that the directory is private to this account.',
-      expectedResult: 'Closes the handle once and returns unavailable before starting the helper.',
+      expectedResult:
+        'Closes the handle once and returns AUTH_STORE_UNAVAILABLE (3204) before starting the helper.',
       patterns: {
         stat: { label: 'stat failed', condition: 'Reading the open directory metadata fails.' },
         owner: { label: 'different owner', condition: 'The directory belongs to another account.' },
@@ -49,7 +51,8 @@ export const acquireWslAuthStoreWriteLockSuite = {
       id: 'unit.acquireWslAuthStoreWriteLock.helper',
       title: 'releases the handle if exclusive locking fails',
       condition: 'The helper cannot confirm ownership of the lock.',
-      expectedResult: 'Closes the directory handle exactly once and returns unavailable.',
+      expectedResult:
+        'Closes the directory handle exactly once and returns AUTH_STORE_UNAVAILABLE (3204).',
       patterns: {
         contention: {
           label: 'wait expired',

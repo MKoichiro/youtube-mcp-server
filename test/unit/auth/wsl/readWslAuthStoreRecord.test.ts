@@ -3,11 +3,13 @@ import { PassThrough } from 'node:stream'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { failure, success } from '#lib/result/index'
 import { findWslAuthStoreItem, wslAuthStoreAttributes } from '#src/auth/wsl/findWslAuthStoreItem'
 import { readWslAuthStoreRecord } from '#src/auth/wsl/readWslAuthStoreRecord'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { readWslAuthStoreRecordSuite } from '#test/cases/unit/auth/wsl/readWslAuthStoreRecord'
+import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const { spawn } = vi.hoisted(() => ({
   spawn: vi.fn<(_path: string, _args: string[], _options: object) => EventEmitter>(),
@@ -84,16 +86,16 @@ describe('readWslAuthStoreRecord', () => {
 
   it.each(
     caseRows(cases.exitFailure, {
-      locked: { code: 3, signal: null, error: 'locked' },
-      failed: { code: 1, signal: null, error: 'unavailable' },
-      timeout: { code: null, signal: 'SIGTERM', error: 'unavailable' },
+      locked: { code: 3, signal: null, name: EN.AUTH_STORE_LOCKED, errorCode: 3203 },
+      failed: { code: 1, signal: null, name: EN.AUTH_STORE_UNAVAILABLE, errorCode: 3204 },
+      timeout: { code: null, signal: 'SIGTERM', name: EN.AUTH_STORE_UNAVAILABLE, errorCode: 3204 },
     } as const),
-  )('$name', async ({ data: { code, signal, error } }) => {
+  )('$name', async ({ data: { code, signal, name, errorCode } }) => {
     prepareProcess((child) => {
       child.stdout.end(text)
       child.emit('close', code, signal)
     })
-    expect(await readWslAuthStoreRecord()).toStrictEqual(failure(error))
+    expectAuthFailure(await readWslAuthStoreRecord(), name, errorCode)
   })
 
   it(caseTitle(cases.launchFailure), async () => {
@@ -102,7 +104,7 @@ describe('readWslAuthStoreRecord', () => {
       child.stdout.end()
       child.emit('close', -2)
     })
-    expect(await readWslAuthStoreRecord()).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await readWslAuthStoreRecord(), EN.AUTH_STORE_UNAVAILABLE, 3204)
   })
 
   it(caseTitle(cases.outputFailure), async () => {
@@ -111,13 +113,13 @@ describe('readWslAuthStoreRecord', () => {
       child.stdout.destroy(new Error('output interrupted'))
       child.emit('close', 0)
     })
-    expect(await readWslAuthStoreRecord()).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await readWslAuthStoreRecord(), EN.AUTH_STORE_UNAVAILABLE, 3204)
   })
 
   it(caseTitle(cases.spawnException), async () => {
     spawn.mockImplementationOnce(() => {
       throw new Error('unable to create child')
     })
-    expect(await readWslAuthStoreRecord()).toStrictEqual(failure('unavailable'))
+    expectAuthFailure(await readWslAuthStoreRecord(), EN.AUTH_STORE_UNAVAILABLE, 3204)
   })
 })

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vite
 
 import { logger } from '#src/logging/index'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
+import type { YoutubeApiRequestContext } from '#src/youtubeDataApi/mapYoutubeApiError'
 import type { YoutubeApiStreamResponse } from '#src/youtubeDataApi/requestYoutubeApi'
 import { requestYoutubeApi } from '#src/youtubeDataApi/requestYoutubeApi'
 import { caseRows, caseTitle } from '#test/cases/helpers'
@@ -32,10 +33,14 @@ let callMock: Mock<SdkCall>
 const bodies: Readable[] = []
 
 /** HTTP 204 の空文字列も渡せるよう，本文の型だけを SDK の実行時の値に広げて呼ぶ． */
-const request = (requestSignal?: AbortSignal): ReturnType<typeof requestYoutubeApi> =>
+const request = (
+  requestSignal?: AbortSignal,
+  context?: YoutubeApiRequestContext,
+): ReturnType<typeof requestYoutubeApi> =>
   requestYoutubeApi(
     (options) => callMock(options) as Promise<YoutubeApiStreamResponse>,
     requestSignal,
+    context,
   )
 
 /** 試験途中に失敗した場合も，作成した本文を後始末できるよう保持する． */
@@ -338,6 +343,111 @@ describe('requestYoutubeApi boundaries', () => {
     expect(controller.signal.aborted).toBe(false)
     expect(error.name).toBe(stage === 'request' ? 'YOUTUBE_NETWORK_ERROR' : 'YOUTUBE_BODY_ERROR')
     expect(error.cause).toBe(cause)
+  })
+
+  it.each(
+    caseRows(cases.channelLoginHttp, {
+      authReason: { status: 400, reasons: ['keyInvalid'], code: 3229 },
+      permissionReason: { status: 400, reasons: ['forbidden'], code: 3229 },
+      unauthorized: { status: 401, reasons: [], code: 3229 },
+      forbidden: { status: 403, reasons: [], code: 3229 },
+      quota: { status: 403, reasons: ['forbidden', 'quotaExceeded'], code: 3007 },
+      rate: { status: 403, reasons: ['forbidden', 'rateLimitExceeded'], code: 3011 },
+      tooManyRequests: { status: 429, reasons: [], code: 3011 },
+      server: { status: 503, reasons: ['forbidden', 'quotaExceeded'], code: 3010 },
+    }),
+  )('$name', async ({ data: { status, reasons, code } }) => {
+    const body = createBody(
+      JSON.stringify({
+        error: { message: 'private-provider-body', errors: reasons.map((reason) => ({ reason })) },
+      }),
+    )
+    callMock.mockResolvedValue({ status, data: body })
+
+    const error = expectFailureResult(await request(undefined, 'channel-login'))
+    expect(error.code).toBe(code)
+    expect(error.params).toEqual({ httpStatus: status })
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+    expect(error.message).not.toContain('private-')
+    expect(body.destroyed).toBe(true)
+  })
+
+  it.each(
+    caseRows(cases.channelLoginPrivateCause, {
+      network: {
+        code: 3002,
+        arrange: (cause: Error) => callMock.mockRejectedValue(cause),
+      },
+      invalidJson: {
+        code: 3004,
+        arrange: (cause: Error) =>
+          callMock.mockResolvedValue({ status: 200, data: createBody(cause.message) }),
+      },
+      bodyStream: {
+        code: 3004,
+        arrange: (cause: Error) =>
+          callMock.mockResolvedValue({ status: 200, data: createFailingBody(cause) }),
+      },
+      unexpected: {
+        code: 9001,
+        arrange: (cause: Error) =>
+          vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+            throw cause
+          }),
+      },
+    }),
+  )('$name', async ({ data: { arrange, code } }) => {
+    arrange(new Error('private-oauth-diagnostic'))
+
+    const error = expectFailureResult(await request(undefined, 'channel-login'))
+    expect(error.code).toBe(code)
+    expect(error.params).toEqual({})
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+    expect(error.message).not.toContain('private-')
+    expect(JSON.stringify(vi.mocked(logger.debug).mock.calls)).not.toContain('private-')
+  })
+
+  it.each(caseRows(cases.channelLoginTimeout, { request: 'request', body: 'body' } as const))(
+    '$name',
+    async ({ data: stage }) => {
+      const deadline = new AbortController()
+      vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
+      const cause = new DOMException('private-oauth-deadline', 'TimeoutError')
+      if (stage === 'request') {
+        callMock.mockImplementation(() => {
+          deadline.abort(cause)
+          return Promise.reject(cause)
+        })
+      } else {
+        callMock.mockResolvedValue({
+          status: 200,
+          data: createFailingBody(cause, () => deadline.abort(cause)),
+        })
+      }
+
+      const error = expectFailureResult(await request(undefined, 'channel-login'))
+      expect(error.code).toBe(3001)
+      expect(error.params).toEqual({ timeoutMs: REQUEST_TIMEOUT_MS })
+      expect(Object.hasOwn(error, 'cause')).toBe(false)
+      expect(error.message).not.toContain('private-')
+      expect(JSON.stringify(vi.mocked(logger.debug).mock.calls)).not.toContain('private-')
+    },
+  )
+
+  it(caseTitle(cases.channelLoginCancelled), async () => {
+    const caller = new AbortController()
+    const reason = new Error('private-caller-interruption')
+    callMock.mockImplementation(() => {
+      caller.abort(reason)
+      return Promise.reject(new Error('private-sdk-error'))
+    })
+
+    await expect(request(caller.signal, 'channel-login')).rejects.toBe(reason)
+    expect(logger.debug).toHaveBeenLastCalledWith('youtube.request.completed', {
+      outcome: 'cancelled',
+      durationMs: expect.any(Number) as unknown,
+    })
+    expect(JSON.stringify(vi.mocked(logger.debug).mock.calls)).not.toContain('private-')
   })
 
   it(caseTitle(cases.setupException), async () => {

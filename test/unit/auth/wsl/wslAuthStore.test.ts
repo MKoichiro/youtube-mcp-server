@@ -3,13 +3,14 @@ import { devNull } from 'node:os'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { failure, success } from '#lib/result/index'
 import { acquireWslAuthStoreWriteLock } from '#src/auth/wsl/acquireWslAuthStoreWriteLock'
 import { createWslAuthStoreReader } from '#src/auth/wsl/createWslAuthStoreReader'
 import { createWslAuthStoreWriter } from '#src/auth/wsl/createWslAuthStoreWriter'
 import { findWslAuthStoreItem } from '#src/auth/wsl/findWslAuthStoreItem'
 import { readWslAuthStoreRecord } from '#src/auth/wsl/readWslAuthStoreRecord'
 import { wslAuthStore } from '#src/auth/wsl/wslAuthStore'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { wslAuthStoreSuite } from '#test/cases/unit/auth/wsl/wslAuthStore'
 
@@ -94,30 +95,32 @@ describe('wslAuthStore', () => {
   })
 
   it(caseTitle(cases.acquireFailure), async () => {
-    acquire.mockResolvedValueOnce(failure('unavailable'))
+    const original = failure(EN.AUTH_STORE_UNAVAILABLE)
+    acquire.mockResolvedValueOnce(original)
     const operation = vi.fn()
-    expect(await wslAuthStore.withWriteLock(operation)).toStrictEqual(failure('unavailable'))
+    expect(await wslAuthStore.withWriteLock(operation)).toBe(original)
     expect(findItem).not.toHaveBeenCalled()
     expect(createWslAuthStoreWriter).not.toHaveBeenCalled()
     expect(operation).not.toHaveBeenCalled()
   })
 
-  it.each(caseRows(cases.lookupFailure, { locked: 'locked', unavailable: 'unavailable' } as const))(
-    '$name',
-    async ({ data: reason }) => {
-      const problem = failure(reason)
-      findItem.mockResolvedValueOnce(problem)
-      const operation = vi.fn()
-      expect(await wslAuthStore.withWriteLock(operation)).toBe(problem)
-      expect(operation).not.toHaveBeenCalled()
-      expect(readSecret).not.toHaveBeenCalled()
-      expect(createWslAuthStoreWriter).not.toHaveBeenCalled()
-      expect(lock.fd).toBe(-1)
-    },
-  )
+  it.each(
+    caseRows(cases.lookupFailure, {
+      locked: failure(EN.AUTH_STORE_LOCKED),
+      unavailable: failure(EN.AUTH_STORE_UNAVAILABLE),
+    }),
+  )('$name', async ({ data: original }) => {
+    findItem.mockResolvedValueOnce(original)
+    const operation = vi.fn()
+    expect(await wslAuthStore.withWriteLock(operation)).toBe(original)
+    expect(operation).not.toHaveBeenCalled()
+    expect(readSecret).not.toHaveBeenCalled()
+    expect(createWslAuthStoreWriter).not.toHaveBeenCalled()
+    expect(lock.fd).toBe(-1)
+  })
 
   it(caseTitle(cases.operationFailure), async () => {
-    const problem = failure('registration-changed' as const)
+    const problem = failure(EN.AUTH_REGISTRATION_CHANGED)
     expect(await wslAuthStore.withWriteLock(() => Promise.resolve(problem))).toBe(problem)
     expect(lock.fd).toBe(-1)
   })

@@ -6,11 +6,11 @@ import { fileURLToPath } from 'node:url'
 
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { success } from '#lib/result/index'
 import { readAuthStoreState } from '#src/auth/readAuthStoreState'
 import { updateAuthStoreState } from '#src/auth/updateAuthStoreState'
 import { findWslAuthStoreItem } from '#src/auth/wsl/findWslAuthStoreItem'
 import { wslAuthStore } from '#src/auth/wsl/wslAuthStore'
+import { success } from '#src/result/index'
 import { caseTitle } from '#test/cases/helpers'
 import { wslAuthStoreSuite } from '#test/cases/integration/auth/wsl/wslAuthStore'
 
