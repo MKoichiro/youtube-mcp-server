@@ -200,6 +200,110 @@ export const requestYoutubeApiSuite = {
         },
       },
     },
+    channelLoginHttp: {
+      id: 'unit.requestYoutubeApi.channelLoginHttp',
+      title:
+        'classifies HTTP errors for channel login using the actual status and provider reasons',
+      condition:
+        'A channel login request receives a non-successful response with private provider text.',
+      expectedResult:
+        'The response is closed. The error exposes the expected code and only the HTTP status in params, without a cause or private text.',
+      patterns: {
+        authReason: {
+          label: 'authentication reason',
+          condition: 'HTTP 400 reports keyInvalid.',
+          expectedResult: 'The code is 3229.',
+        },
+        permissionReason: {
+          label: 'permission reason',
+          condition: 'HTTP 400 reports forbidden.',
+          expectedResult: 'The code is 3229.',
+        },
+        unauthorized: {
+          label: 'unauthorized fallback',
+          condition: 'HTTP 401 has no reasons.',
+          expectedResult: 'The code is 3229.',
+        },
+        forbidden: {
+          label: 'forbidden fallback',
+          condition: 'HTTP 403 has no reasons.',
+          expectedResult: 'The code is 3229.',
+        },
+        quota: {
+          label: 'quota before permissions',
+          condition: 'HTTP 403 reports forbidden and quotaExceeded.',
+          expectedResult: 'The code is 3007.',
+        },
+        rate: {
+          label: 'rate before permissions',
+          condition: 'HTTP 403 reports forbidden and rateLimitExceeded.',
+          expectedResult: 'The code is 3011.',
+        },
+        tooManyRequests: {
+          label: 'rate limit fallback',
+          condition: 'HTTP 429 has no reasons.',
+          expectedResult: 'The code is 3011.',
+        },
+        server: {
+          label: 'server before permissions and quota',
+          condition: 'HTTP 503 reports forbidden and quotaExceeded.',
+          expectedResult: 'The code is 3010.',
+        },
+      },
+    },
+    channelLoginPrivateCause: {
+      id: 'unit.requestYoutubeApi.channelLoginPrivateCause',
+      title: 'omits private causes from channel login failures',
+      condition: 'A channel login request encounters a failure with private diagnostic details.',
+      expectedResult:
+        'The error retains its classification with empty params and no cause property. Its public message and debug logs exclude private text.',
+      patterns: {
+        network: {
+          label: 'network failure',
+          condition: 'The SDK rejects the call.',
+          expectedResult: 'The code is 3002.',
+        },
+        invalidJson: {
+          label: 'invalid JSON',
+          condition: 'The successful body contains malformed JSON.',
+          expectedResult: 'The code is 3004.',
+        },
+        bodyStream: {
+          label: 'unreadable stream',
+          condition: 'The successful body stream fails while being read.',
+          expectedResult: 'The code is 3004.',
+        },
+        unexpected: {
+          label: 'unexpected failure',
+          condition: 'Creating the timeout signal throws.',
+          expectedResult: 'The code is 9001.',
+        },
+      },
+    },
+    channelLoginTimeout: {
+      id: 'unit.requestYoutubeApi.channelLoginTimeout',
+      title: 'retains the timeout duration and omits the cause during channel login',
+      condition: 'A channel login operation fails after its timeout signal aborts.',
+      expectedResult:
+        'Returns code 3001 with timeoutMs set to 10000 and no cause property. Its public message and debug logs exclude private text.',
+      patterns: {
+        request: {
+          label: 'request timeout',
+          condition: 'The deadline expires during the SDK call.',
+        },
+        body: {
+          label: 'body timeout',
+          condition: 'The deadline expires while reading the successful body stream.',
+        },
+      },
+    },
+    channelLoginCancelled: {
+      id: 'unit.requestYoutubeApi.channelLoginCancelled',
+      title: 'propagates the caller interruption during channel login',
+      condition: 'The caller aborts during the SDK call, which then rejects with another error.',
+      expectedResult:
+        'The promise rejects with the original caller reason by identity. Debug logs report cancellation and exclude private text.',
+    },
     setupException: {
       id: 'unit.fetchVideoInfo.setupException',
       title: 'returns an unexpected failure if request setup throws before the SDK call',

@@ -358,6 +358,281 @@ export const appErrorSuite = {
         },
       },
     },
+    connectionRequired: {
+      id: 'unit.errors.connectionRequired',
+      title: 'shows the login command for the current client configuration',
+      condition: 'AUTH_CONNECTION_REQUIRED is constructed with the login command.',
+      expectedResult:
+        'The public error has code 3201, level info, and the exact command for recovery. Only loginCommand is in params and cause is absent.',
+      patterns: {
+        firstLogin: {
+          label: 'first login',
+          condition: 'The client configuration has never been saved.',
+          expectedResult: 'The message instructs the user to run auth login --client-file <path>.',
+        },
+        savedConfig: {
+          label: 'saved configuration',
+          condition: 'Client settings are available but no channel is registered.',
+          expectedResult: 'The message instructs the user to run auth login without a file option.',
+        },
+      },
+    },
+    authStoreClassification: {
+      id: 'unit.errors.authStoreClassification',
+      title: 'reports the Google connection or credential store failure and its recovery action',
+      condition: 'A Google connection or credential store error is constructed without options.',
+      expectedResult:
+        'The name, code, level and fixed recovery message match the failure, params is empty, and cause is absent.',
+      patterns: {
+        locked: {
+          label: 'locked credential store',
+          condition: 'The name is AUTH_STORE_LOCKED.',
+          expectedResult:
+            'Code 3203 and level warn instruct the user to unlock the store and retry.',
+        },
+        unavailable: {
+          label: 'unavailable credential store',
+          condition: 'The name is AUTH_STORE_UNAVAILABLE.',
+          expectedResult:
+            'Code 3204 and level error instruct the user to check secure storage availability and configuration.',
+        },
+        loginAborted: {
+          label: 'interrupted login',
+          condition: 'The name is AUTH_LOGIN_ABORTED.',
+          expectedResult: 'Code 3208 and level info instruct the user to restart login.',
+        },
+        revocationInProgress: {
+          label: 'revocation in progress',
+          condition: 'The name is AUTH_REVOCATION_IN_PROGRESS.',
+          expectedResult:
+            'Code 3209 and level warn instruct the user to finish logout, then log in.',
+        },
+        registrationChanged: {
+          label: 'changed registration',
+          condition: 'The name is AUTH_REGISTRATION_CHANGED.',
+          expectedResult:
+            'Code 3210 and level warn instruct the user to wait and retry the command.',
+        },
+        tokenMismatch: {
+          label: 'channel token mismatch',
+          condition: 'The name is AUTH_CHANNEL_TOKEN_MISMATCH.',
+          expectedResult:
+            'Code 3211 and level warn instruct the user to restart login and confirm the channel.',
+        },
+        selectionAborted: {
+          label: 'interrupted channel selection',
+          condition: 'The name is AUTH_CHANNEL_SELECTION_ABORTED.',
+          expectedResult: 'Code 3230 and level info instruct the user to run auth use again.',
+        },
+        logoutAborted: {
+          label: 'interrupted logout',
+          condition: 'The name is AUTH_LOGOUT_ABORTED.',
+          expectedResult: 'Code 3232 and level info instruct the user to run auth logout again.',
+        },
+        clientFileRequired: {
+          label: 'missing client file option',
+          condition: 'The name is AUTH_CLIENT_FILE_REQUIRED.',
+          expectedResult:
+            'Code 3212 and level info tell the user to supply the desktop app file on first login.',
+        },
+        clientFileUnexpected: {
+          label: 'unexpected client file option',
+          condition: 'The name is AUTH_CLIENT_FILE_UNEXPECTED.',
+          expectedResult:
+            'Code 3213 and level info tell the user to omit the option for saved settings.',
+        },
+        clientFileUnreadable: {
+          label: 'unreadable client file',
+          condition: 'The name is AUTH_CLIENT_FILE_UNREADABLE.',
+          expectedResult:
+            'Code 3214 and level warn tell the user to check the path and read permissions.',
+        },
+        requestFailed: {
+          label: 'login request preparation',
+          condition: 'The name is AUTH_LOGIN_REQUEST_FAILED.',
+          expectedResult:
+            'Code 3216, level error. Restart login and report the error code if preparation keeps failing.',
+        },
+        listenerFailed: {
+          label: 'callback listener failure',
+          condition: 'The name is AUTH_CALLBACK_LISTENER_FAILED.',
+          expectedResult: 'Code 3217, level error. Check loopback connectivity and restart login.',
+        },
+        displayFailed: {
+          label: 'consent URL display failure',
+          condition: 'The name is AUTH_LOGIN_URL_DISPLAY_FAILED.',
+          expectedResult: 'Code 3218, level error. Check terminal output and restart login.',
+        },
+        consentDenied: {
+          label: 'consent denied',
+          condition: 'The name is AUTH_CONSENT_DENIED.',
+          expectedResult: 'Code 3220, level info. Restart login if access is desired.',
+        },
+        consentFailed: {
+          label: 'authorization failure',
+          condition: 'The name is AUTH_CONSENT_FAILED.',
+          expectedResult:
+            'Code 3221, level warn. Restart login and check OAuth client settings if the problem persists.',
+        },
+        callbackTimeout: {
+          label: 'callback timeout',
+          condition: 'The name is AUTH_CALLBACK_TIMEOUT.',
+          expectedResult:
+            'Code 3222, level warn. Restart login and complete consent in the browser.',
+        },
+        storedTokenRejected: {
+          label: 'rejected saved token',
+          condition: 'The name is AUTH_STORED_TOKEN_REJECTED.',
+          expectedResult:
+            'Code 3202, level warn. Google rejected the saved refresh token. Run youtube-mcp-server auth login to reauthorize the affected channel.',
+        },
+        channelUnconfirmed: {
+          label: 'unconfirmed channel',
+          condition: 'The name is AUTH_CHANNEL_UNCONFIRMED.',
+          expectedResult:
+            'Code 3205, level warn. Could not identify a single YouTube channel for this authorization. Restart login and confirm the intended channel.',
+        },
+        tokenExchangeFailed: {
+          label: 'authorization code exchange failure',
+          condition: 'The name is AUTH_TOKEN_EXCHANGE_FAILED.',
+          expectedResult:
+            'Code 3223, level warn. Could not exchange the Google authorization code. Restart login to obtain a new code.',
+        },
+        tokenRefreshFailed: {
+          label: 'credential verification failure',
+          condition: 'The name is AUTH_TOKEN_REFRESH_FAILED.',
+          expectedResult:
+            'Code 3224, level warn. Could not verify the saved Google credential. Check the connection and restart login.',
+        },
+        tokenTimeout: {
+          label: 'token timeout',
+          condition: 'The name is AUTH_TOKEN_TIMEOUT.',
+          expectedResult:
+            'Code 3225, level warn. The Google token request timed out. Check the connection and restart login.',
+        },
+        tokenResponseInvalid: {
+          label: 'invalid token response',
+          condition: 'The name is AUTH_TOKEN_RESPONSE_INVALID.',
+          expectedResult:
+            'Code 3226, level error. Google returned an invalid token response. Restart login. If the problem persists, report the error code.',
+        },
+        scopeNotGranted: {
+          label: 'YouTube read access not granted',
+          condition: 'The name is AUTH_SCOPE_NOT_GRANTED.',
+          expectedResult:
+            'Code 3227, level warn. YouTube read access was not granted. Restart login and approve the requested YouTube access.',
+        },
+        refreshTokenRequired: {
+          label: 'missing refresh token',
+          condition: 'The name is AUTH_REFRESH_TOKEN_REQUIRED.',
+          expectedResult:
+            'Code 3228, level warn. No refresh token is available for this channel. Restart login and approve access for the intended channel.',
+        },
+      },
+    },
+    revocationUnconfirmed: {
+      id: 'unit.errors.revocationUnconfirmed',
+      title: 'reports why revocation was unconfirmed and how to retry logout',
+      condition: 'AUTH_REVOCATION_UNCONFIRMED is constructed with a revocation failure reason.',
+      expectedResult:
+        'Code 3231 and level warn report the reason and instruct the user to run auth logout again. Params contains only the reason and cause is absent.',
+      patterns: {
+        timeout: { label: 'timeout', condition: 'The reason is timeout.' },
+        requestFailed: { label: 'request failed', condition: 'The reason is request-failed.' },
+        unexpectedResponse: {
+          label: 'unexpected response',
+          condition: 'The reason is unexpected-response.',
+        },
+      },
+    },
+    invalidAuthStoreRecord: {
+      id: 'unit.errors.invalidAuthStoreRecord',
+      title: 'exposes a fixed record error with a diagnostic reason',
+      condition: 'AUTH_STORE_RECORD_INVALID is constructed with a supported reason.',
+      expectedResult:
+        'The name, code 3207, level error and recovery message are fixed. Only the reason is kept in params, and cause is absent.',
+      patterns: {
+        invalidJson: {
+          label: 'invalid JSON',
+          condition: 'The reason is invalid-json.',
+          expectedResult: 'The diagnostic reason identifies invalid JSON syntax.',
+        },
+        invalidState: {
+          label: 'invalid state',
+          condition: 'The reason is invalid-state.',
+          expectedResult: 'The diagnostic reason identifies an invalid record structure.',
+        },
+      },
+    },
+    invalidAuthClientFile: {
+      id: 'unit.errors.invalidAuthClientFile',
+      title:
+        'identifies an invalid client file with a fixed recovery message and diagnostic reason',
+      condition: 'AUTH_CLIENT_FILE_INVALID is constructed with a supported reason.',
+      expectedResult:
+        'The name, code 3215, level warn and message to use a desktop app JSON file are fixed. Only the reason is kept in params, and cause is absent.',
+      patterns: {
+        invalidJson: {
+          label: 'invalid client JSON',
+          condition: 'The reason is invalid-client-json.',
+          expectedResult: 'The diagnostic reason identifies invalid UTF-8 or JSON.',
+        },
+        invalidConfig: {
+          label: 'invalid client configuration',
+          condition: 'The reason is invalid-client-config.',
+          expectedResult: 'The diagnostic reason identifies an invalid desktop app configuration.',
+        },
+      },
+    },
+    invalidAuthCallback: {
+      id: 'unit.errors.invalidAuthCallback',
+      title: 'reports an invalid callback with a fixed recovery message and diagnostic reason',
+      condition: 'AUTH_CALLBACK_INVALID is constructed with a supported reason.',
+      expectedResult:
+        'The name, code 3219, level warn and recovery message are fixed. Only the reason is kept in params, and cause is absent.',
+      patterns: {
+        stateMismatch: {
+          label: 'state mismatch',
+          condition: 'The reason is state-mismatch.',
+          expectedResult: 'The diagnostic reason identifies a failed state check.',
+        },
+        invalidParameters: {
+          label: 'invalid parameters',
+          condition: 'The reason is invalid-parameters.',
+          expectedResult: 'The diagnostic reason identifies malformed callback parameters.',
+        },
+        earlyCallback: {
+          label: 'early callback',
+          condition: 'The reason is early-callback.',
+          expectedResult:
+            'The diagnostic reason identifies a callback that arrived before the consent URL was ready.',
+        },
+      },
+    },
+    authChannelAccessDenied: {
+      id: 'unit.errors.authChannelAccessDenied',
+      title: 'reports denied OAuth channel access with the actual HTTP status',
+      condition: 'AUTH_CHANNEL_ACCESS_DENIED is constructed with the HTTP status.',
+      expectedResult:
+        'Code 3229 and level warn identify denied channel access. The recovery message includes the actual status, params contains only that status, and cause is absent.',
+      patterns: {
+        badRequest: {
+          label: 'bad request',
+          condition: 'The HTTP status is 400.',
+          expectedResult: 'The message and params contain 400.',
+        },
+        unauthorized: {
+          label: 'unauthorized',
+          condition: 'The HTTP status is 401.',
+          expectedResult: 'The message and params contain 401.',
+        },
+        forbidden: {
+          label: 'forbidden',
+          condition: 'The HTTP status is 403.',
+          expectedResult: 'The message and params contain 403.',
+        },
+      },
+    },
     uniqueCodes: {
       id: 'unit.errors.uniqueCodes',
       title: 'assigns a distinct public code to every error classification',

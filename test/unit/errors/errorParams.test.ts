@@ -159,6 +159,103 @@ describe('Application error parameter types', () => {
     >()
   })
 
+  it(caseTitle(cases.authStoreAndLoginParameters), () => {
+    expectTypeOf<AppErrorOptions<'AUTH_STORE_RECORD_INVALID'>>().toEqualTypeOf<
+      { readonly cause?: unknown } & {
+        readonly params: { readonly reason: 'invalid-json' | 'invalid-state' }
+      }
+    >()
+
+    type LoginError =
+      | 'AUTH_LOGIN_ABORTED'
+      | 'AUTH_REVOCATION_IN_PROGRESS'
+      | 'AUTH_REGISTRATION_CHANGED'
+      | 'AUTH_CHANNEL_TOKEN_MISMATCH'
+
+    expectTypeOf<AppErrorOptions<LoginError>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params?: never }
+    >()
+  })
+
+  it(caseTitle(cases.channelSelectionParameters), () => {
+    expectTypeOf<AppErrorOptions<'AUTH_CONNECTION_REQUIRED'>>().toEqualTypeOf<
+      { readonly cause?: unknown } & {
+        readonly params: { readonly loginCommand: 'auth login --client-file <path>' | 'auth login' }
+      }
+    >()
+    expectTypeOf<AppErrorOptions<'AUTH_CHANNEL_SELECTION_ABORTED'>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params?: never }
+    >()
+  })
+
+  it(caseTitle(cases.logoutParameters), () => {
+    expectTypeOf<AppErrorOptions<'AUTH_REVOCATION_UNCONFIRMED'>>().toEqualTypeOf<
+      { readonly cause?: unknown } & {
+        readonly params: { readonly reason: 'timeout' | 'request-failed' | 'unexpected-response' }
+      }
+    >()
+    expectTypeOf<AppErrorOptions<'AUTH_LOGOUT_ABORTED'>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params?: never }
+    >()
+  })
+
+  it(caseTitle(cases.authClientFileParameters), () => {
+    expectTypeOf<AppErrorOptions<'AUTH_CLIENT_FILE_INVALID'>>().toEqualTypeOf<
+      { readonly cause?: unknown } & {
+        readonly params: { readonly reason: 'invalid-client-json' | 'invalid-client-config' }
+      }
+    >()
+
+    type ClientFileError =
+      'AUTH_CLIENT_FILE_REQUIRED' | 'AUTH_CLIENT_FILE_UNEXPECTED' | 'AUTH_CLIENT_FILE_UNREADABLE'
+
+    expectTypeOf<AppErrorOptions<ClientFileError>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params?: never }
+    >()
+  })
+
+  it(caseTitle(cases.authConsentParameters), () => {
+    expectTypeOf<AppErrorOptions<'AUTH_CALLBACK_INVALID'>>().toEqualTypeOf<
+      { readonly cause?: unknown } & {
+        readonly params: {
+          readonly reason: 'state-mismatch' | 'invalid-parameters' | 'early-callback'
+        }
+      }
+    >()
+
+    type ConsentError =
+      | 'AUTH_LOGIN_REQUEST_FAILED'
+      | 'AUTH_CALLBACK_LISTENER_FAILED'
+      | 'AUTH_LOGIN_URL_DISPLAY_FAILED'
+      | 'AUTH_CONSENT_DENIED'
+      | 'AUTH_CONSENT_FAILED'
+      | 'AUTH_CALLBACK_TIMEOUT'
+
+    expectTypeOf<AppErrorOptions<ConsentError>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params?: never }
+    >()
+  })
+
+  it(caseTitle(cases.authTokenAndChannelParameters), () => {
+    expectTypeOf<AppErrorOptions<'AUTH_CHANNEL_ACCESS_DENIED'>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params: { readonly httpStatus: number } }
+    >()
+
+    type TokenOrChannelError =
+      | 'AUTH_STORED_TOKEN_REJECTED'
+      | 'AUTH_CHANNEL_UNCONFIRMED'
+      | 'AUTH_TOKEN_EXCHANGE_FAILED'
+      | 'AUTH_TOKEN_REFRESH_FAILED'
+      | 'AUTH_TOKEN_TIMEOUT'
+      | 'AUTH_TOKEN_RESPONSE_INVALID'
+      | 'AUTH_SCOPE_NOT_GRANTED'
+      | 'AUTH_REFRESH_TOKEN_REQUIRED'
+
+    expectTypeOf<AppErrorOptions<TokenOrChannelError>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params?: never }
+    >()
+  })
+
   it(caseTitle(cases.optionalParameters), () => {
     type ValidArgs =
       | ['YOUTUBE_RESPONSE_INVALID']

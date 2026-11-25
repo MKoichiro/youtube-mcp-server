@@ -1,7 +1,42 @@
 import type { CaseCatalog } from './types.ts'
+import { buildChannelChoicesSuite } from './unit/auth/channelSelection/buildChannelChoices.ts'
+import { requireSelectableChannelStateSuite } from './unit/auth/channelSelection/requireSelectableChannelState.ts'
+import { saveActiveChannelSuite } from './unit/auth/channelSelection/saveActiveChannel.ts'
+import { desktopClientConfigSuite } from './unit/auth/clientConfig/desktopClientConfig.ts'
+import { readDesktopClientFileSuite } from './unit/auth/clientConfig/readDesktopClientFile.ts'
+import { parseLoginCallbackSuite } from './unit/auth/login/callback/parseLoginCallback.ts'
+import { createGoogleLoginRequestSuite } from './unit/auth/login/createGoogleLoginRequest.ts'
+import { parseGoogleLoginTokensSuite } from './unit/auth/login/parseGoogleLoginTokens.ts'
+import { parseLoginChannelSuite } from './unit/auth/login/parseLoginChannel.ts'
+import { resolveLoginClientConfigSuite } from './unit/auth/login/resolveLoginClientConfig.ts'
+import { saveLoginChannelSuite } from './unit/auth/login/saveLoginChannel.ts'
+import { beginChannelRevocationSuite } from './unit/auth/logout/beginChannelRevocation.ts'
+import { revokeGoogleRefreshTokenSuite } from './unit/auth/logout/revokeGoogleRefreshToken.ts'
+import { saveRevocationProgressSuite } from './unit/auth/logout/saveRevocationProgress.ts'
+import { authStoreSuite } from './unit/auth/store/authStore.ts'
+import { authStoreStateSuite } from './unit/auth/store/authStoreState.ts'
+import { authStoreStateCodecSuite } from './unit/auth/store/authStoreStateCodec.ts'
+import { readAuthStoreStateSuite } from './unit/auth/store/readAuthStoreState.ts'
+import { resolveAuthStoreSuite } from './unit/auth/store/resolveAuthStore.ts'
+import { updateAuthStoreStateSuite } from './unit/auth/store/updateAuthStoreState.ts'
+import { acquireWindowsAuthStoreWriteLockSuite } from './unit/auth/store/windows/acquireWindowsAuthStoreWriteLock.ts'
+import { createWindowsAuthStoreSuite } from './unit/auth/store/windows/createWindowsAuthStore.ts'
+import { createWindowsAuthStoreReaderSuite } from './unit/auth/store/windows/createWindowsAuthStoreReader.ts'
+import { createWindowsAuthStoreWriterSuite } from './unit/auth/store/windows/createWindowsAuthStoreWriter.ts'
+import { windowsAuthStoreProtectionSuite } from './unit/auth/store/windows/windowsAuthStoreProtection.ts'
+import { acquireWslAuthStoreWriteLockSuite } from './unit/auth/store/wsl/acquireWslAuthStoreWriteLock.ts'
+import { createWslAuthStoreReaderSuite } from './unit/auth/store/wsl/createWslAuthStoreReader.ts'
+import { createWslAuthStoreWriterSuite } from './unit/auth/store/wsl/createWslAuthStoreWriter.ts'
+import { findWslAuthStoreItemSuite } from './unit/auth/store/wsl/findWslAuthStoreItem.ts'
+import { readWslAuthStoreRecordSuite } from './unit/auth/store/wsl/readWslAuthStoreRecord.ts'
+import { resolveWslAuthStoreCollectionSuite } from './unit/auth/store/wsl/resolveWslAuthStoreCollection.ts'
+import { wslAuthStoreSuite } from './unit/auth/store/wsl/wslAuthStore.ts'
 import { caseCatalogSuite } from './unit/cases/catalog.ts'
 import { caseCheckSuite } from './unit/cases/check.ts'
 import { caseRenderSuite } from './unit/cases/render.ts'
+import { authTerminalSuite } from './unit/cli/authTerminal.ts'
+import { parseCliArgsSuite } from './unit/cli/parseCliArgs.ts'
+import { runAuthCliSuite } from './unit/cli/runAuthCli.ts'
 import { configSuite } from './unit/config.ts'
 import { appErrorSuite } from './unit/errors/appError.ts'
 import { errorParamsSuite } from './unit/errors/errorParams.ts'
@@ -81,6 +116,41 @@ import { parseWebVttTimestampSuite } from './unit/ytDlp/transcript/parseWebVttTi
 /** 単体テストの説明定義を，一覧の出力順に集約する． */
 export const unitCases = {
   config: configSuite,
+  authTerminal: authTerminalSuite,
+  parseCliArgs: parseCliArgsSuite,
+  runAuthCli: runAuthCliSuite,
+  createGoogleLoginRequest: createGoogleLoginRequestSuite,
+  desktopClientConfig: desktopClientConfigSuite,
+  readDesktopClientFile: readDesktopClientFileSuite,
+  authStore: authStoreSuite,
+  authStoreState: authStoreStateSuite,
+  authStoreStateCodec: authStoreStateCodecSuite,
+  beginChannelRevocation: beginChannelRevocationSuite,
+  buildChannelChoices: buildChannelChoicesSuite,
+  readAuthStoreState: readAuthStoreStateSuite,
+  requireSelectableChannelState: requireSelectableChannelStateSuite,
+  resolveAuthStore: resolveAuthStoreSuite,
+  resolveLoginClientConfig: resolveLoginClientConfigSuite,
+  revokeGoogleRefreshToken: revokeGoogleRefreshTokenSuite,
+  parseGoogleLoginTokens: parseGoogleLoginTokensSuite,
+  parseLoginCallback: parseLoginCallbackSuite,
+  parseLoginChannel: parseLoginChannelSuite,
+  saveActiveChannel: saveActiveChannelSuite,
+  saveLoginChannel: saveLoginChannelSuite,
+  saveRevocationProgress: saveRevocationProgressSuite,
+  updateAuthStoreState: updateAuthStoreStateSuite,
+  acquireWindowsAuthStoreWriteLock: acquireWindowsAuthStoreWriteLockSuite,
+  createWindowsAuthStore: createWindowsAuthStoreSuite,
+  createWindowsAuthStoreReader: createWindowsAuthStoreReaderSuite,
+  createWindowsAuthStoreWriter: createWindowsAuthStoreWriterSuite,
+  windowsAuthStoreProtection: windowsAuthStoreProtectionSuite,
+  acquireWslAuthStoreWriteLock: acquireWslAuthStoreWriteLockSuite,
+  createWslAuthStoreReader: createWslAuthStoreReaderSuite,
+  createWslAuthStoreWriter: createWslAuthStoreWriterSuite,
+  findWslAuthStoreItem: findWslAuthStoreItemSuite,
+  readWslAuthStoreRecord: readWslAuthStoreRecordSuite,
+  resolveWslAuthStoreCollection: resolveWslAuthStoreCollectionSuite,
+  wslAuthStore: wslAuthStoreSuite,
   message: messageSuite,
   truncateText: truncateTextSuite,
   summarizeCause: summarizeCauseSuite,

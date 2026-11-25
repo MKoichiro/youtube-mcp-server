@@ -1,6 +1,6 @@
 import { assert, expect } from 'vitest'
 
-import type { AppError } from '#src/errors/index'
+import { AppError, type ErrorName } from '#src/errors/index'
 import type { Result } from '#src/result/index'
 
 /**
@@ -17,4 +17,20 @@ export const expectFailureResult = (result: Result<unknown>): AppError => {
   expect(result.error.message).toMatch(/\S/)
   expect(Number.isSafeInteger(result.error.code)).toBe(true)
   return result.error
+}
+
+/** 認証処理の失敗について，公開する分類・番号・診断項目と，元例外を含まないことを検証する． */
+export const expectAuthFailure = (
+  result: Result<unknown>,
+  name: ErrorName,
+  code: number,
+  params: Readonly<Record<string, unknown>> = {},
+): AppError => {
+  const error = expectFailureResult(result)
+  expect(error).toBeInstanceOf(AppError)
+  expect(error.name).toBe(name)
+  expect(error.code).toBe(code)
+  expect(error.params).toStrictEqual(params)
+  expect(error).not.toHaveProperty('cause')
+  return error
 }
