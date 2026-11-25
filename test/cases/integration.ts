@@ -4,6 +4,8 @@ import { fetchLoginChannelSuite } from './integration/auth/fetchLoginChannel.ts'
 import { handleLoginCallbackRequestSuite } from './integration/auth/handleLoginCallbackRequest.ts'
 import { resolveLoginRefreshTokenSuite } from './integration/auth/resolveLoginRefreshToken.ts'
 import { runChannelLoginSuite } from './integration/auth/runChannelLogin.ts'
+import { runChannelLogoutSuite } from './integration/auth/runChannelLogout.ts'
+import { runChannelSelectionSuite } from './integration/auth/runChannelSelection.ts'
 import { startLoginCallbackListenerSuite } from './integration/auth/startLoginCallbackListener.ts'
 import { wslAuthStoreLockSuite } from './integration/auth/wsl/acquireWslAuthStoreWriteLock.ts'
 import { wslSecretServiceWriteSuite } from './integration/auth/wsl/createWslAuthStoreWriter.ts'
@@ -31,6 +33,8 @@ export const integrationCases = {
   handleLoginCallbackRequest: handleLoginCallbackRequestSuite,
   resolveLoginRefreshToken: resolveLoginRefreshTokenSuite,
   runChannelLogin: runChannelLoginSuite,
+  runChannelLogout: runChannelLogoutSuite,
+  runChannelSelection: runChannelSelectionSuite,
   startLoginCallbackListener: startLoginCallbackListenerSuite,
   wslAuthStore: wslAuthStoreSuite,
   wslAuthStoreLock: wslAuthStoreLockSuite,

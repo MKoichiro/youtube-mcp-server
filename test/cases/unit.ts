@@ -2,6 +2,8 @@ import type { CaseCatalog } from './types.ts'
 import { authStoreSuite } from './unit/auth/authStore.ts'
 import { authStoreStateSuite } from './unit/auth/authStoreState.ts'
 import { authStoreStateCodecSuite } from './unit/auth/authStoreStateCodec.ts'
+import { beginChannelRevocationSuite } from './unit/auth/beginChannelRevocation.ts'
+import { buildChannelChoicesSuite } from './unit/auth/buildChannelChoices.ts'
 import { createGoogleLoginRequestSuite } from './unit/auth/createGoogleLoginRequest.ts'
 import { desktopClientConfigSuite } from './unit/auth/desktopClientConfig.ts'
 import { parseGoogleLoginTokensSuite } from './unit/auth/parseGoogleLoginTokens.ts'
@@ -9,9 +11,13 @@ import { parseLoginCallbackSuite } from './unit/auth/parseLoginCallback.ts'
 import { parseLoginChannelSuite } from './unit/auth/parseLoginChannel.ts'
 import { readAuthStoreStateSuite } from './unit/auth/readAuthStoreState.ts'
 import { readDesktopClientFileSuite } from './unit/auth/readDesktopClientFile.ts'
+import { requireSelectableChannelStateSuite } from './unit/auth/requireSelectableChannelState.ts'
 import { resolveAuthStoreSuite } from './unit/auth/resolveAuthStore.ts'
 import { resolveLoginClientConfigSuite } from './unit/auth/resolveLoginClientConfig.ts'
+import { revokeGoogleRefreshTokenSuite } from './unit/auth/revokeGoogleRefreshToken.ts'
+import { saveActiveChannelSuite } from './unit/auth/saveActiveChannel.ts'
 import { saveLoginChannelSuite } from './unit/auth/saveLoginChannel.ts'
+import { saveRevocationProgressSuite } from './unit/auth/saveRevocationProgress.ts'
 import { updateAuthStoreStateSuite } from './unit/auth/updateAuthStoreState.ts'
 import { acquireWindowsAuthStoreWriteLockSuite } from './unit/auth/windows/acquireWindowsAuthStoreWriteLock.ts'
 import { createWindowsAuthStoreSuite } from './unit/auth/windows/createWindowsAuthStore.ts'
@@ -113,13 +119,19 @@ export const unitCases = {
   authStore: authStoreSuite,
   authStoreState: authStoreStateSuite,
   authStoreStateCodec: authStoreStateCodecSuite,
+  beginChannelRevocation: beginChannelRevocationSuite,
+  buildChannelChoices: buildChannelChoicesSuite,
   readAuthStoreState: readAuthStoreStateSuite,
+  requireSelectableChannelState: requireSelectableChannelStateSuite,
   resolveAuthStore: resolveAuthStoreSuite,
   resolveLoginClientConfig: resolveLoginClientConfigSuite,
+  revokeGoogleRefreshToken: revokeGoogleRefreshTokenSuite,
   parseGoogleLoginTokens: parseGoogleLoginTokensSuite,
   parseLoginCallback: parseLoginCallbackSuite,
   parseLoginChannel: parseLoginChannelSuite,
+  saveActiveChannel: saveActiveChannelSuite,
   saveLoginChannel: saveLoginChannelSuite,
+  saveRevocationProgress: saveRevocationProgressSuite,
   updateAuthStoreState: updateAuthStoreStateSuite,
   acquireWindowsAuthStoreWriteLock: acquireWindowsAuthStoreWriteLockSuite,
   createWindowsAuthStore: createWindowsAuthStoreSuite,

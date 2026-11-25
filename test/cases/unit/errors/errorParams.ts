@@ -58,6 +58,22 @@ export const errorParamsSuite = {
       expectedResult:
         'Record errors require an invalid-json or invalid-state reason. The four login classifications accept no params.',
     },
+    channelSelectionParameters: {
+      id: 'unit.error-params.channelSelectionParameters',
+      title: 'restricts login recovery commands and excludes parameters for interrupted selection',
+      condition:
+        'Options for required login and interrupted selection are checked at compile time.',
+      expectedResult:
+        'Required login accepts only the two fixed login commands in params. Interrupted selection excludes params.',
+    },
+    logoutParameters: {
+      id: 'unit.error-params.logoutParameters',
+      title:
+        'restricts unconfirmed revocation reasons and excludes parameters for interrupted logout',
+      condition: 'Both logout error option types are checked at compile time.',
+      expectedResult:
+        'Unconfirmed revocation requires a timeout, request-failed or unexpected-response reason. Interrupted logout excludes params.',
+    },
     authClientFileParameters: {
       id: 'unit.error-params.authClientFileParameters',
       title: 'restricts client file diagnostics to the two content validation failures',

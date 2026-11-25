@@ -177,6 +177,28 @@ describe('Application error parameter types', () => {
     >()
   })
 
+  it(caseTitle(cases.channelSelectionParameters), () => {
+    expectTypeOf<AppErrorOptions<'AUTH_CONNECTION_REQUIRED'>>().toEqualTypeOf<
+      { readonly cause?: unknown } & {
+        readonly params: { readonly loginCommand: 'auth login --client-file <path>' | 'auth login' }
+      }
+    >()
+    expectTypeOf<AppErrorOptions<'AUTH_CHANNEL_SELECTION_ABORTED'>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params?: never }
+    >()
+  })
+
+  it(caseTitle(cases.logoutParameters), () => {
+    expectTypeOf<AppErrorOptions<'AUTH_REVOCATION_UNCONFIRMED'>>().toEqualTypeOf<
+      { readonly cause?: unknown } & {
+        readonly params: { readonly reason: 'timeout' | 'request-failed' | 'unexpected-response' }
+      }
+    >()
+    expectTypeOf<AppErrorOptions<'AUTH_LOGOUT_ABORTED'>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params?: never }
+    >()
+  })
+
   it(caseTitle(cases.authClientFileParameters), () => {
     expectTypeOf<AppErrorOptions<'AUTH_CLIENT_FILE_INVALID'>>().toEqualTypeOf<
       { readonly cause?: unknown } & {

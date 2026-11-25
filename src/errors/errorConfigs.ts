@@ -97,6 +97,9 @@ export type ErrorParams = {
   TRANSCRIPT_TIMEOUT: {
     readonly timeoutMs: number
   }
+  AUTH_CONNECTION_REQUIRED: {
+    readonly loginCommand: 'auth login --client-file <path>' | 'auth login'
+  }
   AUTH_STORED_TOKEN_REJECTED: undefined
   AUTH_STORE_LOCKED: undefined
   AUTH_STORE_UNAVAILABLE: undefined
@@ -132,6 +135,11 @@ export type ErrorParams = {
   AUTH_CHANNEL_ACCESS_DENIED: {
     readonly httpStatus: number
   }
+  AUTH_CHANNEL_SELECTION_ABORTED: undefined
+  AUTH_REVOCATION_UNCONFIRMED: {
+    readonly reason: 'timeout' | 'request-failed' | 'unexpected-response'
+  }
+  AUTH_LOGOUT_ABORTED: undefined
   UNEXPECTED_ERROR: undefined
   MCP_RUNTIME_ERROR: undefined
   HTTP_SERVER_ERROR: undefined
@@ -364,6 +372,11 @@ export const errorConfigs = {
     level: 'warn',
     message: 'The transcript request timed out after {timeoutMs} ms.',
   },
+  AUTH_CONNECTION_REQUIRED: {
+    code: 3201,
+    level: 'info',
+    message: 'Google connection required. Run youtube-mcp-server {loginCommand}.',
+  },
   AUTH_STORED_TOKEN_REJECTED: {
     code: 3202,
     level: 'warn',
@@ -401,13 +414,13 @@ export const errorConfigs = {
   AUTH_REVOCATION_IN_PROGRESS: {
     code: 3209,
     level: 'warn',
-    message: 'Google disconnection is in progress. Finish auth logout before restarting login.',
+    message: 'Google disconnection is in progress. Finish auth logout, then run auth login.',
   },
   AUTH_REGISTRATION_CHANGED: {
     code: 3210,
     level: 'warn',
     message:
-      'Channel registrations changed during login. Wait for other changes to finish and restart login.',
+      'Channel registrations changed. Wait for other changes to finish and retry the command.',
   },
   AUTH_CHANNEL_TOKEN_MISMATCH: {
     code: 3211,
@@ -516,6 +529,22 @@ export const errorConfigs = {
     level: 'warn',
     message:
       'YouTube denied access to channel information (HTTP {httpStatus}). Check the selected account and the YouTube API settings for the OAuth app, then restart login.',
+  },
+  AUTH_CHANNEL_SELECTION_ABORTED: {
+    code: 3230,
+    level: 'info',
+    message: 'Channel selection was interrupted. Run auth use again to choose a channel.',
+  },
+  AUTH_REVOCATION_UNCONFIRMED: {
+    code: 3231,
+    level: 'warn',
+    message:
+      'Could not confirm Google token revocation ({reason}). Run youtube-mcp-server auth logout again.',
+  },
+  AUTH_LOGOUT_ABORTED: {
+    code: 3232,
+    level: 'info',
+    message: 'Google logout was interrupted. Run youtube-mcp-server auth logout again.',
   },
   UNEXPECTED_ERROR: {
     code: 9001,

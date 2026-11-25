@@ -357,6 +357,29 @@ describe('AppError', () => {
   })
 
   it.each(
+    caseRows(cases.connectionRequired, {
+      firstLogin: {
+        loginCommand: 'auth login --client-file <path>',
+        message:
+          'Google connection required. Run youtube-mcp-server auth login --client-file <path>.',
+      },
+      savedConfig: {
+        loginCommand: 'auth login',
+        message: 'Google connection required. Run youtube-mcp-server auth login.',
+      },
+    } as const),
+  )('$name', ({ data: { loginCommand, message } }) => {
+    const error = new AppError('AUTH_CONNECTION_REQUIRED', { params: { loginCommand } })
+
+    expect(error.name).toBe('AUTH_CONNECTION_REQUIRED')
+    expect(error.code).toBe(3201)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(message)
+    expect(error.params).toStrictEqual({ loginCommand })
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+  })
+
+  it.each(
     caseRows(cases.authStoreClassification, {
       locked: {
         name: 'AUTH_STORE_LOCKED',
@@ -381,14 +404,14 @@ describe('AppError', () => {
         name: 'AUTH_REVOCATION_IN_PROGRESS',
         code: 3209,
         level: 'warn',
-        message: 'Google disconnection is in progress. Finish auth logout before restarting login.',
+        message: 'Google disconnection is in progress. Finish auth logout, then run auth login.',
       },
       registrationChanged: {
         name: 'AUTH_REGISTRATION_CHANGED',
         code: 3210,
         level: 'warn',
         message:
-          'Channel registrations changed during login. Wait for other changes to finish and restart login.',
+          'Channel registrations changed. Wait for other changes to finish and retry the command.',
       },
       tokenMismatch: {
         name: 'AUTH_CHANNEL_TOKEN_MISMATCH',
@@ -396,6 +419,18 @@ describe('AppError', () => {
         level: 'warn',
         message:
           'The credential does not match the channel registration. Restart login and confirm the intended channel.',
+      },
+      selectionAborted: {
+        name: 'AUTH_CHANNEL_SELECTION_ABORTED',
+        code: 3230,
+        level: 'info',
+        message: 'Channel selection was interrupted. Run auth use again to choose a channel.',
+      },
+      logoutAborted: {
+        name: 'AUTH_LOGOUT_ABORTED',
+        code: 3232,
+        level: 'info',
+        message: 'Google logout was interrupted. Run youtube-mcp-server auth logout again.',
       },
       clientFileRequired: {
         name: 'AUTH_CLIENT_FILE_REQUIRED',
@@ -521,6 +556,25 @@ describe('AppError', () => {
     expect(error.level).toBe(level)
     expect(error.message).toBe(message)
     expect(error.params).toEqual({})
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+  })
+
+  it.each(
+    caseRows(cases.revocationUnconfirmed, {
+      timeout: 'timeout',
+      requestFailed: 'request-failed',
+      unexpectedResponse: 'unexpected-response',
+    } as const),
+  )('$name', ({ data: reason }) => {
+    const error = new AppError('AUTH_REVOCATION_UNCONFIRMED', { params: { reason } })
+
+    expect(error.name).toBe('AUTH_REVOCATION_UNCONFIRMED')
+    expect(error.code).toBe(3231)
+    expect(error.level).toBe('warn')
+    expect(error.message).toBe(
+      `Could not confirm Google token revocation (${reason}). Run youtube-mcp-server auth logout again.`,
+    )
+    expect(error.params).toStrictEqual({ reason })
     expect(Object.hasOwn(error, 'cause')).toBe(false)
   })
 

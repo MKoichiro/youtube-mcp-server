@@ -358,10 +358,29 @@ export const appErrorSuite = {
         },
       },
     },
+    connectionRequired: {
+      id: 'unit.errors.connectionRequired',
+      title: 'shows the login command for the current client configuration',
+      condition: 'AUTH_CONNECTION_REQUIRED is constructed with the login command.',
+      expectedResult:
+        'The public error has code 3201, level info, and the exact command for recovery. Only loginCommand is in params and cause is absent.',
+      patterns: {
+        firstLogin: {
+          label: 'first login',
+          condition: 'The client configuration has never been saved.',
+          expectedResult: 'The message instructs the user to run auth login --client-file <path>.',
+        },
+        savedConfig: {
+          label: 'saved configuration',
+          condition: 'Client settings are available but no channel is registered.',
+          expectedResult: 'The message instructs the user to run auth login without a file option.',
+        },
+      },
+    },
     authStoreClassification: {
       id: 'unit.errors.authStoreClassification',
-      title: 'reports the credential store or login failure and its recovery action',
-      condition: 'A credential store or login error is constructed without options.',
+      title: 'reports the Google connection or credential store failure and its recovery action',
+      condition: 'A Google connection or credential store error is constructed without options.',
       expectedResult:
         'The name, code, level and fixed recovery message match the failure, params is empty, and cause is absent.',
       patterns: {
@@ -385,18 +404,30 @@ export const appErrorSuite = {
         revocationInProgress: {
           label: 'revocation in progress',
           condition: 'The name is AUTH_REVOCATION_IN_PROGRESS.',
-          expectedResult: 'Code 3209 and level warn instruct the user to finish logout first.',
+          expectedResult:
+            'Code 3209 and level warn instruct the user to finish logout, then log in.',
         },
         registrationChanged: {
           label: 'changed registration',
           condition: 'The name is AUTH_REGISTRATION_CHANGED.',
-          expectedResult: 'Code 3210 and level warn instruct the user to wait and restart login.',
+          expectedResult:
+            'Code 3210 and level warn instruct the user to wait and retry the command.',
         },
         tokenMismatch: {
           label: 'channel token mismatch',
           condition: 'The name is AUTH_CHANNEL_TOKEN_MISMATCH.',
           expectedResult:
             'Code 3211 and level warn instruct the user to restart login and confirm the channel.',
+        },
+        selectionAborted: {
+          label: 'interrupted channel selection',
+          condition: 'The name is AUTH_CHANNEL_SELECTION_ABORTED.',
+          expectedResult: 'Code 3230 and level info instruct the user to run auth use again.',
+        },
+        logoutAborted: {
+          label: 'interrupted logout',
+          condition: 'The name is AUTH_LOGOUT_ABORTED.',
+          expectedResult: 'Code 3232 and level info instruct the user to run auth logout again.',
         },
         clientFileRequired: {
           label: 'missing client file option',
@@ -496,6 +527,21 @@ export const appErrorSuite = {
           condition: 'The name is AUTH_REFRESH_TOKEN_REQUIRED.',
           expectedResult:
             'Code 3228, level warn. No refresh token is available for this channel. Restart login and approve access for the intended channel.',
+        },
+      },
+    },
+    revocationUnconfirmed: {
+      id: 'unit.errors.revocationUnconfirmed',
+      title: 'reports why revocation was unconfirmed and how to retry logout',
+      condition: 'AUTH_REVOCATION_UNCONFIRMED is constructed with a revocation failure reason.',
+      expectedResult:
+        'Code 3231 and level warn report the reason and instruct the user to run auth logout again. Params contains only the reason and cause is absent.',
+      patterns: {
+        timeout: { label: 'timeout', condition: 'The reason is timeout.' },
+        requestFailed: { label: 'request failed', condition: 'The reason is request-failed.' },
+        unexpectedResponse: {
+          label: 'unexpected response',
+          condition: 'The reason is unexpected-response.',
         },
       },
     },
