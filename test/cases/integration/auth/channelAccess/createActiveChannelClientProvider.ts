@@ -35,6 +35,29 @@ export const createActiveChannelClientProviderSuite = {
         },
       },
     },
+    confirmSelection: {
+      id: 'integration.createActiveChannelClientProvider.confirmSelection',
+      title: 'checks the channel selected for each request on demand',
+      condition:
+        'Two requests select different channels and receive tokens with no expiry. Both check their selection after the switch.',
+      expectedResult:
+        'Each confirmation reads the store once. The earlier request returns 3210 and the later one succeeds, with no extra lock or token request.',
+    },
+    confirmCancellation: {
+      id: 'integration.createActiveChannelClientProvider.confirmCancellation',
+      title: 'uses the original request signal even when reusing the token',
+      condition:
+        'Two requests use the same token. The second request is cancelled before either one confirms the channel.',
+      expectedResult:
+        'The second confirmation rejects with its own reason before reading. The first reads once and succeeds without refreshing the token.',
+    },
+    confirmStoreFailure: {
+      id: 'integration.createActiveChannelClientProvider.confirmStoreFailure',
+      title: 'returns the store failure and reads again on the next confirmation',
+      condition: 'The first confirmation reads a locked store and the next read succeeds.',
+      expectedResult:
+        'Returns the identical locked result and then succeeds for the same channel, with no additional token request.',
+    },
     metadata: {
       id: 'integration.createActiveChannelClientProvider.metadata',
       title: 'keeps an access token across unrelated changes to the record',

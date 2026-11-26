@@ -1,4 +1,5 @@
 import type { CaseCatalog } from './types.ts'
+import { confirmActiveChannelSuite } from './unit/auth/channelAccess/confirmActiveChannel.ts'
 import { createActiveChannelClientProviderSuite } from './unit/auth/channelAccess/createActiveChannelClientProvider.ts'
 import { readActiveChannelAuthorizationSuite } from './unit/auth/channelAccess/readActiveChannelAuthorization.ts'
 import { buildChannelChoicesSuite } from './unit/auth/channelSelection/buildChannelChoices.ts'
@@ -77,8 +78,10 @@ import { getVideoTranscriptInputSchemaSuite } from './unit/tools/getVideoTranscr
 import { getVideoTranscriptOutputSchemaSuite } from './unit/tools/getVideoTranscript/schema/structuredContentSchema.ts'
 import { sliceTranscriptTextSuite } from './unit/tools/getVideoTranscript/sliceTranscriptText.ts'
 import { transcriptCursorCodecSuite } from './unit/tools/getVideoTranscript/transcriptCursorCodec.ts'
+import { handleListMyPlaylistsSuite } from './unit/tools/listMyPlaylists/handleListMyPlaylists.ts'
 import { listMyPlaylistsInputSchemaSuite } from './unit/tools/listMyPlaylists/schema/inputSchema.ts'
 import { listMyPlaylistsOutputSchemaSuite } from './unit/tools/listMyPlaylists/schema/structuredContentSchema.ts'
+import { handleListPlaylistItemsSuite } from './unit/tools/listPlaylistItems/handleListPlaylistItems.ts'
 import { listPlaylistItemsInputSchemaSuite } from './unit/tools/listPlaylistItems/schema/inputSchema.ts'
 import { listPlaylistItemsOutputSchemaSuite } from './unit/tools/listPlaylistItems/schema/structuredContentSchema.ts'
 import { buildPlaylistPagesSuite } from './unit/tools/playlistPagination/buildPlaylistPages.ts'
@@ -140,6 +143,7 @@ export const unitCases = {
   authStoreStateCodec: authStoreStateCodecSuite,
   beginChannelRevocation: beginChannelRevocationSuite,
   buildChannelChoices: buildChannelChoicesSuite,
+  confirmActiveChannel: confirmActiveChannelSuite,
   createActiveChannelClientProvider: createActiveChannelClientProviderSuite,
   readActiveChannelAuthorization: readActiveChannelAuthorizationSuite,
   readAuthStoreState: readAuthStoreStateSuite,
@@ -194,8 +198,10 @@ export const unitCases = {
   createFirstTranscriptPage: createFirstTranscriptPageSuite,
   readNextTranscriptPage: readNextTranscriptPageSuite,
   getVideoTranscriptInputSchema: getVideoTranscriptInputSchemaSuite,
+  handleListMyPlaylists: handleListMyPlaylistsSuite,
   listMyPlaylistsInputSchema: listMyPlaylistsInputSchemaSuite,
   listMyPlaylistsOutputSchema: listMyPlaylistsOutputSchemaSuite,
+  handleListPlaylistItems: handleListPlaylistItemsSuite,
   listPlaylistItemsInputSchema: listPlaylistItemsInputSchemaSuite,
   listPlaylistItemsOutputSchema: listPlaylistItemsOutputSchemaSuite,
   buildPlaylistPages: buildPlaylistPagesSuite,

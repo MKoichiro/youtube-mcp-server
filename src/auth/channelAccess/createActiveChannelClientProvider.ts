@@ -7,16 +7,25 @@ import { resolveAuthStore } from '#src/auth/store/resolveAuthStore'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
 
+import { confirmActiveChannel } from './confirmActiveChannel.ts'
 import { readActiveChannelAuthorization } from './readActiveChannelAuthorization.ts'
 import {
   type ActiveChannelAccessToken,
   refreshActiveChannelAuthorization,
 } from './refreshActiveChannelAuthorization.ts'
 
-/** 一覧要求が対象にするチャンネルと，その要求専用の YouTube クライアント． */
+/** 一覧要求に使うチャンネル ID，専用の YouTube クライアント，応答直前の選択確認． */
 export interface ActiveChannelClient {
   readonly channelId: string
   readonly youtubeClient: youtube_v3.Youtube
+
+  /**
+   * この要求で取得したページを返す直前に，選択中のチャンネルを保管庫から読み直す．
+   *
+   * @returns 同じチャンネルなら値を持たない成功結果，切り替え・解除・読み取り失敗なら対応する失敗結果．
+   * @throws この要求が中止された場合は，その中止理由で Promise が拒否される．
+   */
+  readonly confirmStillActive: () => Promise<Result<void>>
 }
 
 /** 保管庫の使用先を読み直し，一覧要求用のクライアントを準備する操作． */
@@ -24,9 +33,11 @@ export type GetActiveChannelClient = (signal: AbortSignal) => Promise<Result<Act
 
 /**
  * 同じサーバープロセスの一覧要求で共有する，認可の取得関数を作る．
- * 保管庫の読み出しと Google への更新要求は，返した関数が呼ばれたときに行う．
+ * 要求の開始時に保管庫を読み，必要に応じて Google にトークンの更新を要求する．
+ * ハンドラーが confirmStillActive を呼ぶと，同じ保管庫から現在の選択を読み直す．
  *
- * @returns 選択中のチャンネル ID と要求専用のクライアント，または保管庫・認可の失敗結果を返す関数．
+ * @returns 一覧要求ごとに，チャンネル ID・専用クライアント・応答直前の照合関数をまとめた成功結果，
+ * または保管庫・認可の失敗結果を返す関数．
  * 返した関数は，要求が中止された場合にその中止理由で拒否する．
  */
 export const createActiveChannelClientProvider = (): GetActiveChannelClient => {
@@ -86,6 +97,11 @@ export const createActiveChannelClientProvider = (): GetActiveChannelClient => {
       useAuthRequestParameters: false,
     })
     const youtubeClient = youtube({ version: 'v3', auth, universeDomain: DEFAULT_UNIVERSE })
-    return success({ channelId: token.authorization.channelId, youtubeClient })
+    const channelId = token.authorization.channelId
+    return success({
+      channelId,
+      youtubeClient,
+      confirmStillActive: () => confirmActiveChannel(store.data.readRecord, channelId, signal),
+    })
   }
 }
