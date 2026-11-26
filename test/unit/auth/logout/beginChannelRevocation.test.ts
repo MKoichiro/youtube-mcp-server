@@ -1,16 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { beginChannelRevocation } from '#src/auth/logout/beginChannelRevocation'
-import type {
-  ReadAuthStoreRecord,
-  WithAuthStoreWriteLock,
-  WriteAuthStoreRecord,
-} from '#src/auth/store/authStore'
+import type { ReadAuthStoreRecord, WriteAuthStoreRecord } from '#src/auth/store/authStore'
 import type { AuthStoreState } from '#src/auth/store/authStoreState'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { beginChannelRevocationSuite } from '#test/cases/unit/auth/logout/beginChannelRevocation'
+import { mockAuthStoreWriteLock } from '#test/helpers/mockAuthStoreWriteLock'
 import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const cases = beginChannelRevocationSuite.cases
@@ -31,7 +28,7 @@ const createStore = (state: AuthStoreState | null) => {
     record = text
     return Promise.resolve(success(undefined))
   })
-  const lock = vi.fn<WithAuthStoreWriteLock>((operation) => operation(read, write))
+  const lock = mockAuthStoreWriteLock((operation) => operation(read, write))
   const saved = (): unknown => (record === null ? null : JSON.parse(record))
   return { lock, read, write, saved }
 }

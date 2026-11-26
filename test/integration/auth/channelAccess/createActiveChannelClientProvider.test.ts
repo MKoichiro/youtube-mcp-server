@@ -1,0 +1,245 @@
+import { OAuth2Client, type OAuth2ClientOptions } from 'google-auth-library'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import {
+  type ActiveChannelClient,
+  createActiveChannelClientProvider,
+  type GetActiveChannelClient,
+} from '#src/auth/channelAccess/createActiveChannelClientProvider'
+import { YOUTUBE_READONLY_SCOPE } from '#src/auth/login/createGoogleLoginRequest'
+import type { ReadAuthStoreRecord, WriteAuthStoreRecord } from '#src/auth/store/authStore'
+import type { AuthStoreState } from '#src/auth/store/authStoreState'
+import { resolveAuthStore } from '#src/auth/store/resolveAuthStore'
+import { success } from '#src/result/index'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { createActiveChannelClientProviderSuite } from '#test/cases/integration/auth/channelAccess/createActiveChannelClientProvider'
+import { mockAuthStoreWriteLock } from '#test/helpers/mockAuthStoreWriteLock'
+
+const cases = createActiveChannelClientProviderSuite.cases
+const first = { channelId: 'channel-a', displayName: 'First', refreshToken: 'token-a' }
+const second = { channelId: 'channel-b', displayName: 'Second', refreshToken: 'token-b' }
+const ready = {
+  version: 1,
+  status: 'ready',
+  activeChannelId: first.channelId,
+  clientConfig: { clientId: 'example-id', clientSecret: 'example-secret' },
+  channels: [first, second],
+} satisfies AuthStoreState
+
+const send = vi.hoisted(() => vi.fn<typeof fetch>())
+vi.mock('#src/auth/store/resolveAuthStore', () => ({ resolveAuthStore: vi.fn() }))
+
+// OAuth2Client と YouTube クライアントが組み立てるトークン更新・一覧の HTTP 要求を捕捉する．
+vi.mock('google-auth-library', async (importOriginal) => {
+  const sdk = await importOriginal<typeof import('google-auth-library')>()
+  return {
+    ...sdk,
+    OAuth2Client: class extends sdk.OAuth2Client {
+      constructor(options: OAuth2ClientOptions) {
+        super(options)
+        this.transporter.defaults.fetchImplementation = send
+      }
+    },
+  }
+})
+
+const prepareStore = () => {
+  let record = JSON.stringify(ready)
+  const read = vi.fn<ReadAuthStoreRecord>(() => Promise.resolve(success(record)))
+  const write = vi.fn<WriteAuthStoreRecord>((value) => {
+    record = value
+    return Promise.resolve(success(undefined))
+  })
+  const lock = mockAuthStoreWriteLock((operation) => operation(read, write))
+  vi.mocked(resolveAuthStore).mockReturnValue(success({ readRecord: read, withWriteLock: lock }))
+  return {
+    read,
+    write,
+    lock,
+    replace: (state: AuthStoreState) => {
+      record = JSON.stringify(state)
+    },
+  }
+}
+
+const queueToken = (access: string, extra: { expires_in?: number; refresh_token?: string }) => {
+  send.mockResolvedValueOnce(
+    Response.json({
+      token_type: 'Bearer',
+      access_token: access,
+      scope: YOUTUBE_READONLY_SCOPE,
+      ...extra,
+    }),
+  )
+}
+
+const getChannel = async (get: GetActiveChannelClient) => {
+  const result = await get(new AbortController().signal)
+  if (!result.ok) {
+    throw result.error
+  }
+  return result.data
+}
+
+const readPage = async (channel: ActiveChannelClient) => {
+  send.mockResolvedValueOnce(Response.json({ items: [] }))
+  await channel.youtubeClient.playlists.list({ mine: true, part: ['id'] }, { retry: false })
+  const [input, options] = send.mock.lastCall!
+  const url = new URL(input instanceof Request ? input.url : input)
+  expect(url.origin).toBe('https://youtube.googleapis.com')
+  expect(url.pathname).toBe('/youtube/v3/playlists')
+  expect(options?.method).toBe('GET')
+  return new Headers(options?.headers).get('authorization')
+}
+
+beforeEach(() => {
+  send.mockReset()
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+})
+
+describe('createActiveChannelClientProvider', () => {
+  it(caseTitle(cases.rotated), async () => {
+    vi.stubEnv('GOOGLE_CLOUD_UNIVERSE_DOMAIN', 'alternative.invalid')
+    const store = prepareStore()
+    const get = createActiveChannelClientProvider()
+    expect(store.read).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
+    queueToken('access-a', { expires_in: 600, refresh_token: 'rotated-a' })
+
+    const one = await getChannel(get)
+    const two = await getChannel(get)
+    expect([one.channelId, two.channelId]).toStrictEqual([first.channelId, first.channelId])
+    expect(one.youtubeClient).not.toBe(two.youtubeClient)
+    const auth = one.youtubeClient.context._options.auth
+    expect(auth).not.toBe(two.youtubeClient.context._options.auth)
+    if (!(auth instanceof OAuth2Client)) {
+      throw new Error('Expected an OAuth client.')
+    }
+    expect(auth.credentials).toStrictEqual({ access_token: 'access-a' })
+    expect(store.read).toHaveBeenCalledTimes(3)
+    expect(store.lock).toHaveBeenCalledTimes(1)
+    expect(store.write).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(store.write.mock.calls[0]![0])).toStrictEqual({
+      ...ready,
+      channels: [{ ...first, refreshToken: 'rotated-a' }, second],
+    })
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(await readPage(one)).toBe('Bearer access-a')
+    expect(await readPage(two)).toBe('Bearer access-a')
+    expect(send).toHaveBeenCalledTimes(3)
+  })
+
+  it.each(
+    caseRows(cases.changed, {
+      channel: {
+        state: { ...ready, activeChannelId: second.channelId },
+        channel: second,
+      },
+      token: {
+        state: { ...ready, channels: [{ ...first, refreshToken: 'other-token' }, second] },
+        channel: { ...first, refreshToken: 'other-token' },
+      },
+      clientId: {
+        state: { ...ready, clientConfig: { ...ready.clientConfig, clientId: 'other-id' } },
+        channel: first,
+      },
+      clientSecret: {
+        state: { ...ready, clientConfig: { ...ready.clientConfig, clientSecret: 'other-secret' } },
+        channel: first,
+      },
+    }),
+  )('$name', async ({ data }) => {
+    const store = prepareStore()
+    const get = createActiveChannelClientProvider()
+    queueToken('first-access', { expires_in: 600 })
+    const original = await getChannel(get)
+    store.replace(data.state)
+    queueToken('next-access', { expires_in: 600 })
+    const current = await getChannel(get)
+
+    expect(current.channelId).toBe(data.channel.channelId)
+    expect(send).toHaveBeenCalledTimes(2)
+    const [input, options] = send.mock.calls[1]!
+    expect(new URL(input instanceof Request ? input.url : input).href).toBe(
+      'https://oauth2.googleapis.com/token',
+    )
+    expect(options?.method).toBe('POST')
+    if (!(options?.body instanceof URLSearchParams)) {
+      throw new Error('Expected a token request.')
+    }
+    expect(Object.fromEntries(options.body)).toStrictEqual({
+      grant_type: 'refresh_token',
+      refresh_token: data.channel.refreshToken,
+      client_id: data.state.clientConfig.clientId,
+      client_secret: data.state.clientConfig.clientSecret,
+    })
+    expect(await readPage(current)).toBe('Bearer next-access')
+    expect(await readPage(original)).toBe('Bearer first-access')
+    expect(store.lock).toHaveBeenCalledTimes(2)
+  })
+
+  it(caseTitle(cases.metadata), async () => {
+    const store = prepareStore()
+    const get = createActiveChannelClientProvider()
+    queueToken('access-a', { expires_in: 600 })
+    await getChannel(get)
+    store.replace({
+      ...ready,
+      channels: [
+        { ...second, refreshToken: 'other-grant' },
+        { ...first, displayName: 'Renamed' },
+      ],
+    })
+
+    expect(await readPage(await getChannel(get))).toBe('Bearer access-a')
+    expect(store.read).toHaveBeenCalledTimes(3)
+    expect(store.lock).toHaveBeenCalledTimes(1)
+    expect(send).toHaveBeenCalledTimes(2)
+  })
+
+  it(caseTitle(cases.expiry), async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const start = Date.UTC(2026, 0, 1)
+    vi.setSystemTime(start)
+    const store = prepareStore()
+    const get = createActiveChannelClientProvider()
+    queueToken('short-access', { expires_in: 2 })
+    await getChannel(get)
+    vi.setSystemTime(start + 1999)
+    expect(await readPage(await getChannel(get))).toBe('Bearer short-access')
+    expect(store.lock).toHaveBeenCalledTimes(1)
+
+    vi.setSystemTime(start + 2000)
+    queueToken('next-access', { expires_in: 60 })
+    expect(await readPage(await getChannel(get))).toBe('Bearer next-access')
+    expect(store.lock).toHaveBeenCalledTimes(2)
+    expect(send).toHaveBeenCalledTimes(4)
+  })
+
+  it(caseTitle(cases.unknownExpiry), async () => {
+    const store = prepareStore()
+    const get = createActiveChannelClientProvider()
+    queueToken('once', {})
+    expect(await readPage(await getChannel(get))).toBe('Bearer once')
+    queueToken('next-access', { expires_in: 60 })
+    expect(await readPage(await getChannel(get))).toBe('Bearer next-access')
+    expect(store.lock).toHaveBeenCalledTimes(2)
+    expect(send).toHaveBeenCalledTimes(4)
+  })
+
+  it(caseTitle(cases.independent), async () => {
+    const store = prepareStore()
+    const getFirst = createActiveChannelClientProvider()
+    const getSecond = createActiveChannelClientProvider()
+    queueToken('first-access', { expires_in: 600 })
+    await getChannel(getFirst)
+    queueToken('other-access', { expires_in: 600 })
+    expect(await readPage(await getChannel(getSecond))).toBe('Bearer other-access')
+    expect(await readPage(await getChannel(getFirst))).toBe('Bearer first-access')
+    expect(store.lock).toHaveBeenCalledTimes(2)
+    expect(send).toHaveBeenCalledTimes(4)
+  })
+})

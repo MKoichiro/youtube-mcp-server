@@ -4,16 +4,13 @@ import {
   type ChannelSelectionOptions,
   runChannelSelection,
 } from '#src/auth/channelSelection/runChannelSelection'
-import type {
-  ReadAuthStoreRecord,
-  WithAuthStoreWriteLock,
-  WriteAuthStoreRecord,
-} from '#src/auth/store/authStore'
+import type { ReadAuthStoreRecord, WriteAuthStoreRecord } from '#src/auth/store/authStore'
 import type { AuthStoreState } from '#src/auth/store/authStoreState'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { runChannelSelectionSuite } from '#test/cases/integration/auth/channelSelection/runChannelSelection'
+import { mockAuthStoreWriteLock } from '#test/helpers/mockAuthStoreWriteLock'
 import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const cases = runChannelSelectionSuite.cases
@@ -41,7 +38,7 @@ const createStore = (initial: AuthStoreState | null = ready) => {
     .mockResolvedValue(success(initial === null ? null : JSON.stringify(initial)))
   const lockedRead = vi.fn<ReadAuthStoreRecord>().mockResolvedValue(success(JSON.stringify(ready)))
   const write = vi.fn<WriteAuthStoreRecord>().mockResolvedValue(success(undefined))
-  const withWriteLock = vi.fn<WithAuthStoreWriteLock>((operation) => operation(lockedRead, write))
+  const withWriteLock = mockAuthStoreWriteLock((operation) => operation(lockedRead, write))
   return { readRecord, withWriteLock, lockedRead, write }
 }
 

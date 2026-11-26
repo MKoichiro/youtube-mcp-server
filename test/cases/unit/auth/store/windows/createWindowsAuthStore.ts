@@ -9,7 +9,7 @@ export const createWindowsAuthStoreSuite = {
       title: 'binds reads, writes and the lock to the same root',
       condition: 'The environment changes after creating the store.',
       expectedResult:
-        'Reads directly using the original root and passes the matching reader and writer to one locked operation.',
+        'Reads directly using the original root and passes the matching reader and writer to one locked operation, returning the original success result with its channel ID.',
       patterns: {
         explicit: { label: 'explicit root', condition: 'The caller supplies a custom root.' },
         environment: { label: 'default root', condition: 'The environment supplies the root.' },

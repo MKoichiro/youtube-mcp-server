@@ -15,7 +15,7 @@ export const wslAuthStoreSuite = {
       title: 'binds both operations to the location found after locking and waits for the save',
       condition: 'Acquiring the lock and saving the changed record complete independently.',
       expectedResult:
-        'Looks up once after acquiring, reads and writes the same location, and closes the handle after saving.',
+        'Looks up once after acquiring, reads and writes the same location, and returns the original result with its channel ID after saving and closing the handle.',
     },
     acquireFailure: {
       id: 'unit.wslAuthStore.acquireFailure',

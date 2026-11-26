@@ -502,19 +502,19 @@ export const appErrorSuite = {
           label: 'credential verification failure',
           condition: 'The name is AUTH_TOKEN_REFRESH_FAILED.',
           expectedResult:
-            'Code 3224, level warn. Could not verify the saved Google credential. Check the connection and restart login.',
+            'Code 3224, level warn. Could not verify the saved Google credential. Check the connection and try again.',
         },
         tokenTimeout: {
           label: 'token timeout',
           condition: 'The name is AUTH_TOKEN_TIMEOUT.',
           expectedResult:
-            'Code 3225, level warn. The Google token request timed out. Check the connection and restart login.',
+            'Code 3225, level warn. The Google token request timed out. Check the connection and try again.',
         },
         tokenResponseInvalid: {
           label: 'invalid token response',
           condition: 'The name is AUTH_TOKEN_RESPONSE_INVALID.',
           expectedResult:
-            'Code 3226, level error. Google returned an invalid token response. Restart login. If the problem persists, report the error code.',
+            'Code 3226, level error. Google returned an unusable token response. Try again. If the problem persists, report the error code.',
         },
         scopeNotGranted: {
           label: 'YouTube read access not granted',

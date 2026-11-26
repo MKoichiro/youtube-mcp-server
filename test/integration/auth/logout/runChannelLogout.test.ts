@@ -2,16 +2,13 @@ import { gaxios } from 'google-auth-library'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { runChannelLogout } from '#src/auth/logout/runChannelLogout'
-import type {
-  ReadAuthStoreRecord,
-  WithAuthStoreWriteLock,
-  WriteAuthStoreRecord,
-} from '#src/auth/store/authStore'
+import type { ReadAuthStoreRecord, WriteAuthStoreRecord } from '#src/auth/store/authStore'
 import type { AuthStoreState } from '#src/auth/store/authStoreState'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { runChannelLogoutSuite } from '#test/cases/integration/auth/logout/runChannelLogout'
+import { mockAuthStoreWriteLock } from '#test/helpers/mockAuthStoreWriteLock'
 import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const cases = runChannelLogoutSuite.cases
@@ -58,7 +55,7 @@ const createEnvironment = (initial: AuthStoreState | null) => {
   const locks: LockOperations[] = []
   let active: LockOperations | undefined
   let queue = Promise.resolve()
-  const withWriteLock = vi.fn<WithAuthStoreWriteLock>((operation) => {
+  const withWriteLock = mockAuthStoreWriteLock((operation) => {
     const completed = queue.then(async () => {
       const lock: LockOperations = { reads: 0, requests: [], writes: [] }
       locks.push(lock)
@@ -183,7 +180,7 @@ describe('runChannelLogout', () => {
   it(caseTitle(cases.waitAbort), async () => {
     const env = createEnvironment(ready('token-a'))
     const controller = new AbortController()
-    const lock: WithAuthStoreWriteLock = env.store.withWriteLock.getMockImplementation()!
+    const lock = env.store.withWriteLock.getMockImplementation()!
     env.store.withWriteLock.mockImplementationOnce(lock).mockImplementationOnce((operation) =>
       lock((read, write) => {
         controller.abort()
@@ -229,7 +226,7 @@ describe('runChannelLogout', () => {
     const env = createEnvironment(ready('token-a'))
     const newLogin = ready('new-token')
     // 最初の解除が使用停止を保存してロックを解放した直後に，もう一方の端末が解除と再登録を終える．
-    const olderLock = vi.fn<WithAuthStoreWriteLock>(env.store.withWriteLock)
+    const olderLock = mockAuthStoreWriteLock(env.store.withWriteLock)
     olderLock.mockImplementationOnce(async (operation) => {
       const started = await env.store.withWriteLock(operation)
       expect(await env.run()).toStrictEqual(success(undefined))

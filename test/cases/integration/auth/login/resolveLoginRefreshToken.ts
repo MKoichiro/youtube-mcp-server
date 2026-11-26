@@ -82,6 +82,12 @@ export const resolveLoginRefreshTokenSuite = {
           expectedResult:
             'Returns AUTH_TOKEN_RESPONSE_INVALID (3226) with empty params and no cause.',
         },
+        expired: {
+          label: 'expired access token',
+          condition: 'The refresh response grants the requested scope but reports a past expiry.',
+          expectedResult:
+            'Returns AUTH_TOKEN_RESPONSE_INVALID (3226) before requesting the channel.',
+        },
         scope: {
           label: 'insufficient refresh scope',
           condition: 'The scope in the refresh response omits the YouTube read permission.',

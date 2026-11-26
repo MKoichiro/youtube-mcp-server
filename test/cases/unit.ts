@@ -1,4 +1,6 @@
 import type { CaseCatalog } from './types.ts'
+import { createActiveChannelClientProviderSuite } from './unit/auth/channelAccess/createActiveChannelClientProvider.ts'
+import { readActiveChannelAuthorizationSuite } from './unit/auth/channelAccess/readActiveChannelAuthorization.ts'
 import { buildChannelChoicesSuite } from './unit/auth/channelSelection/buildChannelChoices.ts'
 import { requireSelectableChannelStateSuite } from './unit/auth/channelSelection/requireSelectableChannelState.ts'
 import { saveActiveChannelSuite } from './unit/auth/channelSelection/saveActiveChannel.ts'
@@ -127,6 +129,8 @@ export const unitCases = {
   authStoreStateCodec: authStoreStateCodecSuite,
   beginChannelRevocation: beginChannelRevocationSuite,
   buildChannelChoices: buildChannelChoicesSuite,
+  createActiveChannelClientProvider: createActiveChannelClientProviderSuite,
+  readActiveChannelAuthorization: readActiveChannelAuthorizationSuite,
   readAuthStoreState: readAuthStoreStateSuite,
   requireSelectableChannelState: requireSelectableChannelStateSuite,
   resolveAuthStore: resolveAuthStoreSuite,

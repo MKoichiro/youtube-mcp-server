@@ -498,19 +498,18 @@ export const errorConfigs = {
   AUTH_TOKEN_REFRESH_FAILED: {
     code: 3224,
     level: 'warn',
-    message:
-      'Could not verify the saved Google credential. Check the connection and restart login.',
+    message: 'Could not verify the saved Google credential. Check the connection and try again.',
   },
   AUTH_TOKEN_TIMEOUT: {
     code: 3225,
     level: 'warn',
-    message: 'The Google token request timed out. Check the connection and restart login.',
+    message: 'The Google token request timed out. Check the connection and try again.',
   },
   AUTH_TOKEN_RESPONSE_INVALID: {
     code: 3226,
     level: 'error',
     message:
-      'Google returned an invalid token response. Restart login. If the problem persists, report the error code.',
+      'Google returned an unusable token response. Try again. If the problem persists, report the error code.',
   },
   AUTH_SCOPE_NOT_GRANTED: {
     code: 3227,

@@ -16,7 +16,7 @@ export const authStoreSuite = {
       title: 'uses the same application result for the lock and its operation',
       condition: 'TypeScript checks the operation accepted by the write lock.',
       expectedResult:
-        'The operation receives the reader and writer. Both the operation and the lock return a promise of a void application result.',
+        'The operation receives the reader and writer. The lock preserves the success type of each operation and its application error type.',
     },
     legacyFailures: {
       id: 'unit.authStore.legacyFailures',

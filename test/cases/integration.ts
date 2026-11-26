@@ -1,3 +1,5 @@
+import { createActiveChannelClientProviderSuite } from './integration/auth/channelAccess/createActiveChannelClientProvider.ts'
+import { refreshActiveChannelAuthorizationSuite } from './integration/auth/channelAccess/refreshActiveChannelAuthorization.ts'
 import { runChannelSelectionSuite } from './integration/auth/channelSelection/runChannelSelection.ts'
 import { handleLoginCallbackRequestSuite } from './integration/auth/login/callback/handleLoginCallbackRequest.ts'
 import { startLoginCallbackListenerSuite } from './integration/auth/login/callback/startLoginCallbackListener.ts'
@@ -11,6 +13,7 @@ import { wslAuthStoreLockSuite } from './integration/auth/store/wsl/acquireWslAu
 import { wslSecretServiceWriteSuite } from './integration/auth/store/wsl/createWslAuthStoreWriter.ts'
 import { wslSecretServiceSuite } from './integration/auth/store/wsl/readWslAuthStoreRecord.ts'
 import { wslAuthStoreSuite } from './integration/auth/store/wsl/wslAuthStore.ts'
+import { refreshGoogleAccessTokenSuite } from './integration/auth/tokenRefresh/refreshGoogleAccessToken.ts'
 import { caseCheckSuite } from './integration/cases/check.ts'
 import { runAuthCommandSuite } from './integration/cli/runAuthCommand.ts'
 import { eslintSuite } from './integration/config/eslint.ts'
@@ -29,9 +32,12 @@ import type { CaseCatalog } from './types.ts'
 /** 結合テストの説明定義を，一覧の出力順に集約する． */
 export const integrationCases = {
   completeChannelLogin: completeChannelLoginSuite,
+  createActiveChannelClientProvider: createActiveChannelClientProviderSuite,
   exchangeGoogleLoginCode: exchangeGoogleLoginCodeSuite,
   fetchLoginChannel: fetchLoginChannelSuite,
   handleLoginCallbackRequest: handleLoginCallbackRequestSuite,
+  refreshActiveChannelAuthorization: refreshActiveChannelAuthorizationSuite,
+  refreshGoogleAccessToken: refreshGoogleAccessTokenSuite,
   resolveLoginRefreshToken: resolveLoginRefreshTokenSuite,
   runChannelLogin: runChannelLoginSuite,
   runChannelLogout: runChannelLogoutSuite,

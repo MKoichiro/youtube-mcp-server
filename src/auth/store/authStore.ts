@@ -16,17 +16,19 @@ export type ReadAuthStoreRecord = () => Promise<Result<string | null>>
 export type WriteAuthStoreRecord = (text: string) => Promise<Result<void>>
 
 /**
- * 同じ保管庫を使うプロセス間で，記録の読み直しから保存完了までを直列化する．
+ * 同じ保管庫を使うプロセス間で，記録の読み直しから操作の完了までを直列化する．
+ *
+ * @typeParam T - 操作が成功したときに返す値の型．保存の成否だけを返す操作では `void`．
  * @param operation - ロック取得後に 1 回呼ぶ操作．同じ保管庫の読み出し関数と書き込み関数を渡す．
- * @returns ロック取得に失敗したらその失敗結果．取得できたら操作の完了を待ち，ロックを解放して操作の結果を返す．
+ * @returns ロックを取得できたら操作の完了を待ち，ロックを解放して操作の結果を返す．取得に失敗したらその失敗結果を返す．
  * @throws 操作が例外を投げた場合もロックを解放し，その例外を伝える．
  */
-export type WithAuthStoreWriteLock = (
+export type WithAuthStoreWriteLock = <T>(
   operation: (
     readRecord: ReadAuthStoreRecord,
     writeRecord: WriteAuthStoreRecord,
-  ) => Promise<Result<void>>,
-) => Promise<Result<void>>
+  ) => Promise<Result<T>>,
+) => Promise<Result<T>>
 
 /** Windows と WSL の保管庫が提供する，Google 連携記録の読み出しと排他更新の入口． */
 export type AuthStore = {
