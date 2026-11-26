@@ -25,6 +25,8 @@ export type ErrorParams = {
   INPUT_UNSUPPORTED_URL: undefined
   INPUT_INVALID_VIDEO_ID: undefined
   INPUT_INVALID_TRANSCRIPT_CURSOR: undefined
+  INPUT_INVALID_PLAYLIST: undefined
+  INPUT_INVALID_PLAYLIST_CURSOR: undefined
   YOUTUBE_TIMEOUT: {
     readonly timeoutMs: number
   }
@@ -104,6 +106,9 @@ export type ErrorParams = {
   AUTH_STORE_LOCKED: undefined
   AUTH_STORE_UNAVAILABLE: undefined
   AUTH_CHANNEL_UNCONFIRMED: undefined
+  PLAYLIST_UNAVAILABLE: {
+    readonly httpStatus: number
+  }
   AUTH_STORE_RECORD_INVALID: {
     readonly reason: 'invalid-json' | 'invalid-state'
   }
@@ -217,6 +222,18 @@ export const errorConfigs = {
     level: 'info',
     message:
       'Invalid transcript cursor. Use the nextCursor from a previous page or start again with video.',
+  },
+  INPUT_INVALID_PLAYLIST: {
+    code: 2007,
+    level: 'info',
+    message:
+      'Pass a YouTube playlist ID or a playlist page URL such as https://www.youtube.com/playlist?list=ID.',
+  },
+  INPUT_INVALID_PLAYLIST_CURSOR: {
+    code: 2008,
+    level: 'info',
+    message:
+      'Invalid playlist cursor. Check the selected channel and restart this tool with its first-page arguments.',
   },
   YOUTUBE_TIMEOUT: {
     code: 3001,
@@ -400,6 +417,12 @@ export const errorConfigs = {
     message:
       'Could not identify a single YouTube channel for this authorization. Restart login and confirm the intended channel.',
   },
+  PLAYLIST_UNAVAILABLE: {
+    code: 3206,
+    level: 'info',
+    message:
+      'The requested playlist is unavailable. Check the playlist ID or URL and the selected YouTube channel.',
+  },
   AUTH_STORE_RECORD_INVALID: {
     code: 3207,
     level: 'error',
@@ -498,19 +521,18 @@ export const errorConfigs = {
   AUTH_TOKEN_REFRESH_FAILED: {
     code: 3224,
     level: 'warn',
-    message:
-      'Could not verify the saved Google credential. Check the connection and restart login.',
+    message: 'Could not verify the saved Google credential. Check the connection and try again.',
   },
   AUTH_TOKEN_TIMEOUT: {
     code: 3225,
     level: 'warn',
-    message: 'The Google token request timed out. Check the connection and restart login.',
+    message: 'The Google token request timed out. Check the connection and try again.',
   },
   AUTH_TOKEN_RESPONSE_INVALID: {
     code: 3226,
     level: 'error',
     message:
-      'Google returned an invalid token response. Restart login. If the problem persists, report the error code.',
+      'Google returned an unusable token response. Try again. If the problem persists, report the error code.',
   },
   AUTH_SCOPE_NOT_GRANTED: {
     code: 3227,

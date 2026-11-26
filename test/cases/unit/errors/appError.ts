@@ -208,6 +208,31 @@ export const appErrorSuite = {
         },
       },
     },
+    invalidPlaylist: {
+      id: 'unit.errors.invalidPlaylist',
+      title: 'guides the user to a playlist ID or playlist page URL',
+      condition: 'An INPUT_INVALID_PLAYLIST error is constructed.',
+      expectedResult:
+        'The code is 2007, the level is info, and the message gives an example of a supported playlist page URL.',
+    },
+    invalidPlaylistCursor: {
+      id: 'unit.errors.invalidPlaylistCursor',
+      title: 'guides the user to restart playlist pagination on the selected channel',
+      condition: 'An INPUT_INVALID_PLAYLIST_CURSOR error is constructed.',
+      expectedResult:
+        'The code is 2008, the level is info, and the public message explains how to restart the same tool.',
+    },
+    playlistUnavailable: {
+      id: 'unit.errors.playlistUnavailable',
+      title: 'gives the same playlist recovery instructions and retains the upstream HTTP status',
+      condition: 'PLAYLIST_UNAVAILABLE is constructed with the status from the YouTube response.',
+      expectedResult:
+        'The code is 3206, the level is info, and the fixed message asks the user to check the playlist and channel. Only params records the status.',
+      patterns: {
+        forbidden: { label: 'forbidden', condition: 'The HTTP status is 403.' },
+        notFound: { label: 'not found', condition: 'The HTTP status is 404.' },
+      },
+    },
     transcriptClassification: {
       id: 'unit.errors.transcriptClassification',
       title: 'reports the public transcript error with its code, level, and message',
@@ -502,19 +527,19 @@ export const appErrorSuite = {
           label: 'credential verification failure',
           condition: 'The name is AUTH_TOKEN_REFRESH_FAILED.',
           expectedResult:
-            'Code 3224, level warn. Could not verify the saved Google credential. Check the connection and restart login.',
+            'Code 3224, level warn. Could not verify the saved Google credential. Check the connection and try again.',
         },
         tokenTimeout: {
           label: 'token timeout',
           condition: 'The name is AUTH_TOKEN_TIMEOUT.',
           expectedResult:
-            'Code 3225, level warn. The Google token request timed out. Check the connection and restart login.',
+            'Code 3225, level warn. The Google token request timed out. Check the connection and try again.',
         },
         tokenResponseInvalid: {
           label: 'invalid token response',
           condition: 'The name is AUTH_TOKEN_RESPONSE_INVALID.',
           expectedResult:
-            'Code 3226, level error. Google returned an invalid token response. Restart login. If the problem persists, report the error code.',
+            'Code 3226, level error. Google returned an unusable token response. Try again. If the problem persists, report the error code.',
         },
         scopeNotGranted: {
           label: 'YouTube read access not granted',

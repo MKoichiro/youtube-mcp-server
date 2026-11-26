@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest'
+import { ZodError } from 'zod'
+
+import {
+  decodePlaylistCursor,
+  encodePlaylistCursor,
+  type PlaylistCursorPayload,
+} from '#src/tools/playlistPagination/playlistCursorCodec'
+import { caseRows, caseTitle } from '#test/cases/helpers'
+import { playlistCursorCodecSuite } from '#test/cases/unit/tools/playlistPagination/playlistCursorCodec'
+
+const cases = playlistCursorCodecSuite.cases
+const playlists = {
+  version: 1,
+  channelId: 'UC123',
+  pageSize: 3,
+  pageToken: 'next-page',
+  tool: 'list-my-playlists',
+} as const
+const items = { ...playlists, tool: 'list-playlist-items', playlistId: 'PL123' } as const
+
+// 期待する表現は実装の encoder を使わず，既知の JSON から作る．
+const commonJson = '{"version":1,"channelId":"UC123","pageSize":3,"pageToken":"next-page",'
+const playlistsJson = commonJson + '"tool":"list-my-playlists"}'
+const itemsJson = commonJson + '"tool":"list-playlist-items","playlistId":"PL123"}'
+const base64url = (text: string | Buffer): string => Buffer.from(text).toString('base64url')
+const playlistsCursor = base64url(playlistsJson)
+const itemsCursor = base64url(itemsJson)
+
+// 内部の呼び出し元が不正な値を渡した場合にも encode が検証することを確認する．
+const expectInvalidPayload = (value: unknown): void => {
+  expect(() => encodePlaylistCursor(value as PlaylistCursorPayload)).toThrow(ZodError)
+  expect(decodePlaylistCursor(base64url(JSON.stringify(value)))).toBeNull()
+}
+
+describe('playlistCursorCodec', () => {
+  it.each(
+    caseRows(cases.examples, {
+      playlists: { payload: playlists, cursor: playlistsCursor },
+      items: { payload: items, cursor: itemsCursor },
+    }),
+  )('$name', ({ data }) => {
+    expect(encodePlaylistCursor(data.payload)).toBe(data.cursor)
+    expect(data.cursor).toMatch(/^[A-Za-z0-9_-]+$/)
+    expect(decodePlaylistCursor(data.cursor)).toStrictEqual(data.payload)
+  })
+
+  it.each(
+    caseRows(cases.validValues, {
+      minimum: { ...playlists, channelId: 'A', pageSize: 1 },
+      maximum: { ...items, pageSize: 50, playlistId: 'PL_12-3' },
+      token: { ...items, pageToken: ' +/日本語=\n' },
+      longToken: { ...playlists, pageToken: 'x'.repeat(1_024) },
+    }),
+  )('$name', ({ data }) => {
+    expect(decodePlaylistCursor(encodePlaylistCursor(data))).toStrictEqual(data)
+  })
+
+  it(caseTitle(cases.independent), () => {
+    const first = decodePlaylistCursor(itemsCursor)
+    expect(first).toStrictEqual(items)
+    if (first === null) {
+      throw new Error('Expected a valid cursor')
+    }
+    first.pageToken = 'consumed'
+    expect(decodePlaylistCursor(itemsCursor)).toStrictEqual(items)
+  })
+
+  it(caseTitle(cases.stableOrder), () => {
+    const reordered = {
+      tool: playlists.tool,
+      channelId: playlists.channelId,
+      pageToken: playlists.pageToken,
+      pageSize: playlists.pageSize,
+      version: playlists.version,
+    }
+    expect(encodePlaylistCursor(reordered)).toBe(playlistsCursor)
+  })
+
+  it.each(
+    caseRows(cases.missing, {
+      version: 'version',
+      channelId: 'channelId',
+      pageSize: 'pageSize',
+      pageToken: 'pageToken',
+      tool: 'tool',
+      playlistId: 'playlistId',
+    }),
+  )('$name', ({ data }) => {
+    expectInvalidPayload(Object.fromEntries(Object.entries(items).filter(([key]) => key !== data)))
+  })
+
+  it.each(
+    caseRows(cases.invalidPayload, {
+      nullRoot: null,
+      array: [],
+      version: { ...playlists, version: 2 },
+      stringVersion: { ...playlists, version: '1' },
+      tool: { ...playlists, tool: 'other' },
+      emptyChannel: { ...playlists, channelId: '' },
+      spaceChannel: { ...playlists, channelId: 'UC 123' },
+      channelType: { ...playlists, channelId: 123 },
+      zero: { ...playlists, pageSize: 0 },
+      large: { ...playlists, pageSize: 51 },
+      fraction: { ...playlists, pageSize: 1.5 },
+      stringSize: { ...playlists, pageSize: '3' },
+      emptyToken: { ...playlists, pageToken: '' },
+      numericToken: { ...playlists, pageToken: 42 },
+      extra: { ...items, extra: true },
+      unexpectedPlaylist: { ...playlists, playlistId: 'PL123' },
+      emptyPlaylist: { ...items, playlistId: '' },
+      playlistUrl: { ...items, playlistId: 'https://www.youtube.com/playlist?list=PL123' },
+      playlistType: { ...items, playlistId: 123 },
+    }),
+  )('$name', ({ data }) => {
+    expectInvalidPayload(data)
+  })
+
+  const invalidBytes = Buffer.from(playlistsJson, 'utf8')
+  invalidBytes[invalidBytes.indexOf('next-page')] = 0xff
+  it.each(
+    caseRows(cases.invalidText, {
+      empty: '',
+      alphabet: '/' + playlistsCursor,
+      padding: playlistsCursor + '==',
+      // 最終文字 Q を R に替えると，同じバイト列を表すが未使用ビットが 0 にならない．
+      tailBits: playlistsCursor.slice(0, -1) + 'R',
+      newline: playlistsCursor + '\n',
+      truncated: base64url(playlistsJson.slice(0, -1)),
+      reordered: base64url('{"tool":"list-my-playlists",' + commonJson.slice(1, -1) + '}'),
+      spaced: base64url(' ' + playlistsJson),
+      duplicate: base64url(playlistsJson.replace('{"version":1', '{"version":2,"version":1')),
+      invalidUtf8: base64url(invalidBytes),
+    }),
+  )('$name', ({ data }) => {
+    expect(decodePlaylistCursor(data)).toBeNull()
+  })
+})

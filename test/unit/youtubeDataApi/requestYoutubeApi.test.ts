@@ -450,6 +450,79 @@ describe('requestYoutubeApi boundaries', () => {
     expect(JSON.stringify(vi.mocked(logger.debug).mock.calls)).not.toContain('private-')
   })
 
+  it.each(
+    caseRows(cases.playlistHttp, {
+      nextPage: {
+        context: { method: 'playlists.list', hasPageToken: true },
+        status: 400,
+        reason: 'invalidPageToken',
+        code: 2008,
+        params: {},
+      },
+      firstPage: {
+        context: { method: 'playlists.list', hasPageToken: false },
+        status: 400,
+        reason: 'invalidPageToken',
+        code: 3003,
+        params: { httpStatus: 400 },
+      },
+      playlistItems: {
+        context: { method: 'playlistItems.list', hasPageToken: false },
+        status: 404,
+        reason: 'playlistNotFound',
+        code: 3206,
+        params: { httpStatus: 404 },
+      },
+      myPlaylists: {
+        context: { method: 'playlists.list', hasPageToken: false },
+        status: 404,
+        reason: 'playlistNotFound',
+        code: 3003,
+        params: { httpStatus: 404 },
+      },
+    } as const),
+  )('$name', async ({ data: { context, status, reason, code, params } }) => {
+    const body = createBody(
+      JSON.stringify({ error: { message: 'private-playlist-response', errors: [{ reason }] } }),
+    )
+    callMock.mockResolvedValue({ status, data: body })
+
+    const error = expectFailureResult(await request(undefined, context))
+    expect(error.code).toBe(code)
+    expect(error.params).toEqual(params)
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+    expect(error.message).not.toContain('private-')
+    expect(JSON.stringify(vi.mocked(logger.debug).mock.calls)).not.toContain('private-')
+    expect(body.destroyed).toBe(true)
+    expect(callMock).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(
+    caseRows(cases.playlistPrivateCause, {
+      network: {
+        method: 'playlists.list',
+        code: 3002,
+        arrange: (cause: Error) => callMock.mockRejectedValue(cause),
+      },
+      bodyStream: {
+        method: 'playlistItems.list',
+        code: 3004,
+        arrange: (cause: Error) =>
+          callMock.mockResolvedValue({ status: 200, data: createFailingBody(cause) }),
+      },
+    } as const),
+  )('$name', async ({ data: { method, code, arrange } }) => {
+    arrange(new Error('private-playlist-oauth-diagnostic'))
+
+    const error = expectFailureResult(await request(undefined, { method, hasPageToken: false }))
+    expect(error.code).toBe(code)
+    expect(error.params).toEqual({})
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+    expect(error.message).not.toContain('private-')
+    expect(JSON.stringify(vi.mocked(logger.debug).mock.calls)).not.toContain('private-')
+    expect(callMock).toHaveBeenCalledTimes(1)
+  })
+
   it(caseTitle(cases.setupException), async () => {
     const cause = new Error('Failed to create timeout signal')
     vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {

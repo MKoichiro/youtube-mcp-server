@@ -196,6 +196,43 @@ describe('AppError', () => {
     expect(error.level).toBe(level)
   })
 
+  it(caseTitle(cases.invalidPlaylist), () => {
+    const error = new AppError('INPUT_INVALID_PLAYLIST')
+    expect(error.name).toBe('INPUT_INVALID_PLAYLIST')
+    expect(error.code).toBe(2007)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(
+      'Pass a YouTube playlist ID or a playlist page URL such as https://www.youtube.com/playlist?list=ID.',
+    )
+  })
+
+  it(caseTitle(cases.invalidPlaylistCursor), () => {
+    const error = new AppError('INPUT_INVALID_PLAYLIST_CURSOR')
+    expect(error.name).toBe('INPUT_INVALID_PLAYLIST_CURSOR')
+    expect(error.code).toBe(2008)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(
+      'Invalid playlist cursor. Check the selected channel and restart this tool with its first-page arguments.',
+    )
+  })
+
+  it.each(
+    caseRows(cases.playlistUnavailable, {
+      forbidden: 403,
+      notFound: 404,
+    }),
+  )('$name', ({ data: httpStatus }) => {
+    const error = new AppError('PLAYLIST_UNAVAILABLE', { params: { httpStatus } })
+
+    expect(error.name).toBe('PLAYLIST_UNAVAILABLE')
+    expect(error.code).toBe(3206)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(
+      'The requested playlist is unavailable. Check the playlist ID or URL and the selected YouTube channel.',
+    )
+    expect(error.params).toStrictEqual({ httpStatus })
+  })
+
   it.each(
     caseRows(cases.transcriptClassification, {
       invalidCursor: {
@@ -518,20 +555,20 @@ describe('AppError', () => {
         code: 3224,
         level: 'warn',
         message:
-          'Could not verify the saved Google credential. Check the connection and restart login.',
+          'Could not verify the saved Google credential. Check the connection and try again.',
       },
       tokenTimeout: {
         name: 'AUTH_TOKEN_TIMEOUT',
         code: 3225,
         level: 'warn',
-        message: 'The Google token request timed out. Check the connection and restart login.',
+        message: 'The Google token request timed out. Check the connection and try again.',
       },
       tokenResponseInvalid: {
         name: 'AUTH_TOKEN_RESPONSE_INVALID',
         code: 3226,
         level: 'error',
         message:
-          'Google returned an invalid token response. Restart login. If the problem persists, report the error code.',
+          'Google returned an unusable token response. Try again. If the problem persists, report the error code.',
       },
       scopeNotGranted: {
         name: 'AUTH_SCOPE_NOT_GRANTED',

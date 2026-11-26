@@ -70,6 +70,7 @@ describe('wslAuthStore', () => {
     })
     let finishWriting!: () => void
     const saved = success(undefined)
+    const operationResult = success({ channelId: 'example-channel' })
     write.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
@@ -80,7 +81,8 @@ describe('wslAuthStore', () => {
 
     const update = wslAuthStore.withWriteLock(async (readRecord, writeRecord) => {
       expect(await readRecord()).toStrictEqual(success('record'))
-      return writeRecord('changed')
+      const result = await writeRecord('changed')
+      return result.ok ? operationResult : result
     })
     expect(findItem).not.toHaveBeenCalled()
     finishAcquiring()
@@ -92,7 +94,7 @@ describe('wslAuthStore', () => {
     expect(write).toHaveBeenCalledExactlyOnceWith('changed')
     expect(lock.fd).toBeGreaterThanOrEqual(0)
     finishWriting()
-    expect(await update).toBe(saved)
+    expect(await update).toBe(operationResult)
     expect(lock.fd).toBe(-1)
   })
 

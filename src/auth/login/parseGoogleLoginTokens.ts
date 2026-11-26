@@ -22,7 +22,7 @@ export interface GoogleLoginTokens {
 
 /**
  * 認証コードの交換またはアクセストークンの再取得で得た応答を検証し，チャンネル照合に渡す値を取り出す．
- * 応答に scope があれば要求した権限と照合する．再取得時に省略された場合は resolveLoginRefreshToken が Google に照会する．
+ * 応答に scope があれば要求した権限と照合する．再取得時に省略された場合は refreshGoogleAccessToken が Google に照会する．
  *
  * @param value - 認証コード交換時は getToken の結果に含まれる tokens，再取得時は SDK の tokens イベントで複製した応答．
  * @param requestedScope - 同意リクエストに指定した YouTube 読み取りスコープ 1 件．

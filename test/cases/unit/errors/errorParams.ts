@@ -12,6 +12,14 @@ export const errorParamsSuite = {
       expectedResult:
         'HTTP errors require a numeric httpStatus and timeout errors require a numeric timeoutMs.',
     },
+    playlistUnavailableParameters: {
+      id: 'unit.error-params.playlistUnavailableParameters',
+      title: 'requires a numeric HTTP status for an unavailable playlist',
+      condition:
+        'The AppError and failure signatures are checked with a numeric httpStatus, missing parameters, an incorrect key or a string status.',
+      expectedResult:
+        'Both signatures require the numeric status. The options type has a required readonly httpStatus and an optional cause.',
+    },
     httpConfigurationParameters: {
       id: 'unit.error-params.httpConfigurationParameters',
       title: 'requires one of the three HTTP configuration field names',

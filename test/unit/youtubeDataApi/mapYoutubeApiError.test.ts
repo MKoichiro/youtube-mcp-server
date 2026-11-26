@@ -2,7 +2,10 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 
 import { AppError, type AppErrorArgs } from '#src/errors/index'
-import { mapYoutubeApiError } from '#src/youtubeDataApi/mapYoutubeApiError'
+import {
+  mapYoutubeApiError,
+  type YoutubeApiRequestContext,
+} from '#src/youtubeDataApi/mapYoutubeApiError'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { mapYoutubeApiErrorSuite } from '#test/cases/unit/youtubeDataApi/mapYoutubeApiError'
 
@@ -11,6 +14,9 @@ const errorInfoType = 'type.googleapis.com/google.rpc.ErrorInfo'
 
 // 公開番号とログレベルの期待値は，製品側のカタログから読み込まない．
 const classifications = {
+  cursor: { name: 'INPUT_INVALID_PLAYLIST_CURSOR', code: 2008, level: 'info' },
+  unavailable: { name: 'PLAYLIST_UNAVAILABLE', code: 3206, level: 'info' },
+  channelAccess: { name: 'AUTH_CHANNEL_ACCESS_DENIED', code: 3229, level: 'warn' },
   http: { name: 'YOUTUBE_HTTP_ERROR', code: 3003, level: 'warn' },
   quota: { name: 'YOUTUBE_QUOTA_EXCEEDED', code: 3007, level: 'warn' },
   auth: { name: 'YOUTUBE_AUTH_ERROR', code: 3008, level: 'error' },
@@ -22,17 +28,27 @@ const classifications = {
 
 type Classification = keyof typeof classifications
 
-/** 分類と，HTTP 失敗に共通する公開境界を確認する． */
+/**
+ * HTTP 失敗の分類・診断項目を確認する．
+ *
+ * @param httpStatus - 応答から得た実際の HTTP ステータス．
+ * @param body - SDK が受け取ったエラー本文．
+ * @param classification - 期待するエラー分類を表すテスト内のキー．
+ * @param context - SDK 要求の用途．省略時は API キーを使う要求を検証する．
+ * @returns 分類・診断項目を確認したエラー．
+ * @throws 実際の分類や診断項目が期待と異なる場合．
+ */
 const expectClassification = (
   httpStatus: number,
   body: unknown,
   classification: Classification,
+  context?: YoutubeApiRequestContext,
 ): AppError => {
-  const error = mapYoutubeApiError(httpStatus, body)
+  const error = mapYoutubeApiError(httpStatus, body, context)
 
   expect(error).toBeInstanceOf(AppError)
   expect(error).toMatchObject(classifications[classification])
-  expect(error.params).toEqual({ httpStatus })
+  expect(error.params).toStrictEqual(classification === 'cursor' ? {} : { httpStatus })
   expect(Object.hasOwn(error, 'cause')).toBe(false)
   return error
 }
@@ -212,6 +228,138 @@ describe('mapYoutubeApiError', () => {
         expectClassification(httpStatus, body, classification)
       }
     }
+  })
+
+  it.each(
+    caseRows(cases.playlistUnavailable, {
+      unsupported: { status: 400, reason: 'playlistOperationUnsupported', mine: 'http' },
+      inaccessible: { status: 403, reason: 'playlistItemsNotAccessible', mine: 'permission' },
+      history: { status: 403, reason: 'watchHistoryNotAccessible', mine: 'permission' },
+      later: { status: 403, reason: 'watchLaterNotAccessible', mine: 'permission' },
+      missing: { status: 404, reason: 'playlistNotFound', mine: 'http' },
+    } as const),
+  )('$name', ({ data: { status, reason, mine } }) => {
+    const body = { error: { errors: [{ reason }] } }
+    for (const hasPageToken of [false, true]) {
+      expectClassification(status, body, 'unavailable', {
+        method: 'playlistItems.list',
+        hasPageToken,
+      })
+      expectClassification(status, body, mine, { method: 'playlists.list', hasPageToken })
+    }
+    // 既知の理由でも，ステータスとの組み合わせが違えばリストに固有の失敗とは判定できない．
+    const wrongStatus = status === 400 ? 404 : 400
+    expectClassification(wrongStatus, body, 'http', {
+      method: 'playlistItems.list',
+      hasPageToken: false,
+    })
+  })
+
+  it.each(
+    caseRows(cases.playlistCursor, {
+      continued: { status: 400, hasPageToken: true, expected: 'cursor' },
+      first: { status: 400, hasPageToken: false, expected: 'http' },
+      forbidden: { status: 403, hasPageToken: true, expected: 'permission' },
+      notFound: { status: 404, hasPageToken: true, expected: 'http' },
+    } as const),
+  )('$name', ({ data: { status, hasPageToken, expected } }) => {
+    const body = {
+      error: {
+        details: [{ '@type': errorInfoType, domain: 'googleapis.com', reason: 'invalidPageToken' }],
+      },
+    }
+    for (const method of ['playlists.list', 'playlistItems.list'] as const) {
+      expectClassification(status, body, expected, { method, hasPageToken })
+    }
+  })
+
+  it.each(
+    caseRows(cases.playlistFallback, {
+      unauthorized: { status: 401, reason: 'keyInvalid', expected: 'http' },
+      authReason: { status: 400, reason: 'keyInvalid', expected: 'http' },
+      languageReason: { status: 400, reason: 'invalidLanguage', expected: 'http' },
+      permission: { status: 400, reason: 'insufficientPermissions', expected: 'permission' },
+      forbidden: { status: 403, reason: 'unknownReason', expected: 'permission' },
+      notFound: { status: 404, reason: 'unknownReason', expected: 'http' },
+    } as const),
+  )('$name', ({ data: { status, reason, expected } }) => {
+    const body = {
+      error: { code: 400, message: 'invalidPageToken playlistNotFound', errors: [{ reason }] },
+    }
+    for (const method of ['playlists.list', 'playlistItems.list'] as const) {
+      expectClassification(status, body, expected, { method, hasPageToken: true })
+    }
+  })
+
+  it.each(
+    caseRows(cases.playlistPriority, {
+      server: { status: 503, reasons: ['playlistNotFound', 'quotaExceeded'], expected: 'server' },
+      tooMany: { status: 429, reasons: ['playlistNotFound', 'invalidPageToken'], expected: 'rate' },
+      quota: {
+        status: 403,
+        reasons: ['playlistItemsNotAccessible', 'rateLimitExceeded', 'quotaExceeded'],
+        expected: 'quota',
+      },
+      rate: {
+        status: 403,
+        reasons: ['playlistItemsNotAccessible', 'rateLimitExceeded'],
+        expected: 'rate',
+      },
+      cursor: {
+        status: 400,
+        reasons: ['playlistOperationUnsupported', 'invalidPageToken'],
+        expected: 'cursor',
+      },
+      playlist: {
+        status: 403,
+        reasons: ['forbidden', 'playlistItemsNotAccessible'],
+        expected: 'unavailable',
+      },
+    } as const),
+  )('$name', ({ data: { status, reasons, expected } }) => {
+    for (const ordered of [reasons, [...reasons].reverse()]) {
+      const body = {
+        error: {
+          code: 401,
+          message: 'private-response-body',
+          errors: [{ reason: ordered[0] }],
+          details: ordered
+            .slice(1)
+            .map((reason) => ({ '@type': errorInfoType, domain: 'googleapis.com', reason })),
+        },
+      }
+      const error = expectClassification(status, body, expected, {
+        method: 'playlistItems.list',
+        hasPageToken: true,
+      })
+      expect(JSON.stringify(error)).not.toContain('private-response-body')
+    }
+  })
+
+  it.each(
+    caseRows(cases.otherContexts, {
+      apiKey: 'api-key',
+      login: 'channel-login',
+    } as const),
+  )('$name', ({ data: context }) => {
+    expectClassification(
+      400,
+      { error: { errors: [{ reason: 'invalidPageToken' }] } },
+      'http',
+      context,
+    )
+    expectClassification(
+      404,
+      { error: { errors: [{ reason: 'playlistNotFound' }] } },
+      'http',
+      context,
+    )
+    expectClassification(
+      403,
+      { error: { errors: [{ reason: 'playlistItemsNotAccessible' }] } },
+      context === 'api-key' ? 'permission' : 'channelAccess',
+      context,
+    )
   })
 
   it(caseTitle(cases.errorInfoMetadata), () => {

@@ -1,16 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { saveActiveChannel } from '#src/auth/channelSelection/saveActiveChannel'
-import type {
-  ReadAuthStoreRecord,
-  WithAuthStoreWriteLock,
-  WriteAuthStoreRecord,
-} from '#src/auth/store/authStore'
+import type { ReadAuthStoreRecord, WriteAuthStoreRecord } from '#src/auth/store/authStore'
 import type { AuthStoreState } from '#src/auth/store/authStoreState'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { saveActiveChannelSuite } from '#test/cases/unit/auth/channelSelection/saveActiveChannel'
+import { mockAuthStoreWriteLock } from '#test/helpers/mockAuthStoreWriteLock'
 import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const cases = saveActiveChannelSuite.cases
@@ -29,7 +26,7 @@ const createStore = (state: AuthStoreState | null) => {
     .fn<ReadAuthStoreRecord>()
     .mockResolvedValue(success(state === null ? null : JSON.stringify(state)))
   const write = vi.fn<WriteAuthStoreRecord>().mockResolvedValue(success(undefined))
-  const lock = vi.fn<WithAuthStoreWriteLock>((operation) => operation(read, write))
+  const lock = mockAuthStoreWriteLock((operation) => operation(read, write))
   return { read, write, lock }
 }
 

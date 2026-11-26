@@ -175,6 +175,10 @@ describe('resolveLoginRefreshToken', () => {
         bodies: [{ ...scoped, access_token: 'invalid token' }],
         error: { name: EN.AUTH_TOKEN_RESPONSE_INVALID, code: 3226 },
       },
+      expired: {
+        bodies: [{ ...scoped, expires_in: -1 }],
+        error: { name: EN.AUTH_TOKEN_RESPONSE_INVALID, code: 3226 },
+      },
       scope: {
         bodies: [{ ...tokens, scope: 'email' }],
         error: { name: EN.AUTH_SCOPE_NOT_GRANTED, code: 3227 },

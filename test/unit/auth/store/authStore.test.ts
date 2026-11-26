@@ -11,7 +11,10 @@ import { caseTitle } from '#test/cases/helpers'
 import { authStoreSuite } from '#test/cases/unit/auth/store/authStore'
 
 const cases = authStoreSuite.cases
-type LockedOperation = Parameters<WithAuthStoreWriteLock>[0]
+type LockedOperation<T> = (
+  readRecord: ReadAuthStoreRecord,
+  writeRecord: WriteAuthStoreRecord,
+) => Promise<Result<T>>
 
 describe('AuthStore', () => {
   it(caseTitle(cases.records), () => {
@@ -24,11 +27,8 @@ describe('AuthStore', () => {
   })
 
   it(caseTitle(cases.lock), () => {
-    expectTypeOf<LockedOperation>().toEqualTypeOf<
-      (readRecord: ReadAuthStoreRecord, writeRecord: WriteAuthStoreRecord) => Promise<Result<void>>
-    >()
     expectTypeOf<WithAuthStoreWriteLock>().toEqualTypeOf<
-      (operation: LockedOperation) => Promise<Result<void>>
+      <T>(operation: LockedOperation<T>) => Promise<Result<T>>
     >()
   })
 
@@ -41,7 +41,7 @@ describe('AuthStore', () => {
     expectTypeOf<LegacyFailure<'locked'>>().not.toExtend<ReturnType<ReadAuthStoreRecord>>()
     expectTypeOf<LegacyFailure<'unavailable'>>().not.toExtend<ReturnType<WriteAuthStoreRecord>>()
     expectTypeOf<LegacyFailure<'registration-changed'>>().not.toExtend<
-      ReturnType<LockedOperation>
+      ReturnType<Parameters<WithAuthStoreWriteLock>[0]>
     >()
   })
 })

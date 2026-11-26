@@ -225,6 +225,155 @@ export const mapYoutubeApiErrorSuite = {
       expectedResult:
         'Server errors win first; applicable quota, rate, authentication, and permission rules win over lower-priority reasons regardless of ordering.',
     },
+    playlistUnavailable: {
+      id: 'unit.mapYoutubeApiError.playlistUnavailable',
+      title: 'classifies only a matching playlist item status and reason',
+      condition:
+        'Both list methods receive the same reason on the first and subsequent pages. The item method also receives a different HTTP status.',
+      expectedResult:
+        'Only the matching item request returns 3206. The other method uses its status fallback and the mismatched status returns 3003.',
+      patterns: {
+        unsupported: {
+          label: 'unsupported operation',
+          condition: 'HTTP 400 contains playlistOperationUnsupported.',
+        },
+        inaccessible: {
+          label: 'inaccessible playlist',
+          condition: 'HTTP 403 contains playlistItemsNotAccessible.',
+        },
+        history: {
+          label: 'watch history',
+          condition: 'HTTP 403 contains watchHistoryNotAccessible.',
+        },
+        later: { label: 'watch later', condition: 'HTTP 403 contains watchLaterNotAccessible.' },
+        missing: { label: 'missing playlist', condition: 'HTTP 404 contains playlistNotFound.' },
+      },
+    },
+    playlistCursor: {
+      id: 'unit.mapYoutubeApiError.playlistCursor',
+      title: 'classifies an upstream invalid page token for the actual page request',
+      condition: 'Both list methods receive invalidPageToken in Google ErrorInfo.',
+      expectedResult: 'Only a continuation request with HTTP 400 returns 2008 and empty params.',
+      patterns: {
+        continued: {
+          label: 'continuation on 400',
+          condition: 'The SDK sent a page token and received HTTP 400.',
+        },
+        first: {
+          label: 'first page on 400',
+          condition: 'The SDK sent no page token and received HTTP 400.',
+          expectedResult: 'Returns HTTP error 3003 with status 400.',
+        },
+        forbidden: {
+          label: 'continuation on 403',
+          condition: 'The SDK sent a page token and received HTTP 403.',
+          expectedResult: 'Returns permission error 3009 with status 403.',
+        },
+        notFound: {
+          label: 'continuation on 404',
+          condition: 'The SDK sent a page token and received HTTP 404.',
+          expectedResult: 'Returns HTTP error 3003 with status 404.',
+        },
+      },
+    },
+    playlistFallback: {
+      id: 'unit.mapYoutubeApiError.playlistFallback',
+      title: 'uses the appropriate HTTP or permission error for listing requests',
+      condition:
+        'Both list methods receive a continued request failure with unrelated reasons in the body message.',
+      expectedResult: 'Uses the HTTP status and the structured reason to choose the public error.',
+      patterns: {
+        unauthorized: {
+          label: 'unauthorized OAuth request',
+          condition: 'HTTP 401 contains keyInvalid.',
+          expectedResult: 'Returns 3003 instead of advising the user about an API key.',
+        },
+        authReason: {
+          label: 'API key reason',
+          condition: 'HTTP 400 contains keyInvalid.',
+          expectedResult: 'Returns 3003.',
+        },
+        languageReason: {
+          label: 'language reason',
+          condition: 'HTTP 400 contains invalidLanguage.',
+          expectedResult: 'Returns 3003.',
+        },
+        permission: {
+          label: 'permission reason',
+          condition: 'HTTP 400 contains insufficientPermissions.',
+          expectedResult: 'Returns 3009.',
+        },
+        forbidden: {
+          label: 'unclassified forbidden response',
+          condition: 'HTTP 403 has no recognized reason.',
+          expectedResult: 'Returns 3009.',
+        },
+        notFound: {
+          label: 'unclassified missing response',
+          condition: 'HTTP 404 has no recognized reason.',
+          expectedResult: 'Returns 3003.',
+        },
+      },
+    },
+    playlistPriority: {
+      id: 'unit.mapYoutubeApiError.playlistPriority',
+      title: 'resolves competing reasons across both response formats',
+      condition: 'A continued playlist item request receives competing reasons in both orders.',
+      expectedResult:
+        'Returns the highest priority classification without copying the response body.',
+      patterns: {
+        server: {
+          label: 'server failure',
+          condition: 'HTTP 503 includes playlist and quota reasons.',
+          expectedResult: 'Returns 3010.',
+        },
+        tooMany: {
+          label: 'too many requests',
+          condition: 'HTTP 429 includes playlist and cursor reasons.',
+          expectedResult: 'Returns 3011.',
+        },
+        quota: {
+          label: 'quota before rate or playlist',
+          condition: 'HTTP 403 includes playlist, rate and quota reasons.',
+          expectedResult: 'Returns 3007.',
+        },
+        rate: {
+          label: 'rate before playlist',
+          condition: 'HTTP 403 includes playlist and rate reasons.',
+          expectedResult: 'Returns 3011.',
+        },
+        cursor: {
+          label: 'cursor before playlist',
+          condition: 'HTTP 400 includes playlist and cursor reasons.',
+          expectedResult: 'Returns 2008.',
+        },
+        playlist: {
+          label: 'playlist before general permission',
+          condition: 'HTTP 403 includes forbidden and playlistItemsNotAccessible.',
+          expectedResult: 'Returns 3206.',
+        },
+      },
+    },
+    otherContexts: {
+      id: 'unit.mapYoutubeApiError.otherContexts',
+      title: 'keeps playlist classifications out of other YouTube requests',
+      condition:
+        'Other request contexts receive invalidPageToken on 400, playlistNotFound on 404 and playlistItemsNotAccessible on 403.',
+      expectedResult:
+        'Both contexts return 3003 for statuses 400 and 404. The forbidden response follows its own context.',
+      patterns: {
+        apiKey: {
+          label: 'API key request',
+          condition: 'The request uses an API key.',
+          expectedResult: 'HTTP 403 returns the permission error 3009.',
+        },
+        login: {
+          label: 'channel login',
+          condition: 'The request checks the login channel.',
+          expectedResult: 'HTTP 403 returns the channel access error 3229.',
+        },
+      },
+    },
     errorInfoMetadata: {
       id: 'unit.mapYoutubeApiError.errorInfoMetadata',
       title: 'requires both the Google ErrorInfo type and domain',
