@@ -5,6 +5,8 @@ import { SERVER_INFO } from '#src/serverInfo'
 import { registerGetVideoInfo } from '#src/tools/getVideoInfo/registerGetVideoInfo'
 import { createTranscriptStore } from '#src/tools/getVideoTranscript/createTranscriptStore'
 import { registerGetVideoTranscript } from '#src/tools/getVideoTranscript/registerGetVideoTranscript'
+import { registerListMyPlaylists } from '#src/tools/listMyPlaylists/registerListMyPlaylists'
+import { registerListPlaylistItems } from '#src/tools/listPlaylistItems/registerListPlaylistItems'
 import { registerTools } from '#src/tools/registerTools'
 import { createToolRunner, type ToolRunner } from '#src/tools/runTool'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
@@ -17,6 +19,8 @@ const cases = registerToolsSuite.cases
 // 各 Tool の登録と runner の生成を置き換え，registerTools が両者をつなぐことだけを確認する．
 vi.mock('#src/tools/getVideoInfo/registerGetVideoInfo')
 vi.mock('#src/tools/getVideoTranscript/registerGetVideoTranscript')
+vi.mock('#src/tools/listMyPlaylists/registerListMyPlaylists')
+vi.mock('#src/tools/listPlaylistItems/registerListPlaylistItems')
 vi.mock('#src/tools/runTool')
 
 beforeEach(() => {
@@ -31,7 +35,12 @@ describe('registerTools', () => {
     const server = new McpServer({ name: SERVER_INFO.NAME, version: SERVER_INFO.VERSION })
     const youtubeClient = createYoutubeClient(YTF.API_KEY.DUMMY)
 
-    const dependencies = { youtubeClient, store: createTranscriptStore(), trackCleanup: vi.fn() }
+    const dependencies = {
+      youtubeClient,
+      store: createTranscriptStore(),
+      trackCleanup: vi.fn(),
+      getActiveChannelClient: vi.fn(),
+    }
     const waitForTools = registerTools(server, dependencies)
 
     expect(createToolRunner).toHaveBeenCalledExactlyOnceWith()
@@ -46,6 +55,17 @@ describe('registerTools', () => {
       runner.runTool,
     )
     expect(vi.mocked(registerGetVideoTranscript).mock.calls[0]?.[1]).toBe(dependencies)
+    expect(registerListMyPlaylists).toHaveBeenCalledExactlyOnceWith(
+      server,
+      dependencies.getActiveChannelClient,
+      runner.runTool,
+    )
+    expect(registerListPlaylistItems).toHaveBeenCalledExactlyOnceWith(
+      server,
+      dependencies.getActiveChannelClient,
+      runner.runTool,
+    )
+    expect(dependencies.getActiveChannelClient).not.toHaveBeenCalled()
     expect(waitForTools).toBe(runner.waitForTools)
   })
 })

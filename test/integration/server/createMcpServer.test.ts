@@ -4,8 +4,10 @@ import type { StreamMethodOptions, youtube_v3 } from '@googleapis/youtube'
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { GetActiveChannelClient } from '#src/auth/channelAccess/createActiveChannelClientProvider'
+import { ERROR_NAMES as EN } from '#src/errors/index'
 import { logger } from '#src/logging/index'
-import { success } from '#src/result/index'
+import { failure, success } from '#src/result/index'
 import { createMcpServer } from '#src/server/createMcpServer'
 import {
   createMcpServerLifecycle,
@@ -13,16 +15,14 @@ import {
   type ReportError,
 } from '#src/server/lifecycle'
 import { SERVER_INFO } from '#src/serverInfo'
-import {
-  createTranscriptStore,
-  type TranscriptStore,
-} from '#src/tools/getVideoTranscript/createTranscriptStore'
+import type { ToolDependencies } from '#src/tools/createToolDependencies'
+import { createTranscriptStore } from '#src/tools/getVideoTranscript/createTranscriptStore'
 import {
   fetchVideoSubtitles,
   type VideoSubtitleResult,
 } from '#src/tools/getVideoTranscript/fetchVideoSubtitles'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
-import { caseTitle } from '#test/cases/helpers'
+import { caseRows, caseTitle } from '#test/cases/helpers'
 import { createMcpServerSuite } from '#test/cases/integration/server/createMcpServer'
 import { YTF } from '#test/fixtures/youtube'
 
@@ -50,6 +50,13 @@ type StreamList = (
 ) => Promise<{ status: number; data: Readable | string }>
 
 const reportError = vi.fn<ReportError>()
+const getActiveChannelClient = vi.fn<GetActiveChannelClient>()
+const publishedNames = [
+  'get-video-info',
+  'get-video-transcript',
+  'list-my-playlists',
+  'list-playlist-items',
+]
 const clients: Client[] = []
 const pendingCalls: Promise<unknown>[] = []
 const releaseRequests: (() => void)[] = []
@@ -73,11 +80,11 @@ const outputFields = [
 
 let youtubeClient: youtube_v3.Youtube
 let videos: { list: StreamList }
-let store: TranscriptStore
+let dependencies: ToolDependencies
 let lifecycle: McpServerLifecycle
 
 const connectServer = async () => {
-  const server = createMcpServer(youtubeClient, store, lifecycle, reportError)
+  const server = createMcpServer(dependencies, lifecycle, reportError)
   const client = new Client({ name: 'server-factory-test', version: '1.0.0' })
   clients.push(client)
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
@@ -93,8 +100,13 @@ beforeEach(() => {
   vi.spyOn(videos, 'list').mockImplementation(() => {
     throw new Error('Unexpected SDK request')
   })
-  store = createTranscriptStore()
   lifecycle = createMcpServerLifecycle(reportError)
+  dependencies = {
+    youtubeClient,
+    store: createTranscriptStore(),
+    trackCleanup: (cleanup) => lifecycle.trackCleanup(cleanup),
+    getActiveChannelClient,
+  }
 })
 
 afterEach(async () => {
@@ -124,10 +136,7 @@ describe('createMcpServer', () => {
       name: SERVER_INFO.NAME,
       version: SERVER_INFO.VERSION,
     })
-    expect(tools.map((tool) => tool.name).sort()).toEqual([
-      'get-video-info',
-      'get-video-transcript',
-    ])
+    expect(tools.map((tool) => tool.name).sort()).toEqual(publishedNames)
     const info = tools.find((tool) => tool.name === 'get-video-info')
     const transcript = tools.find((tool) => tool.name === 'get-video-transcript')
     expect(info).toMatchObject({
@@ -171,6 +180,33 @@ describe('createMcpServer', () => {
         required: ['videoId', 'language', 'subtitleType', 'segments', 'nextCursor'],
       },
     })
+    expect(tools.find((tool) => tool.name === 'list-my-playlists')).toMatchObject({
+      title: 'List my YouTube playlists',
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        type: 'object',
+        maxProperties: 1,
+        properties: { pageSize: { type: 'integer' }, cursor: { type: 'string' } },
+      },
+      outputSchema: { type: 'object', required: ['playlists', 'nextCursor'] },
+    })
+    expect(tools.find((tool) => tool.name === 'list-playlist-items')).toMatchObject({
+      title: 'List YouTube playlist items',
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        type: 'object',
+        if: { required: ['cursor'] },
+        then: { maxProperties: 1 },
+        else: { required: ['playlist'] },
+        properties: {
+          playlist: { type: 'string' },
+          pageSize: { type: 'integer' },
+          cursor: { type: 'string' },
+        },
+      },
+      outputSchema: { type: 'object', required: ['playlistId', 'items', 'nextCursor'] },
+    })
+    expect(getActiveChannelClient).not.toHaveBeenCalled()
     expect(fetchVideoSubtitles).not.toHaveBeenCalled()
     expect(JSON.stringify(tools)).not.toContain(YTF.API_KEY.DUMMY)
     expect(videos.list).not.toHaveBeenCalled()
@@ -257,12 +293,48 @@ describe('createMcpServer', () => {
     expect(reportError).not.toHaveBeenCalled()
   })
 
+  it.each(
+    caseRows(cases.playlistShutdown, {
+      playlists: { name: 'list-my-playlists', arguments: {} },
+      items: { name: 'list-playlist-items', arguments: { playlist: 'PL-test' } },
+    }),
+  )('$name', async ({ data: request }) => {
+    const { client } = await connectServer()
+    let release!: () => void
+    const released = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    releaseRequests.push(release)
+    const started = new Promise<AbortSignal>((resolve) => {
+      getActiveChannelClient.mockImplementationOnce(async (signal) => {
+        resolve(signal)
+        await released
+        return failure(EN.AUTH_STORE_LOCKED)
+      })
+    })
+
+    const pending = client.callTool(request)
+    pendingCalls.push(pending)
+    const rejected = expect(pending).rejects.toBeDefined()
+    const signal = await started
+    const completed = vi.fn()
+    const closing = lifecycle.close().then(completed)
+    await rejected
+    await vi.waitFor(() => expect(signal.aborted).toBe(true))
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    expect(completed).not.toHaveBeenCalled()
+    release()
+    await closing
+    expect(completed).toHaveBeenCalledTimes(1)
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
   // close の完了前でも，新たなインスタンスを生成して終了管理へ追加できない．
   it(caseTitle(cases.rejectsCreationDuringShutdown), async () => {
     const closing = lifecycle.close()
 
     expect(lifecycle.stopping).toBe(true)
-    expect(() => createMcpServer(youtubeClient, store, lifecycle, reportError)).toThrow(
+    expect(() => createMcpServer(dependencies, lifecycle, reportError)).toThrow(
       'Cannot create an MCP server during shutdown.',
     )
     await closing
@@ -314,10 +386,9 @@ describe('createMcpServer', () => {
     await second.server.close()
     expect(signal.aborted).toBe(false)
     expect(lifecycle.stopping).toBe(false)
-    expect((await first.client.listTools()).tools.map((tool) => tool.name).sort()).toEqual([
-      'get-video-info',
-      'get-video-transcript',
-    ])
+    expect((await first.client.listTools()).tools.map((tool) => tool.name).sort()).toEqual(
+      publishedNames,
+    )
     expect(logger.info).not.toHaveBeenCalled()
 
     let closed = false

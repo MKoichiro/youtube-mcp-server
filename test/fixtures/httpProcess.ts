@@ -15,11 +15,17 @@ export const parseHttpRecords = (output: string): Record<string, unknown>[] =>
     .slice(0, -1)
     .map((line) => JSON.parse(line) as Record<string, unknown>)
 
-/** 実 HTTP プロセスを起動し，IPC の状態通知と終了をイベントで待つ． */
+/**
+ * 実 HTTP プロセスを起動し，IPC の状態通知と終了をイベントで待つ．
+ * @param options - テスト用の起動方式，YouTube の送信先，初期の終了コード．
+ * playlistRecordPath を指定すると通常入口の子でテスト用の連携記録と Google の固定応答を使う．
+ * @returns 子プロセス，記録された出力，待受・状態更新・終了を待つ操作と後片付けの関数．
+ */
 export const startHttpProcess = (
   options: {
     mode?: 'entrypoint' | 'youtube' | 'controlled' | 'stalled'
     rootUrl?: string
+    playlistRecordPath?: string
     exitCode?: number
   } = {},
 ) => {
@@ -27,7 +33,17 @@ export const startHttpProcess = (
   const child = spawn(
     process.execPath,
     mode === 'entrypoint'
-      ? ['--enable-source-maps', '--import', bootstrap.href, entrypoint, '--transport', 'http']
+      ? [
+          '--enable-source-maps',
+          '--import',
+          bootstrap.href,
+          ...(options.playlistRecordPath === undefined
+            ? []
+            : ['--import', new URL('./playlistGoogle.ts', import.meta.url).href]),
+          entrypoint,
+          '--transport',
+          'http',
+        ]
       : ['--enable-source-maps', fileURLToPath(bootstrap)],
     {
       cwd: projectRoot,
@@ -40,6 +56,7 @@ export const startHttpProcess = (
         HTTP_PORT: '3000',
         HTTP_ALLOWED_HOSTS: 'localhost,127.0.0.1,[::1]',
         HTTP_ALLOWED_ORIGINS: 'localhost,127.0.0.1,[::1]',
+        PLAYLIST_TEST_RECORD: options.playlistRecordPath,
         HTTP_FIXTURE_MODE: mode,
         HTTP_FIXTURE_ROOT_URL: options.rootUrl ?? '',
         HTTP_FIXTURE_EXIT_CODE: options.exitCode?.toString() ?? '',

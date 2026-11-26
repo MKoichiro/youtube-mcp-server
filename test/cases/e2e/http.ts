@@ -54,15 +54,16 @@ export const httpSuite = {
       id: 'e2e.http.explicitStdio',
       title: 'selects stdio explicitly without validating HTTP settings',
       condition: 'The common entrypoint receives --transport stdio and invalid HTTP settings.',
-      expectedResult: 'The real MCP client connects and lists get-video-info over stdio.',
+      expectedResult:
+        'The real stdio client lists all four tools, validates page sizes and initial or continuation inputs for both playlist tools, receives login guidance, then reads both pages on the same connection after the fixture adds authorization. A playlist URL matches its ID and a URL without the ID is rejected.',
     },
     commonEntrypoint: {
       id: 'e2e.http.commonEntrypoint',
       title: 'selects HTTP through the common entrypoint and publishes tools',
       condition:
-        'The built common entrypoint receives --transport http; a fixture replaces only the listening port with an OS-assigned port.',
+        'The built common entrypoint receives --transport http with an OS-assigned loopback port, a temporary credential record, and fixed Google responses.',
       expectedResult:
-        'The real HTTP MCP client sees the server identity and tool schemas, server.started reports the actual port, and stdout stays empty.',
+        'The real HTTP client sees all four tools, the server identity and video schema. It verifies playlist page size boundaries, initial and continuation inputs, and retries after simulated Google login. A playlist URL matches its ID and a URL missing the ID is rejected. The log reports the actual port and stdout stays empty.',
     },
     videoInformation: {
       id: 'e2e.http.videoInformation',

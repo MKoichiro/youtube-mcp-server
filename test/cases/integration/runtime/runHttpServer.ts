@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** HTTP runner の字幕保持と起動中停止に対応する固定 ID と説明． */
+/** HTTP runner の共有資源と起動中停止に対応する固定 ID と説明． */
 export const runHttpServerSuite = {
   testFile: 'test/integration/runtime/runHttpServer.test.ts',
   cases: {
@@ -11,6 +11,14 @@ export const runHttpServerSuite = {
         'The real HTTP runner starts on loopback. A modern MCP client requests fixed subtitles larger than one page and sends the returned cursor in a second HTTP request.',
       expectedResult:
         'The second request returns the final page, the joined segments recover the original subtitle text, and the subtitles are fetched only once.',
+    },
+    playlistsAcrossRequests: {
+      id: 'integration.runHttpServer.playlistsAcrossRequests',
+      title: 'reuses one access token for both playlist tools across separate HTTP requests',
+      condition:
+        'The real HTTP runner uses an in-memory channel record and fixed Google responses. A client lists the tools, reads its playlists, and reads the items of the selected playlist.',
+      expectedResult:
+        'Listing tools reads no credentials and sends no Google request. Both playlist pages are returned, and both YouTube requests carry the same access token after a single refresh.',
     },
     lateStartupAfterStop: {
       id: 'integration.runHttpServer.lateStartupAfterStop',

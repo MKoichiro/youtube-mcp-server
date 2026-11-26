@@ -8,9 +8,9 @@ export const registerToolsSuite = {
       id: 'unit.registerTools.sharedRunner',
       title: 'registers each tool with one shared runner and returns its wait function',
       condition:
-        'registerTools receives an MCP server, YouTube client, transcript store, and cleanup registration function.',
+        'registerTools receives an MCP server and a shared set of dependencies for video information, transcripts and playlists.',
       expectedResult:
-        'Registers both tools on the same server with one runner. The video info tool receives the YouTube client, the transcript tool receives the original dependencies, and the returned wait function belongs to the runner.',
+        'All four tools use the same server and runner. Video info receives the supplied YouTube client, transcripts receive the original dependencies, and both playlist tools receive the same authorization function without calling it. The returned wait function belongs to this runner.',
     },
   },
 } as const satisfies CaseSuite

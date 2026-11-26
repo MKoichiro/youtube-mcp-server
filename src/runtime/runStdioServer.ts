@@ -4,7 +4,7 @@ import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 import { logger } from '#src/logging/index'
 import { createMcpServer } from '#src/server/createMcpServer'
 import { createMcpServerLifecycle } from '#src/server/lifecycle'
-import { createTranscriptStore } from '#src/tools/getVideoTranscript/createTranscriptStore'
+import { createToolDependencies } from '#src/tools/createToolDependencies'
 import { startStdioServer } from '#src/transport/stdio'
 
 import { createDuplicateErrorCheck } from './createDuplicateErrorCheck.ts'
@@ -50,11 +50,19 @@ export const createStdioRunner = () => {
     },
   })
 
+  /**
+   * Tool の依存先を一度用意して stdio 接続を開始する．
+   *
+   * @param youtubeClient - 動画情報・字幕 Tool 用の API キークライアント．
+   * @returns 接続開始を要求した後に戻り，値は返さない．
+   */
   const start = (youtubeClient: youtube_v3.Youtube): void => {
     logger.info('server.starting')
-    const store = createTranscriptStore()
+    const dependencies = createToolDependencies(youtubeClient, (cleanup) =>
+      lifecycle.trackCleanup(cleanup),
+    )
     handle = startStdioServer(
-      () => createMcpServer(youtubeClient, store, lifecycle, reportError),
+      () => createMcpServer(dependencies, lifecycle, reportError),
       () => void shutdown.stop('CONNECTION_CLOSED'),
       reportError,
     )

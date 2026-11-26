@@ -5,7 +5,7 @@ import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 import { logger } from '#src/logging/index'
 import { createMcpServer } from '#src/server/createMcpServer'
 import { createMcpServerLifecycle } from '#src/server/lifecycle'
-import { createTranscriptStore } from '#src/tools/getVideoTranscript/createTranscriptStore'
+import { createToolDependencies } from '#src/tools/createToolDependencies'
 import { type HttpServerHandle, startHttpServer } from '#src/transport/http'
 
 import { createDuplicateErrorCheck } from './createDuplicateErrorCheck.ts'
@@ -72,6 +72,13 @@ export const createHttpRunner = () => {
     },
   })
 
+  /**
+   * HTTP の待受開始を予約し，各要求で使う Tool の依存先を起動時に一度用意する．
+   *
+   * @param youtubeClient - 動画情報・字幕 Tool 用の API キークライアント．
+   * @param config - 検証済みの HTTP 起動設定．
+   * @returns 待受開始を予約して戻り，値は返さない．
+   */
   const start = (youtubeClient: youtube_v3.Youtube, config: HttpAppConfig): void => {
     logger.info('server.starting')
 
@@ -82,10 +89,12 @@ export const createHttpRunner = () => {
           return
         }
 
-        // HTTP 要求ごとに作る MCP インスタンスに，同じ字幕保持領域を渡す．
-        const store = createTranscriptStore()
+        // HTTP 要求ごとに作る MCP インスタンスで，字幕の保持領域と認可取得関数を共有する．
+        const dependencies = createToolDependencies(youtubeClient, (cleanup) =>
+          lifecycle.trackCleanup(cleanup),
+        )
         const started = await startHttpServer(
-          () => createMcpServer(youtubeClient, store, lifecycle, reportError),
+          () => createMcpServer(dependencies, lifecycle, reportError),
           config.http,
           {
             shutdownSignal: startupController.signal,

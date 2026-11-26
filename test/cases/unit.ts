@@ -60,6 +60,7 @@ import { resultSuite } from './unit/result/result.ts'
 import { createDuplicateErrorCheckSuite } from './unit/runtime/createDuplicateErrorCheck.ts'
 import { processShutdownSuite } from './unit/runtime/processShutdown.ts'
 import { mcpServerLifecycleSuite } from './unit/server/lifecycle.ts'
+import { createToolDependenciesSuite } from './unit/tools/createToolDependencies.ts'
 import { createVideosRequestSuite } from './unit/tools/getVideoInfo/createVideosRequest.ts'
 import { handleGetVideoInfoSuite } from './unit/tools/getVideoInfo/handleGetVideoInfo.ts'
 import { projectVideoInfoSuite } from './unit/tools/getVideoInfo/projectVideoInfo.ts'
@@ -187,6 +188,7 @@ export const unitCases = {
   logger: loggerSuite,
   loggingConfig: loggingConfigSuite,
   formatRecord: formatRecordSuite,
+  createToolDependencies: createToolDependenciesSuite,
   registerTools: registerToolsSuite,
   runTool: runToolSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
