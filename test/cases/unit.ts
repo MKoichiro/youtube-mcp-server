@@ -53,6 +53,7 @@ import { truncateTextSuite } from './unit/lib/text/truncateText.ts'
 import { loggingConfigSuite } from './unit/logging/config.ts'
 import { formatRecordSuite } from './unit/logging/formatRecord.ts'
 import { loggerSuite } from './unit/logging/logger.ts'
+import { normalizePlaylistIdSuite } from './unit/normalizePlaylistId.ts'
 import { normalizeVideoIdSuite } from './unit/normalizeVideoId.ts'
 import { resultSuite } from './unit/result/result.ts'
 import { createDuplicateErrorCheckSuite } from './unit/runtime/createDuplicateErrorCheck.ts'
@@ -76,6 +77,12 @@ import { getVideoTranscriptInputSchemaSuite } from './unit/tools/getVideoTranscr
 import { getVideoTranscriptOutputSchemaSuite } from './unit/tools/getVideoTranscript/schema/structuredContentSchema.ts'
 import { sliceTranscriptTextSuite } from './unit/tools/getVideoTranscript/sliceTranscriptText.ts'
 import { transcriptCursorCodecSuite } from './unit/tools/getVideoTranscript/transcriptCursorCodec.ts'
+import { listMyPlaylistsInputSchemaSuite } from './unit/tools/listMyPlaylists/schema/inputSchema.ts'
+import { listMyPlaylistsOutputSchemaSuite } from './unit/tools/listMyPlaylists/schema/structuredContentSchema.ts'
+import { listPlaylistItemsInputSchemaSuite } from './unit/tools/listPlaylistItems/schema/inputSchema.ts'
+import { listPlaylistItemsOutputSchemaSuite } from './unit/tools/listPlaylistItems/schema/structuredContentSchema.ts'
+import { playlistCursorCodecSuite } from './unit/tools/playlistPagination/playlistCursorCodec.ts'
+import { resolvePlaylistPageRequestSuite } from './unit/tools/playlistPagination/resolvePlaylistPageRequest.ts'
 import { registerToolsSuite } from './unit/tools/registerTools.ts'
 import { runToolSuite } from './unit/tools/runTool.ts'
 import { fetchDefaultAudioLanguageSuite } from './unit/youtubeDataApi/audioLanguage/fetchDefaultAudioLanguage.ts'
@@ -183,12 +190,19 @@ export const unitCases = {
   createFirstTranscriptPage: createFirstTranscriptPageSuite,
   readNextTranscriptPage: readNextTranscriptPageSuite,
   getVideoTranscriptInputSchema: getVideoTranscriptInputSchemaSuite,
+  listMyPlaylistsInputSchema: listMyPlaylistsInputSchemaSuite,
+  listMyPlaylistsOutputSchema: listMyPlaylistsOutputSchemaSuite,
+  listPlaylistItemsInputSchema: listPlaylistItemsInputSchemaSuite,
+  listPlaylistItemsOutputSchema: listPlaylistItemsOutputSchemaSuite,
+  playlistCursorCodec: playlistCursorCodecSuite,
+  resolvePlaylistPageRequest: resolvePlaylistPageRequestSuite,
   getVideoTranscriptOutputSchema: getVideoTranscriptOutputSchemaSuite,
   sliceTranscriptText: sliceTranscriptTextSuite,
   durationSchema: durationSchemaSuite,
   createVideosListParams: createVideosListParamsSuite,
   requestYoutubeApi: requestYoutubeApiSuite,
   mapYoutubeApiError: mapYoutubeApiErrorSuite,
+  normalizePlaylistId: normalizePlaylistIdSuite,
   normalizeVideoId: normalizeVideoIdSuite,
   inputSchema: inputSchemaSuite,
   resolveVideoOptions: resolveVideoOptionsSuite,

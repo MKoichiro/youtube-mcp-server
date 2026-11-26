@@ -208,6 +208,20 @@ export const appErrorSuite = {
         },
       },
     },
+    invalidPlaylist: {
+      id: 'unit.errors.invalidPlaylist',
+      title: 'guides the user to a playlist ID or playlist page URL',
+      condition: 'An INPUT_INVALID_PLAYLIST error is constructed.',
+      expectedResult:
+        'The code is 2007, the level is info, and the message gives an example of a supported playlist page URL.',
+    },
+    invalidPlaylistCursor: {
+      id: 'unit.errors.invalidPlaylistCursor',
+      title: 'guides the user to restart playlist pagination on the selected channel',
+      condition: 'An INPUT_INVALID_PLAYLIST_CURSOR error is constructed.',
+      expectedResult:
+        'The code is 2008, the level is info, and the public message explains how to restart the same tool.',
+    },
     transcriptClassification: {
       id: 'unit.errors.transcriptClassification',
       title: 'reports the public transcript error with its code, level, and message',

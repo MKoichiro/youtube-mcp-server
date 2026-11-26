@@ -196,6 +196,26 @@ describe('AppError', () => {
     expect(error.level).toBe(level)
   })
 
+  it(caseTitle(cases.invalidPlaylist), () => {
+    const error = new AppError('INPUT_INVALID_PLAYLIST')
+    expect(error.name).toBe('INPUT_INVALID_PLAYLIST')
+    expect(error.code).toBe(2007)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(
+      'Pass a YouTube playlist ID or a playlist page URL such as https://www.youtube.com/playlist?list=ID.',
+    )
+  })
+
+  it(caseTitle(cases.invalidPlaylistCursor), () => {
+    const error = new AppError('INPUT_INVALID_PLAYLIST_CURSOR')
+    expect(error.name).toBe('INPUT_INVALID_PLAYLIST_CURSOR')
+    expect(error.code).toBe(2008)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(
+      'Invalid playlist cursor. Check the selected channel and restart this tool with its first-page arguments.',
+    )
+  })
+
   it.each(
     caseRows(cases.transcriptClassification, {
       invalidCursor: {

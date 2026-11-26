@@ -25,6 +25,8 @@ export type ErrorParams = {
   INPUT_UNSUPPORTED_URL: undefined
   INPUT_INVALID_VIDEO_ID: undefined
   INPUT_INVALID_TRANSCRIPT_CURSOR: undefined
+  INPUT_INVALID_PLAYLIST: undefined
+  INPUT_INVALID_PLAYLIST_CURSOR: undefined
   YOUTUBE_TIMEOUT: {
     readonly timeoutMs: number
   }
@@ -217,6 +219,18 @@ export const errorConfigs = {
     level: 'info',
     message:
       'Invalid transcript cursor. Use the nextCursor from a previous page or start again with video.',
+  },
+  INPUT_INVALID_PLAYLIST: {
+    code: 2007,
+    level: 'info',
+    message:
+      'Pass a YouTube playlist ID or a playlist page URL such as https://www.youtube.com/playlist?list=ID.',
+  },
+  INPUT_INVALID_PLAYLIST_CURSOR: {
+    code: 2008,
+    level: 'info',
+    message:
+      'Invalid playlist cursor. Check the selected channel and restart this tool with its first-page arguments.',
   },
   YOUTUBE_TIMEOUT: {
     code: 3001,

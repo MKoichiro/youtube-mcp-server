@@ -1,0 +1,143 @@
+import type { CaseSuite } from '#test/cases/types'
+
+/** 再生リストの一覧カーソルについて，取得条件の保存と復元時の形式検証を確認する． */
+export const playlistCursorCodecSuite = {
+  testFile: 'test/unit/tools/playlistPagination/playlistCursorCodec.test.ts',
+  cases: {
+    examples: {
+      id: 'unit.playlistCursorCodec.examples',
+      title: 'matches the documented cursor payload',
+      condition: 'The caller passes the version 1 example for this tool.',
+      expectedResult:
+        'Encodes to canonical base64url without padding and restores the same fields from the fixed JSON.',
+      patterns: {
+        playlists: { label: 'playlist listing', condition: 'The cursor identifies the channel.' },
+        items: { label: 'playlist items', condition: 'The cursor also identifies the playlist.' },
+      },
+    },
+    validValues: {
+      id: 'unit.playlistCursorCodec.validValues',
+      title: 'preserves page settings',
+      condition: 'The payload contains supported but non-default retrieval conditions.',
+      expectedResult:
+        'Decoding restores the exact page size, channel ID, upstream token, and optional playlist ID.',
+      patterns: {
+        minimum: {
+          label: 'minimum page size',
+          condition: 'Requests one item from a channel with a short ID.',
+        },
+        maximum: {
+          label: 'maximum page size',
+          condition: 'Requests fifty items from a playlist with punctuation in its ID.',
+        },
+        token: {
+          label: 'opaque upstream token',
+          condition: 'The token contains whitespace, Unicode, and ordinary base64 punctuation.',
+        },
+        longToken: {
+          label: 'long upstream token',
+          condition: 'The token contains more than a thousand characters.',
+        },
+      },
+    },
+    missing: {
+      id: 'unit.playlistCursorCodec.missing',
+      title: 'rejects a missing required field',
+      condition: 'One field is absent from an otherwise valid items payload.',
+      expectedResult: 'Encoding throws ZodError and decoding returns null.',
+      patterns: {
+        version: { label: 'version', condition: 'The version field is absent.' },
+        channelId: { label: 'channelId', condition: 'The channelId field is absent.' },
+        pageSize: { label: 'pageSize', condition: 'The pageSize field is absent.' },
+        pageToken: { label: 'pageToken', condition: 'The pageToken field is absent.' },
+        tool: { label: 'tool', condition: 'The tool field is absent.' },
+        playlistId: { label: 'playlistId', condition: 'The playlistId field is absent.' },
+      },
+    },
+    invalidPayload: {
+      id: 'unit.playlistCursorCodec.invalidPayload',
+      title: 'rejects an invalid cursor payload',
+      condition: 'The encoded JSON does not match the cursor schema.',
+      expectedResult: 'Encoding throws ZodError and decoding returns null.',
+      patterns: {
+        nullRoot: { label: 'null root', condition: 'The payload is null.' },
+        array: { label: 'array root', condition: 'The payload is an array.' },
+        version: { label: 'unsupported version', condition: 'The version is 2.' },
+        stringVersion: { label: 'string version', condition: 'The version is a string.' },
+        tool: { label: 'unknown tool', condition: 'The tool name is not a playlist listing tool.' },
+        emptyChannel: { label: 'empty channel ID', condition: 'The channel ID is empty.' },
+        spaceChannel: {
+          label: 'whitespace in channel ID',
+          condition: 'The channel ID contains a space.',
+        },
+        channelType: { label: 'numeric channel ID', condition: 'The channel ID is a number.' },
+        zero: { label: 'zero page size', condition: 'The page size is zero.' },
+        large: { label: 'excessive page size', condition: 'The page size is 51.' },
+        fraction: { label: 'fractional page size', condition: 'The page size is fractional.' },
+        stringSize: { label: 'string page size', condition: 'The page size is a string.' },
+        emptyToken: { label: 'empty token', condition: 'The upstream token is empty.' },
+        numericToken: { label: 'numeric token', condition: 'The upstream token is a number.' },
+        extra: { label: 'unknown field', condition: 'The items payload includes an extra field.' },
+        unexpectedPlaylist: {
+          label: 'unexpected playlist ID',
+          condition: 'A playlist listing payload includes a playlist ID.',
+        },
+        emptyPlaylist: { label: 'empty playlist ID', condition: 'The playlist ID is empty.' },
+        playlistUrl: {
+          label: 'playlist URL',
+          condition: 'A valid playlist page URL is used in place of a normalized playlist ID.',
+        },
+        playlistType: { label: 'numeric playlist ID', condition: 'The playlist ID is a number.' },
+      },
+    },
+    invalidText: {
+      id: 'unit.playlistCursorCodec.invalidText',
+      title: 'rejects an invalid wire representation',
+      condition: 'The input string is not a canonical version 1 cursor.',
+      expectedResult: 'Decoding returns null.',
+      patterns: {
+        empty: { label: 'empty cursor', condition: 'The cursor is empty.' },
+        alphabet: {
+          label: 'ordinary base64 punctuation',
+          condition: 'The cursor includes a slash.',
+        },
+        padding: { label: 'padded encoding', condition: 'The cursor has trailing equals signs.' },
+        tailBits: {
+          label: 'unused trailing bits',
+          condition: 'Unused bits in the last base64url character are nonzero.',
+        },
+        newline: {
+          label: 'cursor whitespace',
+          condition: 'A line break follows the base64url text.',
+        },
+        truncated: { label: 'truncated JSON', condition: 'The JSON object is incomplete.' },
+        reordered: {
+          label: 'reordered fields',
+          condition: 'The tool field appears before version.',
+        },
+        spaced: { label: 'JSON whitespace', condition: 'A space precedes the JSON object.' },
+        duplicate: {
+          label: 'duplicate field',
+          condition: 'Two version fields decode to a single property.',
+        },
+        invalidUtf8: {
+          label: 'invalid UTF-8',
+          condition: 'An invalid UTF-8 byte occurs inside an otherwise valid page token.',
+        },
+      },
+    },
+    independent: {
+      id: 'unit.playlistCursorCodec.independent',
+      title: 'decodes a previously issued cursor repeatedly',
+      condition: 'The same fixed cursor is decoded twice before the encoder is called in the test.',
+      expectedResult:
+        'Both reads restore the same fields, even after the previous result is modified.',
+    },
+    stableOrder: {
+      id: 'unit.playlistCursorCodec.stableOrder',
+      title: 'normalizes input field order when encoding',
+      condition: 'The caller supplies all required fields in a different order.',
+      expectedResult: 'Encoding yields precisely the canonical token for this tool.',
+    },
+  },
+} as const satisfies CaseSuite
