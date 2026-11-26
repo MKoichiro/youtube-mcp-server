@@ -222,6 +222,17 @@ export const appErrorSuite = {
       expectedResult:
         'The code is 2008, the level is info, and the public message explains how to restart the same tool.',
     },
+    playlistUnavailable: {
+      id: 'unit.errors.playlistUnavailable',
+      title: 'gives the same playlist recovery instructions and retains the upstream HTTP status',
+      condition: 'PLAYLIST_UNAVAILABLE is constructed with the status from the YouTube response.',
+      expectedResult:
+        'The code is 3206, the level is info, and the fixed message asks the user to check the playlist and channel. Only params records the status.',
+      patterns: {
+        forbidden: { label: 'forbidden', condition: 'The HTTP status is 403.' },
+        notFound: { label: 'not found', condition: 'The HTTP status is 404.' },
+      },
+    },
     transcriptClassification: {
       id: 'unit.errors.transcriptClassification',
       title: 'reports the public transcript error with its code, level, and message',

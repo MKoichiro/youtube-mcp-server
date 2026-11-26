@@ -304,6 +304,56 @@ export const requestYoutubeApiSuite = {
       expectedResult:
         'The promise rejects with the original caller reason by identity. Debug logs report cancellation and exclude private text.',
     },
+    playlistHttp: {
+      id: 'unit.requestYoutubeApi.playlistHttp',
+      title: 'uses the playlist method and page token context when classifying the response',
+      condition: 'The SDK returns an HTTP error stream containing a reason and private text.',
+      expectedResult:
+        'Calls the SDK once, closes the body, and excludes the cause and private text from the error and debug logs.',
+      patterns: {
+        nextPage: {
+          label: 'continuation with an invalid page token',
+          condition:
+            'playlists.list sends a page token and receives HTTP 400 with invalidPageToken.',
+          expectedResult: 'Returns 2008 with empty params.',
+        },
+        firstPage: {
+          label: 'first page with the same response',
+          condition:
+            'playlists.list sends no page token and receives HTTP 400 with invalidPageToken.',
+          expectedResult: 'Returns 3003 with only httpStatus 400 in params.',
+        },
+        playlistItems: {
+          label: 'requested playlist unavailable',
+          condition: 'playlistItems.list receives HTTP 404 with playlistNotFound.',
+          expectedResult: 'Returns 3206 with only httpStatus 404 in params.',
+        },
+        myPlaylists: {
+          label: 'owned playlists with the same response',
+          condition: 'playlists.list receives HTTP 404 with playlistNotFound.',
+          expectedResult: 'Returns 3003 with only httpStatus 404 in params.',
+        },
+      },
+    },
+    playlistPrivateCause: {
+      id: 'unit.requestYoutubeApi.playlistPrivateCause',
+      title: 'omits private causes from OAuth playlist requests',
+      condition: 'The SDK or response stream fails with private diagnostic text.',
+      expectedResult:
+        'Calls the SDK once and returns empty params with no cause property. The public message and debug logs exclude the private text.',
+      patterns: {
+        network: {
+          label: 'SDK rejection',
+          condition: 'The SDK rejects the playlists.list request.',
+          expectedResult: 'Returns YOUTUBE_NETWORK_ERROR (3002).',
+        },
+        bodyStream: {
+          label: 'response body failure',
+          condition: 'The successful playlistItems.list response stream fails during reading.',
+          expectedResult: 'Returns YOUTUBE_BODY_ERROR (3004).',
+        },
+      },
+    },
     setupException: {
       id: 'unit.fetchVideoInfo.setupException',
       title: 'returns an unexpected failure if request setup throws before the SDK call',

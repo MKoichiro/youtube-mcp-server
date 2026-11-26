@@ -1,0 +1,46 @@
+import type { CaseSuite } from '#test/cases/types'
+
+const pageSizes = {
+  minimum: { label: 'minimum size', condition: 'The requested size is 1.' },
+  middle: { label: 'custom size', condition: 'The requested size is 3.' },
+  maximum: { label: 'maximum size', condition: 'The requested size is 50.' },
+} as const
+
+/** 2 種類の一覧について，初回・続きの要求が SDK に渡す引数を確認する． */
+export const createPlaylistListParamsSuite = {
+  testFile: 'test/unit/youtubeDataApi/playlists/createPlaylistListParams.test.ts',
+  cases: {
+    firstPlaylists: {
+      id: 'unit.createPlaylistListParams.firstPlaylists',
+      title: 'builds the first request for the active channel playlists',
+      condition: 'The page token is omitted.',
+      expectedResult:
+        'Sets mine and maxResults, requests the ID, title, item count and next token, and omits the pageToken key.',
+      patterns: pageSizes,
+    },
+    nextPlaylists: {
+      id: 'unit.createPlaylistListParams.nextPlaylists',
+      title: 'continues listing the active channel playlists',
+      condition: 'The caller supplies an upstream page token.',
+      expectedResult:
+        'Keeps the ownership filter, fields and requested size, and passes the token unchanged.',
+      patterns: pageSizes,
+    },
+    firstItems: {
+      id: 'unit.createPlaylistListParams.firstItems',
+      title: 'builds the first request for items in the specified playlist',
+      condition: 'The caller supplies a playlist ID and omits the page token.',
+      expectedResult:
+        'Sets playlistId and maxResults, requests the video ID, title and next token, and omits the pageToken key.',
+      patterns: pageSizes,
+    },
+    nextItems: {
+      id: 'unit.createPlaylistListParams.nextItems',
+      title: 'continues listing items in the specified playlist',
+      condition: 'The caller supplies the playlist ID and an upstream page token.',
+      expectedResult:
+        'Keeps the playlist ID, fields and requested size, and passes the token unchanged.',
+      patterns: pageSizes,
+    },
+  },
+} as const satisfies CaseSuite

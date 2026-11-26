@@ -36,6 +36,27 @@ describe('Application error parameter types', () => {
     expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
   })
 
+  it(caseTitle(cases.playlistUnavailableParameters), () => {
+    type Name = 'PLAYLIST_UNAVAILABLE'
+    type ValidArgs = [Name, { params: { httpStatus: number } }]
+    type InvalidArgs =
+      | [Name]
+      | [Name, undefined]
+      | [Name, { cause: unknown }]
+      | [Name, { params: null }]
+      | [Name, { params: Record<string, never> }]
+      | [Name, { params: { status: number } }]
+      | [Name, { params: { httpStatus: string } }]
+
+    expectTypeOf<AppErrorOptions<Name>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params: { readonly httpStatus: number } }
+    >()
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+  })
+
   it(caseTitle(cases.httpConfigurationParameters), () => {
     type ValidArgs =
       | ['CONFIG_INVALID_HTTP_CONFIG', { params: { fieldName: 'HTTP_PORT' } }]

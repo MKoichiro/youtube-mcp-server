@@ -3,20 +3,15 @@ import { normalizePlaylistId } from '#src/playlistId'
 import { failure, type Result, success } from '#src/result/index'
 import type { ListMyPlaylistsInput } from '#src/tools/listMyPlaylists/schema/inputSchema'
 import type { ListPlaylistItemsInput } from '#src/tools/listPlaylistItems/schema/inputSchema'
+import type {
+  PlaylistItemsPageRequest,
+  PlaylistPageRequest,
+} from '#src/youtubeDataApi/playlists/fetchPlaylistPages'
 
 import { DEFAULT_PLAYLIST_PAGE_SIZE } from './inputFields.ts'
 import { decodePlaylistCursor } from './playlistCursorCodec.ts'
 
-/** 一覧を 1 ページ取得する条件．pageToken は続きのページにだけ含める． */
-export interface PlaylistPageRequest {
-  readonly pageSize: number
-  readonly pageToken?: string
-}
-
-/** 収録項目を 1 ページ取得する条件．playlistId は初回・続きともに正規化済みの ID． */
-export interface PlaylistItemsPageRequest extends PlaylistPageRequest {
-  readonly playlistId: string
-}
+export type { PlaylistItemsPageRequest, PlaylistPageRequest }
 
 /**
  * 自分の再生リストを 1 ページ取得する条件を決める．

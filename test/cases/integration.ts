@@ -25,6 +25,7 @@ import { handleGetVideoInfoSuite } from './integration/tools/getVideoInfo/handle
 import { registerGetVideoInfoSuite } from './integration/tools/getVideoInfo/registerGetVideoInfo.ts'
 import { registerGetVideoTranscriptSuite } from './integration/tools/getVideoTranscript/registerGetVideoTranscript.ts'
 import { transcriptPaginationSuite } from './integration/tools/getVideoTranscript/transcriptPagination.ts'
+import { playlistPaginationSuite } from './integration/tools/playlistPagination/playlistPagination.ts'
 import { httpTransportSuite } from './integration/transport/http.ts'
 import { youtubeClientSuite } from './integration/youtubeDataApi/youtubeClient.ts'
 import type { CaseCatalog } from './types.ts'
@@ -58,6 +59,7 @@ export const integrationCases = {
   registerGetVideoInfo: registerGetVideoInfoSuite,
   registerGetVideoTranscript: registerGetVideoTranscriptSuite,
   transcriptPagination: transcriptPaginationSuite,
+  playlistPagination: playlistPaginationSuite,
   httpTransport: httpTransportSuite,
   youtubeClient: youtubeClientSuite,
 } as const satisfies CaseCatalog

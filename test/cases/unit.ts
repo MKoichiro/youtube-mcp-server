@@ -81,12 +81,16 @@ import { listMyPlaylistsInputSchemaSuite } from './unit/tools/listMyPlaylists/sc
 import { listMyPlaylistsOutputSchemaSuite } from './unit/tools/listMyPlaylists/schema/structuredContentSchema.ts'
 import { listPlaylistItemsInputSchemaSuite } from './unit/tools/listPlaylistItems/schema/inputSchema.ts'
 import { listPlaylistItemsOutputSchemaSuite } from './unit/tools/listPlaylistItems/schema/structuredContentSchema.ts'
+import { buildPlaylistPagesSuite } from './unit/tools/playlistPagination/buildPlaylistPages.ts'
 import { playlistCursorCodecSuite } from './unit/tools/playlistPagination/playlistCursorCodec.ts'
 import { resolvePlaylistPageRequestSuite } from './unit/tools/playlistPagination/resolvePlaylistPageRequest.ts'
 import { registerToolsSuite } from './unit/tools/registerTools.ts'
 import { runToolSuite } from './unit/tools/runTool.ts'
 import { fetchDefaultAudioLanguageSuite } from './unit/youtubeDataApi/audioLanguage/fetchDefaultAudioLanguage.ts'
 import { mapYoutubeApiErrorSuite } from './unit/youtubeDataApi/mapYoutubeApiError.ts'
+import { createPlaylistListParamsSuite } from './unit/youtubeDataApi/playlists/createPlaylistListParams.ts'
+import { fetchPlaylistPagesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistPages.ts'
+import { parsePlaylistResponsesSuite } from './unit/youtubeDataApi/playlists/parsePlaylistResponses.ts'
 import { requestYoutubeApiSuite } from './unit/youtubeDataApi/requestYoutubeApi.ts'
 import { requestYoutubeApiCancellationSuite } from './unit/youtubeDataApi/requestYoutubeApiCancellation.ts'
 import { captionSchemaSuite } from './unit/youtubeDataApi/videoInfo/captionSchema.ts'
@@ -194,11 +198,15 @@ export const unitCases = {
   listMyPlaylistsOutputSchema: listMyPlaylistsOutputSchemaSuite,
   listPlaylistItemsInputSchema: listPlaylistItemsInputSchemaSuite,
   listPlaylistItemsOutputSchema: listPlaylistItemsOutputSchemaSuite,
+  buildPlaylistPages: buildPlaylistPagesSuite,
   playlistCursorCodec: playlistCursorCodecSuite,
   resolvePlaylistPageRequest: resolvePlaylistPageRequestSuite,
   getVideoTranscriptOutputSchema: getVideoTranscriptOutputSchemaSuite,
   sliceTranscriptText: sliceTranscriptTextSuite,
   durationSchema: durationSchemaSuite,
+  createPlaylistListParams: createPlaylistListParamsSuite,
+  fetchPlaylistPages: fetchPlaylistPagesSuite,
+  parsePlaylistResponses: parsePlaylistResponsesSuite,
   createVideosListParams: createVideosListParamsSuite,
   requestYoutubeApi: requestYoutubeApiSuite,
   mapYoutubeApiError: mapYoutubeApiErrorSuite,

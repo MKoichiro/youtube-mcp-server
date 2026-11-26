@@ -217,6 +217,23 @@ describe('AppError', () => {
   })
 
   it.each(
+    caseRows(cases.playlistUnavailable, {
+      forbidden: 403,
+      notFound: 404,
+    }),
+  )('$name', ({ data: httpStatus }) => {
+    const error = new AppError('PLAYLIST_UNAVAILABLE', { params: { httpStatus } })
+
+    expect(error.name).toBe('PLAYLIST_UNAVAILABLE')
+    expect(error.code).toBe(3206)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(
+      'The requested playlist is unavailable. Check the playlist ID or URL and the selected YouTube channel.',
+    )
+    expect(error.params).toStrictEqual({ httpStatus })
+  })
+
+  it.each(
     caseRows(cases.transcriptClassification, {
       invalidCursor: {
         args: ['INPUT_INVALID_TRANSCRIPT_CURSOR'],

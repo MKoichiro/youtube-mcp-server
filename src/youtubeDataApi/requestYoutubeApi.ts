@@ -41,7 +41,7 @@ export type YoutubeApiCall = (options: StreamMethodOptions) => Promise<YoutubeAp
  * HTTP 非成功では本文も解析し，mapYoutubeApiError で分類する．
  * 非成功本文の読み取り・解析・期限切れでは，HTTP ステータスによる分類を維持する．
  * call が投げた例外と拒否は，通信の失敗として分類する．
- * API キーによる要求では原因例外を保持する．チャンネル照合では認証情報や応答本文を含み得るため，原因例外を省く．
+ * API キーによる要求では原因例外を保持する．OAuth によるチャンネル照合・一覧取得では，認証情報などを含み得る原因例外を省く．
  * 要求の中止以外で捕捉した想定外の例外は UNEXPECTED_ERROR として返す．
  *
  * 要求の中止だけは Result に変換せず，Promise の拒否として伝播させる．
@@ -55,7 +55,8 @@ export type YoutubeApiCall = (options: StreamMethodOptions) => Promise<YoutubeAp
  * @param call - 共通のオプションを受け取り，API のメソッドを一回呼ぶ関数．
  * メソッド固有のパラメーターは，この関数の外で用意しておく．
  * @param requestSignal - 要求の中止を知らせる signal．省略時はタイムアウトだけを使う．
- * @param context - API キーによる要求が既定．ログイン対象のチャンネルを OAuth で照合するときは `channel-login`．
+ * @param context - API キーによる要求が既定．OAuth のチャンネル照合には `channel-login`，
+ * 一覧取得には SDK のメソッド名とページトークンを送るかどうかを渡す．
  * @returns 通常の完了では，成功時の `data` に構造未検証の JSON 値，
  * 失敗時の `error` に `AppError` を持つ `Result` で解決する `Promise`．
  * @throws 要求の中止を確認した場合，requestSignal.reason で Promise が拒否される．

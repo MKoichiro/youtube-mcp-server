@@ -106,6 +106,9 @@ export type ErrorParams = {
   AUTH_STORE_LOCKED: undefined
   AUTH_STORE_UNAVAILABLE: undefined
   AUTH_CHANNEL_UNCONFIRMED: undefined
+  PLAYLIST_UNAVAILABLE: {
+    readonly httpStatus: number
+  }
   AUTH_STORE_RECORD_INVALID: {
     readonly reason: 'invalid-json' | 'invalid-state'
   }
@@ -413,6 +416,12 @@ export const errorConfigs = {
     level: 'warn',
     message:
       'Could not identify a single YouTube channel for this authorization. Restart login and confirm the intended channel.',
+  },
+  PLAYLIST_UNAVAILABLE: {
+    code: 3206,
+    level: 'info',
+    message:
+      'The requested playlist is unavailable. Check the playlist ID or URL and the selected YouTube channel.',
   },
   AUTH_STORE_RECORD_INVALID: {
     code: 3207,
