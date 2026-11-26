@@ -6,11 +6,11 @@ export const httpTransportSuite = {
   cases: {
     toolContract: {
       id: 'integration.httpTransport.toolContract',
-      title: 'publishes both tools and serves video metadata through the real HTTP SDK',
+      title: 'publishes four tools and serves video metadata through the real HTTP SDK',
       condition:
         'An explicitly configured MCP client connects to the loopback HTTP transport and calls the real tool against a local YouTube fixture.',
       expectedResult:
-        'Both read-only tools expose their input and output schemas without a YouTube request. Metadata and matching JSON text are returned, and both tools remain available after an API failure.',
+        'All four read-only tools expose their input and output schemas without a YouTube request. Metadata and matching JSON text are returned, and all four tools remain available after an API failure.',
       patterns: {
         legacy: {
           label: 'legacy',

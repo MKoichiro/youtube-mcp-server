@@ -1,8 +1,10 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 
+import type { ToolDependencies } from './createToolDependencies.ts'
 import { registerGetVideoInfo } from './getVideoInfo/registerGetVideoInfo.ts'
-import type { GetVideoTranscriptDependencies } from './getVideoTranscript/handleGetVideoTranscript.ts'
 import { registerGetVideoTranscript } from './getVideoTranscript/registerGetVideoTranscript.ts'
+import { registerListMyPlaylists } from './listMyPlaylists/registerListMyPlaylists.ts'
+import { registerListPlaylistItems } from './listPlaylistItems/registerListPlaylistItems.ts'
 import { createToolRunner } from './runTool.ts'
 
 /**
@@ -15,19 +17,21 @@ import { createToolRunner } from './runTool.ts'
  * 中止通知や終了期限の管理は行わない．
  *
  * @param server - Tool を登録する `McpServer` のインスタンス．
- * @param dependencies - 共有する YouTube クライアント，字幕の保持領域，後片付けの登録先．
+ * @param dependencies - 起動時に用意した動画・字幕用の依存先と，一覧用の認可取得関数．
  * @returns 呼び出した時点で実行中の Tool が，成功・失敗にかかわらずすべて終了するまで待つ関数．
  * 接続を閉じてから呼ぶ．
  * @throws 同名の Tool が `server` に登録済みの場合，SDK が `Error` を投げる．
  */
 export const registerTools = (
   server: McpServer,
-  dependencies: GetVideoTranscriptDependencies,
+  dependencies: ToolDependencies,
 ): (() => Promise<void>) => {
   const { runTool, waitForTools } = createToolRunner()
 
   registerGetVideoInfo(server, dependencies.youtubeClient, runTool)
   registerGetVideoTranscript(server, dependencies, runTool)
+  registerListMyPlaylists(server, dependencies.getActiveChannelClient, runTool)
+  registerListPlaylistItems(server, dependencies.getActiveChannelClient, runTool)
 
   return waitForTools
 }

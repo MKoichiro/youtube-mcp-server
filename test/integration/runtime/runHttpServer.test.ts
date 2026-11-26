@@ -1,6 +1,10 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import type { OAuth2ClientOptions } from 'google-auth-library'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { YOUTUBE_READONLY_SCOPE } from '#src/auth/login/createGoogleLoginRequest'
+import type { AuthStoreState } from '#src/auth/store/authStoreState'
+import { resolveAuthStore } from '#src/auth/store/resolveAuthStore'
 import { logger, shutdownLogging } from '#src/logging/index'
 import { success } from '#src/result/index'
 import { runApplication } from '#src/runtime/runApplication'
@@ -12,6 +16,7 @@ import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { caseTitle } from '#test/cases/helpers'
 import { runHttpServerSuite } from '#test/cases/integration/runtime/runHttpServer'
 import { YTF } from '#test/fixtures/youtube'
+import { mockAuthStoreWriteLock } from '#test/helpers/mockAuthStoreWriteLock'
 
 // runner・lifecycle・終了方針は実物を使い，出力先と HTTP 起動の完了時点だけを制御する．
 vi.mock('#src/logging/index', async (importOriginal) => ({
@@ -22,6 +27,22 @@ vi.mock('#src/logging/index', async (importOriginal) => ({
 }))
 vi.mock('#src/transport/http', () => ({ startHttpServer: vi.fn() }))
 vi.mock('#src/tools/getVideoTranscript/fetchVideoSubtitles')
+vi.mock('#src/auth/store/resolveAuthStore', () => ({ resolveAuthStore: vi.fn() }))
+
+// MCP 通信は実 HTTP で行い，Google SDK の通信だけを固定の応答へ向ける．
+const sendToGoogle = vi.hoisted(() => vi.fn<typeof fetch>())
+vi.mock('google-auth-library', async (importOriginal) => {
+  const sdk = await importOriginal<typeof import('google-auth-library')>()
+  return {
+    ...sdk,
+    OAuth2Client: class extends sdk.OAuth2Client {
+      constructor(options: OAuth2ClientOptions) {
+        super(options)
+        this.transporter.defaults.fetchImplementation = sendToGoogle
+      }
+    },
+  }
+})
 
 const cases = runHttpServerSuite.cases
 const originalExitCode = process.exitCode
@@ -54,6 +75,7 @@ let processListeners: Parameters<typeof process.removeListener>[]
 beforeEach(() => {
   vi.useFakeTimers()
   vi.clearAllMocks()
+  sendToGoogle.mockReset()
   vi.stubEnv('YOUTUBE_API_KEY', 'test-api-key')
   vi.stubEnv('HTTP_PORT', '3000')
   vi.stubEnv('HTTP_ALLOWED_HOSTS', 'localhost')
@@ -115,18 +137,47 @@ const startRunner = async (): Promise<{ signal: AbortSignal; stop: () => void }>
   return { signal: options.shutdownSignal, stop: () => stop('SIGTERM') }
 }
 
+/**
+ * 実 runner とループバックの HTTP 接続を開き，試験の成否にかかわらず閉じる．
+ *
+ * @param run - 接続済みの MCP クライアントを受け取り，HTTP 経由の操作を検証する関数．
+ * @returns 検証が成功し，クライアントの接続終了と HTTP runner の停止が完了すると解決する．
+ */
+const withHttpClient = async (run: (client: Client) => Promise<void>): Promise<void> => {
+  vi.useRealTimers()
+  const { startHttpServer: listen } =
+    await vi.importActual<typeof import('#src/transport/http')>('#src/transport/http')
+  const listening = createGate<HttpServerHandle>()
+  vi.mocked(startHttpServer).mockImplementationOnce((...args) => {
+    const started = listen(...args)
+    void started.then(listening.resolve, listening.reject)
+    return started
+  })
+  const runner = createHttpRunner()
+  const client = new Client(
+    { name: 'runtime-http-test', version: '1.0.0' },
+    { versionNegotiation: { mode: { pin: '2026-07-28' } } },
+  )
+  runner.start(createYoutubeClient(YTF.API_KEY.DUMMY), {
+    youtubeApiKey: YTF.API_KEY.DUMMY,
+    http: { port: 0, allowedHostnames: ['127.0.0.1'], allowedOriginHostnames: ['localhost'] },
+  })
+  try {
+    const { host, port, path } = await listening.promise
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(`http://${host}:${port}${path}`)),
+    )
+    await run(client)
+  } finally {
+    // 終了期限タイマーがテストプロセスを終了しないよう，停止時はテスト用の時計に戻す．
+    vi.useFakeTimers()
+    await Promise.all([client.close(), runner.shutdown.stop('SIGTERM')])
+  }
+}
+
 describe('HTTP runner', () => {
   // 実 runner の factory が HTTP 要求ごとに新しい字幕保持領域を作ると，続きの取得に失敗する．
   it(caseTitle(cases.transcriptAcrossRequests), async () => {
-    vi.useRealTimers()
-    const { startHttpServer: listen } =
-      await vi.importActual<typeof import('#src/transport/http')>('#src/transport/http')
-    const listening = createGate<HttpServerHandle>()
-    vi.mocked(startHttpServer).mockImplementationOnce((...args) => {
-      const started = listen(...args)
-      void started.then(listening.resolve, listening.reject)
-      return started
-    })
     const text = 'x'.repeat(60_000)
     vi.mocked(fetchVideoSubtitles).mockReturnValueOnce({
       result: Promise.resolve(
@@ -141,20 +192,7 @@ describe('HTTP runner', () => {
       cleanup: Promise.resolve({ list: { status: 'closed' }, download: { status: 'closed' } }),
     })
 
-    const runner = createHttpRunner()
-    const client = new Client(
-      { name: 'transcript-http-test', version: '1.0.0' },
-      { versionNegotiation: { mode: { pin: '2026-07-28' } } },
-    )
-    runner.start(createYoutubeClient(YTF.API_KEY.DUMMY), {
-      youtubeApiKey: YTF.API_KEY.DUMMY,
-      http: { port: 0, allowedHostnames: ['127.0.0.1'], allowedOriginHostnames: ['localhost'] },
-    })
-    try {
-      const { host, port, path } = await listening.promise
-      await client.connect(
-        new StreamableHTTPClientTransport(new URL(`http://${host}:${port}${path}`)),
-      )
+    await withHttpClient(async (client) => {
       const first = await client.callTool({
         name: 'get-video-transcript',
         arguments: { video: YTF.VIDEO_ID.DEFAULT },
@@ -173,11 +211,80 @@ describe('HTTP runner', () => {
         [...firstPage.segments, ...lastPage.segments].map((segment) => segment.text).join(''),
       ).toBe(text)
       expect(fetchVideoSubtitles).toHaveBeenCalledOnce()
-    } finally {
-      // 終了期限タイマーがテストプロセスを終了しないよう，停止時はテスト用の時計に戻す．
-      vi.useFakeTimers()
-      await Promise.all([client.close(), runner.shutdown.stop('SIGTERM')])
+    })
+  })
+
+  it(caseTitle(cases.playlistsAcrossRequests), async () => {
+    const channelId = 'channel-a'
+    const playlistId = 'PL-study'
+    const state: AuthStoreState = {
+      version: 1,
+      status: 'ready',
+      activeChannelId: channelId,
+      clientConfig: { clientId: 'example-id', clientSecret: 'example-secret' },
+      channels: [{ channelId, displayName: 'First', refreshToken: 'test-refresh' }],
     }
+    const readRecord = vi.fn(() => Promise.resolve(success(JSON.stringify(state))))
+    const withWriteLock = mockAuthStoreWriteLock((operation) => operation(readRecord, vi.fn()))
+    vi.mocked(resolveAuthStore).mockReturnValueOnce(success({ readRecord, withWriteLock }))
+    sendToGoogle
+      .mockResolvedValueOnce(
+        Response.json({
+          token_type: 'Bearer',
+          access_token: 'test-access',
+          expires_in: 600,
+          scope: YOUTUBE_READONLY_SCOPE,
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          items: [
+            { id: playlistId, snippet: { title: 'Study' }, contentDetails: { itemCount: 1 } },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          items: [{ snippet: { title: 'First', resourceId: { videoId: YTF.VIDEO_ID.DEFAULT } } }],
+        }),
+      )
+
+    await withHttpClient(async (client) => {
+      await client.listTools()
+      expect(readRecord).not.toHaveBeenCalled()
+      expect(sendToGoogle).not.toHaveBeenCalled()
+
+      const lists = await client.callTool({ name: 'list-my-playlists', arguments: {} })
+      expect(lists).toMatchObject({
+        isError: false,
+        structuredContent: {
+          playlists: [{ playlistId, title: 'Study', itemCount: 1 }],
+          nextCursor: null,
+        },
+      })
+      const items = await client.callTool({
+        name: 'list-playlist-items',
+        arguments: { playlist: playlistId },
+      })
+      expect(items).toMatchObject({
+        isError: false,
+        structuredContent: {
+          playlistId,
+          items: [{ videoId: YTF.VIDEO_ID.DEFAULT, title: 'First' }],
+          nextCursor: null,
+        },
+      })
+      expect(resolveAuthStore).toHaveBeenCalledOnce()
+      expect(withWriteLock).toHaveBeenCalledOnce()
+      expect(
+        sendToGoogle.mock.calls.map(
+          ([input]) => new URL(input instanceof Request ? input.url : input).pathname,
+        ),
+      ).toEqual(['/token', '/youtube/v3/playlists', '/youtube/v3/playlistItems'])
+      for (const [, options] of sendToGoogle.mock.calls.slice(1)) {
+        expect(new Headers(options?.headers).get('authorization')).toBe('Bearer test-access')
+      }
+    })
   })
 
   it(caseTitle(cases.lateStartupAfterStop), async () => {

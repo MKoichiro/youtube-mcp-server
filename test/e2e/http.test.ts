@@ -1,22 +1,133 @@
 import { spawnSync } from 'node:child_process'
+import { mkdtempDisposable, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/client/stdio'
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 
+import type { AuthStoreState } from '#src/auth/store/authStoreState'
 import { SERVER_INFO } from '#src/serverInfo'
 import { httpSuite } from '#test/cases/e2e/http'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { parseHttpRecords, startHttpProcess } from '#test/fixtures/httpProcess'
 import { YTF } from '#test/fixtures/youtube'
 import { createYoutubeVideoHttpServer } from '#test/fixtures/youtubeVideoHttpServer'
+import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
 
 const cases = httpSuite.cases
 const entrypoint = fileURLToPath(new URL('../../dist/src/index.js', import.meta.url))
 const requestOptions = { timeout: 3_000 }
 // 起動直後の子プロセスへ接続して呼び出す試験の上限．API の性能要件ではない．
 const startupRequestOptions = { timeout: 15_000 }
+
+/**
+ * 両接続方式で，未連携の公開，入力の境界，連携直後の取得を照合する．
+ * @param client - 構築済みの CLI に接続した MCP クライアント．
+ * @param recordPath - 親のテストだけが作成する，子プロセスのダミー保管記録のパス．
+ * @returns 照合を終えた時点で，最初の一覧取得で公開された Tool を返す．
+ */
+const expectPlaylistToolContract = async (client: Client, recordPath: string) => {
+  const result = await client.listTools(undefined, requestOptions)
+  expect(result.tools.map((tool) => tool.name).sort()).toEqual([
+    'get-video-info',
+    'get-video-transcript',
+    'list-my-playlists',
+    'list-playlist-items',
+  ])
+  const playlist = 'PL-test'
+  const tools = [
+    {
+      name: 'list-my-playlists',
+      input: {},
+      field: 'playlists',
+      pageFields: {},
+      rows: [
+        { playlistId: playlist, title: 'Private list', itemCount: 2 },
+        { playlistId: 'PL-other', title: 'Other list', itemCount: 0 },
+      ],
+    },
+    {
+      name: 'list-playlist-items',
+      input: { playlist },
+      field: 'items',
+      pageFields: { playlistId: playlist },
+      rows: [
+        { videoId: '01234567890', title: 'First' },
+        { videoId: null, title: 'Second' },
+      ],
+    },
+  ] as const
+
+  for (const { name, input } of tools) {
+    for (const pageSize of [0, 51, -1, 1.5, '1']) {
+      const invalid = await client.callTool(
+        { name, arguments: { ...input, pageSize } },
+        requestOptions,
+      )
+      expectMcpErrorContaining(invalid, 'Input validation error:')
+    }
+    const mixed = await client.callTool(
+      { name, arguments: { cursor: 'previous', pageSize: 1 } },
+      requestOptions,
+    )
+    expectMcpErrorContaining(mixed, 'Input validation error:')
+    const unconnected = await client.callTool({ name, arguments: input }, requestOptions)
+    expectMcpErrorContaining(unconnected, 'auth login --client-file <path>. [3201]')
+  }
+  const mixedPlaylist = await client.callTool(
+    { name: 'list-playlist-items', arguments: { playlist, cursor: 'previous' } },
+    requestOptions,
+  )
+  expectMcpErrorContaining(mixedPlaylist, 'Input validation error:')
+
+  const ready = {
+    version: 1,
+    status: 'ready',
+    activeChannelId: 'channel-a',
+    clientConfig: { clientId: 'fixture-id', clientSecret: 'fixture-secret' },
+    channels: [{ channelId: 'channel-a', displayName: 'A', refreshToken: 'fixture-refresh' }],
+  } satisfies AuthStoreState
+  await writeFile(recordPath, JSON.stringify(ready), { flag: 'wx' })
+
+  for (const { name, input, field, pageFields, rows } of tools) {
+    const fullPage = { ...pageFields, [field]: rows, nextCursor: null }
+    for (const args of [input, { ...input, pageSize: 50 }]) {
+      const page = await client.callTool({ name, arguments: args }, requestOptions)
+      expect(page.isError).toBe(false)
+      expect(page.structuredContent).toEqual(fullPage)
+    }
+
+    const first = await client.callTool(
+      { name, arguments: { ...input, pageSize: 1 } },
+      requestOptions,
+    )
+    expect(first.isError).toBe(false)
+    const content = first.structuredContent
+    assert(typeof content === 'object' && content !== null && 'nextCursor' in content)
+    const cursor = content.nextCursor
+    assert(typeof cursor === 'string')
+    expect(content).toEqual({ ...pageFields, [field]: [rows[0]], nextCursor: cursor })
+    const last = await client.callTool({ name, arguments: { cursor } }, requestOptions)
+    expect(last.isError).toBe(false)
+    expect(last.structuredContent).toEqual({ ...pageFields, [field]: [rows[1]], nextCursor: null })
+  }
+
+  const name = 'list-playlist-items'
+  const url = 'https://www.youtube.com/playlist?list=' + playlist + '&si=share'
+  const fromUrl = await client.callTool({ name, arguments: { playlist: url } }, requestOptions)
+  const fromId = await client.callTool({ name, arguments: { playlist } }, requestOptions)
+  expect(fromUrl.isError).toBe(false)
+  expect(fromUrl.structuredContent).toEqual(fromId.structuredContent)
+  const noId = await client.callTool(
+    { name, arguments: { playlist: 'https://www.youtube.com/playlist?si=share' } },
+    requestOptions,
+  )
+  expectMcpErrorContaining(noId, '[2007]')
+  return result.tools
+}
 
 /** 実際の共通入口を起動し，設定検証だけで終了するケースの出力を回収する． */
 const runEntrypoint = (args: string[], env: NodeJS.ProcessEnv = {}) =>
@@ -126,12 +237,22 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
 
   // 既定の stdio 回帰は既存 server.test.ts が担当し，ここでは明示選択を確認する．
   it(caseTitle(cases.explicitStdio), async () => {
+    await using directory = await mkdtempDisposable(join(tmpdir(), 'youtube-mcp-playlists-'))
+    const recordPath = join(directory.path, 'record.json')
     const client = new Client({ name: 'explicit-stdio-e2e', version: '1.0.0' })
     const transport = new StdioClientTransport({
       command: process.execPath,
-      args: ['--enable-source-maps', entrypoint, '--transport', 'stdio'],
+      args: [
+        '--enable-source-maps',
+        '--import',
+        new URL('../fixtures/playlistGoogle.ts', import.meta.url).href,
+        entrypoint,
+        '--transport',
+        'stdio',
+      ],
       env: {
         YOUTUBE_API_KEY: YTF.API_KEY.DUMMY,
+        PLAYLIST_TEST_RECORD: recordPath,
         HTTP_PORT: 'invalid',
         HTTP_ALLOWED_HOSTS: '*',
         HTTP_ALLOWED_ORIGINS: '*',
@@ -140,8 +261,7 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
     })
     try {
       await client.connect(transport, { timeout: 15_000 })
-      const result = await client.listTools(undefined, requestOptions)
-      expect(result.tools.map((tool) => tool.name)).toContain('get-video-info')
+      await expectPlaylistToolContract(client, recordPath)
     } finally {
       try {
         await client.close()
@@ -153,13 +273,15 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
 
   // 通常入口の CLI 選択と HTTP runner の配線を，実際の MCP 接続で確認する．
   it(caseTitle(cases.commonEntrypoint), async () => {
-    const server = startHttpProcess()
+    await using directory = await mkdtempDisposable(join(tmpdir(), 'youtube-mcp-playlists-'))
+    const recordPath = join(directory.path, 'record.json')
+    const server = startHttpProcess({ playlistRecordPath: recordPath })
     const client = new Client({ name: 'http-entrypoint-e2e', version: '1.0.0' })
     try {
       const endpoint = await server.endpoint()
       await client.connect(new StreamableHTTPClientTransport(endpoint), { timeout: 15_000 })
-      const result = await client.listTools(undefined, requestOptions)
-      const tool = result.tools.find((entry) => entry.name === 'get-video-info')
+      const tools = await expectPlaylistToolContract(client, recordPath)
+      const tool = tools.find((entry) => entry.name === 'get-video-info')
 
       expect(client.getServerVersion()).toMatchObject({
         name: SERVER_INFO.NAME,

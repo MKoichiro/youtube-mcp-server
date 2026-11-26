@@ -10,10 +10,12 @@ import { YOUTUBE_READONLY_SCOPE } from '#src/auth/login/createGoogleLoginRequest
 import type { ReadAuthStoreRecord, WriteAuthStoreRecord } from '#src/auth/store/authStore'
 import type { AuthStoreState } from '#src/auth/store/authStoreState'
 import { resolveAuthStore } from '#src/auth/store/resolveAuthStore'
-import { success } from '#src/result/index'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { createActiveChannelClientProviderSuite } from '#test/cases/integration/auth/channelAccess/createActiveChannelClientProvider'
 import { mockAuthStoreWriteLock } from '#test/helpers/mockAuthStoreWriteLock'
+import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const cases = createActiveChannelClientProviderSuite.cases
 const first = { channelId: 'channel-a', displayName: 'First', refreshToken: 'token-a' }
@@ -73,8 +75,8 @@ const queueToken = (access: string, extra: { expires_in?: number; refresh_token?
   )
 }
 
-const getChannel = async (get: GetActiveChannelClient) => {
-  const result = await get(new AbortController().signal)
+const getChannel = async (get: GetActiveChannelClient, signal = new AbortController().signal) => {
+  const result = await get(signal)
   if (!result.ok) {
     throw result.error
   }
@@ -179,6 +181,55 @@ describe('createActiveChannelClientProvider', () => {
     expect(await readPage(current)).toBe('Bearer next-access')
     expect(await readPage(original)).toBe('Bearer first-access')
     expect(store.lock).toHaveBeenCalledTimes(2)
+  })
+
+  it(caseTitle(cases.confirmSelection), async () => {
+    const store = prepareStore()
+    const get = createActiveChannelClientProvider()
+    queueToken('access-a', {})
+    const earlier = await getChannel(get)
+    store.replace({ ...ready, activeChannelId: second.channelId })
+    queueToken('access-b', {})
+    const later = await getChannel(get)
+    expect(store.read).toHaveBeenCalledTimes(4)
+
+    expectAuthFailure(await earlier.confirmStillActive(), EN.AUTH_REGISTRATION_CHANGED, 3210)
+    expect(await later.confirmStillActive()).toStrictEqual(success(undefined))
+    expect(store.read).toHaveBeenCalledTimes(6)
+    expect(store.lock).toHaveBeenCalledTimes(2)
+    expect(send).toHaveBeenCalledTimes(2)
+  })
+
+  it(caseTitle(cases.confirmCancellation), async () => {
+    const store = prepareStore()
+    const get = createActiveChannelClientProvider()
+    const controller = new AbortController()
+    queueToken('access-a', { expires_in: 600 })
+    const earlier = await getChannel(get)
+    const later = await getChannel(get, controller.signal)
+    const reason = new Error('request cancelled')
+    controller.abort(reason)
+    store.read.mockClear()
+
+    await expect(later.confirmStillActive()).rejects.toBe(reason)
+    expect(store.read).not.toHaveBeenCalled()
+    expect(await earlier.confirmStillActive()).toStrictEqual(success(undefined))
+    expect(store.read).toHaveBeenCalledTimes(1)
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it(caseTitle(cases.confirmStoreFailure), async () => {
+    const store = prepareStore()
+    const get = createActiveChannelClientProvider()
+    queueToken('access-a', { expires_in: 600 })
+    const channel = await getChannel(get)
+    const locked = failure(EN.AUTH_STORE_LOCKED)
+    store.read.mockResolvedValueOnce(locked)
+
+    expect(await channel.confirmStillActive()).toBe(locked)
+    expect(await channel.confirmStillActive()).toStrictEqual(success(undefined))
+    expect(store.read).toHaveBeenCalledTimes(4)
+    expect(send).toHaveBeenCalledTimes(1)
   })
 
   it(caseTitle(cases.metadata), async () => {

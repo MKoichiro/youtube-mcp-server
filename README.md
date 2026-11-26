@@ -4,7 +4,8 @@
 npm 配布版 `0.3.0` は，動画情報の [get-video-info](#get-video-info) と，既存字幕の [get-video-transcript](#get-video-transcript) を提供します．
 どちらも stdio（標準入出力）と Streamable HTTP に対応し，引数を省略すると stdio で起動します．
 導入手順は [npm 配布版の登録](#npm-配布版を-npx-で登録する場合)を参照してください．
-リポジトリからビルドすると，[端末での Google 連携](#端末での-google-連携リポジトリ版)も利用できます．
+リポジトリからビルドすると，どちらの接続方式でも，再生リストを読む 2 本を加えた計 4 本の Tool を利用できます．
+再生リストを読むときは，[端末で Google と連携](#端末での-google-連携リポジトリ版)してください．
 
 ## 現在の機能
 
@@ -307,7 +308,7 @@ YouTube の自動翻訳とライブチャットは除外します．
 
 ### 対応範囲
 
-両方の Tool が，動画 ID 単独，または次の表に示すホストとパスの組合せを受け付けます．
+`get-video-info` と `get-video-transcript` は，動画 ID 単独，または次の表に示すホストとパスの組合せを受け付けます．
 `ID` は ASCII 英数字・`_`・`-` からなる 11 文字です．
 URL のプロトコルは HTTP または HTTPS を指定してください．
 
@@ -328,6 +329,25 @@ URL のプロトコルは HTTP または HTTPS を指定してください．
 - チャンネル・プレイリスト・クリップの URL，`attribution_link`・`redirect` のような別 URL を内包する形式は対象外です．
 - 動画検索，動画内容の要約・映像解析は未実装です．
 - サムネイルの返却量制御は，初版以降の対応予定です．
+
+### 再生リストを読む（リポジトリ版）
+
+1. `list-my-playlists` に `{}` を渡すと，選択中のチャンネルが所有する再生リストを，非公開のものも含めて取得できます．
+   成功応答の `structuredContent.playlists` の各項目には，`playlistId`，名前 `title`，収録本数 `itemCount` が入ります．
+   取得できない値は `null` で，収録本数が `0` のリストは空です．
+2. `list-playlist-items` の `playlist` に，選んだ項目の `playlistId` を渡します．
+   選択中のチャンネルで閲覧できる他の人の公開・限定公開リストも，ID または再生リストページの URL で指定できます．
+   例えば `{"playlist":"PL-123","pageSize":1}` の `PL-123` を実際の ID に置き換えると，最大 1 件ずつ取得できます．
+   成功応答の `structuredContent` には対象の `playlistId` と収録順の `items` が入り，同じ動画の重複も保ちます．
+   各項目には `videoId` と `title` が入り，それぞれ取得できない値は `null` になります．
+3. 公開動画の `videoId` が得られたら，`get-video-info` の `videos` 配列の各要素の `video` に渡して説明文を取得できます．
+   字幕のある動画は，`get-video-transcript` の `video` に 1 本ずつ渡すと，発言と時刻を確認できます．
+
+どちらの一覧も，初回の `pageSize` は 1〜50 の整数で，省略時は 50 件です．
+`structuredContent.nextCursor` が文字列なら，同じチャンネルのまま，同じ Tool に `{"cursor":"直前の nextCursor の値"}` だけを渡します．
+`nextCursor` が `null` なら最終ページです．
+空の一覧は成功応答で，`playlists` または `items` が `[]` になります．
+閲覧できないリストを指定した場合はエラーになります．
 
 ## 環境
 
@@ -385,7 +405,9 @@ YOUTUBE_API_KEY=replace_with_your_api_key
 
 リポジトリ版の認証 CLI では，Google に YouTube の読み取りを許可し，この環境に登録するチャンネルを管理できます．
 操作は MCP サーバーとは別に端末で実行でき，`YOUTUBE_API_KEY` は不要です．
-`get-video-info` と `get-video-transcript` はこの連携を使用せず，サーバーの起動には引き続き API キーが必要です．
+サーバーの起動には引き続き API キーが必要で，`get-video-info` と `get-video-transcript` は Google 未連携でも使えます．
+再生リストの 2 本も未連携の状態から一覧に表示されます．
+呼び出すと連携方法が案内されるので，端末で連携してから，同じ MCP 接続で再試行してください．
 
 ### 初回のチャンネル登録
 
@@ -562,15 +584,16 @@ npm run inspect
 サーバーをビルドし，`.env` を読み込む起動コマンドを指定して MCP Inspector を起動します．
 
 1. ターミナルに表示された URL をブラウザーで開き，stdio サーバーに接続します．
-2. Tool の一覧に `get-video-info` と `get-video-transcript` が表示されることを確認します．
+2. Tool の一覧に `get-video-info`，`get-video-transcript`，`list-my-playlists`，`list-playlist-items` の 4 本が表示されることを確認します．
 3. `get-video-info` の `videos` に，`{ "video": "公開動画の URL または ID" }` を要素とする配列を指定し，動画情報を確認します．
 4. `get-video-transcript` の `video` に，字幕のある公開動画の URL または ID を一つ指定し，時刻と本文を確認します．
 5. `nextCursor` が文字列なら，その値だけを `cursor` に渡して次のページを確認します．
    `nextCursor` が `null` になったら完了です．
+6. 再生リストを確認する場合は，端末で Google と連携し，[再生リストを読む手順](#再生リストを読むリポジトリ版)に従います．
 
 終了時は接続を閉じ，ターミナルで `Ctrl+C` を押します．
 
-動画情報の確認は実際の YouTube Data API を，字幕の新規取得は実際の YouTube を使用します．
+動画情報と再生リストの確認は実際の YouTube Data API を，字幕の新規取得は実際の YouTube を使用します．
 
 ### サーバーを直接起動する場合
 

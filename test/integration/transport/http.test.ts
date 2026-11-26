@@ -18,7 +18,7 @@ import { logger } from '#src/logging/index'
 import { createMcpServer } from '#src/server/createMcpServer'
 import { createMcpServerLifecycle, type ReportError } from '#src/server/lifecycle'
 import { SERVER_INFO } from '#src/serverInfo'
-import { createTranscriptStore } from '#src/tools/getVideoTranscript/createTranscriptStore'
+import { createToolDependencies } from '#src/tools/createToolDependencies'
 import { type HttpServerHandle, startHttpServer } from '#src/transport/http'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { httpTransportSuite } from '#test/cases/integration/transport/http'
@@ -106,8 +106,10 @@ beforeEach(async () => {
     rootUrl: youtubeServer.rootUrl,
   })
   lifecycle = createMcpServerLifecycle(reportError)
-  const store = createTranscriptStore()
-  factory = vi.fn(() => createMcpServer(youtubeClient, store, lifecycle, reportError))
+  const dependencies = createToolDependencies(youtubeClient, (cleanup) =>
+    lifecycle.trackCleanup(cleanup),
+  )
+  factory = vi.fn(() => createMcpServer(dependencies, lifecycle, reportError))
 })
 
 afterEach(async () => {
@@ -149,6 +151,8 @@ describe('HTTP transport', () => {
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       'get-video-info',
       'get-video-transcript',
+      'list-my-playlists',
+      'list-playlist-items',
     ])
     expect(tools.find((tool) => tool.name === 'get-video-info')).toMatchObject({
       name: 'get-video-info',
@@ -173,6 +177,16 @@ describe('HTTP transport', () => {
         type: 'object',
         required: ['videoId', 'language', 'subtitleType', 'segments', 'nextCursor'],
       },
+    })
+    expect(tools.find((tool) => tool.name === 'list-my-playlists')).toMatchObject({
+      annotations: { readOnlyHint: true },
+      inputSchema: { properties: { cursor: { type: 'string' }, pageSize: { type: 'integer' } } },
+      outputSchema: { type: 'object', required: ['playlists', 'nextCursor'] },
+    })
+    expect(tools.find((tool) => tool.name === 'list-playlist-items')).toMatchObject({
+      annotations: { readOnlyHint: true },
+      inputSchema: { properties: { playlist: { type: 'string' }, cursor: { type: 'string' } } },
+      outputSchema: { type: 'object', required: ['playlistId', 'items', 'nextCursor'] },
     })
     expect(youtubeServer.requests).toHaveLength(0)
 
@@ -203,7 +217,7 @@ describe('HTTP transport', () => {
       requestOptions,
     )
     expectMcpErrorContaining(failure, '[3009]')
-    expect((await client.listTools(undefined, requestOptions)).tools).toHaveLength(2)
+    expect((await client.listTools(undefined, requestOptions)).tools).toHaveLength(4)
     expect(youtubeServer.requests).toHaveLength(2)
     expect(factory.mock.calls.every(([context]) => context.era === protocol)).toBe(true)
     const instances = factory.mock.results
@@ -326,7 +340,7 @@ describe('HTTP transport', () => {
     expect(secondEntry.response.destroyed).toBe(false)
     respondWithYoutubeVideo(secondEntry.request, secondEntry.response)
     expect((await secondPending).isError).toBe(false)
-    expect((await second.listTools(undefined, requestOptions)).tools).toHaveLength(2)
+    expect((await second.listTools(undefined, requestOptions)).tools).toHaveLength(4)
     expect(youtubeServer.requests).toHaveLength(2)
     expect(lifecycle.stopping).toBe(false)
     expect(onServerError).not.toHaveBeenCalled()
