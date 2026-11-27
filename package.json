@@ -3,11 +3,14 @@
   "version": "0.3.0",
   "private": false,
   "license": "MIT",
+  "funding": "https://ko-fi.com/birdatnemo",
   "bin": {
     "youtube-mcp-server": "dist/src/index.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "docs/guides",
+    "README.ja.md"
   ],
   "description": "TypeScript project foundation for a YouTube MCP server",
   "type": "module",
