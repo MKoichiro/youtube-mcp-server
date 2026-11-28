@@ -1,22 +1,22 @@
 {
-  // 型チェック用設定を継承し，ビルド時に必要な差分だけを指定する．
+  // Inherit the type-checking configuration and override the settings needed for a build.
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    // 基本設定の noEmit を上書きし，JavaScript の生成を有効にする．
+    // Override noEmit to generate JavaScript.
     "noEmit": false,
-    // lib と src の構造を保って出力し，起動ファイルは dist/src/index.js とする．
+    // Preserve the lib and src directory structure so the entry point is dist/src/index.js.
     "rootDir": ".",
     "outDir": "./dist",
-    // 実行時エラーの位置を元の TypeScript へ対応付けるファイルを生成する．
+    // Generate source maps that point runtime errors back to the TypeScript source.
     "sourceMap": true,
-    // ソースマップに元の TypeScript の内容も含める．
+    // Include the original TypeScript source in the source maps.
     "inlineSources": true,
-    // 型エラーがある状態では JavaScript を出力しない．
+    // Skip emitting JavaScript if type checking fails.
     "noEmitOnError": true,
   },
-  // 基本設定の対象範囲を上書きし，基盤とアプリのソースをビルドする．
+  // Override the base file selection to build the shared library and application sources.
   "include": ["lib/**/*.ts", "src/**/*.ts"],
-  // テストは型チェックの対象だが，実行用の成果物には含めない．
+  // Tests still get type-checked by the base configuration and are excluded from the build output.
   "exclude": [
     "node_modules",
     "dist",

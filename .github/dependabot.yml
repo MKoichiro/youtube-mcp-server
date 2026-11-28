@@ -1,29 +1,29 @@
-# 依存の更新を週 1 回確認し，Pull Request を作成する．
+# Check for dependency updates weekly and open pull requests.
 version: 2
 updates:
-  # package.json と package-lock.json の依存を更新する．
+  # Update npm dependencies in package.json and package-lock.json.
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
     groups:
-      # MCP SDK の各パッケージは peer 依存で版をそろえる必要があるため，1 件の Pull Request で更新する．
-      # 依存は最初に一致したグループへ入るので，開発用の client・inspector もこちらに含まれる．
+      # Update MCP SDK packages together so their versions satisfy their peer dependencies.
+      # The first matching group wins, so the development client and inspector are included here.
       mcp-sdk:
         patterns:
           - '@modelcontextprotocol/*'
-      # 開発用の依存は 1 件の Pull Request へまとめ，確認の負担を抑える．
+      # Group the remaining development dependencies into one pull request to simplify review.
       development-dependencies:
         dependency-type: development
     ignore:
-      # 対応する最も古い Node.js 24 に型定義を合わせる．対応範囲の下限を上げるときに見直す．
+      # Keep the types aligned with Node.js 24. Revisit this rule when the minimum supported version changes.
       - dependency-name: '@types/node'
         versions: ['>=25.0.0']
-      # TypeDoc と typescript-eslint が TypeScript 7 に未対応のため．両方が対応したら外す．
+      # Remove this rule once both TypeDoc and typescript-eslint support TypeScript 7.
       - dependency-name: typescript
         versions: ['>=7.0.0']
 
-  # ワークフローが使う actions の版を更新する．
+  # Update the actions used by GitHub workflows.
   - package-ecosystem: github-actions
     directory: /
     schedule:

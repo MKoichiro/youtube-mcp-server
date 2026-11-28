@@ -1,9 +1,9 @@
 {
   "$schema": "./node_modules/typedoc/typedoc-config.schema.json",
-  // 基盤・アプリの実装，共通テスト補助，YouTube 用の固定データを文書化する．
+  // Document the library, application, shared test helpers, and YouTube fixture data.
   "entryPoints": ["lib", "src", "test/helpers", "test/fixtures/youtube.ts"],
   "entryPointStrategy": "expand",
-  // 利用者向けガイドと開発文書を，それぞれ HTML ページとして生成する．
+  // Generate a separate HTML page for each user and developer guide.
   "projectDocuments": [
     "README.ja.md",
     "docs/guides/tools.md",
@@ -13,17 +13,17 @@
     "docs/development/*.md",
     "docs/development/ja/*.md",
   ],
-  // lib・src・test を含む型チェック用設定を使う．
+  // Use the type-checking configuration that covers lib, src, and test.
   "tsconfig": "tsconfig.json",
-  // HTML 生成中も含め，警告を失敗として扱う．
+  // Fail on warnings, including those raised while generating HTML.
   "treatWarningsAsErrors": true,
-  // factory 内部のクラスと，型を限定して公開する前のアプリ側の参照を例外にする．
-  // メンバーの文書化を追加する設定ではない．
+  // Suppress missing-export warnings for the factory's internal class and the application reference behind its narrower public type.
+  // These exceptions affect validation only. TypeDoc still uses the existing member visibility settings.
   "intentionallyNotExported": [
     "youtube-mcp-server/lib/errors/createAppErrorClass.ts:AppError",
     "youtube-mcp-server/src/errors/index.ts:AppErrorClass",
   ],
-  // 文書のコード例で使う言語．Windows の起動例には powershell を使う．
+  // Highlight code examples in these languages, including PowerShell for Windows startup commands.
   "highlightLanguages": [
     "bash",
     "console",
@@ -40,6 +40,6 @@
     "dotenv",
     "mermaid",
   ],
-  // HTML ドキュメントの生成専用ディレクトリ．
+  // Reserve this directory for the generated HTML documentation.
   "out": "docs/api",
 }

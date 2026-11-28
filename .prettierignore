@@ -1,4 +1,4 @@
-# 依存パッケージと生成物
+# Dependencies and generated files
 node_modules/
 dist/
 docs/api/
@@ -7,10 +7,10 @@ coverage/
 .cache/
 .husky/_/
 
-# npm が管理するため，手動の整形対象から除く
+# Leave formatting of the lockfile to npm
 package-lock.json
 
-# ローカルのデータと秘密情報
+# Local data and secrets
 logs/
 tmp/
 credentials/
