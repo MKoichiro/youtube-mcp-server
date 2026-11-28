@@ -107,12 +107,17 @@ npx -y '@bird-at-nemo/youtube-mcp-server@1.0.0' auth login --client-file '/path/
 
 ## 利用者向けガイド
 
+リポジトリの公開後は，各項目の「GitHub で読む」から v1.0.0 の日本語ガイドをブラウザーで開けます．
+
 - [Tool リファレンス](docs/guides/ja/tools.md) — 対応 URL，4 本の Tool の入出力例，字幕や再生リストの続きを取得する方法．
+  [GitHub で読む][github-tools]
 - [エラー番号と対処](docs/guides/ja/errors.md) — 呼び出し全体の失敗と動画ごとの失敗の読み方，番号別の復旧操作．
+  [GitHub で読む][github-errors]
 - [Windows・WSL2 での接続と Google 連携](docs/guides/ja/connections.md) — ローカル接続，チャンネルの追加・切り替え・一括解除．
+  [GitHub で読む][github-connections]
 
 日英両方の README と，各言語のガイド 3 本を npm パッケージにも同梱しています．
-npm のページから読んでいる場合は，空の作業用ディレクトリで次のコマンドを実行してください．
+同梱のガイドを手元で読むには，空の作業用ディレクトリで次のコマンドを実行してください．
 Windows の PowerShell では，先頭の `npm` を `npm.cmd` に置き換えます．
 
 ```bash
@@ -142,6 +147,9 @@ npx -y '@bird-at-nemo/youtube-mcp-server@1.0.0' --transport http
 HTTP 要求本文の上限は 4 MiB，ヘッダーの上限は 16 KiB です．
 ヘッダーの受信期限は 60 秒，要求全体の受信期限は 300 秒，応答後に接続を維持する待機時間は 5 秒です．
 
+[github-tools]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.0.0/docs/guides/ja/tools.md
+[github-errors]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.0.0/docs/guides/ja/errors.md
+[github-connections]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.0.0/docs/guides/ja/connections.md
 [youtube-api]: https://developers.google.com/youtube/data/getting-started
 [google-consent]: https://developers.google.com/workspace/guides/configure-oauth-consent
 [google-desktop]: https://developers.google.com/identity/protocols/oauth2/native-app

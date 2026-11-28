@@ -107,16 +107,18 @@ Pass a returned `playlistId` as the `playlist` argument to `list-playlist-items`
 
 ## User guides
 
+Once the repository is public, use the GitHub links to open the v1.0.0 guides in your browser.
+
 - [Tool reference](docs/guides/tools.md) — supported URLs, input and output examples for all four tools,
-  and pagination for captions and playlists.
+  and pagination for captions and playlists. [Read on GitHub][github-tools]
 - [Error codes and recovery](docs/guides/errors.md) — interpret errors for a whole request or a single video,
-  and look up recovery steps by code.
+  and look up recovery steps by code. [Read on GitHub][github-errors]
 - [Windows and WSL2 connections](docs/guides/connections.md) — connect a local client, add or switch channels,
-  and disconnect Google.
+  and disconnect Google. [Read on GitHub][github-connections]
 
 The npm package includes this README and all three guides in English and Japanese.
-If you are reading on npm, run the following commands in an empty directory. In Windows PowerShell, use `npm.cmd` for
-the first command.
+To read the bundled guides locally, run the following commands in an empty directory.
+In Windows PowerShell, use `npm.cmd` for the first command.
 
 ```bash
 npm pack '@bird-at-nemo/youtube-mcp-server@1.0.0'
@@ -144,6 +146,9 @@ HTTP request bodies are limited to 4 MiB and headers to 16 KiB.
 The server allows 60 seconds to receive headers, 300 seconds to receive the whole request,
 and 5 seconds of idle time on a connection after a response.
 
+[github-tools]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.0.0/docs/guides/tools.md
+[github-errors]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.0.0/docs/guides/errors.md
+[github-connections]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.0.0/docs/guides/connections.md
 [youtube-api]: https://developers.google.com/youtube/data/getting-started
 [google-consent]: https://developers.google.com/workspace/guides/configure-oauth-consent
 [google-desktop]: https://developers.google.com/identity/protocols/oauth2/native-app
