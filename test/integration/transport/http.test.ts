@@ -36,7 +36,7 @@ const config = {
   allowedOriginHostnames: ['localhost'],
 }
 
-// Tool と SDK の処理は実物を使い，終了時のログを観測する部分だけ差し替える．
+// Run the tool and SDK and replace only the observer for completion logs.
 vi.mock('#src/logging/index', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#src/logging/index')>()),
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -53,8 +53,21 @@ let youtubeServer: YoutubeHttpServer
 let lifecycle: ReturnType<typeof createMcpServerLifecycle>
 let factory: ReturnType<typeof vi.fn<McpServerFactory>>
 
+/**
+ * Build the loopback MCP URL for the running server.
+ *
+ * @param handle - Handle exposing the assigned HTTP port.
+ * @returns The URL used by the test client.
+ */
 const endpoint = (handle: HttpServerHandle): URL => new URL(`http://127.0.0.1:${handle.port}/mcp`)
 
+/**
+ * Start an HTTP server and register it for test cleanup.
+ *
+ * @param signal - Server shutdown signal. Defaults to a fresh signal.
+ * @returns The listening server handle.
+ * @throws Rejects if startup fails or is canceled.
+ */
 const start = async (signal = new AbortController().signal): Promise<HttpServerHandle> => {
   const handle = await startHttpServer(factory, config, {
     shutdownSignal: signal,
@@ -65,6 +78,14 @@ const start = async (signal = new AbortController().signal): Promise<HttpServerH
   return handle
 }
 
+/**
+ * Connect an MCP client using the selected protocol configuration.
+ *
+ * @param handle - Listening server to connect to.
+ * @param protocol - Protocol variant and Origin header behavior to exercise.
+ * @returns The connected client.
+ * @throws Rejects if the client cannot complete connection within the deadline.
+ */
 const connect = async (
   handle: HttpServerHandle,
   protocol: 'legacy' | 'modern',
@@ -79,13 +100,20 @@ const connect = async (
   )
   clients.push(client)
   const transport = new StreamableHTTPClientTransport(endpoint(handle), {
-    // legacy は Origin なし，modern は port 付きの許可 Origin で検証する．
+    // Exercise legacy requests without Origin and modern requests with an allowed Origin including its port.
     requestInit: protocol === 'modern' ? { headers: { origin: 'http://localhost:4321' } } : {},
   })
   await client.connect(transport, { timeout: 3_000 })
   return client
 }
 
+/**
+ * Start a video lookup and register the request for cleanup.
+ *
+ * @param client - Connected MCP client to call the tool.
+ * @returns The original promise for the tool result.
+ * @throws Rejects if the MCP request fails.
+ */
 const callVideo = (client: Client): ReturnType<Client['callTool']> => {
   const pending = client.callTool(
     { name: 'get-video-info', arguments: { videos: [{ video: YTF.VIDEO_ID.DEFAULT }] } },
@@ -124,7 +152,7 @@ afterEach(async () => {
       outgoing.destroy()
     }
     await Promise.allSettled(clients.map((client) => client.close()))
-    // 途中で試験が失敗しても，保留した上流接続を解放して Tool の終了を待つ．
+    // Release pending upstream connections and await tool completion even if assertions fail.
     await youtubeServer.close()
     await Promise.all([pendingLifecycle, ...pendingHttp])
     await Promise.allSettled(pendingCalls)
@@ -138,7 +166,7 @@ afterEach(async () => {
 })
 
 describe('HTTP transport', () => {
-  // protocol を明示し，同じ factory が公開契約と通常失敗を両経路で提供する．
+  // Specify the protocol explicitly and verify the factory's public contract and expected failures on both paths.
   it.each(caseRows(cases.toolContract, protocols))('$name', async ({ data: protocol }) => {
     const handle = await start()
     const client = await connect(handle, protocol)
@@ -162,7 +190,7 @@ describe('HTTP transport', () => {
         required: ['videos'],
         properties: { videos: { type: 'array' } },
       },
-      // 旧プロトコルでは，SDK が配列の出力スキーマを result キーのオブジェクトへ包む．
+      // For the older protocol the SDK wraps array output schemas in an object with a result property.
       outputSchema: { type: protocol === 'modern' ? 'array' : 'object' },
     })
     expect(tools.find((tool) => tool.name === 'get-video-transcript')).toMatchObject({
@@ -192,7 +220,7 @@ describe('HTTP transport', () => {
 
     const result = await callVideo(client)
     expect(result.isError).toBe(false)
-    // テキストは両プロトコルとも結果の配列で，構造化結果だけが包装の有無で異なる．
+    // Both protocols return the results array as text. Only the structured result's wrapper differs.
     const items =
       protocol === 'modern'
         ? result.structuredContent
@@ -228,7 +256,7 @@ describe('HTTP transport', () => {
     expect(onServerError).not.toHaveBeenCalled()
   })
 
-  // 本文を送らずに 403 を待つことで，guard が本文読取りより前に動くことを証明する．
+  // Wait for 403 without sending a body to verify the guard runs before reading it.
   it.each(
     caseRows(cases.rejectsHeadersBeforeBody, {
       host: { host: 'forbidden.example' },
@@ -300,7 +328,7 @@ describe('HTTP transport', () => {
     expect(youtubeServer.requests).toHaveLength(0)
   })
 
-  // 上流に届いた順序を Promise で固定し，一方の実接続だけを切断する．
+  // Use promises to fix upstream arrival order and disconnect just one live connection.
   it.each(caseRows(cases.isolatedDisconnect, protocols))('$name', async ({ data: protocol }) => {
     const handle = await start()
     const first = await connect(handle, protocol)
@@ -346,7 +374,7 @@ describe('HTTP transport', () => {
     expect(onServerError).not.toHaveBeenCalled()
   })
 
-  // modern と legacy の両方で，待受終了と Tool の中止を並行して開始する．
+  // Start listener shutdown and tool cancellation concurrently for both protocol versions.
   it.each(caseRows(cases.shutdownCancellation, protocols))('$name', async ({ data: protocol }) => {
     const handle = await start()
     const client = await connect(handle, protocol)
@@ -393,7 +421,7 @@ describe('HTTP transport', () => {
     ).rejects.toMatchObject({ code: 'EADDRINUSE' })
     expect(factory).not.toHaveBeenCalled()
     expect(onServerError).not.toHaveBeenCalled()
-    // 元の待受が終了させられていないことも，実 HTTP の応答で確認する．
+    // Confirm through an HTTP response that the original listener is still running.
     const response = await fetch(youtubeServer.rootUrl)
     expect(response.status).toBe(400)
     await response.text()
@@ -410,7 +438,7 @@ describe('HTTP transport', () => {
   })
 
   it(caseTitle(cases.abortedDuringStart), async () => {
-    // Node の公開 listen を観測し，待受 socket が残らないことを実 Server で確認する．
+    // Observe Node's public listen method and verify the server leaves no listening socket open.
     const listen = vi.spyOn(Server.prototype, 'listen')
     const controller = new AbortController()
     const pending = start(controller.signal)
@@ -461,7 +489,7 @@ describe('HTTP transport', () => {
       headers: { 'content-type': 'application/json', 'content-length': '100' },
     })
     requests.push(outgoing)
-    // 強制切断時の ECONNRESET は期待する結果なので，未処理 error にしない．
+    // Handle the expected ECONNRESET event on forced disconnect.
     outgoing.on('error', () => {})
     const closed = new Promise<void>((resolve) => outgoing.once('close', resolve))
     outgoing.flushHeaders()

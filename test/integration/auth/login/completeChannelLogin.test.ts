@@ -42,12 +42,17 @@ const issued = { ...tokens, refresh_token: incoming.refreshToken }
 const channel = { items: [{ id: incoming.channelId, snippet: { title: incoming.displayName } }] }
 const send = vi.hoisted(() => vi.fn<typeof fetch>())
 
-// SDK で実際に生成した同意 URL とクライアントを使い，Google への HTTP 送信だけを置き換える．
+// Use an SDK-generated consent URL and client and replace only outbound Google HTTP requests.
 vi.mock('google-auth-library', async (importOriginal) => {
   const sdk = await importOriginal<typeof import('google-auth-library')>()
   return {
     ...sdk,
     OAuth2Client: class extends sdk.OAuth2Client {
+      /**
+       * Configure the OAuth client to issue requests through the test's fetch mock.
+       *
+       * @param options - OAuth client options supplied by the application.
+       */
       constructor(options: OAuth2ClientOptions) {
         super(options)
         this.transporter.defaults.fetchImplementation = send
@@ -60,6 +65,13 @@ beforeEach(() => {
   send.mockReset()
 })
 
+/**
+ * Prepare a Google login request for the fixture client.
+ *
+ * @param signal - Cancellation signal for this login.
+ * @returns The prepared client, verifier and consent URL.
+ * @throws The application error when request creation fails.
+ */
 const prepare = async (signal: AbortSignal) => {
   const prepared = await createGoogleLoginRequest(
     clientConfig,
@@ -73,6 +85,13 @@ const prepare = async (signal: AbortSignal) => {
   return prepared.data
 }
 
+/**
+ * Create the in-memory store used to finish login.
+ *
+ * @param current - State seen under the lock, or `null` before registration.
+ * @param onLock - Optional hook called just before the locked operation.
+ * @returns The lock, read and write spies and a reader for the saved state.
+ */
 const createStore = (current: AuthStoreState | null, onLock?: () => void) => {
   let state = current
   const read = vi.fn(() => Promise.resolve(success(state === null ? null : JSON.stringify(state))))
@@ -80,6 +99,13 @@ const createStore = (current: AuthStoreState | null, onLock?: () => void) => {
     state = JSON.parse(value) as AuthStoreState
     return Promise.resolve(success(undefined))
   })
+  /**
+   * Run the operation with the fixture's reader and writer after observing lock acquisition.
+   *
+   * @param operation - Store operation under test.
+   * @returns The operation result.
+   * @throws Propagates an exception from the hook or operation.
+   */
   const lock: WithAuthStoreWriteLock = (operation) => {
     onLock?.()
     return operation(read, write)
@@ -87,6 +113,12 @@ const createStore = (current: AuthStoreState | null, onLock?: () => void) => {
   return { lock, read, write, saved: () => state }
 }
 
+/**
+ * Queue successful JSON responses on the Google fetch mock.
+ *
+ * @param bodies - Response bodies in request order.
+ * @returns No value.
+ */
 const respond = (...bodies: unknown[]) => {
   for (const body of bodies) {
     send.mockResolvedValueOnce(Response.json(body))

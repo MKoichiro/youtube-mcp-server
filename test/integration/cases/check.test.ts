@@ -9,20 +9,27 @@ import { describe, expect, it } from 'vitest'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { caseCheckSuite } from '#test/cases/integration/cases/check'
 
-// 子プロセスを待ち続けないため，60 秒で終了を要求する．
+// Request termination after 60 seconds to bound the wait for the child process.
 const CASE_CHECK_PROCESS_TIMEOUT_MS = 60_000
-// 一時プロジェクトの準備・削除も含め，テスト全体には 90 秒を割り当てる．
+// Allow 90 seconds for the test, including creating and removing the temporary project.
 const CASE_CHECK_TEST_TIMEOUT_MS = 90_000
 
 const cases = caseCheckSuite.cases
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 
-// 実際のスクリプトを小さな別プロジェクトで起動する．
-// このリポジトリのテストを再帰的に収集せず，登録失敗も独立して再現する．
+/**
+ * Run the actual script against a small separate project.
+ * Reproduce registration failures independently without recursively collecting this repository's tests.
+ *
+ * @param source - Optional test source to collect. Pass `undefined` to simulate a missing test file.
+ * @param args - Additional checker arguments. Defaults to an empty list.
+ * @returns The child process status, output and any launch error.
+ * @throws If creating or removing the temporary project fails.
+ */
 const runCheck = (source: string | undefined, args: readonly string[] = []) => {
   const fixtureRoot = mkdtempSync(join(tmpdir(), 'test-case-check-'))
   try {
-    // imports の対応表も引き継ぎ，実際のスクリプトと同じ参照を解決する．
+    // Copy the imports map so the script resolves the same references as in the repository.
     for (const file of [
       'package.json',
       'scripts/check-test-cases.ts',
@@ -80,12 +87,12 @@ const runCheck = (source: string | undefined, args: readonly string[] = []) => {
         },
       })}`,
     )
-    // undefined は，収集対象のファイルがない状態を再現するために使う．
+    // Use undefined to simulate the absence of files to collect.
     if (source !== undefined) {
       writeFileSync(join(fixtureRoot, 'test/sample.test.ts'), source)
     }
 
-    // 起動場所を fixtureRoot と変え，スクリプト自身の位置から対象を選べることも確認する．
+    // Launch outside fixtureRoot to check that the script resolves targets relative to itself.
     return spawnSync(
       process.execPath,
       [
@@ -168,7 +175,7 @@ describe('broken registration', () => { throw new Error('Fixture suite failed') 
       expect(result.status, result.stderr).toBe(1)
       expect(result.stderr).toContain('Failed to collect test cases')
       expect(result.stderr).toContain(message)
-      // 収集が不完全な一覧を比較して，登録漏れとして誤報告しない．
+      // Avoid reporting missing registrations from an incomplete collection.
       expect(result.stderr).not.toContain('Test case registration check failed')
       expect(result.stdout).not.toContain('Test case registrations match')
     },

@@ -1,10 +1,10 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
+/** Case definitions for the corresponding test file. Keep IDs and pattern keys stable. */
 export const loggingConfigSuite = {
   testFile: 'test/unit/logging/config.test.ts',
   cases: {
-    // ID は検証履歴との対応を保つため，移動前の値を引き継ぐ．
+    // Retain the original IDs to preserve links to past test results.
     configuredLevel: {
       id: 'unit.logger.configuredLevel',
       title: 'normalizes the supplied log level and falls back to info',

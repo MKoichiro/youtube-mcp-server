@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 同意 URL の生成から認証コードの交換，トークン応答の検証までを通す結合テスト． */
+/** Trace Google consent URL generation, authorization code exchange and token response validation. */
 export const exchangeGoogleLoginCodeSuite = {
   testFile: 'test/integration/auth/login/exchangeGoogleLoginCode.test.ts',
   cases: {

@@ -11,6 +11,12 @@ import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const cases = saveRevocationProgressSuite.cases
 const clientConfig = { clientId: 'example-id', clientSecret: 'example-secret' }
+/**
+ * Creates a revocation record for the test client.
+ *
+ * @param pendingRefreshTokens - Tokens still awaiting revocation, in order.
+ * @returns The revoking state containing the pending tokens.
+ */
 const revoking = (
   pendingRefreshTokens: string[],
 ): Extract<AuthStoreState, { status: 'revoking' }> => ({
@@ -20,6 +26,11 @@ const revoking = (
   clientConfig,
   pendingRefreshTokens,
 })
+/**
+ * Creates a successful record writer for revocation progress.
+ *
+ * @returns A writer spy that resolves with a void success result.
+ */
 const createWriter = () => vi.fn<WriteAuthStoreRecord>().mockResolvedValue(success(undefined))
 
 describe('saveRevocationProgress', () => {

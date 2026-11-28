@@ -11,11 +11,20 @@ if (!Number.isSafeInteger(failures) || failures < 0) {
   throw new Error('Expected a non-negative integer failure count.')
 }
 
-// Proxy で fs.write の複数の呼出形式と関数の属性を保持し，実行時だけ書込みを差し替える．
+// Preserve fs.write overloads and properties while intercepting calls at runtime.
 fs.write = new Proxy(fs.write, {
+  /**
+   * Inject the requested number of asynchronous stderr write failures.
+   *
+   * @param target - Original write implementation.
+   * @param thisArg - Receiver to use when delegating to the original.
+   * @param args - Arguments of the active write overload.
+   * @returns No value.
+   * @throws If an intercepted write has no callback.
+   */
   apply(target, thisArg: unknown, args: unknown[]): void {
     if (args[0] === 2 && failures-- > 0) {
-      // どの呼出形式でも最後の引数が callback になる．
+      // The final argument is the callback for every overload.
       const callback = args.at(-1)
       if (typeof callback !== 'function') {
         throw new Error('Expected an fs.write callback.')

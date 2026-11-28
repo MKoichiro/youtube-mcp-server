@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 一括解除の使用停止，Google への要求と排他保存，中断後の再開を検証するケース． */
+/** Cover disabling access, requesting bulk revocation, saving under lock and resuming after interruption. */
 export const runChannelLogoutSuite = {
   testFile: 'test/integration/auth/logout/runChannelLogout.test.ts',
   cases: {

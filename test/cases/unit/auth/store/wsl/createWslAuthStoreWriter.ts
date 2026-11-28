@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** WSL2 の記録を保存する子プロセスへの入力と終了時の結果を検証する． */
+/** Verify child process input and exit results when saving WSL2 records. */
 export const createWslAuthStoreWriterSuite = {
   testFile: 'test/unit/auth/store/wsl/createWslAuthStoreWriter.test.ts',
   cases: {

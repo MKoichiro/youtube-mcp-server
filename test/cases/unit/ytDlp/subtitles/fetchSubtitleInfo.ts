@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 字幕一覧取得の引数，終了状態の検証，中止と終了確認の扱い． */
+/** Check subtitle listing arguments, exit status, cancellation and termination confirmation. */
 export const fetchSubtitleInfoSuite = {
   testFile: 'test/unit/ytDlp/subtitles/fetchSubtitleInfo.test.ts',
   cases: {

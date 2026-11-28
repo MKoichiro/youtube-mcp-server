@@ -1,33 +1,35 @@
 import { createServer, type RequestListener } from 'node:http'
 
-/** 試験用 HTTP サーバーへ到達した要求． */
+/** Request received by the fixture HTTP server. */
 export type YoutubeHttpRequest = {
-  /** Node.js が受け取った HTTP メソッド． */
+  /** HTTP method observed by Node.js. */
   method: string | undefined
-  /** 待受先を基準に解析した要求 URL． */
+  /** Request URL resolved against the fixture's listening address. */
   url: URL
 }
 
-/** 実 SDK の通信先として使う，ローカル HTTP サーバーの操作口． */
+/** Local HTTP server used as the SDK's endpoint. */
 export type YoutubeHttpServer = {
-  /** SDK の rootUrl へ渡す，末尾が / のループバック URL． */
+  /** Loopback URL with a trailing slash for the SDK's `rootUrl`. */
   rootUrl: string
-  /** 到達順に追加される要求の記録． */
+  /** Requests in arrival order. */
   requests: readonly YoutubeHttpRequest[]
-  /** 新規受付と既存接続を閉じ，終了を待つ．繰り返し呼んでも同じ Promise を返す． */
+  /**
+   * Stop accepting requests and close existing connections.
+   *
+   * @returns The same promise on repeated calls. It resolves once the server closes.
+   * @throws Rejects if closing the server fails.
+   */
   close: () => Promise<void>
 }
 
 /**
- * 要求を記録し，指定された handler へ応答の制御を渡す HTTP サーバーを起動する．
+ * Start a loopback HTTP server that records requests before calling the test's handler.
+ * The OS assigns the port. The handler controls when to respond and which body to return.
  *
- * @remarks
- * 127.0.0.1 の空きポートを使う．handler は同期的に呼ばれ，本文や応答時点はテストが決める．
- * テストの後始末では close を呼び，応答待ちの接続も含めて終了を待つ．
- *
- * @param handler - 要求を記録した直後に呼ぶ Node.js の要求リスナー．
- * @returns 待受先，要求の記録，冪等な終了関数．
- * @throws 待受を開始できない場合．
+ * @param handler - Node.js request listener called synchronously after a request is recorded.
+ * @returns The listening URL, recorded requests and an idempotent shutdown function.
+ * @throws Rejects if the server cannot listen on a loopback port.
  */
 export const createYoutubeHttpServer = async (
   handler: RequestListener,
@@ -42,6 +44,12 @@ export const createYoutubeHttpServer = async (
   })
   let closing: Promise<void> | undefined
 
+  /**
+   * Close the server and all pending connections once.
+   *
+   * @returns The shared promise that settles when the server closes.
+   * @throws Rejects with the server close error.
+   */
   const close = (): Promise<void> => {
     closing ??= new Promise<void>((resolve, reject) => {
       server.close((error) => {
@@ -51,7 +59,7 @@ export const createYoutubeHttpServer = async (
           resolve()
         }
       })
-      // 受付停止後に，本文を返さず保留している接続も解放する．
+      // Release connections that are still waiting for a response body after the server stops accepting new ones.
       server.closeAllConnections()
     })
     return closing

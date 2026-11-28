@@ -6,14 +6,14 @@ import { truncateTextSuite } from '#test/cases/unit/lib/text/truncateText'
 
 const cases = truncateTextSuite.cases
 
-/** 結合アクセントを続けた，1 文字に見える文字． */
+/** A base character and combining accent form one visible character. */
 const COMBINED_CHARACTER = 'é'
 
-/** ゼロ幅接合子で 4 人を結合した，1 文字に見える絵文字． */
+/** Four people joined with zero-width joiners form one visible emoji. */
 const FAMILY_EMOJI = '\u{1F468}‍\u{1F469}‍\u{1F467}‍\u{1F466}'
 
 describe('truncateText', () => {
-  // 上限の次の文字がある場合は，上限までの接頭部分を返す．
+  // Return the prefix up to the limit when another character follows.
   it.each(
     caseRows(cases.truncatesPastLimit, {
       zero: { text: 'abc', maxChars: 0, expected: '' },
@@ -25,7 +25,7 @@ describe('truncateText', () => {
     expect(truncateText(text, maxChars)).toEqual({ text: expected, truncated: true })
   })
 
-  // 上限の次の文字がなければ短縮ではなく，上限ちょうどと空文字列も false になる．
+  // Report no truncation when the input exactly fits or is empty.
   it.each(
     caseRows(cases.keepsTextWithinLimit, {
       exactLimit: { text: 'abc', maxChars: 3 },
@@ -38,7 +38,7 @@ describe('truncateText', () => {
     expect(truncateText(text, maxChars)).toEqual({ text, truncated: false })
   })
 
-  // UTF-16 単位では 2 以上になる文字を，見た目の 1 文字として数える．
+  // Count a user-perceived character once even when it occupies multiple UTF-16 code units.
   it.each(
     caseRows(cases.graphemeClusters, {
       japanese: { text: 'あいうえお', maxChars: 3, expected: 'あいう' },
@@ -59,7 +59,7 @@ describe('truncateText', () => {
     expect(truncateText(text, maxChars)).toEqual({ text: expected, truncated: true })
   })
 
-  // 空白，分解された文字，改行を含め，省略記号も足さずに元の文字列のまま返す．
+  // Preserve whitespace, decomposed characters and line breaks without appending an ellipsis.
   it(caseTitle(cases.preservesText), () => {
     expect(truncateText('  é\r\nabc  ', 4)).toEqual({
       text: '  é\r\n',
@@ -71,7 +71,7 @@ describe('truncateText', () => {
     })
   })
 
-  // 上限の大きさによらず，文字列の終端で走査を終える．
+  // Stop scanning at the end of the string regardless of the size limit.
   it(caseTitle(cases.largeLimit), () => {
     expect(truncateText('あいう', Number.MAX_SAFE_INTEGER)).toEqual({
       text: 'あいう',

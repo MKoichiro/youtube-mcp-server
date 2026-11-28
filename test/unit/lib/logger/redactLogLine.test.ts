@@ -7,13 +7,13 @@ import { redactLogLineSuite } from '#test/cases/unit/lib/logger/redactLogLine'
 const cases = redactLogLineSuite.cases
 
 describe('redactLogLine', () => {
-  // 秘密値がなければ JSON の解析も改行の変更も行わない．
+  // With no secrets, skip JSON parsing and preserve the line ending.
   it(caseTitle(cases.emptySecrets), () => {
     const line = '  not JSON\n\n'
     expect(redactLogLine(line, [])).toBe(line)
   })
 
-  // JSON のエスケープ後の表記ではなく，復号した文字列に含まれる秘密値を伏せる．
+  // Redact secrets in decoded string values even when JSON escaping changes their representation.
   it(caseTitle(cases.escapedSecret), () => {
     const secret = 'KEY_"quoted"\\path'
     const line = JSON.stringify({ msg: `prefix ${secret} suffix` }) + '\n'
@@ -21,7 +21,7 @@ describe('redactLogLine', () => {
     expect(redactLogLine(line, [secret])).toBe('{"msg":"prefix [Redacted] suffix"}\n')
   })
 
-  // 入れ子のオブジェクトと配列を対象にし，項目名や文字列以外の値を保つ．
+  // Traverse nested objects and arrays and preserve field names and non-string values.
   it(caseTitle(cases.nestedValues), () => {
     const line = JSON.stringify({
       secret: 'public',
@@ -34,7 +34,7 @@ describe('redactLogLine', () => {
     })
   })
 
-  // 同じ値が繰り返される場合も，異なる秘密値が混在する場合もすべて置換する．
+  // Replace every occurrence, including repeated and mixed secrets.
   it(caseTitle(cases.multipleSecrets), () => {
     const line = JSON.stringify({ msg: 'first-secret second-secret first-secret' })
     const secrets = Object.freeze(['first-secret', 'second-secret'])
@@ -42,14 +42,14 @@ describe('redactLogLine', () => {
     expect(redactLogLine(line, secrets)).toBe('{"msg":"[Redacted] [Redacted] [Redacted]"}\n')
   })
 
-  // 置換対象がなくても，秘密値一覧があるときは JSON 一件につき改行を一つ付ける．
+  // With a nonempty secrets list, terminate each JSON record with one newline even if no value matches.
   it(caseTitle(cases.lineEnding), () => {
     const line = '  {\n  "msg": "public"\n}\n\n'
 
     expect(redactLogLine(line, ['secret'])).toBe('{"msg":"public"}\n')
   })
 
-  // 解析できないログを未加工で返さず，既存のログ関数が捕捉できるよう例外を伝える．
+  // Propagate parse errors to the logger so it can discard malformed records before writing any secrets.
   it(caseTitle(cases.invalidJson), () => {
     expect(() => redactLogLine('{"msg":"secret"', ['secret'])).toThrow(SyntaxError)
   })

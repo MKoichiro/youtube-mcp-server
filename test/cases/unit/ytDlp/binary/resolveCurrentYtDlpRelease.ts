@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 実行中の環境から配布物を決定する処理のテスト条件と期待結果． */
+/** Check how the runtime environment determines the distribution artifact. */
 export const resolveCurrentYtDlpReleaseSuite = {
   testFile: 'test/unit/ytDlp/binary/resolveCurrentYtDlpRelease.test.ts',
   cases: {

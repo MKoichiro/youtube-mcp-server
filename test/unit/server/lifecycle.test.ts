@@ -9,7 +9,12 @@ import { mcpServerLifecycleSuite } from '#test/cases/unit/server/lifecycle'
 
 const cases = mcpServerLifecycleSuite.cases
 
-/** 待機箇所への到達と解放を，テストから明示的に制御する． */
+/**
+ * Holds a lifecycle operation open until released by the test.
+ * Give the test explicit control over arrival at and release of the wait point.
+ *
+ * @returns A pending promise and the function that releases it.
+ */
 const createGate = () => {
   let release!: () => void
   const promise = new Promise<void>((resolve) => {
@@ -18,17 +23,29 @@ const createGate = () => {
   return { promise, release }
 }
 
-/** SDK の公開オブジェクトを使い，接続を開始せず終了操作だけを置き換える． */
+/**
+ * Creates an MCP server instance for lifecycle tests.
+ * Use the SDK's public object without connecting and replace only its close operation.
+ *
+ * @returns The server with the test name and version.
+ */
 const createServer = () => new McpServer({ name: 'lifecycle-test', version: '0.0.0' })
 
-/** 到達済みの待機箇所が解放されるまで，終了 Promise が確定しないことを確認する． */
+/**
+ * Checks that every supplied promise stays pending through the next turn.
+ * Verify that shutdown remains pending until the wait point is released.
+ *
+ * @param promises - Operations expected to remain pending.
+ * @returns Resolves after the checks on the next event loop turn.
+ * @throws An assertion error if any promise has settled.
+ */
 const expectPending = async (...promises: Promise<unknown>[]): Promise<void> => {
   const settlements = promises.map((promise) => {
     const settled = vi.fn()
     void promise.then(settled, settled)
     return settled
   })
-  // ミリ秒数を決めて待たず，現在実行可能な microtask が完了する次のターンで確認する．
+  // Check on the next turn after runnable microtasks finish, independently of clock duration.
   await nextTurn()
   for (const settled of settlements) {
     expect(settled).not.toHaveBeenCalled()
@@ -40,7 +57,7 @@ afterEach(() => {
 })
 
 describe('MCP server lifecycle', () => {
-  // 準正常：明示 close の再入と SDK の onclose が重なっても，一つの終了処理を共有する．
+  // Share a single shutdown across reentrant close requests and the SDK's onclose callback.
   it(caseTitle(cases.repeatedClose), async () => {
     const server = createServer()
     const closeStarted = createGate()
@@ -91,7 +108,7 @@ describe('MCP server lifecycle', () => {
     }
   })
 
-  // 準正常：SDK が先に接続を閉じても，既存 hook と Tool の終了待機を維持する．
+  // Preserve the existing hook and await tools even if the SDK closes the connection first.
   it(caseTitle(cases.sdkCloseFirst), async () => {
     const server = createServer()
     const close = vi.spyOn(server, 'close').mockResolvedValue(undefined)
@@ -128,7 +145,7 @@ describe('MCP server lifecycle', () => {
     }
   })
 
-  // 異常：接続の close が失敗しても，障害を記録して Tool の後始末を待つ．
+  // Log a connection close failure and continue waiting for tool cleanup.
   it(caseTitle(cases.closeFailure), async () => {
     const server = createServer()
     const error = new Error('connection close failed')
@@ -158,7 +175,7 @@ describe('MCP server lifecycle', () => {
     }
   })
 
-  // 異常：一つの Tool 待機が拒否されても，別インスタンスの待機を打ち切らない．
+  // A rejected tool wait must leave waits for other instances active.
   it(caseTitle(cases.waitFailure), async () => {
     const failedServer = createServer()
     const waitingServer = createServer()
@@ -194,7 +211,7 @@ describe('MCP server lifecycle', () => {
     }
   })
 
-  // 正常：全インスタンスの終了を開始し，最後の Tool が終わるまで全体を終了しない．
+  // Begin closing all instances and wait until the final tool finishes.
   it(caseTitle(cases.multipleServers), async () => {
     const firstServer = createServer()
     const secondServer = createServer()
@@ -237,7 +254,7 @@ describe('MCP server lifecycle', () => {
     }
   })
 
-  // 正常：単一インスタンスの終了では，全体停止や別インスタンスの終了を始めない．
+  // Closing one instance leaves other instances and global shutdown untouched.
   it(caseTitle(cases.individualClose), async () => {
     const firstServer = createServer()
     const secondServer = createServer()
@@ -269,7 +286,7 @@ describe('MCP server lifecycle', () => {
     }
   })
 
-  // 異常：全体停止は同期的に新規登録を拒否し，拒否したサーバーを変更しない．
+  // Reject new registrations synchronously during global shutdown and leave the rejected server untouched.
   it(caseTitle(cases.stoppingRejectsRegistration), async () => {
     const lifecycle = createMcpServerLifecycle(vi.fn())
     const server = createServer()
@@ -289,7 +306,7 @@ describe('MCP server lifecycle', () => {
     expect(waitForTools).not.toHaveBeenCalled()
   })
 
-  // 異常：既存 onclose hook が例外を投げても，Tool の待機登録を必ず進める．
+  // Register tool waits even if an existing onclose hook throws.
   it(caseTitle(cases.throwingCloseHook), async () => {
     const server = createServer()
     const close = vi.spyOn(server, 'close').mockResolvedValue(undefined)
@@ -324,7 +341,7 @@ describe('MCP server lifecycle', () => {
     }
   })
 
-  // 準正常：Tool の後始末まで完了したインスタンスを，全体停止時に再処理しない．
+  // Skip fully cleaned-up instances during global shutdown.
   it(caseTitle(cases.completedServerRemoved), async () => {
     const server = createServer()
     const close = vi.spyOn(server, 'close').mockResolvedValue(undefined)
@@ -333,7 +350,7 @@ describe('MCP server lifecycle', () => {
     lifecycle.track(server, waitForTools)
     await server.close()
 
-    // 終了済みサーバーへ再度 dispatch する誤りを，close 自身の重複防止に隠させない．
+    // Observe the call directly so the duplicate-close guard cannot hide a second request to close the server.
     const closeAgain = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
     server.close = closeAgain
     await lifecycle.close()
@@ -409,7 +426,7 @@ describe('MCP server lifecycle', () => {
     const lifecycle = createMcpServerLifecycle(reportError)
     lifecycle.trackCleanup(Promise.reject(error))
 
-    // テスト側で catch を付けず，未処理の拒否は Vitest にも検出させる．
+    // Leave rejections unhandled by the test so Vitest can detect them.
     await nextTurn()
     expect(reportError).toHaveBeenCalledExactlyOnceWith(error)
     expect(reportError.mock.calls[0]?.[0]).toBe(error)

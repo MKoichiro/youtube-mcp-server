@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 現在の認可だけを更新し，選択・解除との競合でも保管状態を保つことを検証するケース． */
+/** Verify that refreshing the current authorization preserves concurrent channel selection or disconnection. */
 export const refreshActiveChannelAuthorizationSuite = {
   testFile: 'test/integration/auth/channelAccess/refreshActiveChannelAuthorization.test.ts',
   cases: {

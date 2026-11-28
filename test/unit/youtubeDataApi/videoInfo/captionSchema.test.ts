@@ -6,11 +6,11 @@ import { captionSchemaSuite } from '#test/cases/unit/youtubeDataApi/videoInfo/ca
 
 const cases = captionSchemaSuite.cases
 
-// 期待する説明は製品のスキーマから取得せず，受理条件に対応する値をテスト側へ明記する．
+// Define expected descriptions from the acceptance criteria independently of the production schema.
 const invalidValueMessage = 'Expected "true", "false", or null'
 
 describe('captionSchema', () => {
-  // 正常：API が返す 2 つの文字列を指定し，対応する真偽値へ変換することを確認する．
+  // Convert each of the two API string values into its corresponding boolean.
   it.each(
     caseRows(cases.validCaption, {
       trueString: { caption: 'true', expected: true },
@@ -20,7 +20,7 @@ describe('captionSchema', () => {
     expect(captionSchema.safeParse(caption)).toEqual({ success: true, data: expected })
   })
 
-  // 準正常：未提供の値は保持する．動画情報全体で null にそろえる処理とは分けて確認する．
+  // Preserve missing input here and test whole-video normalization to null separately.
   it.each(
     caseRows(cases.absentCaption, {
       undefined: undefined,
@@ -30,7 +30,7 @@ describe('captionSchema', () => {
     expect(captionSchema.safeParse(caption)).toEqual({ success: true, data: caption })
   })
 
-  // 異常：2 つの文字列以外を指定し，真偽値や表記の違う文字列を変換せずに拒否することを確認する．
+  // Reject booleans and alternative spellings rather than coercing values outside the two accepted strings.
   it.each(
     caseRows(cases.invalidValue, {
       booleanTrue: true,
@@ -50,7 +50,7 @@ describe('captionSchema', () => {
       throw new Error('Expected an invalid caption value')
     }
 
-    // この部品スキーマは caption 自体を検証するため，問題の相対パスは常に [] になる．
+    // This component validates caption itself, so its issue path is always the empty array.
     const details = result.error.issues.map(({ path, message }) => ({ path, message }))
     expect(details).toEqual([{ path: [], message: invalidValueMessage }])
   })

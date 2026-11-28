@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 実際の SDK で，保管された認可と期限が要求専用の一覧クライアントに反映されることを検証する． */
+/** Verify that the SDK receives the stored authorization and deadline for a single list request. */
 export const createActiveChannelClientProviderSuite = {
   testFile: 'test/integration/auth/channelAccess/createActiveChannelClientProvider.test.ts',
   cases: {

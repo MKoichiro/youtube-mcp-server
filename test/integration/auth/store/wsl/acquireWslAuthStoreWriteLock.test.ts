@@ -20,7 +20,11 @@ vi.mock('node:os', async (original) => {
 const cases = wslAuthStoreLockSuite.cases
 const conflictCode = 73
 
-// 別プロセスが同じディレクトリを開き，待たずに排他ロックを試す．
+/**
+ * Try to claim the same directory lock from a second process without waiting.
+ *
+ * @returns The flock exit status, or `null` when the child has no exit code.
+ */
 const probe = () =>
   spawnSync('/usr/bin/flock', [
     '-n',

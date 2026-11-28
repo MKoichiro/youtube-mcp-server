@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** WebVTT の時刻構文，秒への換算とミリ秒精度を確認する条件． */
+/** Check WebVTT timestamp syntax, conversion to seconds and millisecond precision. */
 export const parseWebVttTimestampSuite = {
   testFile: 'test/unit/ytDlp/transcript/parseWebVttTimestamp.test.ts',
   cases: {

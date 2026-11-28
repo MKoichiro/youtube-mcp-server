@@ -21,6 +21,12 @@ const ready = {
   activeChannelId: second.channelId,
 } satisfies AuthStoreState
 
+/**
+ * Creates an in-memory store for testing the transition to revocation.
+ *
+ * @param state - Initial stored state, or null when absent.
+ * @returns Read, write, and lock spies and an accessor for the saved record.
+ */
 const createStore = (state: AuthStoreState | null) => {
   let record = state === null ? null : JSON.stringify(state)
   const read = vi.fn<ReadAuthStoreRecord>(() => Promise.resolve(success(record)))
@@ -29,6 +35,12 @@ const createStore = (state: AuthStoreState | null) => {
     return Promise.resolve(success(undefined))
   })
   const lock = mockAuthStoreWriteLock((operation) => operation(read, write))
+  /**
+   * Decodes the current test record after a revocation attempt.
+   *
+   * @returns The saved JSON value, or null if absent.
+   * @throws A SyntaxError if the written record contains invalid JSON.
+   */
   const saved = (): unknown => (record === null ? null : JSON.parse(record))
   return { lock, read, write, saved }
 }

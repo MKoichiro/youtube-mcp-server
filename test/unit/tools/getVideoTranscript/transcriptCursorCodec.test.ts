@@ -18,17 +18,37 @@ const zeroPayload: TranscriptCursorPayload = {
   position: { segmentIndex: 0, textOffset: 0 },
 }
 
-// 製品の encode を使わず，固定 JSON から期待するカーソルを作る．
+// Build the expected cursor from fixed JSON independently of the production encoder.
 const zeroJson =
   '{"version":1,"transcriptId":"12345678-1234-4234-8234-123456789abc",' +
   '"position":{"segmentIndex":0,"textOffset":0}}'
+/**
+ * Encodes arbitrary data using the cursor's wire encoding.
+ *
+ * @param data - Bytes or text to encode.
+ * @returns The base64url representation without padding.
+ */
 const base64url = (data: string | Buffer): string => Buffer.from(data).toString('base64url')
 const zeroCursor = base64url(zeroJson)
 
-// 型の制約を意図的に越え，外部入力や内部の実行時検証を確かめる．
+/**
+ * Deliberately cross static type boundaries to exercise runtime validation of external and internal
+ * input.
+ *
+ * @param payload - Untyped candidate for the runtime cursor checks.
+ * @returns An encoded cursor if the candidate is valid.
+ * @throws A ZodError if validation fails.
+ */
 const encodeUnknown = (payload: unknown): string =>
   encodeTranscriptCursor(payload as TranscriptCursorPayload)
 
+/**
+ * Checks invalid payload handling during encoding and decoding.
+ *
+ * @param payload - Malformed payload to encode and serialize.
+ * @returns No value.
+ * @throws Fails if encoding accepts the payload or decoding produces a value.
+ */
 const expectInvalidPayload = (payload: unknown): void => {
   expect(() => encodeUnknown(payload)).toThrow(ZodError)
   expect(decodeTranscriptCursor(base64url(JSON.stringify(payload)))).toBeNull()
@@ -188,7 +208,7 @@ describe('transcriptCursorCodec', () => {
       impossibleLength: 'A',
       atLimit: 'A'.repeat(256),
       aboveLimit: 'A'.repeat(257),
-      // 最後の Q を R にしても復号バイト列は同じだが，未使用ビットが 0 ではない．
+      // Replacing the final Q with R decodes to identical bytes but leaves nonzero unused bits.
       unusedBits: zeroCursor.slice(0, -1) + 'R',
     }),
   )('$name', ({ data }) => {

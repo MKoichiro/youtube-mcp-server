@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Linux で実際の Python 書き込み処理とテスト用 Secret Service をつなぐケース． */
+/** Connect the Python writer to a test Secret Service on Linux. */
 export const wslSecretServiceWriteSuite = {
   testFile: 'test/integration/auth/store/wsl/createWslAuthStoreWriter.test.ts',
   cases: {

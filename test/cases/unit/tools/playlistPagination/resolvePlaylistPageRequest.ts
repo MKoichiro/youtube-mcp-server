@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 再生リスト一覧・収録項目一覧の初回入力と，続きのカーソルから確定する取得条件を確認する． */
+/** Resolve request conditions from initial playlist or item inputs and from continuation cursors. */
 export const resolvePlaylistPageRequestSuite = {
   testFile: 'test/unit/tools/playlistPagination/resolvePlaylistPageRequest.test.ts',
   cases: {

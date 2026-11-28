@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 対応するテストの条件と期待結果． */
+/** Conditions and expected results for the corresponding tests. */
 export const resolveBinaryPathSuite = {
   testFile: 'test/unit/ytDlp/binary/resolveBinaryPath.test.ts',
   cases: {

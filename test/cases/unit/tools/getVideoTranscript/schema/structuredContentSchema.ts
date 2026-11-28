@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 字幕ページの公開項目と，分割・部分エラーを組み合わせた区間の検証条件． */
+/** Validate public transcript page fields and segments combining splits with partial errors. */
 export const getVideoTranscriptOutputSchemaSuite = {
   testFile: 'test/unit/tools/getVideoTranscript/schema/structuredContentSchema.test.ts',
   cases: {

@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 続き取得の参照位置，失効，ページ生成と利用記録の検証条件． */
+/** Check continuation offsets, expiry, page creation and access tracking. */
 export const readNextTranscriptPageSuite = {
   testFile: 'test/unit/tools/getVideoTranscript/readNextTranscriptPage.test.ts',
   cases: {

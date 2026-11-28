@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** OS の保管庫の読み出し結果と Google 連携状態への変換を検証するケース． */
+/** Verify conversion of OS store read results into Google connection state. */
 export const readAuthStoreStateSuite = {
   testFile: 'test/unit/auth/store/readAuthStoreState.test.ts',
   cases: {

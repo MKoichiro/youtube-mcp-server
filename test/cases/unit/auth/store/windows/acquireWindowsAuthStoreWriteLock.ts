@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Windows の保管先の識別と，パイプを取得できる条件・待機期限を検証する． */
+/** Identify the Windows store and check pipe acquisition conditions and wait timeouts. */
 export const acquireWindowsAuthStoreWriteLockSuite = {
   testFile: 'test/unit/auth/store/windows/acquireWindowsAuthStoreWriteLock.test.ts',
   cases: {

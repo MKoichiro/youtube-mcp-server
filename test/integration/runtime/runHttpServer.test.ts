@@ -18,7 +18,7 @@ import { runHttpServerSuite } from '#test/cases/integration/runtime/runHttpServe
 import { YTF } from '#test/fixtures/youtube'
 import { mockAuthStoreWriteLock } from '#test/helpers/mockAuthStoreWriteLock'
 
-// runner・lifecycle・終了方針は実物を使い，出力先と HTTP 起動の完了時点だけを制御する．
+// Use the real runner, lifecycle and exit policy. Control only the output and completion of HTTP startup.
 vi.mock('#src/logging/index', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#src/logging/index')>()),
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -29,13 +29,18 @@ vi.mock('#src/transport/http', () => ({ startHttpServer: vi.fn() }))
 vi.mock('#src/tools/getVideoTranscript/fetchVideoSubtitles')
 vi.mock('#src/auth/store/resolveAuthStore', () => ({ resolveAuthStore: vi.fn() }))
 
-// MCP 通信は実 HTTP で行い，Google SDK の通信だけを固定の応答へ向ける．
+// Use HTTP for MCP and route only Google SDK requests to fixed responses.
 const sendToGoogle = vi.hoisted(() => vi.fn<typeof fetch>())
 vi.mock('google-auth-library', async (importOriginal) => {
   const sdk = await importOriginal<typeof import('google-auth-library')>()
   return {
     ...sdk,
     OAuth2Client: class extends sdk.OAuth2Client {
+      /**
+       * Configure the OAuth client to send requests through the Google fixture.
+       *
+       * @param options - OAuth settings supplied by the application.
+       */
       constructor(options: OAuth2ClientOptions) {
         super(options)
         this.transporter.defaults.fetchImplementation = sendToGoogle
@@ -53,7 +58,12 @@ type Gate<T> = {
   readonly reject: (reason: unknown) => void
 }
 
-/** 起動と後始末の完了時点をテスト側で制御する． */
+/**
+ * Control when startup and cleanup complete.
+ *
+ * @typeParam T - Value released by the test.
+ * @returns A pending promise together with its resolve and reject functions.
+ */
 const createGate = <T>(): Gate<T> => {
   let resolve!: (value: T) => void
   let reject!: (reason: unknown) => void
@@ -98,7 +108,7 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
-  // 途中で assertion が失敗しても，保留した起動・終了と process の listener を回収する．
+  // Release pending startup and shutdown operations and process listeners even after assertion failures.
   startGate.resolve(handle)
   closeGate.resolve()
   await vi.advanceTimersByTimeAsync(0)
@@ -112,7 +122,12 @@ afterEach(async () => {
   process.exitCode = originalExitCode
 })
 
-/** 実 runner が登録した handler を回収し，signal handler を直接呼んで OS への送信を避ける． */
+/**
+ * Capture the runner's signal handler and invoke it directly without signaling the OS.
+ *
+ * @returns The runner's shutdown signal and a function that simulates receiving SIGTERM.
+ * @throws If startup did not register the expected signal handlers or HTTP options.
+ */
 const startRunner = async (): Promise<{ signal: AbortSignal; stop: () => void }> => {
   const on = vi.spyOn(process, 'on')
   runApplication('http')
@@ -127,7 +142,7 @@ const startRunner = async (): Promise<{ signal: AbortSignal; stop: () => void }>
   if (stop === undefined) {
     throw new Error('Expected the HTTP runner to register SIGTERM.')
   }
-  // 起動 Promise の処理を進め，startHttpServer に到達してから停止する．
+  // Let startup reach startHttpServer before requesting shutdown.
   await vi.advanceTimersByTimeAsync(0)
   expect(startHttpServer).toHaveBeenCalledOnce()
   const options = vi.mocked(startHttpServer).mock.calls[0]?.[2]
@@ -138,10 +153,11 @@ const startRunner = async (): Promise<{ signal: AbortSignal; stop: () => void }>
 }
 
 /**
- * 実 runner とループバックの HTTP 接続を開き，試験の成否にかかわらず閉じる．
+ * Run the HTTP runner over loopback and close the connection even if the test fails.
  *
- * @param run - 接続済みの MCP クライアントを受け取り，HTTP 経由の操作を検証する関数．
- * @returns 検証が成功し，クライアントの接続終了と HTTP runner の停止が完了すると解決する．
+ * @param run - Callback that verifies HTTP operations using the connected MCP client.
+ * @returns A promise that resolves after successful checks, client disconnection and HTTP runner shutdown.
+ * @throws Rejects if the connection, supplied callback or cleanup fails.
  */
 const withHttpClient = async (run: (client: Client) => Promise<void>): Promise<void> => {
   vi.useRealTimers()
@@ -169,14 +185,14 @@ const withHttpClient = async (run: (client: Client) => Promise<void>): Promise<v
     )
     await run(client)
   } finally {
-    // 終了期限タイマーがテストプロセスを終了しないよう，停止時はテスト用の時計に戻す．
+    // Restore the test clock during shutdown so the deadline timer cannot terminate the test process.
     vi.useFakeTimers()
     await Promise.all([client.close(), runner.shutdown.stop('SIGTERM')])
   }
 }
 
 describe('HTTP runner', () => {
-  // 実 runner の factory が HTTP 要求ごとに新しい字幕保持領域を作ると，続きの取得に失敗する．
+  // Continuation fails if the runner creates a new transcript store for every HTTP request.
   it(caseTitle(cases.transcriptAcrossRequests), async () => {
     const text = 'x'.repeat(60_000)
     vi.mocked(fetchVideoSubtitles).mockReturnValueOnce({
@@ -301,7 +317,7 @@ describe('HTTP runner', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(shutdownLogging).not.toHaveBeenCalled()
 
-    // 中止と競合して起動が成功しても，handle の終了待機を完了するまでログを閉じない．
+    // If startup wins a race with cancellation, keep logs open until the handle finishes closing.
     startGate.resolve(handle)
     await vi.advanceTimersByTimeAsync(0)
     expect(closeHandle).toHaveBeenCalledOnce()
@@ -323,7 +339,7 @@ describe('HTTP runner', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(shutdownLogging).not.toHaveBeenCalled()
 
-    // 起動の拒否がこの停止要求の中止理由であれば，異常として記録しない．
+    // A startup rejection carrying this stop request's cancellation reason is expected.
     startGate.reject(signal.reason)
     await vi.advanceTimersByTimeAsync(0)
     expect(shutdownLogging).toHaveBeenCalledOnce()

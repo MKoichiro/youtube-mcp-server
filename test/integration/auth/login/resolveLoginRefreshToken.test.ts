@@ -37,12 +37,17 @@ const channel = { items: [{ id: target.channelId, snippet: { title: 'Renamed' } 
 const verified = success({ source: 'verified-existing', value: target.refreshToken })
 const send = vi.hoisted(() => vi.fn<typeof fetch>())
 
-// 実際の SDK とそのイベントを通し，各クライアントの HTTP 送信だけを模擬する．
+// Use SDK clients and events and stub only each client's HTTP transport.
 vi.mock('google-auth-library', async (importOriginal) => {
   const sdk = await importOriginal<typeof import('google-auth-library')>()
   return {
     ...sdk,
     OAuth2Client: class extends sdk.OAuth2Client {
+      /**
+       * Configure the OAuth client to issue requests through the test's fetch mock.
+       *
+       * @param options - OAuth client options supplied by the application.
+       */
       constructor(options: OAuth2ClientOptions) {
         super(options)
         this.transporter.defaults.fetchImplementation = send
@@ -55,9 +60,23 @@ beforeEach(() => {
   send.mockReset()
 })
 
+/**
+ * Resolve login authorization using the registered channel's stored refresh token.
+ *
+ * @param signal - Login cancellation signal. Defaults to a fresh signal.
+ * @returns The verified token and source, or the failure that prevented verification.
+ */
 const checkStored = (signal = new AbortController().signal) =>
   resolveLoginRefreshToken(ready, target.channelId, null, signal)
 
+/**
+ * Assert a refresh failure and its public diagnostics.
+ *
+ * @param result - Login refresh outcome under test.
+ * @param expected - Expected name, numeric code and optional diagnostic fields.
+ * @returns No value.
+ * @throws If the result succeeds or its error fields differ from the expectation.
+ */
 const expectRefreshFailure = (
   result: Result<unknown>,
   expected: { name: ErrorName; code: number; params?: Readonly<Record<string, number>> },
@@ -70,6 +89,12 @@ const expectRefreshFailure = (
   expect(error).not.toHaveProperty('cause')
 }
 
+/**
+ * Queue successful JSON responses on the Google fetch mock.
+ *
+ * @param bodies - Response bodies in request order.
+ * @returns No value.
+ */
 const respond = (bodies: readonly unknown[]) => {
   for (const body of bodies) {
     send.mockResolvedValueOnce(Response.json(body))

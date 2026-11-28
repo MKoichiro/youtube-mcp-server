@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 再生リストの収録項目 Tool 登録に対応する結合テストのケース定義． */
+/** Integration cases for registering the playlist items tool. */
 export const registerListPlaylistItemsSuite = {
   testFile: 'test/integration/tools/listPlaylistItems/registerListPlaylistItems.test.ts',
   cases: {

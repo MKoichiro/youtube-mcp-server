@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** npm が配布対象に含める利用者向けガイドの説明定義． */
+/** Describe the user guides included in the npm package. */
 export const npmPackSuite = {
   testFile: 'test/integration/config/npmPack.test.ts',
   cases: {

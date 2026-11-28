@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 一覧要求に使うチャンネルの認可を，保管庫の最新記録から読み出すケース． */
+/** Read authorization for the channel used by a list request from the latest store record. */
 export const readActiveChannelAuthorizationSuite = {
   testFile: 'test/unit/auth/channelAccess/readActiveChannelAuthorization.test.ts',
   cases: {

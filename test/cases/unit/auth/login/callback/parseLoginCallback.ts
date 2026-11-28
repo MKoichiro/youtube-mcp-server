@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** ブラウザーから戻ったログイン応答の照合・判定条件． */
+/** Validate and classify the login response returned by the browser. */
 export const parseLoginCallbackSuite = {
   testFile: 'test/unit/auth/login/callback/parseLoginCallback.test.ts',
   cases: {

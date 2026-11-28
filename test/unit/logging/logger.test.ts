@@ -44,7 +44,7 @@ afterEach(() => {
 })
 
 describe('logger', () => {
-  // 追加の入力項目を渡し，診断用の許可された情報だけが記録され，元原因を変更しないことを確認する．
+  // Pass extra fields and verify only permitted diagnostics are logged while preserving the original cause.
   it(caseTitle(cases.selectedFields), async () => {
     const { logger } = await import('#src/logging/index')
     const { AppError } = await import('#src/errors/index')
@@ -74,7 +74,7 @@ describe('logger', () => {
     expect(mocks.error).toHaveBeenCalledOnce()
   })
 
-  // 推奨レベルの異なる AppError を渡し，明示したログレベルが優先されることを確認する．
+  // Check that the explicit log level takes precedence over an AppError's recommended level.
   it(caseTitle(cases.explicitLevel), async () => {
     const { logger } = await import('#src/logging/index')
     const { AppError } = await import('#src/errors/index')
@@ -92,7 +92,7 @@ describe('logger', () => {
     )
   })
 
-  // event に変数がある場合と message が空文字の場合を使い，識別子と表示用メッセージの区別を確認する．
+  // Use an event containing variables and an empty message to distinguish identifiers from display text.
   it(caseTitle(cases.eventFallback), async () => {
     const { logger } = await import('#src/logging/index')
     logger.info('Processed {count} items.', { params: { count: 2 } })
@@ -104,7 +104,7 @@ describe('logger', () => {
     expect(mocks.info.mock.calls[1]?.[1]).toBe('')
   })
 
-  // 通常ログでも利用側の位置を追跡できるよう，source と stack がテスト内の呼び出しを指すことを確認する．
+  // Verify that source and stack point to the call inside the test for ordinary logs too.
   it(caseTitle(cases.normalCallsite), async () => {
     const { logger } = await import('#src/logging/index')
     logger.info('normal.record')
@@ -117,7 +117,7 @@ describe('logger', () => {
     expect(record.stack).toEqual(expect.stringContaining('test/unit/logging/logger.test.ts'))
   })
 
-  // 無効なレベルでは getter とスタック取得を実行せず，不要な処理や副作用が起きないことを確認する．
+  // Use a disabled level and check that getters and stack capture are skipped.
   it(caseTitle(cases.disabledLevel), async () => {
     const { logger } = await import('#src/logging/index')
     mocks.isLevelEnabled.mockReturnValue(false)
@@ -131,7 +131,7 @@ describe('logger', () => {
     expect(mocks.debug).not.toHaveBeenCalled()
   })
 
-  // 二つの非同期処理を意図的に交差させ，異なる要求の ID と Tool 名が混ざらないことを確認する．
+  // Interleave two asynchronous operations and check that request IDs and tool names retain their own context.
   it(caseTitle(cases.interleavedContext), async () => {
     const { logger, withLogContext } = await import('#src/logging/index')
     let releaseFirst: (() => void) | undefined
@@ -173,7 +173,7 @@ describe('logger', () => {
     expect(records[4]?.logContextId).toBeUndefined()
   })
 
-  // 内側で例外を投げ，外側のコンテキストが復元されて処理外には残らないことを確認する．
+  // Throw inside the nested scope and verify the outer context is restored and cleared when it ends.
   it(caseTitle(cases.nestedContext), async () => {
     const { logger, withLogContext } = await import('#src/logging/index')
     const error = new Error('callback failed')
@@ -197,7 +197,7 @@ describe('logger', () => {
     expect(records[3]?.logContextId).toBeUndefined()
   })
 
-  // 拒否された Promise を返し，ラッパーが Promise の同一性や拒否理由を変えないことを確認する．
+  // Return a rejected promise and verify the wrapper preserves its identity and rejection reason.
   it(caseTitle(cases.callbackPromise), async () => {
     const { withLogContext } = await import('#src/logging/index')
     const reason = new Error('callback rejected')
@@ -208,10 +208,16 @@ describe('logger', () => {
     expect(mocks.destination).not.toHaveBeenCalled()
   })
 
-  // メッセージ変数の getter が例外を投げても，その一件だけを捨てて後続の処理を継続できることを確認する．
+  // Make a message variable getter throw and verify later records still succeed.
   it(caseTitle(cases.parameterReadFailure), async () => {
     const { logger } = await import('#src/logging/index')
     const params = Object.defineProperty({}, 'value', {
+      /**
+       * Makes parameter access fail during log formatting.
+       *
+       * @returns Never returns.
+       * @throws An Error indicating that the parameter cannot be read.
+       */
       get() {
         throw new Error('Cannot read parameter')
       },
@@ -225,7 +231,7 @@ describe('logger', () => {
     expect(destination.destroy).not.toHaveBeenCalled()
   })
 
-  // import 時には初期化せず，初回ログ時の環境値を採用した後は設定を読み直さないことを確認する．
+  // Initialize on first use, read the environment then and retain the resulting settings.
   it(caseTitle(cases.lazyConfiguration), async () => {
     vi.stubEnv('LOG_LEVEL', 'warn')
     const { logger } = await import('#src/logging/index')

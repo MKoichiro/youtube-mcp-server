@@ -28,6 +28,13 @@ const cases = windowsAuthStoreProtectionSuite.cases
 const originalPlatform = process.platform
 const text = JSON.stringify({ label: '日本語 😀', value: 'example-private-value' })
 
+/**
+ * Configures the next mocked protection process to produce the chosen output and outcome.
+ *
+ * @param output - Bytes to emit on stdout when output succeeds.
+ * @param outcome - Failure mode to simulate. Defaults to successful completion.
+ * @returns A promise under received for the input bytes, or null if the stream fails.
+ */
 const prepareProcess = (
   output: Buffer,
   outcome: 'success' | 'exit' | 'launch' | 'input' | 'output' = 'success',

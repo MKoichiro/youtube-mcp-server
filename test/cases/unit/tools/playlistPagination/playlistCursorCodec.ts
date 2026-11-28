@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 再生リストの一覧カーソルについて，取得条件の保存と復元時の形式検証を確認する． */
+/** Check how playlist cursors preserve request conditions and validate their format on restoration. */
 export const playlistCursorCodecSuite = {
   testFile: 'test/unit/tools/playlistPagination/playlistCursorCodec.test.ts',
   cases: {

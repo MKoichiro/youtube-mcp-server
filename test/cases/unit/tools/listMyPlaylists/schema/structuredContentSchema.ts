@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 自分の再生リスト一覧の成功ページを確認する． */
+/** Check successful owned playlist pages. */
 export const listMyPlaylistsOutputSchemaSuite = {
   testFile: 'test/unit/tools/listMyPlaylists/schema/structuredContentSchema.test.ts',
   cases: {

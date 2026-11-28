@@ -10,15 +10,35 @@ import { expectFailureResult } from '#test/helpers/resultAssertions'
 const cases = parseSubtitleInfoSuite.cases
 const videoId = '12345678901'
 
-// 署名付きの実 URL を保存せず，候補の構造だけを架空の URL で再現する．
+/**
+ * Parse fixture data for the test video. Fixtures use fictitious URLs in place of signed URLs.
+ *
+ * @param data - JSON-serializable listing value.
+ * @returns The subtitle parser's success or failure result.
+ * @throws If the input cannot be serialized as JSON.
+ */
 const parse = (data: unknown) => parseSubtitleInfo(JSON.stringify(data), videoId)
 
+/**
+ * Extract a successfully parsed subtitle listing.
+ *
+ * @param data - JSON-serializable listing value expected to be valid.
+ * @returns The validated subtitle data.
+ * @throws If serialization fails or the listing fails validation.
+ */
 const parseSuccess = (data: unknown) => {
   const result = parse(data)
   assert(result.ok)
   return result.data
 }
 
+/**
+ * Check the failure details for an invalid listing.
+ *
+ * @param result - Result returned by parseSubtitleInfo.
+ * @returns The checked application error.
+ * @throws If the listing succeeds or its diagnostic fields differ from the expected failure.
+ */
 const expectInvalidList = (result: ReturnType<typeof parseSubtitleInfo>) => {
   const error = expectFailureResult(result)
   expect(error).toBeInstanceOf(AppError)

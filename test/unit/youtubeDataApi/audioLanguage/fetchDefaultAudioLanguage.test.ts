@@ -16,9 +16,22 @@ const request = vi.mocked(requestYoutubeApi)
 const cases = fetchDefaultAudioLanguageSuite.cases
 const id = YTF.VIDEO_ID.DEFAULT
 
+/**
+ * Creates an isolated audio language lookup with a guarded SDK client.
+ *
+ * @returns The list spy, controller, and lookup function.
+ */
 const setup = () => {
   const client = createYoutubeClient(YTF.API_KEY.DUMMY)
   const videos: {
+    /**
+     * Describes the streaming SDK call used by the audio language lookup.
+     *
+     * @param params - Request parameters for one video.
+     * @param options - Stream and cancellation options for the SDK call.
+     * @returns A promise resolving to the SDK response stream.
+     * @throws Rejects if the SDK call fails.
+     */
     list: (
       params: youtube_v3.Params$Resource$Videos$List,
       options: StreamMethodOptions,
@@ -31,6 +44,12 @@ const setup = () => {
   return {
     list,
     controller,
+    /**
+     * Runs the default audio language lookup for the fixture video.
+     *
+     * @returns A promise resolving to the language lookup result.
+     * @throws Rejects if the request is cancelled.
+     */
     fetchLanguage: () => fetchDefaultAudioLanguage(id, client, controller.signal),
   }
 }

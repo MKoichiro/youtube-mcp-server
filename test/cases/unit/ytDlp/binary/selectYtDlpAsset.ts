@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 配布物の選択条件と期待結果． */
+/** Cover distribution artifact selection. */
 export const selectYtDlpAssetSuite = {
   testFile: 'test/unit/ytDlp/binary/selectYtDlpAsset.test.ts',
   cases: {

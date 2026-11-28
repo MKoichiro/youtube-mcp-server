@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** コード交換からチャンネル登録までを通し，結果と保管庫の更新を確認する条件． */
+/** Trace code exchange through channel registration and check the result and store updates. */
 export const completeChannelLoginSuite = {
   testFile: 'test/integration/auth/login/completeChannelLogin.test.ts',
   cases: {

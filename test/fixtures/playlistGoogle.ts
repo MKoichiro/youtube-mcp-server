@@ -12,14 +12,29 @@ if (recordPath === '') {
 }
 const realStore = import.meta.resolve('#src/auth/store/resolveAuthStore')
 registerHooks({
+  /**
+   * Resolve modules normally and substitute this fixture for the platform store.
+   *
+   * @param specifier - Import specifier requested by the child.
+   * @param context - Node.js module resolution context.
+   * @param nextResolve - Next resolver in the hook chain.
+   * @returns The fixture URL for the store or the original resolution.
+   * @throws Propagates a resolution error from the next hook.
+   */
   resolve(specifier, context, nextResolve) {
     const resolved = nextResolve(specifier, context)
     return resolved.url === realStore ? { url: import.meta.url, shortCircuit: true } : resolved
   },
 })
 
-// 親だけが合成した連携記録を作る．資格情報・ロックは OS のものを使用しない．
+// The parent creates the synthetic authorization record. Keep credentials and locking local to the fixture.
 const store: AuthStore = {
+  /**
+   * Read the synthetic record created by the parent.
+   *
+   * @returns The fixture JSON or a successful `null` if the file is absent.
+   * @throws Propagates other file read errors.
+   */
   readRecord: async () => {
     try {
       return success(await readFile(recordPath, 'utf8'))
@@ -30,21 +45,29 @@ const store: AuthStore = {
       throw error
     }
   },
+  /**
+   * Run the operation against a read-only fixture.
+   *
+   * @param operation - Receives the fixture reader and a writer that rejects unexpected writes.
+   * @returns The operation result.
+   * @throws Propagates an exception if the operation attempts a write or otherwise fails.
+   */
   withWriteLock: (operation) =>
     operation(store.readRecord, () => {
       throw new Error('Unexpected test credential rotation.')
     }),
 }
 
-/** @returns 子プロセスのテスト専用保管庫． */
+/** @returns The authorization store for this test child process. */
 export const resolveAuthStore = () => success(store)
 
 /**
- * OAuth 更新と再生リストの問い合わせを子プロセス内で処理する．
- * @param input - Google SDK が送ろうとした URL または要求．
- * @param options - SDK の要求設定．一覧ではダミーのアクセストークンを検証する．
- * @returns 固定したトークン応答，またはページサイズとトークンで選んだ YouTube 形式の応答．
- * @throws 想定した送信先・要求・認可のいずれかに一致しない場合．
+ * Handle token refresh and playlist requests inside the child process.
+ *
+ * @param input - URL or request prepared by the Google SDK.
+ * @param options - Optional SDK request settings. Playlist requests require the fixture's bearer token.
+ * @returns The fixed token response or YouTube page selected by page size and token.
+ * @throws If the endpoint, request, credentials or pagination parameters are unexpected.
  */
 const createGoogleResponse = (input: string | URL | Request, options?: RequestInit): Response => {
   const url = new URL(input instanceof Request ? input.url : input)
@@ -95,15 +118,31 @@ const createGoogleResponse = (input: string | URL | Request, options?: RequestIn
   throw new Error('Unexpected page size or page token.')
 }
 
-// SDK のリクエスト組み立てと応答変換を保ち，実 HTTP 送信を子プロセス内だけで差し替える．
+// Preserve SDK request and response processing while intercepting the outgoing HTTP request in this child.
 // eslint-disable-next-line @typescript-eslint/unbound-method
 const originalRequest = gaxios.Gaxios.prototype.request
+/**
+ * Use the SDK request machinery with child-local fixture responses.
+ *
+ * @typeParam T - Response data type expected by the SDK.
+ * @param options - Optional SDK request settings passed through to the original method.
+ * @returns The SDK response containing the selected fixture data.
+ * @throws Rejects if the request does not match a fixture or the SDK cannot process its response.
+ */
 gaxios.Gaxios.prototype.request = function <T>(
   this: gaxios.Gaxios,
   options?: gaxios.GaxiosOptions,
 ) {
   return originalRequest.bind(this)<T>({
     ...options,
+    /**
+     * Serve the fixture selected by the SDK's outgoing request.
+     *
+     * @param input - Request or URL passed to fetch.
+     * @param init - Optional request settings including authorization headers.
+     * @returns A promise for the selected HTTP response.
+     * @throws If the request does not match an expected fixture.
+     */
     fetchImplementation: (input, init) => Promise.resolve(createGoogleResponse(input, init)),
   })
 }

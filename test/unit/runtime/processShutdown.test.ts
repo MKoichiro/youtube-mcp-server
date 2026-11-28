@@ -14,7 +14,12 @@ vi.mock('#src/logging/index', () => ({
 const cases = processShutdownSuite.cases
 const originalExitCode = process.exitCode
 
-/** テストから後始末の完了と失敗を制御する． */
+/**
+ * Controls fulfillment or rejection of pending cleanup in shutdown tests.
+ * Let the test control when cleanup completes or fails.
+ *
+ * @returns The promise and functions that settle it.
+ */
 const createGate = () => {
   let resolve!: () => void
   let reject!: (reason: unknown) => void
@@ -96,11 +101,11 @@ describe('process shutdown', () => {
     expect(completed).toBe(true)
   })
 
-  // 実タイマーの参照状態を確認し，タイマーだけで自然終了を妨げない．
+  // Check the real timer's reference state to ensure the timer alone cannot keep the process alive.
   it(caseTitle(cases.unrefDeadline), async () => {
     vi.useRealTimers()
     const timeoutSpy = vi.spyOn(globalThis, 'setTimeout')
-    // 予期せず期限が到達してもテストプロセスを終了させない．
+    // Keep the test process alive if the deadline unexpectedly fires.
     vi.spyOn(process, 'exit').mockImplementation(() => undefined as never)
     const shutdown = createProcessShutdown({
       beginCleanup: () => [],
@@ -117,7 +122,7 @@ describe('process shutdown', () => {
       }
       expect(scheduled.value.hasRef()).toBe(false)
 
-      // 非同期のログ終了を完了してから，次のテストへ進む．
+      // Wait for asynchronous logger shutdown before starting the next test.
       await completion
       expect(shutdownLogging).toHaveBeenCalledOnce()
     } finally {
@@ -126,7 +131,7 @@ describe('process shutdown', () => {
         clearTimeout(scheduled.value)
       }
       vi.restoreAllMocks()
-      // 共通 afterEach が fake timer を後始末できるように戻す．
+      // Restore the fake clock for cleanup in the shared afterEach.
       vi.useFakeTimers()
     }
   })

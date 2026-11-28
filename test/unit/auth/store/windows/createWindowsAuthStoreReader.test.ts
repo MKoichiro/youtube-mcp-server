@@ -23,6 +23,12 @@ const fs = vi.hoisted(() => ({
 vi.mock('node:fs/promises', () => fs)
 
 const unprotect = vi.fn<(ciphertext: Buffer) => Promise<Result<string>>>()
+/**
+ * Creates a filesystem error for the reader test.
+ *
+ * @param code - Node.js error code to attach.
+ * @returns An Error with the specified code.
+ */
 const fileError = (code: string) => Object.assign(new Error('file access failed'), { code })
 
 beforeEach(() => {

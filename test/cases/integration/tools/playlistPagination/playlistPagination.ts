@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 実際の SDK と一覧処理を通し，公開カーソルで 3 ページを取得する． */
+/** Retrieve three pages with public cursors through the SDK and list operation. */
 export const playlistPaginationSuite = {
   testFile: 'test/integration/tools/playlistPagination/playlistPagination.test.ts',
   cases: {

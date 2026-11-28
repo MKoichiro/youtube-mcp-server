@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 保管庫の読み出し・書き込み・排他操作が共有する型を検証する． */
+/** Verify the types shared by store reads, writes and exclusive operations. */
 export const authStoreSuite = {
   testFile: 'test/unit/auth/store/authStore.test.ts',
   cases: {

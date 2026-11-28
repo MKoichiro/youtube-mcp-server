@@ -7,12 +7,24 @@ import type {
   ListedCase,
 } from './types.ts'
 
-/** 固定 ID と名称を組み合わせ，実行結果から説明定義を特定できる表示名を返す． */
+/**
+ * Combine the stable ID and name so a test result identifies its case definition.
+ *
+ * @param definition - Case whose ID and title identify the test.
+ * @returns The bracketed case ID followed by its title.
+ */
 export const caseTitle = (definition: CaseDescription): string =>
   `[${definition.id}] ${definition.title}`
 
-// 共通の条件・期待結果をパターンへ展開する．
-// ID には説明文や配列の添字を使わず，定義側の固定キーを使う．
+/**
+ * Expand shared conditions and expected results into individual patterns.
+ * Build IDs from stable definition keys independently of descriptions or array positions.
+ *
+ * @param group - Case group supplying the shared ID, title, preconditions and expectation.
+ * @param key - Stable pattern key used to qualify the case ID.
+ * @param pattern - Pattern-specific label, conditions and optional expectation.
+ * @returns A description for this pattern with its qualified ID.
+ */
 const describePattern = (group: CaseGroup, key: string, pattern: CasePattern): CaseDescription => ({
   id: `${group.id}.${key}`,
   title: `${group.title}: ${pattern.label}`,
@@ -21,17 +33,17 @@ const describePattern = (group: CaseGroup, key: string, pattern: CasePattern): C
 })
 
 /**
- * 説明定義とテスト内の実行データを，パターンのキーで対応付ける．
+ * Match case definitions to test data by pattern key.
  *
  * @remarks
- * 入力オブジェクトの並び順には依存せず，説明定義の順序で返す．
- * 欠落・余分なキーは型チェックと実行時の両方で検出する．
- * データのコピーや補正はせず，元の値・参照を data に保持する．
+ * Return rows in definition order regardless of the input object's key order.
+ * Detect missing and extra keys during both type checking and execution.
+ * Keep the original value or reference in each row's data field.
  *
- * @param group - 共通の説明と名前付きパターン．
- * @param data - 各パターンに対応する入力・期待値など．
- * @returns Vitest の it.each に渡す表示名・説明・実行データの配列．
- * @throws パターンと実行データのキーが一致しない場合．
+ * @param group - Shared description and named patterns.
+ * @param data - Inputs and expected values keyed by pattern.
+ * @returns Rows containing a display name, description and execution data for Vitest's it.each.
+ * @throws If the pattern keys differ from the data keys.
  */
 export const caseRows = <
   Group extends CaseGroup,
@@ -56,29 +68,42 @@ export const caseRows = <
     return {
       name: caseTitle(definition),
       definition,
-      // 上の検査で，列挙したパターンのキーが data 自身に存在することを確認済み．
+      // The preceding check established that each enumerated key is an own property of data.
       data: data[key as keyof Data],
     }
   })
 }
 
+/**
+ * Identify case descriptions while walking the category tree.
+ *
+ * @param value - Entry at the current level of the test catalog.
+ * @returns True for a case or pattern group with its own string ID.
+ */
 const isDescription = (
   value: CaseDescription | CaseGroup | CaseTree,
 ): value is CaseDescription | CaseGroup => 'id' in value && typeof value.id === 'string'
 
 /**
- * 分類別の定義を，実行されるテスト一つにつき一行の説明一覧へ展開する．
+ * Expand a category's definitions into one description per registered test.
  *
  * @remarks
- * テストファイルや製品コードを読み込まず，mock や子プロセスも起動しない．
- * 通常のケースは一行，パターンを持つ検証項目はパターンごとに一行を返す．
- * 実行データは受け取らないため，具体的な入力値や期待値を収集する関数ではない．
+ * Read definitions without loading tests or product code or starting mocks or child processes.
+ * Emit one row per ordinary case or one row per pattern for parameterized cases.
+ * The catalog describes cases independently of the concrete inputs and expected values used in tests.
  *
- * @param catalog - 単体・結合・E2E のいずれかの説明定義．
- * @returns 定義順に並べた，ID・名称・条件・期待結果の説明とテストファイルのパス．
+ * @param catalog - Definitions for the unit, integration or end-to-end category.
+ * @returns IDs, names, conditions, expected behavior and test paths in definition order.
  */
 export const listCases = (catalog: CaseCatalog): ListedCase[] => {
   const result: ListedCase[] = []
+  /**
+   * Append the cases from a suite to the output list.
+   *
+   * @param tree - Tree of ordinary cases and parameter groups to visit.
+   * @param testFile - Repository-relative path of the suite implementing these cases.
+   * @returns No value. Appends rows in definition order.
+   */
   const visit = (tree: CaseTree, testFile: string): void => {
     for (const entry of Object.values(tree)) {
       if (!isDescription(entry)) {

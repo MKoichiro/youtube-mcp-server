@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 字幕取得結果の保存と先頭ページを返す条件． */
+/** Cover storing a fetched transcript and returning its first page. */
 export const createFirstTranscriptPageSuite = {
   testFile: 'test/unit/tools/getVideoTranscript/createFirstTranscriptPage.test.ts',
   cases: {

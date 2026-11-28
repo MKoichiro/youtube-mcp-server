@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** WSL2 保管庫の項目検索から UTF-8 の記録の読み出しまでを検証する． */
+/** Cover WSL2 store item lookup and reading the UTF-8 record. */
 export const createWslAuthStoreReaderSuite = {
   testFile: 'test/unit/auth/store/wsl/createWslAuthStoreReader.test.ts',
   cases: {

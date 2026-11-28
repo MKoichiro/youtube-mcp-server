@@ -40,16 +40,34 @@ afterEach(async () => {
   await rm(testDirectory, { recursive: true, force: true })
 })
 
+/**
+ * Create the previous version of the executable in the test cache.
+ *
+ * @returns Resolves when the previous bytes have been saved.
+ * @throws Rejects if the cache directory or executable cannot be written.
+ */
 const savePrevious = async (): Promise<void> => {
   await mkdir(cacheDirectory, { recursive: true })
   await writeFile(binaryPath, previous)
 }
 
+/**
+ * Check that the cache contains only its previous executable.
+ *
+ * @returns Resolves once file contents and directory entries have been checked.
+ * @throws Rejects on read errors or unexpected cache contents.
+ */
 const expectPreviousOnly = async (): Promise<void> => {
   expect(await readFile(binaryPath)).toEqual(previous)
   expect(await readdir(cacheDirectory)).toEqual([release.fileName])
 }
 
+/**
+ * Run the downloader expecting a preparation failure.
+ *
+ * @returns Resolves to the checked application error.
+ * @throws Rejects if the download fails unexpectedly or the error differs from the expected failure.
+ */
 const expectPreparationFailure = async () => {
   const result = await downloadVerifiedBinary(release, binaryPath, new AbortController().signal)
   const error = expectFailureResult(result)
@@ -130,6 +148,12 @@ describe('downloadVerifiedBinary', () => {
         let delivered = false
         const stream = new ReadableStream<Uint8Array>(
           {
+            /**
+             * Feed a chunk and then fail the fixture stream.
+             *
+             * @param controller - Stream controller used to enqueue the payload or report the error.
+             * @returns No value. Advances the simulated download.
+             */
             pull(controller) {
               if (delivered) {
                 controller.error(error)
@@ -191,9 +215,15 @@ describe('downloadVerifiedBinary', () => {
     const reason = new Error('cancelled during download')
     const cancel = vi.fn()
     let delivered = false
-    // 読み手が次のチャンクを要求した時点で中止し，タイマーや転送速度に依存しない．
+    // Cancel when the reader requests its next chunk to keep the test independent of timers and transfer speed.
     const stream = new ReadableStream<Uint8Array>(
       {
+        /**
+         * Cancel the request on the pull after the first chunk.
+         *
+         * @param source - Stream controller receiving the initial payload.
+         * @returns No value. Advances the stream or aborts the download.
+         */
         pull(source) {
           if (delivered) {
             controller.abort(reason)

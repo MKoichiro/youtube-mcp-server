@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 字幕カーソルの固定形式，境界値，不正入力の検証条件． */
+/** Check the fixed transcript cursor format, boundary values and invalid input. */
 export const transcriptCursorCodecSuite = {
   testFile: 'test/unit/tools/getVideoTranscript/transcriptCursorCodec.test.ts',
   cases: {

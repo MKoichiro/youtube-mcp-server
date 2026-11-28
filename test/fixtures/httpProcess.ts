@@ -8,7 +8,13 @@ const projectRoot = fileURLToPath(new URL('../../', import.meta.url))
 const entrypoint = fileURLToPath(new URL('../../dist/src/index.js', import.meta.url))
 const bootstrap = new URL('./httpBootstrap.ts', import.meta.url)
 
-/** 改行まで出力された JSON ログを読む．未完の末尾は次の更新を待つ． */
+/**
+ * Read newline-terminated JSON logs, leaving an incomplete final line for the next update.
+ *
+ * @param output - Accumulated log text.
+ * @returns Parsed records for all complete lines.
+ * @throws A SyntaxError if a completed line is invalid JSON.
+ */
 export const parseHttpRecords = (output: string): Record<string, unknown>[] =>
   output
     .split('\n')
@@ -16,10 +22,11 @@ export const parseHttpRecords = (output: string): Record<string, unknown>[] =>
     .map((line) => JSON.parse(line) as Record<string, unknown>)
 
 /**
- * 実 HTTP プロセスを起動し，IPC の状態通知と終了をイベントで待つ．
- * @param options - テスト用の起動方式，YouTube の送信先，初期の終了コード．
- * playlistRecordPath を指定すると通常入口の子でテスト用の連携記録と Google の固定応答を使う．
- * @returns 子プロセス，記録された出力，待受・状態更新・終了を待つ操作と後片付けの関数．
+ * Start an HTTP process and observe its state and exit through IPC and process events.
+ *
+ * @param options - Optional launch mode, YouTube endpoint, playlist record and initial exit code.
+ * Defaults to the application entry point. A playlist record enables the child-local Google response fixture.
+ * @returns The child, captured output, wait operations and cleanup function.
  */
 export const startHttpProcess = (
   options: {
@@ -95,12 +102,32 @@ export const startHttpProcess = (
     updates.emit('update')
   })
 
+  /**
+   * Wait until a condition produces a value or the process stops.
+   *
+   * @typeParam T - Value produced when the condition is met.
+   * @param read - Returns the desired value, or `undefined` while waiting.
+   * @param label - Description for timeout and premature exit errors.
+   * @param timeout - Maximum wait in milliseconds, defaulting to 15000.
+   * @returns The first defined value.
+   * @throws Rejects if the process exits before the condition is met or the timeout expires.
+   */
   const waitFor = <T>(read: () => T | undefined, label: string, timeout = 15_000): Promise<T> =>
     new Promise((resolve, reject) => {
+      /**
+       * Release the timer and update listener for this wait.
+       *
+       * @returns No value.
+       */
       const cleanup = (): void => {
         clearTimeout(timer)
         updates.off('update', check)
       }
+      /**
+       * Check the current condition after a process update.
+       *
+       * @returns No value.
+       */
       const check = (): void => {
         const value = read()
         if (value !== undefined) {
@@ -123,15 +150,24 @@ export const startHttpProcess = (
 
   return {
     child,
+    /** @returns All stdout text received so far. */
     get stdout() {
       return stdout
     },
+    /** @returns All stderr text received so far. */
     get stderr() {
       return stderr
     },
+    /** @returns Whether the child process has closed. */
     get exited() {
       return exit !== undefined
     },
+    /**
+     * Wait for the server to report its listening address.
+     *
+     * @returns The loopback MCP URL.
+     * @throws Rejects if startup fails, the wait expires or the port is invalid.
+     */
     async endpoint(): Promise<URL> {
       const message = await waitFor(
         () => messages.find((entry) => entry.type === 'listening'),
@@ -142,21 +178,48 @@ export const startHttpProcess = (
       }
       return new URL(`http://127.0.0.1:${message.port}/mcp`)
     },
+    /**
+     * Wait for a minimum number of matching IPC messages.
+     *
+     * @param type - IPC message type to match.
+     * @param count - Required number of messages. Defaults to one.
+     * @returns All matching messages received so far.
+     * @throws Rejects on premature exit or timeout.
+     */
     waitForMessages(type: string, count = 1): Promise<readonly Record<string, unknown>[]> {
       return waitFor(() => {
         const matching = messages.filter((message) => message.type === type)
         return matching.length >= count ? matching : undefined
       }, `${count} ${type} messages`)
     },
+    /**
+     * Wait for a minimum number of matching log records.
+     *
+     * @param event - Log event to match.
+     * @param count - Required number of records.
+     * @returns All matching records received so far.
+     * @throws Rejects on premature exit or timeout.
+     */
     waitForRecords(event: string, count: number): Promise<readonly Record<string, unknown>[]> {
       return waitFor(() => {
         const matching = parseHttpRecords(stderr).filter((record) => record.event === event)
         return matching.length >= count ? matching : undefined
       }, `${count} ${event} records`)
     },
+    /**
+     * Wait for the child process to close.
+     *
+     * @returns The exit code or terminating signal.
+     * @throws Rejects if waiting for exit fails or times out.
+     */
     waitForExit(): Promise<{ code: number | null; signal: NodeJS.Signals | null }> {
       return waitFor(() => exit, 'HTTP process exit', 4_000)
     },
+    /**
+     * Terminate a running child and release its input stream.
+     *
+     * @returns Resolves after the process closes.
+     */
     async dispose(): Promise<void> {
       if (exit === undefined) {
         child.kill('SIGKILL')

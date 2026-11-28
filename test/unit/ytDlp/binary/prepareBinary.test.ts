@@ -43,7 +43,11 @@ afterEach(() => {
   Object.defineProperty(process, 'platform', { value: originalPlatform })
 })
 
-// 非同期処理の開始・完了をテストが通知する．待ち時間による同期を避ける．
+/**
+ * Signal asynchronous start and completion explicitly instead of synchronizing with delays.
+ *
+ * @returns The pending promise and its resolve and reject functions.
+ */
 const deferred = <T>() => {
   let resolve!: (value: T) => void
   let reject!: (error: Error) => void
@@ -54,6 +58,11 @@ const deferred = <T>() => {
   return { promise, resolve, reject }
 }
 
+/**
+ * Hold the next verified download until the test releases it.
+ *
+ * @returns Its start notification carrying the abort signal and controls for the pending result.
+ */
 const holdDownload = () => {
   const started = deferred<AbortSignal>()
   const finish = deferred<Result<void>>()
@@ -64,6 +73,12 @@ const holdDownload = () => {
   return { started: started.promise, finish }
 }
 
+/**
+ * Request binary preparation with a fresh signal.
+ *
+ * @returns Resolves with the prepared path or a preparation failure result.
+ * @throws Rejects if preparation raises an unexpected error.
+ */
 const request = () => prepareBinary(new AbortController().signal)
 
 describe('prepareBinary', () => {
@@ -248,7 +263,7 @@ describe('prepareBinary', () => {
     ])
     expect(shared.aborted).toBe(true)
 
-    // 全員の離脱後も古い転送を保留し，新しい要求が同じ保存先を解決した後で後始末を終える．
+    // Keep the old transfer pending after everyone leaves and finish cleanup after a new request resolves the same destination.
     const arrived = deferred<void>()
     vi.mocked(resolveBinaryPath).mockImplementationOnce(() => {
       arrived.resolve()

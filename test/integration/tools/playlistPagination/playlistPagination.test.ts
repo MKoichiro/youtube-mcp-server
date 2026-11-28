@@ -27,9 +27,9 @@ const playlistId = 'PL-test'
 const pageTokens = ['second-page', 'third-page']
 
 /**
- * @param result - 成功するはずの取得条件または取得結果．
- * @returns 成功時のデータ．
- * @throws 失敗結果ならアサーションが失敗する．
+ * @param result - Request conditions or retrieval result expected to succeed.
+ * @returns The successful result's data.
+ * @throws If the assertion encounters a failure result.
  */
 const readSuccess = <T>(result: Result<T>): T => {
   assert(result.ok, 'Expected the playlist operation to succeed')
@@ -37,9 +37,9 @@ const readSuccess = <T>(result: Result<T>): T => {
 }
 
 /**
- * 実 SDK の HTTP 送信先だけを差し替え，同じページトークンには同じデータを返す．
- * @param items - 3 ページに分けて YouTube の応答として返す未変換の行．
- * @returns 認可済みクライアントと，通信ごとに URL を追記する配列．
+ * Redirect the SDK's HTTP transport and serve identical data for repeated page tokens.
+ * @param items - Raw YouTube response rows distributed across three pages.
+ * @returns An authorized client and an array that records the URL of each request.
  */
 const createPagedClient = (items: unknown[]) => {
   const urls: URL[] = []
@@ -67,11 +67,12 @@ const createPagedClient = (items: unknown[]) => {
 }
 
 /**
- * 公開されたカーソルだけを次の入力にし，全件の照合後に 2 ページ目を再取得する．
- * @param readPage - カーソルを渡すと続きのページ，省略すると先頭ページを返す操作．
- * @param rows - Tool の公開ページから一覧の行を取り出す関数．
- * @param expected - 全ページの行を取得順に連結した期待値．
- * @returns 3 ページの照合と再取得が成功したとき，先頭ページが返したカーソル．
+ * Pass only the public cursor to subsequent requests and reread page two after checking all rows.
+ * @param readPage - Operation returning the next page for a cursor or the first page when omitted.
+ * @param rows - Function extracting rows from the tool's public page.
+ * @param expected - Expected rows concatenated in retrieval order.
+ * @returns The first page's cursor after verifying all three pages and rereading the second.
+ * @throws If a page cannot be read, a required cursor is missing or the page contents fail an assertion.
  */
 const followPages = async <Page extends { nextCursor: string | null }, Row>(
   readPage: (cursor?: string) => Promise<Page>,
@@ -93,10 +94,11 @@ const followPages = async <Page extends { nextCursor: string | null }, Row>(
 }
 
 /**
- * 各ページに 1 HTTP 要求だけを送り，同じ取得条件で 2 ページ目を再取得したことを照合する．
- * @param urls - 実 SDK の送信先で記録したすべての要求 URL．
- * @param resource - この Tool が読み出す YouTube API のリソース名．
- * @returns 要求先と取得条件を照合し，値は返さない．
+ * Check for one HTTP request per page and identical retrieval conditions when rereading page two.
+ * @param urls - All request URLs recorded at the SDK's HTTP destination.
+ * @param resource - Name of the YouTube API resource read by this tool.
+ * @returns Nothing. Assertions verify the destination and request conditions.
+ * @throws If the sequence, destination or query parameters differ from expectations.
  */
 const expectRequests = (urls: URL[], resource: 'playlists' | 'playlistItems') => {
   expect(urls.map((url) => url.searchParams.get('pageToken'))).toStrictEqual([
@@ -131,8 +133,9 @@ describe('playlist pagination', () => {
     )
     const signal = new AbortController().signal
     /**
-     * @param cursor - 前ページの公開カーソル．省略時は既定サイズで取得を開始する．
-     * @returns 所有する再生リスト一覧の公開スキーマを通過した 1 ページ．
+     * @param cursor - Public cursor from the previous page. Omit to start with the default page size.
+     * @returns One page validated against the public owned playlist schema.
+     * @throws If the request or fetch fails or the output violates the public schema.
      */
     const readPage = async (cursor?: string) => {
       const input = cursor === undefined ? {} : { cursor }
@@ -169,8 +172,9 @@ describe('playlist pagination', () => {
     )
     const signal = new AbortController().signal
     /**
-     * @param cursor - 前ページの公開カーソル．省略時はリストの URL を初回入力にする．
-     * @returns 指定リストの ID を照合し，収録項目一覧の公開スキーマを通過した 1 ページ．
+     * @param cursor - Public cursor from the previous page. Omit to start with the playlist URL.
+     * @returns One page validated against the public playlist item schema after checking the playlist ID.
+     * @throws If the request, fetch, output validation or playlist ID assertion fails.
      */
     const readPage = async (cursor?: string) => {
       const input =

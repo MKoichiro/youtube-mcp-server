@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Windows 保管庫が同じ保存先を読み書きし，保存完了までロックを保持することを検証する． */
+/** Verify that Windows reads and writes the same store and holds the lock until saving completes. */
 export const createWindowsAuthStoreSuite = {
   testFile: 'test/unit/auth/store/windows/createWindowsAuthStore.test.ts',
   cases: {

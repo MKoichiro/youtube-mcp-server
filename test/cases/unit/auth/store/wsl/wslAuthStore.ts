@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** WSL2 保管庫の読み取り先と，更新時にロックを保持する区間を検証する． */
+/** Check which WSL2 store is read and how long updates hold the lock. */
 export const wslAuthStoreSuite = {
   testFile: 'test/unit/auth/store/wsl/wslAuthStore.test.ts',
   cases: {

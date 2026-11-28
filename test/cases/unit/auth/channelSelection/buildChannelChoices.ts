@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 端末へ渡すチャンネル候補の内容と使用中の ID の照合を検証するケース． */
+/** Check the terminal's channel choices against the ID currently in use. */
 export const buildChannelChoicesSuite = {
   testFile: 'test/unit/auth/channelSelection/buildChannelChoices.test.ts',
   cases: {

@@ -26,6 +26,12 @@ const account = { uid: 1001, homedir: '/home/example' }
 const directory = join(account.homedir, '.local', 'state', 'youtube-mcp-server', 'auth-write-lock')
 const handle = { fd: 47, stat: vi.fn(), close: vi.fn() }
 
+/**
+ * Arranges a helper process whose outcome the test controls.
+ *
+ * @param finish - Callback scheduled to emit the helper's result after startup.
+ * @returns No value.
+ */
 const mockHelper = (finish: (child: EventEmitter) => void) => {
   mocks.spawn.mockImplementationOnce(() => {
     const child = new EventEmitter()

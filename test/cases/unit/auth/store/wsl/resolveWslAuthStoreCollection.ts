@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** WSL2 の既定コレクションと，アクセス時点のロック状態の判定を検証する． */
+/** Identify the default WSL2 collection and check its lock state at access time. */
 export const resolveWslAuthStoreCollectionSuite = {
   testFile: 'test/unit/auth/store/wsl/resolveWslAuthStoreCollection.test.ts',
   cases: {

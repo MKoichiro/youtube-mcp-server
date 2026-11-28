@@ -27,6 +27,13 @@ const metadata: TranscriptMetadata = {
   subtitleType: 'manual',
 }
 const segmenter = new Intl.Segmenter('en', { granularity: 'grapheme' })
+/**
+ * Builds a one-second transcript segment.
+ *
+ * @param text - Subtitle text.
+ * @param startSeconds - Start time in seconds, defaulting to zero.
+ * @returns A complete segment ending one second after its start.
+ */
 const normal = (text: string, startSeconds = 0): TranscriptSegment => ({
   startSeconds,
   endSeconds: startSeconds + 1,
@@ -38,15 +45,26 @@ const unreadable: TranscriptSegment = {
   text: null,
   error: { message: 'Unreadable cue.' },
 }
+/**
+ * Builds a transcript with the shared fixture metadata.
+ *
+ * @param segments - Segments in their original order.
+ * @returns The transcript fixture containing those segments.
+ */
 const transcript = (segments: readonly TranscriptSegment[]): TranscriptData => ({
   ...metadata,
   segments,
 })
 
-// 製品の計数 helper を使わず，完成した JSON を上限で打ち切らずに数える．
+/**
+ * Count the complete JSON independently of the application's bounded counter.
+ *
+ * @param page - Complete page to serialize.
+ * @returns The exact grapheme count of the serialized page.
+ */
 const countPage = (page: TranscriptPage): number => {
   const json = JSON.stringify(page)
-  // 印字可能な ASCII だけなら，UTF-16 の長さと書記素数は一致する．
+  // For printable ASCII, UTF-16 length equals grapheme count.
   if (/^[\x20-\x7e]*$/u.test(json)) {
     return json.length
   }
@@ -58,6 +76,14 @@ const countPage = (page: TranscriptPage): number => {
   return count
 }
 
+/**
+ * Builds a page and asserts its serialized size.
+ *
+ * @param data - Complete transcript to paginate.
+ * @param position - Starting position, defaulting to the first segment.
+ * @returns The page built within the size limit.
+ * @throws Fails if the page cannot be represented or exceeds the limit.
+ */
 const requirePage = (
   data: TranscriptData,
   position: TranscriptPosition = { segmentIndex: 0, textOffset: 0 },
@@ -71,6 +97,14 @@ const requirePage = (
   return page
 }
 
+/**
+ * Checks that the cursor identifies the expected resume position.
+ *
+ * @param cursor - Cursor from the generated page.
+ * @param position - Expected position, or null for the final page.
+ * @returns No value.
+ * @throws Fails if a required cursor is missing or the decoded position differs.
+ */
 const expectCursor = (cursor: string | null, position: TranscriptPosition | null): void => {
   if (position === null) {
     expect(cursor).toBeNull()
@@ -87,7 +121,13 @@ const expectCursor = (cursor: string | null, position: TranscriptPosition | null
   })
 }
 
-// 実際のカーソルを順に読み，元区間ごとに断片を集めて欠落・複製を検出する．
+/**
+ * Follow actual cursors and reassemble fragments per segment to detect missing or duplicate text.
+ *
+ * @param data - Original transcript to traverse.
+ * @returns No value.
+ * @throws Fails if pagination exceeds its bounds or does not reconstruct the original segments.
+ */
 const expectCompleteTraversal = (data: TranscriptData): void => {
   const before = structuredClone(data)
   const pieces: TranscriptPageSegment[][] = data.segments.map(() => [])
@@ -146,7 +186,7 @@ const expectCompleteTraversal = (data: TranscriptData): void => {
   for (const [index, original] of data.segments.entries()) {
     const items = pieces[index] ?? []
     if (items.length === 1) {
-      // 通常区間は本文・時刻・error・partial の有無をまとめて照合する．
+      // Compare text, timestamps and the presence of error and partial fields on ordinary segments.
       deepStrictEqual(items[0], original)
       continue
     }
@@ -214,8 +254,8 @@ describe('buildTranscriptPage', () => {
     expect(requirePage(data, position)).toStrictEqual(expected)
   })
 
-  // このメタデータと時刻では，通常区間の終端ページに本文以外が 140 文字，
-  // 次区間を指す実カーソル付きなら 288 文字ある．途中断片の固定条件では 308 文字．
+  // With this metadata and these timestamps a terminal page has 140 characters outside its text.
+  // A page with a cursor for the next segment has 288. An intermediate fragment has 308 under these conditions.
   it.each(
     caseRows(cases.boundary, {
       terminalExact: {
@@ -351,6 +391,11 @@ describe('buildTranscriptPage', () => {
     const readSegments = vi.fn(() => [normal('字幕')])
     const data = {
       ...metadata,
+      /**
+       * Observes reads of the transcript's segments.
+       *
+       * @returns The segments supplied by the read spy.
+       */
       get segments() {
         return readSegments()
       },
@@ -413,7 +458,7 @@ describe('buildTranscriptPage', () => {
   it.each(caseRows(cases.deadlineDuringSearch, { first: 'first', last: 'last' } as const))(
     '$name',
     ({ data: when }) => {
-      // 本文末尾に一致する候補では断片の文字数を計数せず，次の反復か探索終了へ進む．
+      // For a candidate at the text end, skip fragment counting and continue or finish the search.
       const data = transcript([
         { ...unreadable, text: 'a', error: { message: 'x'.repeat(50_000) } },
       ])
@@ -471,7 +516,7 @@ describe('buildTranscriptPage', () => {
     const page = requirePage(data)
     expect(page.segments).toStrictEqual([normal('first')])
     expectCursor(page.nextCursor, { segmentIndex: 1, textOffset: 0 })
-    // 再読で同一ページと同一カーソルを得ることは，この非終端ページで確認する．
+    // Use this page with a continuation cursor to verify that rereading produces the identical page and cursor.
     expect(buildTranscriptPage(data, transcriptId)).toStrictEqual(page)
     expect(buildTranscriptPage(data, transcriptId, { segmentIndex: 1, textOffset: 0 })).toBeNull()
   })

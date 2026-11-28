@@ -9,17 +9,34 @@ import { configSuite } from '#test/cases/unit/config'
 const cases = configSuite.cases
 const apiKey = 'test-api-key'
 
-// 既定値は製品コードから取り込まず，設定の公開契約として比較する．
+// Check documented configuration defaults against values independent of production code.
 const defaultHttp = {
   port: 3000,
   allowedHostnames: ['localhost', '127.0.0.1', '[::1]'],
   allowedOriginHostnames: ['localhost', '127.0.0.1', '[::1]'],
 }
 
-/** 接続方式を変えて同じ検証を確認するテストで，対応する読み取り関数を選ぶ． */
+/**
+ * Runs the configuration reader for the transport under test.
+ * Select the appropriate reader when testing the same validation on different transports.
+ *
+ * @param transport - Transport whose startup settings are being validated.
+ * @param env - Environment supplied to the reader.
+ * @returns The transport configuration or its validation failure.
+ */
 const readConfigFor = (transport: 'stdio' | 'http', env: NodeJS.ProcessEnv) =>
   transport === 'http' ? readHttpConfig(env) : readStdioConfig(env)
 
+/**
+ * Checks the category, code, parameters, and public diagnostics of a configuration failure.
+ *
+ * @param result - Result returned by the configuration reader.
+ * @param name - Expected error category.
+ * @param code - Expected public error number.
+ * @param params - Expected diagnostic parameters.
+ * @returns No value.
+ * @throws An error if the result succeeds or the error differs from the expected configuration failure.
+ */
 const expectConfigError = (
   result: Result<unknown>,
   name: ErrorName,
@@ -34,7 +51,7 @@ const expectConfigError = (
   expect(result.error).toBeInstanceOf(AppError)
   expect(result.error).toMatchObject({ name, code, level: 'error' })
   expect(result.error.params).toEqual(params)
-  // 設定の入力値や URL 解析例外を，診断の cause に持ち込まない．
+  // Keep configuration values and URL parsing exceptions out of the diagnostic cause.
   expect(result.error.cause).toBeUndefined()
 }
 
@@ -193,7 +210,7 @@ describe('readStdioConfig and readHttpConfig', () => {
         userInfo: 'user:password@localhost',
         wildcard: '*.example.com',
         unicode: '例.example',
-        // 小文字化すると ASCII になる文字も，設定の受理範囲には含めない．
+        // Reject characters outside ASCII even when lowercasing would turn them into ASCII.
         unicodeCaseMapping: '\u212A.example',
         internalSpace: 'local host',
         internalControl: 'local\thost',
@@ -202,7 +219,7 @@ describe('readStdioConfig and readHttpConfig', () => {
         unbracketedIpv6: '::1',
         nonCanonicalIpv6: '[0:0:0:0:0:0:0:1]',
         abbreviatedIpv4: '127.1',
-        // hostname の別表記を拒否するため，意図的にパーセント符号化した値を使う．
+        // Use percent encoding to exercise rejection of alternative hostname spellings.
         // cspell:disable-next-line
         encodedHostname: '%6cocalhost',
       }),

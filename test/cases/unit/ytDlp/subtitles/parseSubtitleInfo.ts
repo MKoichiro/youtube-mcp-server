@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 字幕一覧の読み取りで保持する情報と，不正な外部入力の検証条件． */
+/** Check what information subtitle parsing retains and how it handles malformed external input. */
 export const parseSubtitleInfoSuite = {
   testFile: 'test/unit/ytDlp/subtitles/parseSubtitleInfo.test.ts',
   cases: {

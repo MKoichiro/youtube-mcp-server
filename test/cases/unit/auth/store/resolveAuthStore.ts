@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 連携記録を読み書きせず，実行中の OS に合わせて保管庫を選択することを検証する． */
+/** Select a store for the current OS without reading or writing a connection record. */
 export const resolveAuthStoreSuite = {
   testFile: 'test/unit/auth/store/resolveAuthStore.test.ts',
   cases: {

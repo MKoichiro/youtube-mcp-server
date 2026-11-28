@@ -6,13 +6,20 @@ import { durationSchemaSuite } from '#test/cases/unit/youtubeDataApi/videoInfo/d
 
 const cases = durationSchemaSuite.cases
 
-// 期待する説明は製品のスキーマから取得せず，受理条件に対応する値をテスト側へ明記する．
+// Define expected descriptions from the acceptance criteria independently of the production schema.
 const invalidFormatMessage =
   'Expected an ISO 8601 duration with non-negative integer days, hours, minutes, or seconds'
 const outOfRangeMessage = 'Expected total seconds to be a safe integer'
 
-// この部品スキーマは duration 自体を検証するため，問題の相対パスは常に [] になる．
-// AppError の分類とレスポンス全体からのパスは，parseVideosResponse のテストで確認する．
+/**
+ * This component validates duration itself, so its issue path is always the empty array. The
+ * parseVideosResponse tests check the AppError category and path from the response root.
+ *
+ * @param duration - Candidate duration expected to fail validation.
+ * @param message - Expected validation issue message.
+ * @returns The reported relative paths and messages.
+ * @throws Fails if the duration is accepted or the issue differs.
+ */
 const expectFailure = (duration: unknown, message: string) => {
   const result = durationSchema.safeParse(duration)
 
@@ -27,7 +34,7 @@ const expectFailure = (duration: unknown, message: string) => {
 }
 
 describe('durationSchema', () => {
-  // 正常：日・時間・分・秒の組合せやゼロの動画時間を指定し，総秒数へ換算できることを確認する．
+  // Convert combinations of days, hours, minutes and seconds, including zero, to a total in seconds.
   it.each(
     caseRows(cases.validDuration, {
       hoursMinutesSeconds: { durationIso: 'PT1H2M3S', duration: 3723 },
@@ -50,11 +57,11 @@ describe('durationSchema', () => {
   )('$name', ({ data: { durationIso, duration } }) => {
     const result = durationSchema.safeParse(durationIso)
 
-    // 成功し，各入力に対応する期待した総秒数が返ることを確認する．
+    // Expect a successful result containing the corresponding total seconds.
     expect(result).toEqual({ success: true, data: duration })
   })
 
-  // 準正常：未提供の値は保持する．動画情報全体で null にそろえる処理とは分けて確認する．
+  // Preserve missing input here and test whole-video normalization to null separately.
   it.each(
     caseRows(cases.absentDuration, {
       undefined: undefined,
@@ -64,7 +71,7 @@ describe('durationSchema', () => {
     expect(durationSchema.safeParse(duration)).toEqual({ success: true, data: duration })
   })
 
-  // 準正常：安全な整数の上限に一致する動画時間を指定し，上限値を受け付けることを確認する．
+  // Accept a duration whose total equals the largest safe integer.
   it.each(
     caseRows(cases.maximumSeconds, {
       secondsOnly: 'PT9007199254740991S',
@@ -73,11 +80,11 @@ describe('durationSchema', () => {
   )('$name', ({ data: durationIso }) => {
     const result = durationSchema.safeParse(durationIso)
 
-    // 単一単位でも複数単位でも，総秒数が上限と一致すれば成功する．
+    // Accept single- and multiple-unit durations that reach the same upper bound.
     expect(result).toEqual({ success: true, data: Number.MAX_SAFE_INTEGER })
   })
 
-  // 異常：文字列以外を暗黙に文字列化せず，型の不正として報告する．
+  // Report non-string inputs as type errors without implicit conversion.
   it.each(
     caseRows(cases.invalidType, {
       number: { input: 123 },
@@ -89,7 +96,7 @@ describe('durationSchema', () => {
     expectFailure(input, 'Expected a string or null')
   })
 
-  // 異常：単位の欠損・順序違い・重複などの不正な表記を指定し，形式の誤りを拒否することを確認する．
+  // Reject malformed durations with missing, repeated or out-of-order units.
   it.each(
     caseRows(cases.invalidFormat, {
       empty: '',
@@ -102,7 +109,7 @@ describe('durationSchema', () => {
       missingPeriodPrefix: '1H',
       reversedUnits: 'PT1M1H',
       repeatedUnits: 'PT1S1S',
-      // 末尾に余分な文字を含む意図的な不正入力．
+      // Intentionally invalid input with trailing characters.
       // cspell:disable-next-line
       trailingText: 'PT1Sextra',
     }),
@@ -110,7 +117,7 @@ describe('durationSchema', () => {
     expectFailure(durationIso, invalidFormatMessage)
   })
 
-  // 異常：年・月・週，小数，指数，符号，小文字などを指定し，未対応の表記を拒否することを確認する．
+  // Reject unsupported years, months, weeks, fractions, exponents, signs and lowercase units.
   it.each(
     caseRows(cases.unsupportedFormat, {
       years: 'P1Y',
@@ -128,7 +135,7 @@ describe('durationSchema', () => {
     expectFailure(durationIso, invalidFormatMessage)
   })
 
-  // 異常：前後や途中に空白・改行・タブを含む動画時間を指定し，余分な文字を拒否することを確認する．
+  // Reject whitespace, tabs and line breaks before, inside or after a duration.
   it.each(
     caseRows(cases.whitespace, {
       leadingSpace: ' PT1S',
@@ -143,7 +150,7 @@ describe('durationSchema', () => {
     expectFailure(durationIso, invalidFormatMessage)
   })
 
-  // 異常：形式は正しくても，総秒数が安全な整数を超えれば範囲不正の説明を返す．
+  // Report a range error for a valid format whose total exceeds the safe integer limit.
   it.each(
     caseRows(cases.outOfRange, {
       secondsOverflow: 'PT9007199254740992S',
@@ -157,7 +164,7 @@ describe('durationSchema', () => {
 })
 
 describe('durationSchema error details', () => {
-  // 形式・範囲の違いは個別の説明に残す．入力値を説明へ埋め込まないことも確認する．
+  // Distinguish format and range diagnostics and keep input values out of their descriptions.
   it.each(
     caseRows(cases.privateErrorDetails, {
       unsupported: {
@@ -169,18 +176,18 @@ describe('durationSchema error details', () => {
         message: outOfRangeMessage,
       },
       infiniteSeconds: {
-        // 有限な数値として表せない値も，形式が正しければ範囲検証で拒否する．
+        // Reject syntactically valid durations outside the finite range during range validation.
         duration: 'PT' + '9'.repeat(400) + 'S',
         message: outOfRangeMessage,
       },
       infiniteDays: {
-        // 数値化した段階では有限でも，日から秒への乗算で Infinity になり得る．
+        // A finite day count can overflow to Infinity when multiplied into seconds.
         duration: 'P' + '9'.repeat(304) + 'D',
         message: outOfRangeMessage,
       },
       malformedLargeNumber: {
-        // 巨大な数字を含んでも，形式が不正なら換算と範囲検証へ進まない．
-        // 問題が 1 件であることも expectFailure で確認し，余分な範囲エラーを防ぐ．
+        // Reject invalid syntax before conversion or range checking even with very large digits.
+        // Use expectFailure to require exactly one issue and catch spurious range errors.
         // cspell:disable-next-line
         duration: 'PT' + '9'.repeat(400) + 'Sextra',
         message: invalidFormatMessage,

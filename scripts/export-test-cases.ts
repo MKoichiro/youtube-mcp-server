@@ -6,15 +6,15 @@ import { testCases } from '#test/cases/index'
 
 import { renderCaseTables } from './test-cases/render.ts'
 
-// CLI 専用の入口．テストは副作用のない render.ts を読み込んで整形処理を検証する．
-// ケース定義だけを読むため，Vitest や MCP サーバーを起動する必要はない．
+// CLI entry point. Tests exercise the formatter through the side-effect-free render module.
+// Read only the case definitions. This command can run independently of Vitest and the MCP server.
 try {
-  // 現時点のコマンドは常に全分類・両形式を出力する．指定間違いを黙って無視しない．
+  // Export every category in both formats and reject unexpected arguments.
   if (process.argv.length > 2) {
     throw new Error('This command accepts no arguments. Usage: npm run test:cases:export')
   }
 
-  // cwd ではなくスクリプトの場所を基準にし，常にこのリポジトリ内へ出力する．
+  // Resolve the output relative to this script so it always stays inside the repository.
   const outputDirectory = new URL('../.cache/test-cases/en/', import.meta.url)
   const tables = Object.entries(testCases).map(([category, catalog]) => {
     const rows = listCases(catalog)
@@ -23,15 +23,15 @@ try {
 
   await mkdir(outputDirectory, { recursive: true })
   for (const { category, count, markdown, csv } of tables) {
-    // 同名の生成物を再作成する．出力先の他のファイルや翻訳版は削除しない．
+    // Replace the named outputs and preserve other files and translations in the destination.
     await writeFile(new URL(`${category}.md`, outputDirectory), markdown, 'utf8')
     await writeFile(new URL(`${category}.csv`, outputDirectory), csv, 'utf8')
     console.log(`${category}: ${count} cases -> ${category}.md, ${category}.csv`)
   }
   console.log(`Output: ${fileURLToPath(outputDirectory)}`)
 } catch (error) {
-  // 書き込みに失敗した場合も，シェルや npm に失敗を伝える．
-  // 途中まで生成された場合は，原因を解消して同じコマンドを再実行する．
+  // Propagate write failures to the shell and npm.
+  // After a partial write, fix the cause and rerun the command to regenerate the outputs.
   console.error(
     'Failed to export test cases:',
     error instanceof Error ? error.message : String(error),

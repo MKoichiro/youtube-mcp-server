@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 配信状態と字幕一覧から，言語選択へ渡す候補または停止理由を判定する条件． */
+/** Resolve language candidates or a reason to stop from live status and available subtitles. */
 export const assessSubtitleAvailabilitySuite = {
   testFile: 'test/unit/ytDlp/subtitles/assessSubtitleAvailability.test.ts',
   cases: {

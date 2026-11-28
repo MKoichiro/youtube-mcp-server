@@ -13,7 +13,12 @@ const cases = checkBinaryChecksumSuite.cases
 const binaryPath = '/cache/yt-dlp'
 const emptySha256 = hash('sha256', Buffer.alloc(0))
 
-// read は受け取ったバッファの先頭に，ファイルの現在位置から読んだ分だけをコピーする．
+/**
+ * Copy bytes read from the current file position to the start of the supplied buffer.
+ *
+ * @param contents - Bytes exposed by the mock file. Defaults to an empty buffer.
+ * @returns Spies for reading, inspecting and closing the handle.
+ */
 const arrangeFile = (contents = Buffer.alloc(0)) => {
   let position = 0
   const read = vi.fn((buffer: Buffer) => {

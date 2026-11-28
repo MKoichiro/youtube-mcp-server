@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 字幕取得全体の選択・停止・中止・後始末の検証条件． */
+/** Cover transcript selection, stopping, cancellation and cleanup across the retrieval operation. */
 export const fetchVideoSubtitlesSuite = {
   testFile: 'test/unit/tools/getVideoTranscript/fetchVideoSubtitles.test.ts',
   cases: {

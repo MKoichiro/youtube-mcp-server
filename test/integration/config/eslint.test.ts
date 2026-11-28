@@ -12,7 +12,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url))
 const eslint = new ESLint({
   cwd: root,
   overrideConfigFile: join(root, 'eslint.config.mjs'),
-  // 仮想ファイルを型検査用のプロジェクトへ登録せず，実際の構文・参照制約だけを試す．
+  // Test syntax and import rules on virtual files outside the type-checked project.
   overrideConfig: {
     languageOptions: { parserOptions: { project: false, projectService: false } },
   },
@@ -20,6 +20,14 @@ const eslint = new ESLint({
     ruleId === 'no-restricted-imports' || ruleId === 'no-restricted-syntax',
 })
 
+/**
+ * Lint an import example under the rules for a specific file path.
+ *
+ * @param filePath - Path used to choose the ESLint configuration.
+ * @param source - TypeScript code to lint.
+ * @returns The rule ID, line and severity for each reported diagnostic.
+ * @throws If linting fails or does not return one result without fatal errors.
+ */
 const lintReferences = async (filePath: string, source: string) => {
   const results = await eslint.lintText(source, { filePath })
   expect(results).toHaveLength(1)
@@ -27,7 +35,7 @@ const lintReferences = async (filePath: string, source: string) => {
   if (result === undefined) {
     throw new Error('ESLint returned no result')
   }
-  // 構文エラーや対象外ファイルの警告を，期待する制約違反と取り違えない．
+  // Distinguish expected rule violations from syntax errors and ignored-file warnings.
   expect(result.fatalErrorCount).toBe(0)
   return result.messages.map(({ ruleId, line, severity }) => ({ ruleId, line, severity }))
 }
@@ -36,7 +44,7 @@ const staticRule = 'no-restricted-imports'
 const syntaxRule = 'no-restricted-syntax'
 
 describe('ESLint import restrictions', () => {
-  // 共有設定とプラグインの初回読み込みを，個別ケースの実行時間から分離する．
+  // Load the shared configuration and plugins before timing individual cases.
   beforeAll(async () => {
     await eslint.calculateConfigForFile('lib/example.ts')
   }, 20_000)

@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 使用先を選択できる登録状態と，選択できない場合の復帰案内を検証するケース． */
+/** Cover registration states that allow selection and recovery instructions for other states. */
 export const requireSelectableChannelStateSuite = {
   testFile: 'test/unit/auth/channelSelection/requireSelectableChannelState.test.ts',
   cases: {

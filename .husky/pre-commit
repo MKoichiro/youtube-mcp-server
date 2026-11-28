@@ -1,3 +1,3 @@
-# コミット直前に，ステージ済みファイルだけを検査・整形する．
-# --no-install により，依存が未導入なら勝手にダウンロードせず失敗させる．
+# Check and format staged files before committing.
+# Require the locally installed tool and fail if dependencies are missing.
 npx --no-install lint-staged

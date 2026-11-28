@@ -25,7 +25,20 @@ vi.mock('#src/auth/store/wsl/resolveWslAuthStoreCollection', () => ({
 const cases = findWslAuthStoreItemSuite.cases
 const collectionPath = '/org/freedesktop/secrets/collection/Example_2'
 const itemPath = '/org/freedesktop/secrets/item/7'
+/**
+ * Builds a JSON bus reply for the simulated command.
+ *
+ * @param type - D-Bus type signature.
+ * @param data - Payload to encode.
+ * @returns A command result with serialized stdout.
+ */
 const reply = (type: string, data: unknown) => ({ stdout: JSON.stringify({ type, data }) })
+/**
+ * Builds a Secret Service search reply.
+ *
+ * @param paths - Object paths returned by the simulated search.
+ * @returns A command result containing the matching object paths.
+ */
 const search = (...paths: string[]) => reply('ao', [paths])
 const locked = reply('b', true)
 const unlocked = reply('b', false)

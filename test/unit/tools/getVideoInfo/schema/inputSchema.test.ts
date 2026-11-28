@@ -7,7 +7,7 @@ import { inputSchemaSuite } from '#test/cases/unit/tools/getVideoInfo/schema/inp
 const cases = inputSchemaSuite.cases
 
 describe('videoGlobalOptionsSchema', () => {
-  // 形式を確認するだけで，API へ渡す文字列は書き換えない．
+  // Validate the format while preserving the exact string passed to the API.
   it.each(
     caseRows(cases.acceptedLanguages, {
       languageOnly: 'ja',
@@ -20,7 +20,7 @@ describe('videoGlobalOptionsSchema', () => {
     expect(videoGlobalOptionsSchema.parse({ language })).toEqual({ language })
   })
 
-  // クライアントの AI が修正できるよう，失敗の位置と正しい例を返す．
+  // Report the failure location and a valid example so the client can correct its input.
   it.each(
     caseRows(cases.rejectedLanguages, {
       empty: '',

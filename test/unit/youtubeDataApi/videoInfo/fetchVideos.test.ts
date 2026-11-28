@@ -19,20 +19,27 @@ import { createVideoUrl } from '#test/helpers/youtube'
 
 const cases = fetchVideosSuite.cases
 
-// ログの記録先だけを mock にする．
+// Mock only the log destination.
 vi.mock('#src/logging/index', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#src/logging/index')>()),
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
 
-// 下位の通信・検証を置き換え，fetchVideos が結果をどう受け渡すかを分離して確認する．
+// Stub network and validation separately to isolate how fetchVideos propagates their results.
 vi.mock('#src/youtubeDataApi/requestYoutubeApi')
 vi.mock('#src/youtubeDataApi/videoInfo/parseVideosResponse')
 
 const requestYoutubeApiMock = vi.mocked(requestYoutubeApi)
 const parseVideosResponseMock = vi.mocked(parseVideosResponse)
 
-// 実クライアントの videos オブジェクトを，今回使う stream 呼び出しの型で参照する．
+/**
+ * Access the SDK client's videos object with the stream call signature used here.
+ *
+ * @param params - Method-specific parameters for the list request.
+ * @param options - Streaming and cancellation options supplied by the request wrapper.
+ * @returns A promise resolving to the SDK response status and body.
+ * @throws Rejects if the SDK call fails.
+ */
 type StreamList = (
   params: youtube_v3.Params$Resource$Videos$List,
   options: StreamMethodOptions,
@@ -57,7 +64,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   youtubeClient = createYoutubeClient(YTF.API_KEY.DUMMY)
   const videos: { list: StreamList } = youtubeClient.videos
-  // 下位処理の mock を迂回しても，実際の YouTube API へ通信しない．
+  // Prevent YouTube traffic even if the code bypasses the lower-level mock.
   listSpy = vi.spyOn(videos, 'list').mockImplementation(() => {
     throw new Error('Unexpected SDK request')
   })
@@ -88,7 +95,12 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** どのレベルのログも記録していないことを確認する． */
+/**
+ * Assert that every log level stayed silent.
+ *
+ * @returns No value.
+ * @throws Fails if a log method was called.
+ */
 const expectNoLogs = (): void => {
   for (const method of Object.values(logger)) {
     expect(method).not.toHaveBeenCalled()
@@ -96,7 +108,7 @@ const expectNoLogs = (): void => {
 }
 
 describe('fetchVideos', () => {
-  // 正常：取得した JSON を検証へ渡し，検証結果を作り直さずに返す．
+  // Pass the fetched JSON to validation and preserve the validation result's identity.
   it(caseTitle(cases.success), async () => {
     const parseResult: Result<ReadonlyMap<string, Result<VideoMetadata>>> = success(
       new Map([[YTF.VIDEO_ID.DEFAULT, success(videoInfo)]]),
@@ -107,7 +119,7 @@ describe('fetchVideos', () => {
     const result = await fetchVideos(videosRequest, youtubeClient, requestSignal)
 
     expect(result).toBe(parseResult)
-    // 通信には API を呼ぶ関数と signal を，検証には取得した JSON と同じ取得条件を一度ずつ渡す．
+    // Pass the call and signal to transport and the fetched JSON and original conditions to validation once each.
     expect(requestYoutubeApiMock).toHaveBeenCalledExactlyOnceWith(
       expect.any(Function),
       requestSignal,
@@ -117,14 +129,14 @@ describe('fetchVideos', () => {
     expectNoLogs()
   })
 
-  // 正常：API を呼ぶ関数は，取得条件から作ったパラメーターと受け取ったオプションで videos.list を呼ぶ．
+  // Have the API callback call videos.list with the generated parameters and supplied options.
   it(caseTitle(cases.requestParameters), async () => {
     parseVideosResponseMock.mockReturnValue(success(new Map()))
     const requestedIds = Object.freeze([YTF.VIDEO_ID.DEFAULT, secondVideoId])
 
     await fetchVideos({ ...videosRequest, videoIds: requestedIds }, youtubeClient)
 
-    // requestYoutubeApi に渡された関数を，共通オプションの代わりの値で呼んで確かめる．
+    // Invoke the callback supplied to requestYoutubeApi with alternative options to check propagation.
     const call = requestYoutubeApiMock.mock.calls[0]?.[0]
     const options: StreamMethodOptions = { responseType: 'stream', retry: false }
     const response = { status: 200, data: '' }
@@ -139,12 +151,12 @@ describe('fetchVideos', () => {
       options,
     )
     expect(listSpy.mock.calls[0]?.[1]).toBe(options)
-    // SDK へは元配列を共有せずコピーを渡し，呼び出し元の ID 一覧を保護する．
+    // Pass the SDK a copy of the caller's ID array to protect the original.
     expect(listSpy.mock.calls[0]?.[0].id).not.toBe(requestedIds)
     expect(requestedIds).toEqual([YTF.VIDEO_ID.DEFAULT, secondVideoId])
   })
 
-  // 異常：空の ID 配列は，API を呼ばずにパラメーター作成の RangeError をそのまま伝える．
+  // Propagate the parameter builder's RangeError for an empty ID array before calling the API.
   it(caseTitle(cases.emptyVideoIds), async () => {
     await expect(
       fetchVideos({ ...videosRequest, videoIds: [] }, youtubeClient),
@@ -156,7 +168,7 @@ describe('fetchVideos', () => {
     expectNoLogs()
   })
 
-  // 異常：取得の失敗は，検証せずにそのまま返す．
+  // Return retrieval failure unchanged without validation.
   it(caseTitle(cases.fetchFailure), async () => {
     const fetchResult = failure('YOUTUBE_NETWORK_ERROR')
     requestYoutubeApiMock.mockResolvedValue(fetchResult)
@@ -168,7 +180,7 @@ describe('fetchVideos', () => {
     expectNoLogs()
   })
 
-  // 異常：応答全体の不正は，詳細を持つ失敗をそのまま返し，記録は呼び出し元に任せる．
+  // Propagate response-wide validation failures with details and leave logging to the caller.
   it(caseTitle(cases.parseFailure), async () => {
     const parseResult = failure('YOUTUBE_RESPONSE_INVALID', {
       params: { details: [{ path: '$.items', message: 'Expected an array' }] },
@@ -181,7 +193,7 @@ describe('fetchVideos', () => {
     expectNoLogs()
   })
 
-  // 準正常：項目が不正な動画だけを，元のエラーとともに動画ごとに一度記録する．
+  // Log each video with invalid fields once using its original error.
   it(caseTitle(cases.invalidItemLog), async () => {
     const secondError = new AppError('YOUTUBE_RESPONSE_INVALID', {
       params: {
@@ -216,7 +228,7 @@ describe('fetchVideos', () => {
     expect(logger.error).not.toHaveBeenCalled()
   })
 
-  // 異常：検証中の想定外の例外は変換せずに伝え，公開用への変換は呼び出し元に任せる．
+  // Propagate unexpected validation exceptions for public error conversion by the caller.
   it(caseTitle(cases.parseException), async () => {
     const cause = new Error('Private parser details')
     parseVideosResponseMock.mockImplementation(() => {
@@ -228,12 +240,12 @@ describe('fetchVideos', () => {
     expectNoLogs()
   })
 
-  // 中止：取得の完了後に中止されていれば，取得結果を検証せずに中止理由で拒否する．
+  // Reject with the cancellation reason and skip validation if cancellation follows retrieval.
   it(caseTitle(cases.completedFetch), async () => {
     const controller = new AbortController()
     const reason = 'private-cancellation-reason'
     requestYoutubeApiMock.mockImplementation(() => {
-      // データ自体は取得できていても，fetchVideos の await 復帰時には中止済み．
+      // Complete retrieval before fetchVideos resumes from await with its signal already canceled.
       controller.abort(reason)
       return Promise.resolve({ ok: true, data: responseData })
     })

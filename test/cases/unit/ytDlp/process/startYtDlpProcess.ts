@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 子プロセスの起動設定と，返されたハンドルで観測できる動作． */
+/** Check process spawn options and behavior observable through the returned handle. */
 export const startYtDlpProcessSuite = {
   testFile: 'test/unit/ytDlp/process/startYtDlpProcess.test.ts',
   cases: {

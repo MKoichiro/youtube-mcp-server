@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Google 同意用の待受と終了時の資源解放に関する検証条件． */
+/** Cover the Google consent listener and release of resources during shutdown. */
 export const startLoginCallbackListenerSuite = {
   testFile: 'test/integration/auth/login/callback/startLoginCallbackListener.test.ts',
   cases: {

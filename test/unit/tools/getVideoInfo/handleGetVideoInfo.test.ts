@@ -17,7 +17,7 @@ import { createVideoUrl } from '#test/helpers/youtube'
 
 const cases = handleGetVideoInfoSuite.cases
 
-// 下位の正規化・取得を置き換え，各段階の結果を Tool がどう返すかを分離して確認する．
+// Stub normalization and retrieval independently to check how the tool returns each stage's outcome.
 vi.mock('#src/videoId')
 vi.mock('#src/youtubeDataApi/videoInfo/fetchVideos')
 
@@ -37,7 +37,13 @@ type FetchResult = Awaited<ReturnType<typeof fetchVideos>>
 let youtubeClient: youtube_v3.Youtube
 let videoInfo: VideoMetadata
 
-/** 内部の動画情報へ既定の設定（説明文 500 文字・タグなし）を適用した，公開結果の期待値を作る． */
+/**
+ * Apply the public defaults of a 500-character description and omitted tags when building
+ * expectations.
+ *
+ * @param metadata - Parsed metadata from the video fixture.
+ * @returns Expected public metadata with the shared retrieval timestamp.
+ */
 const toDefaultPublicInfo = ({
   videoId,
   title,
@@ -75,11 +81,11 @@ const toDefaultPublicInfo = ({
 
 beforeEach(() => {
   vi.resetAllMocks()
-  // retrievedAt を比較できるよう，現在時刻だけを固定する．
+  // Freeze the clock to compare retrievedAt values.
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(RETRIEVED_AT)
   youtubeClient = createYoutubeClient(YTF.API_KEY.DUMMY)
-  // 下位処理の mock を迂回しても，実際の YouTube API へ通信しない．
+  // Prevent YouTube traffic even if the code bypasses the lower-level mock.
   vi.spyOn(youtubeClient.videos, 'list').mockImplementation(() => {
     throw new Error('Unexpected SDK request')
   })
@@ -118,19 +124,33 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** 取得の失敗を，同じ AppError を持つ失敗の Result のまま返したことを確認する． */
+/**
+ * Expect a failed Result retaining the original retrieval AppError.
+ *
+ * @param result - Handler result to inspect.
+ * @param error - Expected retrieval error instance.
+ * @returns No value.
+ * @throws Fails the assertion if the result does not retain that error.
+ */
 const expectFailure = (result: Result<VideoResultItem[]>, error: AppError): void => {
   expect(result).toEqual({ ok: false, error })
   expect(result.ok ? undefined : result.error).toBe(error)
 }
 
-/** 結果の配列を，成功の Result の data として返したことを確認する． */
+/**
+ * Expect the results array in the successful Result's data field.
+ *
+ * @param result - Handler result to inspect.
+ * @param expectedOutput - Expected per-input results in order.
+ * @returns No value.
+ * @throws Fails the assertion if the successful data differs.
+ */
 const expectSuccess = (result: Result<VideoResultItem[]>, expectedOutput: unknown): void => {
   expect(result).toEqual({ ok: true, data: expectedOutput })
 }
 
 describe('handleGetVideoInfo', () => {
-  // 正常：検証済みの動画情報を，成功の Result として返すことを確認する．
+  // Return validated video information in a successful Result.
   it(caseTitle(cases.successfulOutput), async () => {
     const expectedVideoInfo = {
       videoId: YTF.VIDEO_ID.DEFAULT,
@@ -162,7 +182,7 @@ describe('handleGetVideoInfo', () => {
 
     const result = await handleGetVideoInfo({ videos }, youtubeClient)
 
-    // 検証済みの内容を結果の配列で返し，各処理を 1 回ずつ呼んだことを確認する．
+    // Check the validated results array and one call to each processing stage.
     expectSuccess(result, [{ input: video, result: expectedVideoInfo, error: null }])
 
     expect(normalizeVideoIdMock).toHaveBeenCalledTimes(1)
@@ -171,11 +191,11 @@ describe('handleGetVideoInfo', () => {
     expect(fetchVideosMock).toHaveBeenCalledWith(videosRequest, youtubeClient, undefined)
     expect(fetchVideosMock.mock.calls[0]?.[1]).toBe(youtubeClient)
 
-    // 応答の生成で，検証済みの動画情報を書き換えていないことを確認する．
+    // Check that constructing the response preserves the validated video information.
     expect(videoInfo).toEqual(originalVideoInfo)
   })
 
-  // 準正常：公開日時が欠損している場合に，null を維持して出力できることを確認する．
+  // Preserve null for a missing publication date in the output.
   it(caseTitle(cases.nullPublicationDate), async () => {
     fetchVideosMock.mockResolvedValue({
       ok: true,
@@ -184,7 +204,7 @@ describe('handleGetVideoInfo', () => {
 
     const result = await handleGetVideoInfo({ videos }, youtubeClient)
 
-    // 公開日時は null のまま，成功の結果となる．
+    // Expect success with a null publication date.
     expectSuccess(result, [
       {
         input: video,
@@ -194,14 +214,14 @@ describe('handleGetVideoInfo', () => {
     ])
   })
 
-  // 準正常：全件が形式不正なら，取得を行わず入力ごとの失敗を正常な結果として返す．
+  // If all inputs are malformed, skip retrieval and return their individual failures in a successful result.
   it(caseTitle(cases.normalizationFailure), async () => {
     const error = new AppError('INPUT_INVALID_VIDEO')
     normalizeVideoIdMock.mockReturnValue({ ok: false, error })
 
     const result = await handleGetVideoInfo({ videos }, youtubeClient)
 
-    // 公開用の番号とメッセージだけを要素へ写し，要求全体は成功とする．
+    // Expose only the code and message per item and keep the request successful.
     expectSuccess(result, [
       {
         input: video,
@@ -215,7 +235,7 @@ describe('handleGetVideoInfo', () => {
     expect(fetchVideosMock).not.toHaveBeenCalled()
   })
 
-  // 準正常：形式不正の入力があっても，正常な入力だけを取得して入力順の結果を返す．
+  // Fetch only valid inputs and preserve input order when other inputs are malformed.
   it(caseTitle(cases.partialInputFailure), async () => {
     const invalidInput = 'https://example.com/watch'
     const error = new AppError('INPUT_UNSUPPORTED_HOST')
@@ -224,7 +244,7 @@ describe('handleGetVideoInfo', () => {
       .mockReturnValueOnce({ ok: true, data: YTF.VIDEO_ID.DEFAULT })
       .mockReturnValueOnce({ ok: false, error })
       .mockReturnValueOnce({ ok: true, data: secondVideoId })
-    // Map の順序を入力順と逆にし，API の応答順に依存しないことを確認する．
+    // Reverse the Map order relative to the inputs to verify independence from API response order.
     fetchVideosMock.mockResolvedValue({
       ok: true,
       data: new Map([
@@ -251,7 +271,7 @@ describe('handleGetVideoInfo', () => {
     )
   })
 
-  // 正常：同じ動画への重複入力は一度だけ取得し，結果は入力ごとに返す．
+  // Fetch a repeated video once and return one result per input.
   it(caseTitle(cases.duplicateInputs), async () => {
     const result = await handleGetVideoInfo(
       { videos: [{ video }, { video: YTF.VIDEO_ID.DEFAULT }] },
@@ -265,7 +285,7 @@ describe('handleGetVideoInfo', () => {
     expect(fetchVideosMock).toHaveBeenCalledExactlyOnceWith(videosRequest, youtubeClient, undefined)
   })
 
-  // 正常：同じ動画でも，入力ごとの個別設定と共通設定を適用した結果を返す．
+  // Apply local and shared options independently to each occurrence of the same video.
   it(caseTitle(cases.perInputOptions), async () => {
     fetchVideosMock.mockResolvedValue({
       ok: true,
@@ -283,7 +303,7 @@ describe('handleGetVideoInfo', () => {
       youtubeClient,
     )
 
-    // 1 件目は個別の上限と共通のタグ指定，2 件目は全文とタグなしを適用する．
+    // Use the local limit and shared tags for the first input and full text without tags for the second.
     expectSuccess(result, [
       {
         input: video,
@@ -300,7 +320,7 @@ describe('handleGetVideoInfo', () => {
         error: null,
       },
     ])
-    // 設定が異なっても，同じ動画の取得は一度だけ行う．1 件目の指定により，タグも取得する．
+    // Fetch the video once across option differences and request tags because the first input needs them.
     expect(fetchVideosMock).toHaveBeenCalledExactlyOnceWith(
       { ...videosRequest, includeTags: true },
       youtubeClient,
@@ -308,7 +328,7 @@ describe('handleGetVideoInfo', () => {
     )
   })
 
-  // 正常：取得条件は取得する入力だけから作り，共通の希望言語を引き継ぐ．
+  // Build retrieval conditions from fetchable inputs and forward the shared preferred language.
   it(caseTitle(cases.fetchConditions), async () => {
     normalizeVideoIdMock
       .mockReturnValueOnce({ ok: true, data: YTF.VIDEO_ID.DEFAULT })
@@ -325,7 +345,7 @@ describe('handleGetVideoInfo', () => {
       youtubeClient,
     )
 
-    // 取得しない入力の指定は，説明文・タグの取得条件へ反映しない．
+    // Exclude skipped inputs' settings from description and tag retrieval conditions.
     expect(fetchVideosMock).toHaveBeenCalledExactlyOnceWith(
       { videoIds, language: 'ja', includeDescription: false, includeTags: false },
       youtubeClient,
@@ -333,7 +353,7 @@ describe('handleGetVideoInfo', () => {
     )
   })
 
-  // 準正常：API が返さなかった動画は，入力単位の失敗と区別して result と error を null にする．
+  // Return null for both result and error for an absent API item to distinguish it from an input failure.
   it(caseTitle(cases.missingVideo), async () => {
     fetchVideosMock.mockResolvedValue({ ok: true, data: new Map() })
 
@@ -342,7 +362,7 @@ describe('handleGetVideoInfo', () => {
     expectSuccess(result, [{ input: video, result: null, error: null }])
   })
 
-  // 準正常：API が返した動画の項目が不正でも，他の入力の結果は失わない．
+  // Preserve other input results even if one API video contains an invalid field.
   it(caseTitle(cases.invalidVideoResponse), async () => {
     const error = new AppError('YOUTUBE_RESPONSE_INVALID', {
       params: {
@@ -378,18 +398,18 @@ describe('handleGetVideoInfo', () => {
     ])
   })
 
-  // 異常：動画情報の取得が失敗した場合に，そのエラーを持つ失敗の Result を返すことを確認する．
+  // Return a failed Result carrying the video retrieval error.
   it(caseTitle(cases.fetchFailure), async () => {
     const error = new AppError('YOUTUBE_NETWORK_ERROR')
     fetchVideosMock.mockResolvedValue({ ok: false, error })
 
     const result = await handleGetVideoInfo({ videos }, youtubeClient)
 
-    // 取得のエラーを作り直さず，そのまま返す．
+    // Return the retrieval error with its original identity.
     expectFailure(result, error)
   })
 
-  // 異常：形式不正の入力が混在していても，取得の失敗は要求全体の失敗として返す．
+  // Report retrieval failure for the whole request even if some inputs were malformed.
   it(caseTitle(cases.fetchFailureWithInvalidInput), async () => {
     const error = new AppError('YOUTUBE_NETWORK_ERROR')
     normalizeVideoIdMock
@@ -406,19 +426,19 @@ describe('handleGetVideoInfo', () => {
     expect(fetchVideosMock).toHaveBeenCalledExactlyOnceWith(videosRequest, youtubeClient, undefined)
   })
 
-  // 異常：入力の正規化中の想定外の例外は，Result に変換せずにそのまま伝えることを確認する．
+  // Propagate unexpected normalization exceptions unchanged.
   it(caseTitle(cases.normalizationException), async () => {
     const cause = new Error(`Private error with API key: ${YTF.API_KEY.DUMMY}`)
     normalizeVideoIdMock.mockImplementation(() => {
       throw cause
     })
 
-    // 公開用のエラーへの変換は runTool が行うので，同じ例外で拒否し，取得は呼ばない．
+    // runTool converts unexpected errors for clients. Reject with the original exception and skip retrieval.
     await expect(handleGetVideoInfo({ videos }, youtubeClient)).rejects.toBe(cause)
     expect(fetchVideosMock).not.toHaveBeenCalled()
   })
 
-  // 異常：取得処理の想定外の拒否は，Result に変換せずにそのまま伝えることを確認する．
+  // Propagate unexpected retrieval rejections unchanged.
   it(caseTitle(cases.fetchRejection), async () => {
     const cause = new Error(`Private error with API key: ${YTF.API_KEY.DUMMY}`)
     fetchVideosMock.mockRejectedValue(cause)
@@ -426,7 +446,7 @@ describe('handleGetVideoInfo', () => {
     await expect(handleGetVideoInfo({ videos }, youtubeClient)).rejects.toBe(cause)
   })
 
-  // 中止：要求の signal を，取得処理へそのまま渡すことを確認する．
+  // Forward the request signal to the retrieval operation.
   it(caseTitle(cases.requestSignal), async () => {
     const controller = new AbortController()
 
@@ -440,11 +460,21 @@ describe('handleGetVideoInfo', () => {
     expect(fetchVideosMock.mock.calls[0]?.[2]).toBe(controller.signal)
   })
 
-  // 中止：取得の完了後に中止を確かめ，取得の成否にかかわらず結果を返さずに拒否することを確認する．
+  // After retrieval, reject a canceled request regardless of whether retrieval succeeded.
   it.each(
     caseRows(cases.abortedAfterFetch, {
+      /**
+       * Simulates successful retrieval of the default video.
+       *
+       * @returns A successful batch result containing its metadata.
+       */
       fetchSuccess: (): FetchResult =>
         success(new Map([[YTF.VIDEO_ID.DEFAULT, success(videoInfo)]])),
+      /**
+       * Simulates a transport failure during retrieval.
+       *
+       * @returns A failed result containing a network error.
+       */
       fetchFailure: (): FetchResult => ({
         ok: false,
         error: new AppError('YOUTUBE_NETWORK_ERROR'),
@@ -453,7 +483,7 @@ describe('handleGetVideoInfo', () => {
   )('$name', async ({ data: createFetchResult }) => {
     const controller = new AbortController()
     const reason = new Error('Request cancelled')
-    // 取得の待機中に要求が中止され，その後に取得の結果が届いた状況を作る．
+    // Cancel the pending request before delivering its retrieval result.
     fetchVideosMock.mockImplementation(() => {
       controller.abort(reason)
       return Promise.resolve(createFetchResult())

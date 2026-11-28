@@ -33,7 +33,7 @@ import { httpTransportSuite } from './integration/transport/http.ts'
 import { youtubeClientSuite } from './integration/youtubeDataApi/youtubeClient.ts'
 import type { CaseCatalog } from './types.ts'
 
-/** 結合テストの説明定義を，一覧の出力順に集約する． */
+/** Collect integration case definitions in publication order. */
 export const integrationCases = {
   completeChannelLogin: completeChannelLoginSuite,
   createActiveChannelClientProvider: createActiveChannelClientProviderSuite,

@@ -7,6 +7,13 @@ import { caseRows, caseTitle } from '#test/cases/helpers'
 import { selectSubtitleCandidateSuite } from '#test/cases/unit/ytDlp/subtitles/selectSubtitleCandidate'
 
 const cases = selectSubtitleCandidateSuite.cases
+/**
+ * Create a manual subtitle candidate for language ranking.
+ *
+ * @param language - Normalized language or null for an unknown language.
+ * @param tag - Source language tag identifying the candidate.
+ * @returns The candidate with an empty WebVTT format list.
+ */
 const candidate = (language: string | null, tag: string): SubtitleCandidate => ({
   subtitleType: 'manual',
   language,
@@ -28,7 +35,7 @@ describe('selectSubtitleCandidate', () => {
   )('$name', ({ data }) => {
     const winner = candidate(data.winner, 'z')
     const other = candidate(data.other, 'a')
-    // 初期順・取得元タグのどちらも相手を先にして，言語の順位だけで逆転することを確かめる．
+    // Give the competing candidate the earlier position and source tag to isolate language ranking.
     const inputs = Object.freeze([other, winner])
     expect(selectSubtitleCandidate(inputs, data.audio)).toBe(winner)
     expect(winner.language).toBe(data.winner)

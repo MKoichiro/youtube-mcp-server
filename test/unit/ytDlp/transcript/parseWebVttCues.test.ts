@@ -7,15 +7,35 @@ import { parseWebVttCuesSuite } from '#test/cases/unit/ytDlp/transcript/parseWeb
 import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = parseWebVttCuesSuite.cases
+/**
+ * Collect cues from a successful parse.
+ *
+ * @param input - Complete WebVTT source.
+ * @returns All parsed cues in source order.
+ * @throws If any result is a parsing failure.
+ */
 const parse = (input: string) =>
   [...parseWebVttCues(input)].map((result) => {
     assert(result.ok)
     return result.data
   })
+/**
+ * Build a minimal WebVTT document for cue parsing.
+ *
+ * @param body - Cue blocks to place after the header.
+ * @returns The document with its header and the supplied body.
+ */
 const document = (body: string) => 'WEBVTT\n\n' + body
 const firstBlock = '00:00:00.000 --> 00:00:01.000\nfirst'
 const firstCue = { startSeconds: 0, endSeconds: 1, rawText: 'first', timingErrors: [] }
 
+/**
+ * Check that a final parsing failure terminates iteration.
+ *
+ * @param iterator - Cue iterator positioned at the expected final failure.
+ * @returns The checked WebVTT parsing error.
+ * @throws If the iterator ends early, returns a different result or continues after failure.
+ */
 const expectFinalFailure = (iterator: ReturnType<typeof parseWebVttCues>) => {
   const next = iterator.next()
   assert(!next.done)

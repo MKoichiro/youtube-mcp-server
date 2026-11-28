@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** HTTP runner の共有資源と起動中停止に対応する固定 ID と説明． */
+/** Stable IDs and conditions for shared HTTP runner resources and shutdown during startup. */
 export const runHttpServerSuite = {
   testFile: 'test/integration/runtime/runHttpServer.test.ts',
   cases: {

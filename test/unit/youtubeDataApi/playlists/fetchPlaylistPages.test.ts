@@ -36,6 +36,15 @@ const playlistId = 'PL_a-b'
 const pageToken = ' +/次=\n'
 const videoId = YTF.VIDEO_ID.DEFAULT
 const client = youtube({ version: 'v3' })
+/**
+ * Models a streaming playlist list method in the test client.
+ *
+ * @typeParam Params - Parameters for the selected YouTube list method.
+ * @param params - Method-specific parameters for the list request.
+ * @param options - Streaming and cancellation options supplied by the request wrapper.
+ * @returns A promise resolving to the SDK response status and body.
+ * @throws Rejects if the SDK call fails.
+ */
 type StreamList<Params> = (
   params: Params,
   options: StreamMethodOptions,
@@ -51,13 +60,13 @@ const listVideos = vi.spyOn(client.videos, 'list').mockImplementation(() => {
 })
 
 /**
- * テストで指定した API に対応するページ取得関数を呼ぶ．
+ * Call the page retrieval function for the API selected by the test.
  *
- * @param method - 取得する一覧の SDK メソッド名．
- * @param request - ページサイズと続きの場合のページトークン．
- * @param signal - その要求を中止するシグナル．
- * @returns 対応する取得関数の結果で解決する Promise．
- * @throws 要求を中止した場合は中止理由で Promise が拒否される．
+ * @param method - SDK method for the requested list.
+ * @param request - Page size and optional continuation token.
+ * @param signal - Signal that cancels this request.
+ * @returns A promise resolving to the selected retrieval function's result.
+ * @throws The promise rejects with the cancellation reason if the request is aborted.
  */
 const fetchPage = (method: Method, request: PlaylistPageRequest, signal: AbortSignal) =>
   method === 'playlists.list'
@@ -85,6 +94,11 @@ describe('fetchPlaylistPages', () => {
       signal: sdkSignal,
       retry: false,
       responseType: 'stream',
+      /**
+       * Accepts all status codes in the fixture's streaming request options.
+       *
+       * @returns True for every HTTP status.
+       */
       validateStatus: () => true,
       redirect: 'follow',
     }
@@ -183,7 +197,7 @@ describe('fetchPlaylistPages', () => {
     const reason = { operation: 'cancel' }
     requestApi.mockResolvedValueOnce(response)
     const pending = fetchPage(method, { pageSize: 1 }, controller.signal)
-    // await の継続が実行される前に，解決済みの取得結果と中止を競合させる．
+    // Race cancellation against an already resolved result before the await continuation runs.
     controller.abort(reason)
     await expect(pending).rejects.toBe(reason)
     expect(requestApi).toHaveBeenCalledTimes(1)

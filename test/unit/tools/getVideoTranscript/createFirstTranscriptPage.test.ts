@@ -14,6 +14,13 @@ import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = createFirstTranscriptPageSuite.cases
 const metadata = { videoId: 'dQw4w9WgXcQ', language: 'ja', subtitleType: 'manual' } as const
+/**
+ * Builds a one-second cue fixture.
+ *
+ * @param text - Subtitle body.
+ * @param startSeconds - Start time in seconds, defaulting to zero.
+ * @returns The timed segment.
+ */
 const cue = (text: string, startSeconds = 0) => ({
   startSeconds,
   endSeconds: startSeconds + 1,
@@ -44,7 +51,7 @@ describe('createFirstTranscriptPage', () => {
   it(caseTitle(cases.distinctSnapshots), () => {
     const store = createTranscriptStore()
     const ids: string[] = []
-    // 各区間は単独ならページに収まるが，改行の JSON エスケープを含めて 2 区間は収まらない．
+    // Each segment fits alone, but JSON-escaped newlines prevent both from fitting on the same page.
     const body = '\n'.repeat(13_000)
     for (const revision of ['old', 'new']) {
       const input = {
@@ -78,6 +85,12 @@ describe('createFirstTranscriptPage', () => {
     const save = vi.spyOn(store, 'save')
     const input = { ...metadata, segments: [] }
     const reason = new Error('Deadline reached.')
+    /**
+     * Interrupts first-page processing during a deadline check.
+     *
+     * @returns Never returns normally.
+     * @throws Throws the fixture's interruption reason.
+     */
     const checkDeadline = () => {
       throw reason
     }
@@ -115,6 +128,11 @@ describe('createFirstTranscriptPage', () => {
     const input = {
       ...metadata,
       segments: [cue('字幕')],
+      /**
+       * Triggers cancellation as the transcript language is read.
+       *
+       * @returns The fixture language after cancellation.
+       */
       get language() {
         controller.abort(reason)
         return 'ja'

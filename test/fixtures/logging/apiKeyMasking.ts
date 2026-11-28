@@ -8,7 +8,7 @@ if (secret === undefined) {
 process.env.YOUTUBE_API_KEY = '  ' + secret + '  '
 const cause = Object.assign(new Error('private ' + secret), { code: secret })
 const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { httpStatus: 403 }, cause })
-// 秘密値を含む本文とスタックを，伏字化の検証用データとして明示的に設定する．
+// Include the secret in both message and stack to verify that log output masks it.
 error.message = 'Failed with ' + secret + '.'
 Error.captureStackTrace(error)
 const originalMessage = error.message

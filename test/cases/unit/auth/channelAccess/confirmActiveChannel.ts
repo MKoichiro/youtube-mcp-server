@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 一覧ページの返却前に，取得に使ったチャンネルが選択中かを照合するケース． */
+/** Verify that the channel used for a list request is still selected before returning the page. */
 export const confirmActiveChannelSuite = {
   testFile: 'test/unit/auth/channelAccess/confirmActiveChannel.test.ts',
   cases: {

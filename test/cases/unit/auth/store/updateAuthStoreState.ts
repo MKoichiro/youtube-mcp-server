@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Google 連携状態の排他更新を検証するケース． */
+/** Verify exclusive updates of the Google connection state. */
 export const updateAuthStoreStateSuite = {
   testFile: 'test/unit/auth/store/updateAuthStoreState.test.ts',
   cases: {

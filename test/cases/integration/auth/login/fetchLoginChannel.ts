@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** アクセストークンによる本人のチャンネル照合を，SDK と通信結果の分類を通して検証する． */
+/** Verify the authenticated channel lookup and classification of SDK and network results. */
 export const fetchLoginChannelSuite = {
   testFile: 'test/integration/auth/login/fetchLoginChannel.test.ts',
   cases: {

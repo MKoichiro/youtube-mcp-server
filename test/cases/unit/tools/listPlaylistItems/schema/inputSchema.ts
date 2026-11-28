@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 再生リスト収録項目の一覧の入力形式と検証後の型を確認する． */
+/** Check the input format and parsed type for listing playlist items. */
 export const listPlaylistItemsInputSchemaSuite = {
   testFile: 'test/unit/tools/listPlaylistItems/schema/inputSchema.test.ts',
   cases: {

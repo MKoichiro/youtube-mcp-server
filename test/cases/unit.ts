@@ -130,7 +130,7 @@ import { formatWebVttCueTextSuite } from './unit/ytDlp/transcript/formatWebVttCu
 import { parseWebVttCuesSuite } from './unit/ytDlp/transcript/parseWebVttCues.ts'
 import { parseWebVttTimestampSuite } from './unit/ytDlp/transcript/parseWebVttTimestamp.ts'
 
-/** 単体テストの説明定義を，一覧の出力順に集約する． */
+/** Collect unit case definitions in publication order. */
 export const unitCases = {
   config: configSuite,
   authTerminal: authTerminalSuite,

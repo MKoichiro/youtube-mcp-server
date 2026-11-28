@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** WSL2 の更新ロックの取得条件と，ファイルハンドルの所有権を検証する． */
+/** Verify WSL2 update lock acquisition and file handle ownership. */
 export const acquireWslAuthStoreWriteLockSuite = {
   testFile: 'test/unit/auth/store/wsl/acquireWslAuthStoreWriteLock.test.ts',
   cases: {

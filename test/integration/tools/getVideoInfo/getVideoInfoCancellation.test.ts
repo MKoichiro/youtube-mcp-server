@@ -52,8 +52,8 @@ beforeEach(async () => {
   waitForTools = runner.waitForTools
   registerGetVideoInfo(server, youtubeClient, runner.runTool)
 
-  // クライアントとサーバーの SDK を，メモリ内の通信路で接続する．
-  // キャンセル通知や接続終了の処理は，SDK の実装を使う．
+  // Connect the client and server SDKs with an in-memory transport.
+  // Use SDK implementations for cancellation notifications and connection closure.
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
 
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)])
@@ -64,7 +64,7 @@ afterEach(async () => {
     await Promise.all([client.close(), server.close()])
   } finally {
     try {
-      // 途中で試験が失敗しても，保留した HTTP 接続を解放して Tool の終了を待つ．
+      // Release pending HTTP connections and await tool completion even if the test fails.
       await youtubeServer.close()
       await waitForTools()
       await Promise.allSettled(pendingCalls)
@@ -86,8 +86,8 @@ describe('MCP request cancellation', () => {
     const closed = new Promise<void>((resolve) => {
       markClosed = resolve
     })
-    // SDK の要求が HTTP サーバーへ届き，応答待ちになってから中止する．
-    // close は fixture の後始末より前に待ち，中止が実通信へ伝わったことを確認する．
+    // Cancel after the SDK request reaches the HTTP server and starts waiting for a response.
+    // Await close before fixture cleanup to verify cancellation reaches the network connection.
     const started = new Promise<ServerResponse>((resolve) => {
       handleRequest.mockImplementation((_request, response) => {
         response.once('close', () => markClosed())
@@ -95,8 +95,8 @@ describe('MCP request cancellation', () => {
       })
     })
 
-    // クライアント側の Promise の拒否だけでは，
-    // サーバー側の処理終了までは確認できない．Tool 完了ログも待つ．
+    // A rejected client promise confirms only the client-side outcome.
+    // Also await the tool completion log to confirm the server finished.
     const completed = new Promise<void>((resolve) => {
       vi.mocked(logger.info).mockImplementation((event) => {
         if (event === 'tool.completed') {
@@ -116,8 +116,8 @@ describe('MCP request cancellation', () => {
     pendingCalls.push(pending)
     void pending.catch(() => {})
 
-    // Client SDK のエラー名は，アプリ側の失敗分類とは別のもの．
-    // AbortError という名前には固定せず，要求が拒否されたことを確認する．
+    // The client SDK names errors independently of application failure categories.
+    // Check rejection without relying on AbortError as its name.
     const rejected = expect(pending).rejects.toBeDefined()
     const response = await started
 
@@ -138,8 +138,8 @@ describe('MCP request cancellation', () => {
     expect(youtubeServer.requests[0]?.url.pathname).toBe('/youtube/v3/videos')
     expect(youtubeServer.requests[0]?.url.searchParams.get('id')).toBe(YTF.VIDEO_ID.DEFAULT)
 
-    // 完了ログの項目を厳密に比較する．
-    // 中止理由・例外・API キーなどが紛れ込んでいないことも確認する．
+    // Compare all completion log fields.
+    // Check that the record omits cancellation reasons, exceptions and API keys.
     expect(vi.mocked(logger.debug).mock.calls).toEqual([
       ['tool.started'],
       ['youtube.request.started'],

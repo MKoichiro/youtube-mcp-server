@@ -8,6 +8,13 @@ import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = normalizeVideoIdSuite.cases
 
+/**
+ * Checks that normalization rejects the supplied video reference.
+ *
+ * @param video - Candidate ID or URL to reject.
+ * @returns No value.
+ * @throws An assertion error if the result succeeds.
+ */
 const expectFailure = (video: string): void => {
   const result = normalizeVideoId(video)
 
@@ -16,15 +23,15 @@ const expectFailure = (video: string): void => {
 
 describe('normalizeVideoId', () => {
   // success cases
-  // 正常：有効な動画 ID を直接指定し，そのまま受け付けられることを確認する．
+  // Accept a valid video ID supplied directly.
   it(caseTitle(cases.directVideoId), () => {
     const result = normalizeVideoId(YTF.VIDEO_ID.DEFAULT)
 
-    // 成功し，入力した動画 ID がそのまま返ることを確認する．
+    // Return the input video ID unchanged.
     expect(result).toEqual({ ok: true, data: YTF.VIDEO_ID.DEFAULT })
   })
 
-  // 正常：ハイフンやアンダースコアを含む動画 ID が，許可された文字として扱われることを確認する．
+  // Accept hyphens and underscores in video IDs.
   it.each(
     caseRows(cases.allowedPunctuation, {
       hyphen: 'abc-defGhIJ',
@@ -34,11 +41,11 @@ describe('normalizeVideoId', () => {
   )('$name', ({ data: video }) => {
     const result = normalizeVideoId(video)
 
-    // 成功し，記号を含む動画 ID が変更されずに返ることを確認する．
+    // Preserve the punctuation in the returned video ID.
     expect(result).toEqual({ ok: true, data: video })
   })
 
-  // 正常：通常 URL の対応ホストごとに，クエリから動画 ID を取得できることを確認する．
+  // Extract the query's video ID on each supported regular URL host.
   it.each(
     caseRows(cases.watchHost, {
       bare: 'youtube.com',
@@ -49,11 +56,11 @@ describe('normalizeVideoId', () => {
   )('$name', ({ data: hostname }) => {
     const result = normalizeVideoId(`https://${hostname}/watch?v=${YTF.VIDEO_ID.DEFAULT}`)
 
-    // 成功し，v パラメーターに指定した動画 ID が返ることを確認する．
+    // Return the video ID from the v parameter.
     expect(result).toEqual({ ok: true, data: YTF.VIDEO_ID.DEFAULT })
   })
 
-  // 正常：短縮 URL の対応ホストごとに，パスから動画 ID を取得できることを確認する．
+  // Extract the video ID from the path on each supported short URL host.
   it.each(
     caseRows(cases.shortHost, {
       bare: 'youtu.be',
@@ -62,11 +69,11 @@ describe('normalizeVideoId', () => {
   )('$name', ({ data: hostname }) => {
     const result = normalizeVideoId(`https://${hostname}/${YTF.VIDEO_ID.DEFAULT}`)
 
-    // 成功し，短縮 URL のパスに指定した動画 ID が返ることを確認する．
+    // Return the ID given in the short URL path.
     expect(result).toEqual({ ok: true, data: YTF.VIDEO_ID.DEFAULT })
   })
 
-  // 正常：HTTP と HTTPS の URL を指定し，どちらのプロトコルも受け付けることを確認する．
+  // Accept video URLs using either HTTP or HTTPS.
   it.each(
     caseRows(cases.webProtocol, {
       http: 'http',
@@ -75,11 +82,11 @@ describe('normalizeVideoId', () => {
   )('$name', ({ data: protocol }) => {
     const result = normalizeVideoId(`${protocol}://youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`)
 
-    // どちらのプロトコルでも成功し，同じ動画 ID が返ることを確認する．
+    // Return the same ID for either supported protocol.
     expect(result).toEqual({ ok: true, data: YTF.VIDEO_ID.DEFAULT })
   })
 
-  // 準正常：再生時刻を含む URL で，追加クエリやその順序が動画 ID の取得に影響しないことを確認する．
+  // Include playback times to check that extra parameters and their order do not affect extraction.
   it.each(
     caseRows(cases.extraQuery, {
       afterVideo: `https://youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}&t=90`,
@@ -95,11 +102,11 @@ describe('normalizeVideoId', () => {
   )('$name', ({ data: video }) => {
     const result = normalizeVideoId(video)
 
-    // 成功し，追加クエリを含まない動画 ID だけが返ることを確認する．
+    // Return just the video ID without additional query parameters.
     expect(result).toEqual({ ok: true, data: YTF.VIDEO_ID.DEFAULT })
   })
 
-  // 準正常：URL にフラグメントを付けても，動画 ID の取得に影響しないことを確認する．
+  // Append a fragment to check that it does not affect extraction.
   it.each(
     caseRows(cases.fragment, {
       watch: `https://youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}#t=90`,
@@ -114,11 +121,11 @@ describe('normalizeVideoId', () => {
   )('$name', ({ data: video }) => {
     const result = normalizeVideoId(video)
 
-    // 成功し，フラグメントを含まない動画 ID だけが返ることを確認する．
+    // Return the video ID without the fragment.
     expect(result).toEqual({ ok: true, data: YTF.VIDEO_ID.DEFAULT })
   })
 
-  // 正常：対応するホストとパスの組合せを，HTTP・HTTPS の双方で検証する．
+  // Check each supported combination of host and path under HTTP and HTTPS.
   it.each(
     caseRows(cases.pathHost, {
       bareShorts: ['youtube.com', 'shorts'] as const,
@@ -144,14 +151,14 @@ describe('normalizeVideoId', () => {
     }
   })
 
-  // 準正常：watch の v が複数ある場合も，既存どおり最初の値だけを使用する．
+  // For repeated v parameters on watch URLs, retain the first value.
   it(caseTitle(cases.firstVideoQuery), () => {
     const video = `https://youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}&v=invalid`
 
     expect(normalizeVideoId(video)).toEqual({ ok: true, data: YTF.VIDEO_ID.DEFAULT })
   })
 
-  // 準正常：予約語の拒否を embed パスだけに限定し，ID 自体の書式検証を維持する．
+  // Reject reserved words specifically on embed paths and preserve the normal ID syntax rules.
   it.each(
     caseRows(cases.reservedNameAsId, {
       directPlaylist: ['videoseries', 'videoseries'] as const,
@@ -164,13 +171,13 @@ describe('normalizeVideoId', () => {
   })
 
   // failure cases
-  // 異常：空文字列を指定し，動画を識別できない入力を拒否することを確認する．
+  // Reject an empty string because it cannot identify a video.
   it(caseTitle(cases.emptyInput), () => {
-    // 失敗結果と，空白だけではないエラーメッセージが返ることを確認する．
+    // Return a failure with a non-blank error message.
     expectFailure('')
   })
 
-  // 異常：URL として解釈できない文字列を指定し，不正な入力を拒否することを確認する．
+  // Reject a string that cannot be parsed as a URL.
   it.each(
     caseRows(cases.invalidUrl, {
       malformed: 'not-a-url',
@@ -178,11 +185,11 @@ describe('normalizeVideoId', () => {
     }),
   )(
     '$name',
-    // URL の解析に失敗し，空白だけではないエラーメッセージが返ることを確認する．
+    // Expect URL parsing failure with a non-blank message.
     ({ data }) => expectFailure(data),
   )
 
-  // 異常：HTTP と HTTPS 以外の URL を指定し，未対応のプロトコルを拒否することを確認する．
+  // Reject protocols other than HTTP and HTTPS.
   it.each(
     caseRows(cases.unsupportedProtocol, {
       ftp: `ftp://youtu.be/${YTF.VIDEO_ID.DEFAULT}`,
@@ -190,11 +197,11 @@ describe('normalizeVideoId', () => {
     }),
   )(
     '$name',
-    // 未対応のプロトコルで失敗し，空白だけではないエラーメッセージが返ることを確認する．
+    // Return a non-blank error message for the unsupported protocol.
     ({ data }) => expectFailure(data),
   )
 
-  // 異常：別サイトや紛らわしいホスト名を指定し，対応外のホストを拒否することを確認する．
+  // Reject unrelated sites and lookalike hostnames.
   it.each(
     caseRows(cases.unsupportedHost, {
       unrelated: `https://example.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
@@ -202,28 +209,28 @@ describe('normalizeVideoId', () => {
     }),
   )(
     '$name',
-    // 対応外のホストで失敗し，空白だけではないエラーメッセージが返ることを確認する．
+    // Return a non-blank error message for the unsupported host.
     ({ data }) => expectFailure(data),
   )
 
-  // 異常：YouTube の未対応パスを指定し，通常の動画 URL として受け付けないことを確認する．
+  // Reject a YouTube path outside the supported video URL forms.
   it.each(
     caseRows(cases.unsupportedPath, {
       idAsPath: `https://youtube.com/${YTF.VIDEO_ID.DEFAULT}`,
     }),
   )(
     '$name',
-    // 未対応のパスで失敗し，空白だけではないエラーメッセージが返ることを確認する．
+    // Return a non-blank error message for the unsupported path.
     ({ data }) => expectFailure(data),
   )
 
-  // 異常：通常 URL から v パラメーターを省き，動画 ID が指定されていない入力を拒否することを確認する．
+  // Reject a regular video URL without the required v parameter.
   it(caseTitle(cases.missingVideoQuery), () => {
-    // 動画 ID を取得できず失敗し，空白だけではないエラーメッセージが返ることを確認する．
+    // Return a non-blank error message when no video ID can be extracted.
     expectFailure('https://youtube.com/watch?t=90')
   })
 
-  // 異常：通常 URL と短縮 URL の動画 ID を空にし，空の ID を拒否することを確認する．
+  // Reject empty IDs in regular and short URLs.
   it.each(
     caseRows(cases.emptyVideoId, {
       watch: 'https://youtube.com/watch?v=',
@@ -231,11 +238,11 @@ describe('normalizeVideoId', () => {
     }),
   )(
     '$name',
-    // 空の動画 ID で失敗し，空白だけではないエラーメッセージが返ることを確認する．
+    // Return a non-blank error message for the empty ID.
     ({ data }) => expectFailure(data),
   )
 
-  // 異常：直接入力と URL 内の動画 ID に 10 文字または 12 文字を指定し，長さの違いを拒否することを確認する．
+  // Reject 10- and 12-character IDs supplied directly or inside a URL.
   it.each(
     caseRows(cases.invalidLength, {
       directShort: 'abcdefghij',
@@ -247,11 +254,11 @@ describe('normalizeVideoId', () => {
     }),
   )(
     '$name',
-    // 11 文字ではない動画 ID で失敗し，空白だけではないエラーメッセージが返ることを確認する．
+    // Return a non-blank error message for IDs whose length differs from 11.
     ({ data }) => expectFailure(data),
   )
 
-  // 異常：直接入力と URL 内の動画 ID に許可されない記号を含め，不正な文字を拒否することを確認する．
+  // Reject disallowed symbols in direct IDs and IDs embedded in URLs.
   it.each(
     caseRows(cases.invalidCharacters, {
       direct: 'abcdefghij!',
@@ -260,19 +267,19 @@ describe('normalizeVideoId', () => {
     }),
   )(
     '$name',
-    // 不正な文字を含む動画 ID で失敗し，空白だけではないエラーメッセージが返ることを確認する．
+    // Return a non-blank error message for an invalid ID character.
     ({ data }) => expectFailure(data),
   )
 
-  // 異常：短縮 URL の動画 ID の後ろに余分なパスを付け，その URL を拒否することを確認する．
+  // Reject a short URL with extra path segments after the video ID.
   it(caseTitle(cases.extraShortPath), () => {
-    // 余分なパスを含む入力で失敗し，空白だけではないエラーメッセージが返ることを確認する．
+    // Return a non-blank error message for the extra path.
     expectFailure(`https://youtu.be/${YTF.VIDEO_ID.DEFAULT}/extra`)
   })
 })
 
 describe('normalizeVideoId URL boundaries', () => {
-  // 異常：ホストごとの許可形式と完全一致しないパスを，ID の不正と区別する．
+  // Distinguish an unsupported host-specific path from an invalid ID.
   it.each(
     caseRows(cases.unsupportedUrlFormat, {
       shortsMissingId: 'https://youtube.com/shorts/',
@@ -306,7 +313,7 @@ describe('normalizeVideoId URL boundaries', () => {
     })
   })
 
-  // 異常：対応パスから得た不正な ID を，別の v クエリや独自デコードで救済しない．
+  // Reject an invalid ID extracted from a supported path without substituting a v query or decoding it again.
   it.each(
     caseRows(cases.invalidPathVideoId, {
       shortsShortId: 'https://youtube.com/shorts/abc',
@@ -326,7 +333,7 @@ describe('normalizeVideoId URL boundaries', () => {
     })
   })
 
-  // 異常：11 文字の予約語でも，動画を直接指定しない embed 形式は全対応ホストで拒否する．
+  // Reject embed forms that identify no video on all supported hosts, even for an 11-character reserved word.
   it.each(
     caseRows(cases.reservedEmbedPath, {
       playlist: 'videoseries?list=PLexample',
@@ -351,7 +358,7 @@ describe('normalizeVideoId URL boundaries', () => {
 })
 
 describe('normalizeVideoId error classification', () => {
-  // 異常：ホスト・URL 形式・動画 ID の不備を区別し，入力自体は公開用の説明に含めない．
+  // Distinguish host, URL format and ID errors while keeping the input out of public messages.
   it.each(
     caseRows(cases.errorClassification, {
       invalidInput: ['private input', 'INPUT_INVALID_VIDEO', 2001] as const,

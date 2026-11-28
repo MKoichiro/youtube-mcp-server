@@ -7,7 +7,7 @@ import { messageSuite } from '#test/cases/unit/lib/message'
 const cases = messageSuite.cases
 
 describe('formatMessage', () => {
-  // 同じ名前を複数回使い，すべての出現を展開しながら未指定の変数を残すことを確認する．
+  // Expand every occurrence of repeated names and leave missing variables intact.
   it(caseTitle(cases.repeatedParameters), () => {
     expect(formatMessage('{name}: {value} / {name} / {missing}', { name: 'count', value: 0 })).toBe(
       'count: 0 / count / {missing}',
@@ -15,7 +15,7 @@ describe('formatMessage', () => {
     expect(formatMessage('plain message')).toBe('plain message')
   })
 
-  // 空文字や null なども与え，真偽値判定で脱落せず String の規則で変換されることを確認する．
+  // Include empty strings and null to exercise String conversion even for falsy values.
   it.each(
     caseRows(cases.parameterConversion, {
       boolean: { value: false, expected: 'false' },
@@ -28,13 +28,13 @@ describe('formatMessage', () => {
     expect(formatMessage('{value}', { value })).toBe(expected)
   })
 
-  // 継承プロパティと置換構文を含む値を使い，意図しない参照や再展開を防ぐことを確認する．
+  // Use inherited properties and replacement syntax to check own-property access and prevent recursive expansion.
   it(caseTitle(cases.safeSubstitution), () => {
     expect(formatMessage('{toString} / {constructor}')).toBe('{toString} / {constructor}')
     expect(formatMessage('{value}', { value: '$& {other}', other: 'expanded' })).toBe('$& {other}')
   })
 
-  // 有効な名前と対象外の名前を並べ，テンプレートが受け付ける識別子の境界を確認する．
+  // Mix valid and excluded names to check the template's identifier syntax.
   it(caseTitle(cases.placeholderNames), () => {
     expect(
       formatMessage('{_value2} / {9value} / {a-b} / {名前} / {}', {
@@ -46,7 +46,7 @@ describe('formatMessage', () => {
     ).toBe('accepted / {9value} / {a-b} / {名前} / {}')
   })
 
-  // 凍結した変数と例外を投げる値を使い，入力を変更せず変換失敗をそのまま伝えることを確認する．
+  // Freeze the variables and use a throwing value to verify immutability and error propagation.
   it(caseTitle(cases.parameterFailures), () => {
     const params = Object.freeze({ value: '{next}' })
     expect(formatMessage('{value}', params)).toBe('{next}')
@@ -54,12 +54,24 @@ describe('formatMessage', () => {
     const error = new Error('Cannot convert')
     const unformattable = {
       value: {
+        /**
+         * Simulates a parameter whose string conversion fails.
+         *
+         * @returns Never returns.
+         * @throws The error supplied by the test.
+         */
         toString() {
           throw error
         },
       },
     }
     const inaccessible = Object.defineProperty({}, 'value', {
+      /**
+       * Simulates a parameter that fails on property access.
+       *
+       * @returns Never returns.
+       * @throws The error supplied by the test.
+       */
       get() {
         throw error
       },

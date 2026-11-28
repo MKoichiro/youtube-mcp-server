@@ -49,6 +49,13 @@ const manual: SubtitleCandidate = {
   language: 'ja',
   vttFormats: [first, last],
 }
+/**
+ * Request the subtitle fixture selected by the test.
+ *
+ * @param candidate - Candidate to download. Defaults to the manual track.
+ * @param signal - Signal for the request. Defaults to a fresh signal.
+ * @returns The operation's separate subtitle result and cleanup promises.
+ */
 const fetchSelected = (candidate = manual, signal = new AbortController().signal) =>
   fetchSelectedWebVtt(binaryPath, info, candidate, signal)
 const success = { exitCode: 0, exitSignal: null, stdout: '', stderr: '' }
@@ -206,6 +213,11 @@ describe('fetchSelectedWebVtt', () => {
     openSubtitle.mockImplementation(
       () =>
         new Readable({
+          /**
+           * Fail the subtitle input stream when its consumer first reads.
+           *
+           * @returns No value. Destroys the stream with the fixture error.
+           */
           read() {
             this.destroy(error)
           },

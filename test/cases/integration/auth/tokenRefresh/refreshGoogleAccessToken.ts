@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Google の更新応答と権限照会の結果を，現在のアクセストークンと公開可能な失敗に対応付ける条件． */
+/** Map Google refresh and permission responses to an access token or a failure safe to disclose. */
 export const refreshGoogleAccessTokenSuite = {
   testFile: 'test/integration/auth/tokenRefresh/refreshGoogleAccessToken.test.ts',
   cases: {

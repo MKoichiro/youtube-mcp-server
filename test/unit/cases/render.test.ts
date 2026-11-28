@@ -10,9 +10,16 @@ const cases = caseRenderSuite.cases
 const columns = ['ID', 'Name', 'Condition', 'Expected result', 'Test file']
 const csvHeader = '"ID","Name","Condition","Expected result","Test file"\r\n'
 
-// 読み戻しは，出力側の変換関数を再利用せず，表の形式だけを解釈する．
-// CSV の改行入りセルを split('\n') で分割するとレコード数を誤るため，
-// 二重引用符で囲まれた一つのセルを読み切ってから区切り文字を判定する．
+/**
+ * Reads the renderer's quoted CSV output and checks that the entire input was consumed.
+ * Read the tables independently of the output formatter.
+ * CSV cells may contain newlines, so splitting on line breaks would miscount records.
+ * Read the entire quoted cell before checking for the next delimiter.
+ *
+ * @param csv - Rendered CSV text with CRLF record boundaries.
+ * @returns Decoded field values grouped into records.
+ * @throws An error if captures, quoting, or record boundaries are invalid.
+ */
 const readCsv = (csv: string): string[][] => {
   const records: string[][] = []
   let record: string[] = []
@@ -29,14 +36,21 @@ const readCsv = (csv: string): string[][] => {
       record = []
     }
   }
-  // sticky フラグ y で連続して読み，未解釈の接頭辞・末尾や不完全な行も検出する．
+  // Use the sticky flag to consume input consecutively and detect gaps, trailing text and incomplete rows.
   expect(end).toBe(csv.length)
   expect(record).toEqual([])
   return records
 }
 
-// 表の両端と区切り行を検査してから，各セルの表示文字を復元する．
-// 数値参照の復元は一度だけ行い，元から書かれた &#124; などを再解釈しない．
+/**
+ * Validates the Markdown table and decodes its cell values for comparison.
+ * Check row boundaries and the separator row before decoding cell text.
+ * Decode numeric references once to preserve original literal references such as &#124;.
+ *
+ * @param markdown - Rendered table ending in a newline.
+ * @returns Rows of decoded cells, excluding the alignment row.
+ * @throws An assertion error for an unexpected table shape or a RangeError for an invalid character reference.
+ */
 const readMarkdown = (markdown: string): string[][] => {
   expect(markdown.endsWith('\n')).toBe(true)
   const lines = markdown.slice(0, -1).split('\n')
@@ -66,7 +80,7 @@ const sample: ListedCase = {
 }
 
 describe('renderCaseTables', () => {
-  // ID の大小と逆順で渡し，出力処理が勝手にソートしないことも確認する．
+  // Pass IDs in descending order to verify the renderer preserves input order.
   it(caseTitle(cases.columnsAndOrder), () => {
     const rows: ListedCase[] = [
       sample,
@@ -95,8 +109,8 @@ describe('renderCaseTables', () => {
     expect(readCsv(output.csv)).toEqual(expected)
   })
 
-  // GFM の表区切りだけでなく，強調・リンク・HTML として解釈される文字も対象とする．
-  // 既存の文字参照と <br> は文字列として残し，入力の改行だけを表示用の <br> にする．
+  // Cover emphasis, links and HTML characters in addition to GFM table delimiters.
+  // Preserve literal character references and <br> strings and convert only input line breaks for display.
   it(caseTitle(cases.markdownEscaping), () => {
     const title = '& < > \\ | ` * _ [ ] ~ &#124; <br>\r\nnext\rlast\nend'
     const output = renderCaseTables([{ ...sample, title }])
@@ -109,8 +123,8 @@ describe('renderCaseTables', () => {
     )
   })
 
-  // 引用符・カンマ・セル内改行を含む文字列も，一つのセルとして往復できることを検証する．
-  // 改行コードは CSV セル内では保持し，レコード区切りにだけ CRLF を使う．
+  // Round-trip cells containing quotes, commas and embedded line breaks as single values.
+  // Preserve line endings within CSV cells and use CRLF only between records.
   it(caseTitle(cases.csvQuoting), () => {
     const row: ListedCase = {
       id: '',
@@ -137,14 +151,14 @@ describe('renderCaseTables', () => {
     ])
   })
 
-  // テストが存在しない分類でも，表として開けるヘッダーを出力する．
+  // Emit a usable table header even for a category with no tests.
   it(caseTitle(cases.emptyList), () => {
     const output = renderCaseTables([])
     expect(readMarkdown(output.markdown)).toEqual([columns])
     expect(output.csv).toBe(csvHeader)
   })
 
-  // 配列だけでなく各説明オブジェクトも凍結し，ソートや文字列の書き換えを検出する．
+  // Freeze the array and each description to detect in-place sorting and text mutation.
   it(caseTitle(cases.immutableInput), () => {
     const rows = Object.freeze([Object.freeze({ ...sample, title: '*literal*' })])
     const original = structuredClone(rows)
@@ -154,8 +168,8 @@ describe('renderCaseTables', () => {
     expect(renderCaseTables(rows)).toEqual(output)
   })
 
-  // 小さな例だけでは捉えにくい実定義の文字・説明量を含め，全分類を往復させる．
-  // 件数だけでなく全列を比較するため，期待結果の欠落や列の入れ違いも検出できる．
+  // Round-trip every category to cover the characters and volume of real case descriptions.
+  // Compare every column to catch missing expectations and swapped fields.
   it(caseTitle(cases.catalogRoundTrip), () => {
     for (const catalog of Object.values(testCases)) {
       const rows = listCases(catalog)
@@ -166,7 +180,7 @@ describe('renderCaseTables', () => {
       ]
 
       expect(readCsv(output.csv)).toEqual(expected)
-      // Markdown は改行の表現だけを統一する．CSV では元の改行を保持して比較済み．
+      // Normalize line breaks for Markdown comparison. The CSV check preserves original line endings.
       expect(readMarkdown(output.markdown)).toEqual(
         expected.map((row) => row.map((cell) => cell.replace(/\r\n|\r/g, '\n'))),
       )

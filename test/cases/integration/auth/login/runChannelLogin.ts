@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 端末への同意 URL の表示，ループバック待受から登録までの流れと，中断時の終了条件． */
+/** Cover terminal consent instructions, loopback callbacks, registration and cancellation. */
 export const runChannelLoginSuite = {
   testFile: 'test/integration/auth/login/runChannelLogin.test.ts',
   cases: {

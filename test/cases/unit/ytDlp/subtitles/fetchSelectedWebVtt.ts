@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 選択した字幕の取得，結果の検証と一時ディレクトリの後始末． */
+/** Cover downloading the selected subtitle, validating the result and cleaning up its temporary directory. */
 export const fetchSelectedWebVttSuite = {
   testFile: 'test/unit/ytDlp/subtitles/fetchSelectedWebVtt.test.ts',
   cases: {

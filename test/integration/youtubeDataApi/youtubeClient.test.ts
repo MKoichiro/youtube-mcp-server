@@ -13,7 +13,7 @@ import { createYoutubeHttpServer, type YoutubeHttpServer } from '#test/fixtures/
 
 const cases = youtubeClientSuite.cases
 const REQUEST_TIMEOUT_MS = 10_000
-// 通信期限の検証が終了できなくなった場合の打切り．API の性能要件ではない．
+// Bound a hung deadline test independently of API performance.
 const DEADLINE_TEST_TIMEOUT_MS = REQUEST_TIMEOUT_MS * 2
 const apiKey = YTF.API_KEY.DUMMY + '+&=/日本語'
 const videoParams = {
@@ -30,15 +30,28 @@ const responseText = JSON.stringify(responseBody)
 const fixtures: YoutubeHttpServer[] = []
 const pendingOperations: Promise<unknown>[] = []
 
-/** 後始末中の拒否も回収する．成否の検証は各テストの await / expect が担当する． */
+/**
+ * Handle rejections during cleanup. Each test checks its outcome with await or expect.
+ *
+ * @typeParam T - Success value of the operation under test.
+ * @param pending - Outstanding SDK operation observed during cleanup.
+ * @returns The original promise, preserving its value or rejection for the test.
+ * @throws The returned promise preserves the original rejection.
+ */
 const observe = <T>(pending: Promise<T>): Promise<T> => {
   pendingOperations.push(pending)
-  // 後段の同期を待っている間に失敗しても，未処理の拒否にしない．
+  // Handle early failures while waiting for later synchronization.
   void pending.catch(() => {})
   return pending
 }
 
-/** 通信先だけを試験用サーバーへ向け，SDK の既定通信実装を利用する． */
+/**
+ * Redirect the SDK's default HTTP transport to the test server.
+ *
+ * @param handler - HTTP listener that builds the SDK response for this scenario.
+ * @returns The listening fixture and YouTube SDK client configured to use it.
+ * @throws Rejects if the loopback server cannot start.
+ */
 const startFixture = async (
   handler: RequestListener,
 ): Promise<{ server: YoutubeHttpServer; client: youtube_v3.Youtube }> => {
@@ -52,7 +65,7 @@ afterEach(async () => {
   try {
     await Promise.all(fixtures.map((server) => server.close()))
   } finally {
-    // 試験途中の失敗でも，fixture の切断に伴う SDK・本文の拒否を回収する．
+    // Collect SDK and body rejections caused by fixture disconnection even when the test fails early.
     await Promise.allSettled(pendingOperations)
     fixtures.length = 0
     pendingOperations.length = 0
@@ -98,7 +111,7 @@ describe('YouTube SDK communication', () => {
     const response = await observe(client.videos.list(videoParams, requestOptions))
     const body = await observe(text(response.data))
 
-    // validateStatus を含む本番用設定全体の確認．再試行フラグ単独の対照は下の試験で行う．
+    // Check all production options including validateStatus. A separate test isolates the retry flag.
     expect(response.status).toBe(status)
     expect(body).toBe(errorText)
     expect(server.requests).toHaveLength(1)
@@ -120,7 +133,7 @@ describe('YouTube SDK communication', () => {
       response.end(responseText)
     })
 
-    // retryConfig は追加せず，同じ切断条件で retry だけを変える．
+    // Vary only retry under the same disconnect conditions and leave retryConfig unset.
     const pending = observe(client.videos.list(videoParams, { ...requestOptions, retry }))
     if (retry) {
       const response = await pending
@@ -157,7 +170,7 @@ describe('YouTube SDK communication', () => {
     const response = await observe(client.videos.list(videoParams, requestOptions))
 
     expect(response.status).toBe(204)
-    // SDK の stream overload の型と異なり，204 の実際の data は空文字列になる．
+    // For HTTP 204 the SDK returns an empty string despite its stream overload's declared type.
     expect(response.data).toBe('')
     expect(server.requests).toHaveLength(1)
   })
@@ -179,7 +192,7 @@ describe('YouTube SDK communication', () => {
     const firstChunk = observe(once(response.data, 'data'))
     const body = observe(text(response.data))
 
-    // 前半が実際にクライアントへ届いてから，UTF-8 の途中で分けた後半を送る．
+    // Wait until the client receives the first part before sending the remainder of the split UTF-8 character.
     await firstChunk
     const outgoing = await arrived
     outgoing.end(bytes.subarray(splitAt))
@@ -272,7 +285,7 @@ describe('YouTube SDK communication', () => {
       expect(response.data.destroyed).toBe(true)
     }
 
-    // fixture.close() による切断ではなく，signal が実通信を閉じたことを待つ．
+    // Wait for the signal to close the network connection before fixture.close performs cleanup.
     await closed
     expect(controller.signal.aborted).toBe(true)
     expect(controller.signal.reason).toBe(reason)
@@ -316,7 +329,7 @@ describe('YouTube SDK communication', () => {
         const firstChunk = observe(once(response.data, 'data'))
         const body = observe(text(response.data))
         await firstChunk
-        // 新しい期限や SDK の timeout は追加せず，同じ signal の期限切れを待つ．
+        // Wait for the original signal to expire without adding a deadline or SDK timeout.
         await expect(body).rejects.toBeDefined()
         expect(response.data.destroyed).toBe(true)
       }
@@ -353,7 +366,7 @@ describe('YouTube SDK communication', () => {
       client.videos.list({ ...videoParams, id: [YTF.VIDEO_ID.HTTP_403] }, requestOptions),
     )
 
-    // 両方の要求が未完了のまま到達したことを確認してから，一方だけを中止する．
+    // Wait for both requests to arrive and remain pending, then cancel only one.
     await bothArrived
     const firstResponse = responses.get(YTF.VIDEO_ID.DEFAULT)!
     const secondResponse = responses.get(YTF.VIDEO_ID.HTTP_403)!

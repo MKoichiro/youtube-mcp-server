@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 再生リスト ID・URL の正規化と，解釈できない入力の分類を確認する． */
+/** Check normalization of playlist IDs and URLs and classification of unrecognized input. */
 export const normalizePlaylistIdSuite = {
   testFile: 'test/unit/normalizePlaylistId.test.ts',
   cases: {

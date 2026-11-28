@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** タグ別に字幕候補・判定保留・対象外を区別する条件． */
+/** Classify subtitle candidates, unresolved entries and exclusions by tag. */
 export const collectSubtitleCandidatesSuite = {
   testFile: 'test/unit/ytDlp/subtitles/collectSubtitleCandidates.test.ts',
   cases: {

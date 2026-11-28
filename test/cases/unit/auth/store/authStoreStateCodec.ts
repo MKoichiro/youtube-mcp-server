@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Google 連携状態と保管庫に渡す JSON の変換を検証するケース． */
+/** Verify conversions between the Google connection state and JSON used by the store. */
 export const authStoreStateCodecSuite = {
   testFile: 'test/unit/auth/store/authStoreStateCodec.test.ts',
   cases: {

@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
+/** Case definitions for the corresponding test file. Keep IDs and pattern keys stable. */
 export const createLoggingSuite = {
   testFile: 'test/unit/lib/logger/createLogging.test.ts',
   cases: {
@@ -56,7 +56,7 @@ export const createLoggingSuite = {
       expectedResult:
         'The broken logger does not retry or format records; the healthy logger initializes and records normally.',
     },
-    // 配置を移しても，既存のケース ID は継続して使う．
+    // Keep existing case IDs when moving definitions.
     serializationFailure: {
       id: 'unit.logger.serializationFailure',
       title: 'drops only the record whose serialization fails',

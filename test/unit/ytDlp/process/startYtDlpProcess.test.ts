@@ -72,7 +72,7 @@ describe('startYtDlpProcess', () => {
     const directory = await mkdtemp(join(tmpdir(), 'yt-dlp-spawn-'))
     try {
       const binaryPath = join(directory, 'test executable')
-      // 呼び出し元が末尾に渡した引数を，シェルで再解釈せずそのまま出力する．
+      // Echo the caller's trailing arguments directly without shell reinterpretation.
       await writeFile(
         binaryPath,
         [
@@ -106,7 +106,7 @@ describe('startYtDlpProcess', () => {
     const directory = await mkdtemp(join(tmpdir(), 'yt-dlp-spawn-'))
     try {
       const child = startYtDlpProcess(join(directory, 'missing'), [])
-      // events.once(child, 'close') は error でも拒否されるため，終了の通知を直接待つ．
+      // Await close directly since events.once(child, 'close') also rejects on error.
       const closed = new Promise<void>((resolve) => child.once('close', () => resolve()))
       await expect(once(child, 'error')).resolves.toMatchObject([{ code: 'ENOENT' }])
       await closed

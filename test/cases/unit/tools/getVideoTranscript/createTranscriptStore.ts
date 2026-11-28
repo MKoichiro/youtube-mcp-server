@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 字幕の一時保持，期限，削除順，容量，入力保護の検証条件． */
+/** Check temporary transcript storage, expiry, eviction order, capacity and protection against input mutation. */
 export const createTranscriptStoreSuite = {
   testFile: 'test/unit/tools/getVideoTranscript/createTranscriptStore.test.ts',
   cases: {

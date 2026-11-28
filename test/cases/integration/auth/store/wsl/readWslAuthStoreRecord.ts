@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Linux で実際の Python 読み出し処理とテスト用 Secret Service をつなぐケース． */
+/** Connect the Python reader to a test Secret Service on Linux. */
 export const wslSecretServiceSuite = {
   testFile: 'test/integration/auth/store/wsl/readWslAuthStoreRecord.test.ts',
   cases: {

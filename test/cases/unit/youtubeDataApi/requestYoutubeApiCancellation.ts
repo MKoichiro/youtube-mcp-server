@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 対応するテストファイルの説明定義．既存の固定 ID と patterns のキーは維持する． */
+/** Case definitions for the corresponding test file. Preserve existing IDs and pattern keys. */
 export const requestYoutubeApiCancellationSuite = {
   testFile: 'test/unit/youtubeDataApi/requestYoutubeApiCancellation.test.ts',
   cases: {

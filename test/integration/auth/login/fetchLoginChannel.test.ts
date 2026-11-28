@@ -13,12 +13,17 @@ const cases = fetchLoginChannelSuite.cases
 const token = 'example-token'
 const send = vi.hoisted(() => vi.fn<typeof fetch>())
 
-// SDK とそのインターセプターはそのまま使い，このテストで生成する認可クライアントの HTTP 送信先だけを差し替える．
+// Exercise the SDK and its interceptors while redirecting HTTP from this test's authorization client.
 vi.mock('google-auth-library', async (importOriginal) => {
   const sdk = await importOriginal<typeof import('google-auth-library')>()
   return {
     ...sdk,
     OAuth2Client: class extends sdk.OAuth2Client {
+      /**
+       * Configure the OAuth client to issue requests through the test's fetch mock.
+       *
+       * @param options - OAuth client options supplied by the application.
+       */
       constructor(options: OAuth2ClientOptions) {
         super(options)
         this.transporter.defaults.fetchImplementation = send
@@ -36,6 +41,16 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
+/**
+ * Assert the public error fields and absence of private details.
+ *
+ * @param result - Channel lookup outcome under test.
+ * @param name - Expected error name.
+ * @param code - Expected numeric code.
+ * @param params - Expected diagnostic fields, defaulting to an empty object.
+ * @returns No value.
+ * @throws If the result succeeds or its error fields differ from the expectation.
+ */
 const expectChannelFailure = (
   result: Result<unknown>,
   name: ErrorName,

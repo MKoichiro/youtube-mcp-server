@@ -28,6 +28,11 @@ const collectionPath = '/test/collection'
 const itemPath = '/test/item'
 const text = JSON.stringify({ label: '動画🎬', value: 'example-private-value' })
 
+/**
+ * Arranges a mock child to capture the record passed to the WSL writer.
+ *
+ * @returns The child emitter and a promise for its input bytes, or null on stream failure.
+ */
 const prepareProcess = () => {
   const child = Object.assign(new EventEmitter(), { stdin: new PassThrough() })
   const received = buffer(child.stdin).catch(() => null)

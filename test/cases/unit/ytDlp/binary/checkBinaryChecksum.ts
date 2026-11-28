@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 保存済みの実行ファイルを照合するテストの条件と期待結果． */
+/** Conditions and expectations for verifying a cached executable. */
 export const checkBinaryChecksumSuite = {
   testFile: 'test/unit/ytDlp/binary/checkBinaryChecksum.test.ts',
   cases: {

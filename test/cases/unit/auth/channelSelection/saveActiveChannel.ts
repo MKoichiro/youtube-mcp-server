@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 端末で選んだチャンネル ID を保管庫の最新状態に保存する条件を検証するケース． */
+/** Check when the channel ID selected at the terminal can be saved against the latest store state. */
 export const saveActiveChannelSuite = {
   testFile: 'test/unit/auth/channelSelection/saveActiveChannel.test.ts',
   cases: {

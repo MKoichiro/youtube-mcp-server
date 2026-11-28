@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 依存方向と参照構文について，実際の ESLint 設定が守る規則の説明定義． */
+/** Describe the dependency directions and reference syntax enforced by the ESLint configuration. */
 export const eslintSuite = {
   testFile: 'test/integration/config/eslint.test.ts',
   cases: {

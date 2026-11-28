@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** WebVTT の区切り・時刻・未変換本文と，構造失敗の境界条件． */
+/** Cover WebVTT separators, timestamps, raw text and structural failure boundaries. */
 export const parseWebVttCuesSuite = {
   testFile: 'test/unit/ytDlp/transcript/parseWebVttCues.test.ts',
   cases: {

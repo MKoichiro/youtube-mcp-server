@@ -8,7 +8,7 @@ import { formatRecordSuite } from '#test/cases/unit/logging/formatRecord'
 const cases = formatRecordSuite.cases
 
 describe('formatRecord', () => {
-  // 通常ログと失敗ログの両方で，明示したテンプレートの変数を展開できることを確認する．
+  // Expand explicit template variables for ordinary and failure logs.
   it(caseTitle(cases.messageParameters), () => {
     const record = formatRecord('operation.completed', {
       message: 'Processed {count} items for {name}.',
@@ -23,11 +23,11 @@ describe('formatRecord', () => {
     expect(errorRecord.message).toBe('Request 42 failed.')
   })
 
-  // 波括弧を含む値を使い，生成済みメッセージの二重展開を防ぎつつ変数の補完を確認する．
+  // Use braces in a value to check variable fallback without expanding an already rendered message twice.
   it(caseTitle(cases.singleExpansion), () => {
     const params = { httpStatus: 403, retryAfterMs: '{replacement}' }
     const error = new AppError('YOUTUBE_HTTP_ERROR', { params })
-    // ここではエラーの生成規則ではなく，整形処理へ渡した本文の再展開を検証する．
+    // Exercise repeated expansion of the text passed to formatting independently of error construction.
     error.message = 'Failed with {replacement}.'
     const record = formatRecord('response.failed', {
       error,
@@ -42,7 +42,7 @@ describe('formatRecord', () => {
     expect(overrideRecord.message).toBe('HTTP 403; retry after {replacement} ms.')
   })
 
-  // 変数の一部または空オブジェクトを明示し，エラーの変数とマージせず元の値も保持することを確認する．
+  // Pass partial or empty variables and verify they remain intact and are used without merging error variables.
   it(caseTitle(cases.parameterOverride), () => {
     const params = { httpStatus: 403, retryAfterMs: 500 }
     const error = new AppError('YOUTUBE_HTTP_ERROR', { params })
@@ -61,13 +61,13 @@ describe('formatRecord', () => {
     })
     expect(emptyParamsRecord.fields).toHaveProperty('variables', {})
     expect(emptyParamsRecord.message).toBe('{httpStatus}')
-    // 参照の同一性に加え，同じオブジェクト内の値が書き換えられていないことも確認する．
+    // Check reference identity and the values inside the referenced object.
     expect(error.params).toBe(params)
     expect(error.params).toEqual({ httpStatus: 403, retryAfterMs: 500 })
     expect(error.message).toBe(message)
   })
 
-  // 個別の検証詳細は配列のまま返し，ログのメッセージには固定の公開文を使う．
+  // Retain validation details as an array and use the fixed public text for the log message.
   it(caseTitle(cases.validationDetails), () => {
     const params = {
       details: [
@@ -87,7 +87,7 @@ describe('formatRecord', () => {
     expect(error.params).toBe(params)
   })
 
-  // 有限値・負数・非有限値を比較し，所要時間として不適切な値を返さないことを確認する．
+  // Compare finite, negative and non-finite values to rule out invalid elapsed durations.
   it.each(
     caseRows(cases.duration, {
       positive: { durationMs: 1.5, expected: 1.5 },

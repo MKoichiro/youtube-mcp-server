@@ -27,6 +27,14 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+/**
+ * Checks the start and completion events for a stage.
+ *
+ * @param stage - Expected stage name.
+ * @param outcome - Expected completion outcome.
+ * @returns No value.
+ * @throws Fails if events, timing, or outcome differ.
+ */
 const expectStageLogs = (stage: string, outcome: 'success' | 'failure' | 'cancelled') => {
   expect(logs.mock.calls).toStrictEqual([
     ['transcript.stage.started', { params: { stage } }],
@@ -58,9 +66,21 @@ describe('runTranscriptStage', () => {
 
   it.each(
     caseRows(cases.exception, {
+      /**
+       * Simulates a synchronous stage exception.
+       *
+       * @returns Never returns normally.
+       * @throws Throws the fixture's cause.
+       */
       synchronous: () => {
         throw cause
       },
+      /**
+       * Simulates asynchronous stage failure.
+       *
+       * @returns A promise rejecting with the fixture's cause.
+       * @throws Rejects with that cause.
+       */
       rejected: () => Promise.reject(cause),
     }),
   )('$name', async ({ data }) => {
@@ -82,8 +102,24 @@ describe('runTranscriptStage', () => {
 
   it.each(
     caseRows(cases.abortedDuringStage, {
+      /**
+       * Simulates successful work completing after cancellation.
+       *
+       * @returns A success result with fixture subtitle text.
+       */
       success: () => success('private subtitle text'),
+      /**
+       * Simulates a classified failure completing after cancellation.
+       *
+       * @returns A failed result containing the fixture's cause.
+       */
       failure: () => failure(EN.TRANSCRIPT_WEBVTT_INVALID, { cause }),
+      /**
+       * Simulates an exception during work that has been cancelled.
+       *
+       * @returns Never returns normally.
+       * @throws Throws the fixture's cause.
+       */
       rejected: () => {
         throw cause
       },

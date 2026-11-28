@@ -12,7 +12,7 @@ import { mapYoutubeApiErrorSuite } from '#test/cases/unit/youtubeDataApi/mapYout
 const cases = mapYoutubeApiErrorSuite.cases
 const errorInfoType = 'type.googleapis.com/google.rpc.ErrorInfo'
 
-// 公開番号とログレベルの期待値は，製品側のカタログから読み込まない．
+// Define expected public codes and log levels independently of the production catalog.
 const classifications = {
   cursor: { name: 'INPUT_INVALID_PLAYLIST_CURSOR', code: 2008, level: 'info' },
   unavailable: { name: 'PLAYLIST_UNAVAILABLE', code: 3206, level: 'info' },
@@ -29,14 +29,14 @@ const classifications = {
 type Classification = keyof typeof classifications
 
 /**
- * HTTP 失敗の分類・診断項目を確認する．
+ * Check an HTTP failure's classification and diagnostic fields.
  *
- * @param httpStatus - 応答から得た実際の HTTP ステータス．
- * @param body - SDK が受け取ったエラー本文．
- * @param classification - 期待するエラー分類を表すテスト内のキー．
- * @param context - SDK 要求の用途．省略時は API キーを使う要求を検証する．
- * @returns 分類・診断項目を確認したエラー．
- * @throws 実際の分類や診断項目が期待と異なる場合．
+ * @param httpStatus - Actual HTTP status of the response.
+ * @param body - Error body received by the SDK.
+ * @param classification - Test key identifying the expected error category.
+ * @param context - Purpose of the SDK request. Omit to check an API-key request.
+ * @returns The error after verifying its category and diagnostics.
+ * @throws If the actual category or diagnostics differ from the expectation.
  */
 const expectClassification = (
   httpStatus: number,
@@ -53,7 +53,15 @@ const expectClassification = (
   return error
 }
 
-/** 同じ reason を二つの公式エラー形式で渡し，許可された status ごとに確認する． */
+/**
+ * Supply each reason in both official error formats and check every permitted status.
+ *
+ * @param reason - API reason to supply in both formats.
+ * @param httpStatuses - HTTP statuses to test with this reason.
+ * @param classification - Expected application error classification.
+ * @returns No value.
+ * @throws Fails if either error format produces a different classification.
+ */
 const expectReasonClassification = (
   reason: string,
   httpStatuses: readonly number[],
@@ -214,7 +222,7 @@ describe('mapYoutubeApiError', () => {
 
     for (const { httpStatus, reasons, classification } of scenarios) {
       for (const orderedReasons of [reasons, [...reasons].reverse()]) {
-        // 順序だけでなく，優先する reason が置かれる本文形式も入れ替える．
+        // Vary both order and the response format containing the higher-priority reason.
         const body = {
           error: {
             errors: orderedReasons.slice(0, 1).map((reason) => ({ reason })),
@@ -247,7 +255,7 @@ describe('mapYoutubeApiError', () => {
       })
       expectClassification(status, body, mine, { method: 'playlists.list', hasPageToken })
     }
-    // 既知の理由でも，ステータスとの組み合わせが違えばリストに固有の失敗とは判定できない．
+    // A known reason with a mismatched status cannot identify a list-specific failure.
     const wrongStatus = status === 400 ? 404 : 400
     expectClassification(wrongStatus, body, 'http', {
       method: 'playlistItems.list',
@@ -450,7 +458,7 @@ describe('mapYoutubeApiError', () => {
       'auth',
     )
 
-    // 一方の配列コンテナが不正でも，他方の有効な reason は失わない．
+    // Retain a valid reason from either array when the other response container is malformed.
     for (const invalidContainer of [null, {}]) {
       expectClassification(
         400,
@@ -545,7 +553,7 @@ describe('mapYoutubeApiError', () => {
     }
   })
 
-  // この検証の成否は TypeScript が判定するため，Vitest に加えて typecheck が必要．
+  // Run typecheck alongside Vitest because TypeScript evaluates this assertion.
   it(caseTitle(cases.requiredStatusType), () => {
     type AddedName =
       | 'YOUTUBE_QUOTA_EXCEEDED'

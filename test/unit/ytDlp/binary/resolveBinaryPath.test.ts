@@ -86,7 +86,7 @@ describe('resolveBinaryPath', () => {
       },
     } as const),
   )('$name', ({ data: { environment, fileName, expected } }) => {
-    // 現行の版を直接参照せず，渡された release.version を保存先に使うことを確認する．
+    // Verify that the destination uses the supplied release.version independently of the current pinned release.
     const release = { ...getYtDlpRelease(fileName), version: 'test-version' }
     expect(resolveBinaryPath(release, environment)).toBe(expected)
   })

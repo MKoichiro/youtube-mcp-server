@@ -27,8 +27,20 @@ const originalPlatform = process.platform
 const binaryPath = '/cache/yt-dlp'
 const args = ['--list-subs']
 const limits = { stdoutBytes: 12, stderrBytes: 12 }
+/**
+ * Run the command using the fixture's executable, arguments and limits.
+ *
+ * @param signal - Signal to forward to the command.
+ * @returns The execution handle with separate result and cleanup promises.
+ * @throws If the signal is already aborted or startup fails synchronously.
+ */
 const start = (signal: AbortSignal) => runYtDlp(binaryPath, args, limits, signal)
 
+/**
+ * Stub the child process started by the runner.
+ *
+ * @returns The child and a function simulating its streams and process closing.
+ */
 const arrangeChild = () => {
   const stdout = new PassThrough()
   const stderr = new PassThrough()
@@ -41,6 +53,11 @@ const arrangeChild = () => {
   ]
   const child = Object.assign(new ChildProcess(), { stdin: null, stdout, stderr, stdio })
   vi.mocked(startYtDlpProcess).mockReturnValue(child)
+  /**
+   * End both mock streams and notify process observers.
+   *
+   * @returns No value. Emits close with SIGTERM.
+   */
   const close = () => {
     stdout.end()
     stderr.end()
@@ -54,7 +71,7 @@ beforeEach(() => {
   vi.mocked(startYtDlpProcess).mockReset()
   vi.mocked(signalRunningYtDlpGroup).mockReset().mockReturnValue('sent')
   vi.mocked(terminateWindowsYtDlpTree).mockReset()
-  // 実時間を待たず，close が勝った場合のタイマー取り消しだけを模擬する．
+  // Simulate timer cancellation when close wins without waiting for wall time.
   delay.mockReset().mockImplementation(
     (_ms, _value, { signal }) =>
       new Promise((_resolve, reject) => {
@@ -79,7 +96,7 @@ describe('runYtDlp', () => {
   it.each(caseRows(cases.completed, { success: 0, nonzero: 7 }))(
     '$name',
     async ({ data: code }) => {
-      // yt-dlp の代わりに，起動したら出力を書いてすぐ終了するローカルの Node.js を使う．
+      // Substitute a local Node.js process that writes output and exits immediately for yt-dlp.
       vi.mocked(startYtDlpProcess).mockImplementationOnce(() =>
         spawn(
           process.execPath,

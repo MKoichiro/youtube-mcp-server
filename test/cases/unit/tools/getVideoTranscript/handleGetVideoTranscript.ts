@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 字幕 Tool の初回・継続要求，取得の失敗，期限と中止のケース． */
+/** Cover initial and continuation requests, retrieval failures, timeouts and cancellation. */
 export const handleGetVideoTranscriptSuite = {
   testFile: 'test/unit/tools/getVideoTranscript/handleGetVideoTranscript.test.ts',
   cases: {

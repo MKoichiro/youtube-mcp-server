@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 照合後の登録と，保存時の競合，中断，保管庫の失敗を確認する条件． */
+/** Cover registration after identity verification, conflicting saves, interruption and store failures. */
 export const saveLoginChannelSuite = {
   testFile: 'test/unit/auth/login/saveLoginChannel.test.ts',
   cases: {

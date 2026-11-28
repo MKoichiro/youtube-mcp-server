@@ -18,12 +18,25 @@ const REQUEST_TIMEOUT_MS = 10_000
 
 vi.mock('#src/logging/index', () => ({ logger: { debug: vi.fn() } }))
 
-// API を呼ぶ関数が実行時に返す値の型．SDK は HTTP 204 の本文を空文字列にする．
+/**
+ * Runtime return type of the API call. The SDK represents an HTTP 204 body as an empty string.
+ *
+ * @param options - Streaming and cancellation options supplied by the request wrapper.
+ * @returns A promise resolving to the SDK response status and body.
+ * @throws Rejects if the SDK call fails.
+ */
 type SdkCall = (
   options: StreamMethodOptions,
 ) => Promise<{ status: number; data: Readable | string }>
 
-// 実クライアントの videos オブジェクトを，今回使う stream 呼び出しの型で参照する．
+/**
+ * Access the SDK client's videos object with the stream call signature used here.
+ *
+ * @param params - Method-specific parameters for the list request.
+ * @param options - Streaming and cancellation options supplied by the request wrapper.
+ * @returns A promise resolving to the SDK response status and body.
+ * @throws Rejects if the SDK call fails.
+ */
 type StreamList = (
   params: youtube_v3.Params$Resource$Videos$List,
   options: StreamMethodOptions,
@@ -32,7 +45,14 @@ type StreamList = (
 let callMock: Mock<SdkCall>
 const bodies: Readable[] = []
 
-/** HTTP 204 の空文字列も渡せるよう，本文の型だけを SDK の実行時の値に広げて呼ぶ． */
+/**
+ * Widen only the body type to admit the SDK's runtime empty string for HTTP 204.
+ *
+ * @param requestSignal - Cancellation signal. Omit to use only the request timeout.
+ * @param context - API request context. Defaults to API-key access.
+ * @returns A promise resolving to the JSON response or a classified failure.
+ * @throws Rejects with the signal's reason on cancellation.
+ */
 const request = (
   requestSignal?: AbortSignal,
   context?: YoutubeApiRequestContext,
@@ -43,19 +63,42 @@ const request = (
     context,
   )
 
-/** 試験途中に失敗した場合も，作成した本文を後始末できるよう保持する． */
+/**
+ * Track created bodies for cleanup if the test fails early.
+ *
+ * @param body - Body stream to release during teardown.
+ * @returns The same stream.
+ */
 const trackBody = (body: Readable): Readable => {
   bodies.push(body)
   return body
 }
 
+/**
+ * Creates and tracks a readable response body from text.
+ *
+ * @param body - Response body text.
+ * @param autoDestroy - Whether the stream destroys itself after completion. Defaults to true.
+ * @returns A tracked byte stream.
+ */
 const createBody = (body: string, autoDestroy = true): Readable =>
   trackBody(Readable.from([Buffer.from(body)], { objectMode: false, autoDestroy }))
 
-/** 本文の読み取りが開始された時点で，指定された原因によって失敗する． */
+/**
+ * Fail with the specified cause when reading the body starts.
+ *
+ * @param cause - Error used to destroy the stream.
+ * @param onRead - Optional observer called before destroying the stream.
+ * @returns A tracked readable stream that fails when consumed.
+ */
 const createFailingBody = (cause: Error, onRead?: () => void): Readable =>
   trackBody(
     new Readable({
+      /**
+       * Simulates an error while consuming the response body.
+       *
+       * @returns No value. The stream is destroyed with the arranged error.
+       */
       read() {
         onRead?.()
         this.destroy(cause)
@@ -64,13 +107,13 @@ const createFailingBody = (cause: Error, onRead?: () => void): Readable =>
   )
 
 beforeEach(() => {
-  // 準備漏れがあっても実 API へ通信しない．
+  // Prevent real API traffic even if setup is incomplete.
   callMock = vi.fn<SdkCall>().mockRejectedValue(new Error('No SDK response was arranged.'))
   vi.mocked(logger.debug).mockReset()
 })
 
 afterEach(() => {
-  // destroy 自体を差し替えた試験でも，元の実装で本文を解放する．
+  // Release the body with its original destroy implementation even when the test replaced it.
   vi.restoreAllMocks()
   for (const body of bodies) {
     body.destroy()
@@ -101,14 +144,14 @@ describe('requestYoutubeApi', () => {
 
     await request()
 
-    // 期限と中止の signal を 1 つにまとめ，再試行なしの stream 形式で一回だけ呼ぶ．
+    // Combine deadline and cancellation into one signal and make one stream request with retries disabled.
     expect(callMock).toHaveBeenCalledExactlyOnceWith({
       signal: expect.any(AbortSignal) as unknown,
       retry: false,
       responseType: 'stream',
       validateStatus: expect.any(Function) as unknown,
     })
-    // HTTP 非成功も例外にせず，応答として受け取る．
+    // Receive unsuccessful HTTP statuses as ordinary responses.
     const options = callMock.mock.calls[0]?.[0]
     expect(options?.validateStatus?.(403)).toBe(true)
     expect(options?.validateStatus?.(304)).toBe(true)
@@ -376,20 +419,44 @@ describe('requestYoutubeApi boundaries', () => {
     caseRows(cases.channelLoginPrivateCause, {
       network: {
         code: 3002,
+        /**
+         * Arranges an SDK request rejection.
+         *
+         * @param cause - Error used as the rejection reason.
+         * @returns The configured SDK mock.
+         */
         arrange: (cause: Error) => callMock.mockRejectedValue(cause),
       },
       invalidJson: {
         code: 3004,
+        /**
+         * Arranges a successful response containing invalid JSON.
+         *
+         * @param cause - Error whose message supplies the malformed body.
+         * @returns The configured SDK mock.
+         */
         arrange: (cause: Error) =>
           callMock.mockResolvedValue({ status: 200, data: createBody(cause.message) }),
       },
       bodyStream: {
         code: 3004,
+        /**
+         * Arranges a successful response with a failing stream.
+         *
+         * @param cause - Error emitted while reading the body.
+         * @returns The configured SDK mock.
+         */
         arrange: (cause: Error) =>
           callMock.mockResolvedValue({ status: 200, data: createFailingBody(cause) }),
       },
       unexpected: {
         code: 9001,
+        /**
+         * Arranges an exception when constructing the timeout signal.
+         *
+         * @param cause - Error thrown by the timeout factory.
+         * @returns The configured timeout spy.
+         */
         arrange: (cause: Error) =>
           vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
             throw cause
@@ -502,11 +569,23 @@ describe('requestYoutubeApi boundaries', () => {
       network: {
         method: 'playlists.list',
         code: 3002,
+        /**
+         * Arranges an SDK failure for an OAuth request.
+         *
+         * @param cause - Error used as the rejection reason.
+         * @returns The configured SDK mock.
+         */
         arrange: (cause: Error) => callMock.mockRejectedValue(cause),
       },
       bodyStream: {
         method: 'playlistItems.list',
         code: 3004,
+        /**
+         * Arranges a body read failure for an OAuth response.
+         *
+         * @param cause - Error emitted by the response stream.
+         * @returns The configured SDK mock.
+         */
         arrange: (cause: Error) =>
           callMock.mockResolvedValue({ status: 200, data: createFailingBody(cause) }),
       },
@@ -549,7 +628,7 @@ describe('requestYoutubeApi boundaries', () => {
     vi.spyOn(privateVideos, 'list').mockRejectedValue(cause)
     vi.spyOn(performance, 'now').mockReturnValueOnce(300).mockReturnValueOnce(305.5)
 
-    // 実際の呼び出しと同じく，API キーを設定したクライアントのメソッドを call から呼ぶ．
+    // Call the method on an API-key-configured client through call as in production.
     await requestYoutubeApi((options) =>
       privateClient.videos.list({ id: [YTF.VIDEO_ID.DEFAULT], part: ['snippet'] }, options),
     )
@@ -609,7 +688,7 @@ describe('requestYoutubeApi boundaries', () => {
       const body = trackBody(
         Readable.from(
           (function* () {
-            // reason を含む途中の本文が届いても，読み取り完了前の失敗なら status に戻る．
+            // Fall back to the status if body reading fails before completion even after receiving part of a reason.
             yield Buffer.from('{"error":{"errors":[{"reason":"quotaExceeded"}]}')
             if (timesOut) {
               controller.abort(new DOMException('Request timed out', 'TimeoutError'))
@@ -672,7 +751,7 @@ describe('requestYoutubeApi boundaries', () => {
 
     expect(result).toEqual({ ok: true, data: {} })
     expect(body.destroyed).toBe(true)
-    // 自動破棄済みの本文に，finally から二度目の destroy を行わない．
+    // Avoid a second destroy in finally for an already destroyed body.
     expect(destroySpy).toHaveBeenCalledTimes(1)
   })
 

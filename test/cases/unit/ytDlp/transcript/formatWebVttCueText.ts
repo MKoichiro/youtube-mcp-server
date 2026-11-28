@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** WebVTT 本文の忠実な文字列化と，話者・ルビ・文字参照の変換条件． */
+/** Check WebVTT text fidelity and conversion of voices, ruby annotations and character references. */
 export const formatWebVttCueTextSuite = {
   testFile: 'test/unit/ytDlp/transcript/formatWebVttCueText.test.ts',
   cases: {

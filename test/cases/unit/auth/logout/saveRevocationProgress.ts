@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 更新トークンの取り消しを確認した後に保管庫へ保存する状態を検証するケース． */
+/** Verify the state persisted after confirming refresh token revocation. */
 export const saveRevocationProgressSuite = {
   testFile: 'test/unit/auth/logout/saveRevocationProgress.test.ts',
   cases: {

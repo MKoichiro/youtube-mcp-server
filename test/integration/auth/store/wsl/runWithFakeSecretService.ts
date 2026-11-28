@@ -15,7 +15,16 @@ const native = await vi.importActual<typeof import('node:child_process')>('node:
 const fixture = fileURLToPath(new URL('./fakeSecretService.py', import.meta.url))
 export const pythonUnavailable = process.platform !== 'linux' || !existsSync('/usr/bin/python3')
 
-/** 製品が渡した Python プログラムを起動し，D-Bus の応答を差し替えて呼び出しを観測する． */
+/**
+ * Run the Python program supplied by the application and observe its calls using stubbed D-Bus responses.
+ *
+ * @typeParam T - Value produced by the store operation.
+ * @param spawn - Mock used to run the application's Python code against the D-Bus fixture.
+ * @param scenario - Selects the fake Secret Service response sequence.
+ * @param operation - Store operation to run after installing the mock.
+ * @returns The operation result and captured calls, or `undefined` for the trace if no stderr was available.
+ * @throws Propagates failures from the operation or trace read.
+ */
 export const runWithFakeSecretService = async <T>(
   spawn: Mock<SpawnSecretService>,
   scenario: string,

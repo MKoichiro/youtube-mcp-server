@@ -5,7 +5,7 @@ const methods = {
   items: { label: 'playlist items', condition: 'The caller lists the specified playlist items.' },
 } as const
 
-/** 再生リストと収録項目の 1 ページ取得，通信・解析との受け渡し，中止の優先順を確認する． */
+/** Check one-page playlist and item retrieval, network and parser handoffs, and cancellation precedence. */
 export const fetchPlaylistPagesSuite = {
   testFile: 'test/unit/youtubeDataApi/playlists/fetchPlaylistPages.test.ts',
   cases: {

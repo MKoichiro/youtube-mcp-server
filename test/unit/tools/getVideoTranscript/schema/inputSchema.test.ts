@@ -65,7 +65,7 @@ describe('getVideoTranscriptInputSchema', () => {
     expect(schema.required ?? []).toEqual([])
   })
 
-  // Vitest は型を検査しないので，この静的な契約はプロジェクトの型検査でも確認する．
+  // Verify this static contract during project type checking as well as exercising the code with Vitest.
   it(caseTitle(cases.parsedType), () => {
     type Parsed = ReturnType<typeof getVideoTranscriptInputSchema.parse>
     type Invalid =

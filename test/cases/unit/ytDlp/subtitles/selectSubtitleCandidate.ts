@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 同じ種類の字幕間での言語順位，同順位の扱い，入力の保持を検証する条件． */
+/** Check language ranking within a subtitle type, tie breaking and preservation of the input. */
 export const selectSubtitleCandidateSuite = {
   testFile: 'test/unit/ytDlp/subtitles/selectSubtitleCandidate.test.ts',
   cases: {

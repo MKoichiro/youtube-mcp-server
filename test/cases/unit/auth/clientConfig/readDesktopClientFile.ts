@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 初回連携で指定したデスクトップアプリ用設定ファイルの読み取り条件． */
+/** Cover reading the desktop application configuration file on the first connection. */
 export const readDesktopClientFileSuite = {
   testFile: 'test/unit/auth/clientConfig/readDesktopClientFile.test.ts',
   cases: {

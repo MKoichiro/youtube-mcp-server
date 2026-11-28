@@ -27,6 +27,11 @@ const firstToken = { authorization: first, accessToken: 'access-a', expiresAt: 2
 const secondToken = { authorization: second, accessToken: 'access-b', expiresAt: 2000 }
 const signal = new AbortController().signal
 
+/**
+ * Creates a gate for controlling the order of concurrent client requests.
+ *
+ * @returns A pending promise and the function that releases it.
+ */
 const gate = () => {
   let open!: () => void
   const promise = new Promise<void>((resolve) => {
