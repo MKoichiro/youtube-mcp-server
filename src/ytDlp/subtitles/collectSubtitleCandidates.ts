@@ -4,13 +4,21 @@ import { normalizeSubtitleLanguage } from '#src/ytDlp/subtitles/subtitleLanguage
 
 export type { SubtitleInfo }
 
-/** 取得元の字幕タグに，そのタグで提供される形式の配列を対応付けた一覧． */
+/**
+ * Maps each source subtitle tag to the available formats in their original order.
+ *
+ * @useDeclaredType
+ */
 export type SubtitleList = NonNullable<SubtitleInfo['subtitles']>
 
-/** yt-dlp が字幕タグの下に返した形式 1 件． */
+/**
+ * A single format returned by yt-dlp under a subtitle tag.
+ *
+ * @useDeclaredType
+ */
 export type SubtitleFormat = SubtitleList[string][number]
 
-/** 同じ字幕タグに属する候補．形式の配列は元の順序を保つ． */
+/** Candidate for one subtitle tag, preserving the order of its available formats. */
 export type SubtitleCandidate = {
   readonly subtitleType: 'manual' | 'automatic'
   readonly tag: string
@@ -18,7 +26,14 @@ export type SubtitleCandidate = {
   readonly vttFormats: readonly SubtitleFormat[]
 }
 
-// 投稿者側のタグには，投稿者が翻訳して登録した字幕も含まれる．
+/**
+ * Classifies a subtitle format as original, translated, or unknown.
+ * Uploader tracks include translations supplied by the uploader.
+ *
+ * @param format - Format metadata, including its optional URL.
+ * @param subtitleType - Whether the track belongs to the uploader or automatic caption list.
+ * @returns A source classification with the original language when known.
+ */
 const classifyFormat = (
   format: SubtitleFormat,
   subtitleType: SubtitleCandidate['subtitleType'],
@@ -36,6 +51,13 @@ const classifyFormat = (
   return { kind: 'original' as const, language: null }
 }
 
+/**
+ * Builds candidates and tracks ambiguous source tags for one subtitle list.
+ *
+ * @param list - Formats by source tag, or undefined for an omitted list.
+ * @param subtitleType - The source list's track kind.
+ * @returns Candidates and unresolved tags in source order, or undefined for an omitted list.
+ */
 const collectGroup = (
   list: SubtitleList | undefined,
   subtitleType: SubtitleCandidate['subtitleType'],
@@ -84,11 +106,11 @@ const collectGroup = (
 }
 
 /**
- * 投稿者側と自動生成側の一覧から，タグ単位の候補を元の順序で集める．
+ * Collects candidates by tag in source order from uploader and automatic caption lists.
  *
- * @param info - parseSubtitleInfo が検証した動画 1 本の字幕情報．
- * @returns manual と automatic の各一覧に候補と判定保留のタグを返す．入力にない一覧の値は undefined．
- * 候補の vttFormats が空なら，対象の字幕形式はあるが，URL 付きの WebVTT 形式を確認できていない．
+ * @param info - Subtitle metadata validated by parseSubtitleInfo for one video.
+ * @returns Candidates and indeterminate tags for the manual and automatic lists. An absent list yields undefined.
+ * An empty vttFormats array means formats exist but none has a confirmed WebVTT URL.
  */
 export const collectSubtitleCandidates = (info: SubtitleInfo) => ({
   manual: collectGroup(info.subtitles, 'manual'),

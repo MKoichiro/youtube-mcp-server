@@ -1,18 +1,18 @@
 import type { ErrorDefinition } from '#lib/errors/createAppErrorClass'
 import type { LogLevel } from '#src/logging/config'
 
-/** HTTP 設定エラーで，問題のある環境変数を示す名前． */
+/** Names of environment variables reported in HTTP configuration errors. */
 export type HttpConfigField = 'HTTP_PORT' | 'HTTP_ALLOWED_HOSTS' | 'HTTP_ALLOWED_ORIGINS'
 
 /**
- * エラー分類ごとの補足値．
+ * Additional values accepted by each error category.
  *
  * @remarks
- * オブジェクト型だけなら params は必須．
- * undefined とのユニオンなら params 全体を省略できる．
- * undefined だけなら params は受け取らない．
+ * An object type makes params required.
+ * A union with undefined allows the entire params property to be omitted.
+ * A category typed as undefined accepts no params property.
  *
- * この型は生成時の引数検査に使う．実行時の検証は行わない．
+ * This map checks construction arguments at compile time.
  */
 export type ErrorParams = {
   CONFIG_MISSING_API_KEY: undefined
@@ -36,7 +36,7 @@ export type ErrorParams = {
   }
   YOUTUBE_BODY_ERROR: undefined
   VIDEO_UNAVAILABLE: undefined
-  // params 全体は省略可能．渡す場合は details を必要とする．
+  // The params object is optional, but details is required when it is present.
   YOUTUBE_RESPONSE_INVALID:
     | {
         readonly details: readonly {
@@ -151,27 +151,27 @@ export type ErrorParams = {
 }
 
 /**
- * 失敗分類ごとの公開用エラー番号，推奨ログレベル，メッセージテンプレート．
+ * Public error number, recommended severity, and message template for each failure.
  *
  * @remarks
- * AppError が code，level，公開用の message を決める際に参照する．
- * 新しい分類はこの一覧へ追加し，種類ごとの生成関数は作らない．
- * テンプレートの名前付き変数には AppError の params を使う．
- * level は記録時に選べる推奨値であり，この定義自体はログを出力しない．
- * 数値コードは v1.0.0 で確定するまで暫定とする．
+ * AppError reads these definitions to set its code, level, and public message.
+ * Add new categories here so they share the same constructor.
+ * Named placeholders are filled from AppError.params.
+ * The recommended level is metadata. Logging takes place at the call site.
+ * Numeric codes are provisional until v1.0.0.
  *
- * 各分類に書く level は，その失敗をどの重大度で記録するかという選択である．
- * サポートするレベルの一覧を，ここで再定義するわけではない．
+ * Each level selects the severity appropriate to that failure.
+ * The available levels are defined in LOG_LEVELS.
  *
- * 末尾の satisfies で，ErrorParams と分類名が一致し，
- * 全分類の level が LogLevel に含まれることを検査する．
- * LOG_LEVELS から利用中のレベルを削除すると，該当する定義が型エラーになる．
+ * The satisfies check ensures the category names match ErrorParams
+ * and verifies the level of every category against LogLevel.
+ * Removing an active level from LOG_LEVELS makes its definitions fail type checking.
  *
- * as const を併用するため，名前・番号・レベル・メッセージの具体的な型も保持できる．
- * ErrorName は，この定義のキーから導出する．
+ * The const assertion preserves the literal names, codes, levels, and messages.
+ * ErrorName is derived from the keys of these definitions.
  *
- * LogLevel は型だけの import なので，このファイルの読み込みによって
- * ロガーの生成や出力先の初期化が行われることはない．
+ * The type-only LogLevel import allows this module to load independently
+ * of logger construction and destination initialization.
  */
 export const errorConfigs = {
   CONFIG_MISSING_API_KEY: {
@@ -256,7 +256,7 @@ export const errorConfigs = {
     message: 'Failed to read the YouTube API response body or parse it as JSON.',
   },
   VIDEO_UNAVAILABLE: {
-    // 動画の欠落は結果の result: null で返すため発行しない．公開済みの番号は別の意味へ再利用しない．
+    // Missing videos yield a null result. Keep the published number reserved for its original meaning.
     code: 3005,
     level: 'info',
     message: 'The YouTube API returned no information for the requested video.',
@@ -264,7 +264,7 @@ export const errorConfigs = {
   YOUTUBE_RESPONSE_INVALID: {
     code: 3006,
     level: 'error',
-    // 個別のパスと説明は params.details に保持し，公開メッセージは固定する．
+    // Keep individual paths and descriptions in params.details and use a fixed public message.
     message: 'Invalid YouTube API response.',
   },
   YOUTUBE_QUOTA_EXCEEDED: {
@@ -586,7 +586,7 @@ export const errorConfigs = {
 } as const satisfies Record<keyof ErrorParams, ErrorDefinition<LogLevel>>
 
 /**
- * 定義移動・名前変更を支援する，分類名の定数オブジェクト．
+ * Error category constants for use when moving or renaming definitions.
  */
 export const ERROR_NAMES = Object.fromEntries(
   Object.keys(errorConfigs).map((name) => [name, name]),
@@ -594,5 +594,5 @@ export const ERROR_NAMES = Object.fromEntries(
   readonly [K in keyof typeof errorConfigs]: K
 }
 
-/** 公開用の番号・推奨ログレベル・メッセージテンプレートを選ぶ失敗分類． */
+/** Category that selects a public error code, recommended log level, and message template. */
 export type ErrorName = keyof typeof errorConfigs

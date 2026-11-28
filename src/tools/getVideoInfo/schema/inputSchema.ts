@@ -1,22 +1,19 @@
 import { z } from 'zod'
 
-/** 一回の Tool 呼び出しで受け付ける入力の最小件数． */
+/** Minimum number of input references per call. */
 export const MIN_VIDEO_INPUTS = 1
 
 /**
- * 一回の Tool 呼び出しで受け付ける入力の最大件数．
- *
- * @remarks
- * 重複する入力も件数に含む．YouTube API の公式上限ではなく，応答量を制限するアプリ側の設計値．
+ * Maximum number of input references per call, including duplicates. This application limit bounds
+ * response size.
  */
 export const MAX_VIDEO_INPUTS = 50
 
 /**
- * 個別設定と共通設定のどちらでも省略された項目に適用する既定値．
+ * Defaults used when neither the per-video settings nor the global settings specify a value.
  *
  * @remarks
- * resolveVideoOptions が適用し，公開スキーマと Tool の説明の文面にも同じ値を使う．
- * language は省略時に API へ送らないので，既定値を持たない．
+ * The preferred language is omitted from the API request unless supplied.
  */
 export const GET_VIDEO_INFO_DEFAULTS = {
   DEFAULT_DESCRIPTION_MAX_CHARS: 500,
@@ -24,11 +21,13 @@ export const GET_VIDEO_INFO_DEFAULTS = {
 } as const
 
 /**
- * 動画ごとに上書きできる設定．未知のキーを拒否する．
+ * Validates optional per-video overrides. Unknown keys are rejected and omitted values inherit
+ * global settings.
  *
- * @remarks
- * 省略を共通設定へ継承するため，スキーマには既定値を設定しない．
- * 既定値は resolveVideoOptions が適用する．
+ * @example
+ * ```ts
+ * videoLocalOptionsSchema.parse({ descriptionMaxChars: 80, tags: true })
+ * ```
  */
 export const videoLocalOptionsSchema = z.strictObject({
   descriptionMaxChars: z
@@ -46,28 +45,34 @@ export const videoLocalOptionsSchema = z.strictObject({
 })
 
 /**
- * 文字列が BCP 47 の言語タグの形式に合うかを返す．
+ * Checks the syntax of a BCP 47 tag without restricting it to languages supported by YouTube.
  *
  * @remarks
- * 形式だけを確認し，YouTube が対応する言語かどうかは確認しない．
- * 正規化した値は使わず，入力の文字列をそのまま API へ渡す．
+ * The original string is forwarded to the API.
  *
- * @param value - 検証する文字列．
- * @returns 言語タグの形式に合う場合は true．
+ * @param value - Language tag to validate.
+ * @returns True if the tag is syntactically valid.
  *
- * @see {@link https://developers.google.com/youtube/data/reference/rest/v3/i18nLanguages#snippet.hl | 言語コードが BCP 47 である根拠}
+ * @see {@link https://developers.google.com/youtube/data/reference/rest/v3/i18nLanguages#snippet.hl}
  */
 const isLanguageTag = (value: string): boolean => {
   try {
     Intl.getCanonicalLocales(value)
     return true
   } catch {
-    // 文字列の入力で発生するのは，形式不正を表す RangeError だけ．
+    // A malformed string tag causes Intl to throw a RangeError.
     return false
   }
 }
 
-/** 全動画に共通の設定．個別設定と同じ項目に，希望言語を加える．未知のキーを拒否する． */
+/**
+ * Validates request-wide settings and the optional preferred language. Unknown keys are rejected.
+ *
+ * @example
+ * ```ts
+ * videoGlobalOptionsSchema.parse({ language: 'en', tags: false })
+ * ```
+ */
 export const videoGlobalOptionsSchema = videoLocalOptionsSchema.extend({
   language: z
     .string()
@@ -83,13 +88,16 @@ export const videoGlobalOptionsSchema = videoLocalOptionsSchema.extend({
 })
 
 /**
- * `get-video-info` が受け付ける，引数オブジェクトの形式．
+ * Validates the argument object for `get-video-info`. Even a single video must appear in the videos array.
  *
  * @remarks
- * 1 件の取得でも `videos` の配列で指定する．定義にないキーは拒否する．
- * 各要素の `video` は文字列だけを検証し，空文字も許可する．
- * URL の対応範囲や動画 ID の形式は，実行時に `handleGetVideoInfo` 内の `normalizeVideoId` が入力ごとに検証する．
- * API キーはサーバー設定から渡すため，MCP クライアント向けの入力には含めない．
+ * The SDK checks reference types and rejects unknown keys. The handler checks each string, including
+ * empty strings, as a possible URL or ID.
+ *
+ * @example
+ * ```ts
+ * getVideoInfoInputSchema.parse({ videos: [{ video: 'dQw4w9WgXcQ' }] })
+ * ```
  */
 export const getVideoInfoInputSchema = z.strictObject({
   videos: z
@@ -118,11 +126,23 @@ export const getVideoInfoInputSchema = z.strictObject({
     .describe('Options for all videos, unless overridden by localOptions.'),
 })
 
-/** SDK が検証した，動画ごとの設定の型． */
+/**
+ * Validated per-video overrides.
+ *
+ * @useDeclaredType
+ */
 export type VideoLocalOptions = z.infer<typeof videoLocalOptionsSchema>
 
-/** SDK が検証した，全動画に共通の設定の型． */
+/**
+ * Validated request-wide video settings.
+ *
+ * @useDeclaredType
+ */
 export type VideoGlobalOptions = z.infer<typeof videoGlobalOptionsSchema>
 
-/** SDK が検証した `get-video-info` の引数の型． */
+/**
+ * Validated arguments to `get-video-info`.
+ *
+ * @useDeclaredType
+ */
 export type GetVideoInfoInput = z.infer<typeof getVideoInfoInputSchema>

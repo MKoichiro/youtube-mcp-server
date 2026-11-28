@@ -13,20 +13,26 @@ import type { LoginChannel } from './parseLoginChannel.ts'
 import { resolveLoginClientConfig } from './resolveLoginClientConfig.ts'
 
 export interface ChannelLoginOptions {
-  /** 初回連携用のデスクトップアプリ設定 JSON のパス．設定済みなら省略する． */
+  /** Desktop client JSON path for the first login. Omit when credentials are already stored. */
   readonly clientFilePath?: string
-  /** 同意 URL を端末に同期表示する．表示に失敗した場合は例外で知らせる． */
+  /**
+   * Display the consent URL synchronously in the terminal.
+   *
+   * @param url - Google consent URL for this login.
+   * @returns `undefined` after displaying the URL.
+   * @throws If the terminal cannot display the URL.
+   */
   readonly showAuthorizationUrl: (url: string) => undefined
-  /** 利用者が端末でログインを中断したことを伝えるシグナル． */
+  /** Signals that the user canceled login in the terminal. */
   readonly signal: AbortSignal
 }
 
 /**
- * 端末からの Google 連携を 1 回実行し，ブラウザーで同意したチャンネルを登録する．
+ * Run one terminal login and register the channel authorized in the browser.
  *
- * @param store - この環境の保管庫．同意前に初期状態を読み，登録の保存時に排他更新する．
- * @param options - 初回連携用の設定ファイル，端末に同意 URL を表示する関数，操作中断シグナル．
- * @returns 登録したチャンネルの ID と今回取得した表示名，またはログインを終了させた AppError．
+ * @param store - Reads the initial state and serializes the final registration update.
+ * @param options - Optional client file, terminal URL display callback and cancellation signal.
+ * @returns The saved channel ID and display name, or the failure that ended login.
  */
 export const runChannelLogin = async (
   store: AuthStore,
@@ -61,7 +67,7 @@ export const runChannelLogin = async (
   }
   await using listener = started.data
 
-  // 同意 URL の準備中に待受が終了したら，その URL を端末へ表示しない．
+  // Display the consent URL only while the loopback listener can still receive the callback.
   const request = await Promise.race([
     createGoogleLoginRequest(config.data, listener.redirectUri, state, signal),
     listener.result.then((early) => (early.ok ? null : early)),

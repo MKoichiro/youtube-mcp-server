@@ -3,11 +3,11 @@ import type { Result } from '#src/result/index'
 import { failure, success } from '#src/result/index'
 
 /**
- * Google の同意画面から端末に戻った応答が今回のログインに対応することを確認し，認証コードを取り出す．
+ * Match the callback to this login and extract the authorization code.
  *
- * @param params - このログインのコールバック URL から取得したクエリーパラメーター．
- * @param expectedState - ログイン開始時に生成し，同意リクエストに含めたランダムな state．
- * @returns トークン交換に渡す認証コード，または照合・形式・同意の失敗を表す AppError．
+ * @param params - Query parameters from the loopback callback URL.
+ * @param expectedState - Random state sent in the consent request.
+ * @returns The code for token exchange, or a state, parameter or consent failure.
  */
 export const parseLoginCallback = (
   params: URLSearchParams,

@@ -1,13 +1,13 @@
 import type { startYtDlpProcess } from '#src/ytDlp/process/startYtDlpProcess'
 
 /**
- * WSL・Linux・macOS で，実行中の yt-dlp と同じグループに終了シグナルを送る．
+ * Sends a termination signal to the running yt-dlp process group on WSL, Linux, or macOS.
  *
- * @param child - startYtDlpProcess が独立したグループで起動した，この字幕要求の子プロセス．
- * @param signal - 終了を要求する SIGTERM，または強制終了を指示する SIGKILL．
- * @returns sent は送信済み，absent は起動失敗などで対象なし，
- * leader-exited は yt-dlp 自身の終了を検知済みでグループへの送信を見送ったことを表す．
- * @throws Windows からの呼び出し，不正な PID，権限不足などの送信エラー．
+ * @param child - The child started by startYtDlpProcess in a separate group for this request.
+ * @param signal - SIGTERM for graceful shutdown or SIGKILL for forced termination.
+ * @returns 'sent' after delivery, 'absent' if no process was assigned,
+ * or 'leader-exited' if the leader had already exited and the signal was skipped.
+ * @throws An error on Windows, for an invalid PID, or if signal delivery fails for a reason other than a missing process.
  */
 export const signalRunningYtDlpGroup = (
   child: ReturnType<typeof startYtDlpProcess>,
@@ -21,21 +21,21 @@ export const signalRunningYtDlpGroup = (
   if (pid === undefined) {
     return 'absent'
   }
-  // 0 と -1 は OS 上で特別な送信先を表す．通常の子の PID だけを使う．
+  // Zero and minus one have special meanings for signal delivery. Only use an ordinary child PID.
   if (!Number.isSafeInteger(pid) || pid <= 1) {
     throw new RangeError(`Invalid yt-dlp process ID: ${pid}`)
   }
   if (child.exitCode !== null || child.signalCode !== null) {
-    // 終了済みハンドルに残る古い PID を使って，別のグループへ送ってしまうことを避ける．
+    // An exited leader's old PID could now refer to an unrelated group.
     return 'leader-exited'
   }
 
   try {
-    // detached で起動した子の PID は，そのグループの ID と同じ．負にするとグループ宛てになる．
+    // A detached child's PID is its group ID. Negating it addresses the group.
     process.kill(-pid, signal)
     return 'sent'
   } catch (error) {
-    // 確認と送信の間に対象が消えることもある．それ以外のエラーは元のまま伝える．
+    // The target may disappear between the check and the signal. Propagate other errors.
     if (error instanceof Error && 'code' in error && error.code === 'ESRCH') {
       return 'absent'
     }

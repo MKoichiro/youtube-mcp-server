@@ -6,12 +6,12 @@ import { encodeAuthStoreState } from './authStoreStateCodec.ts'
 import { readAuthStoreState } from './readAuthStoreState.ts'
 
 /**
- * Google 連携状態を排他区間内で読み直し，変更後の状態を検証して保存する．
+ * Read the latest state under the write lock, validate the proposed update and save it.
  *
- * @param withWriteLock - 同じ OS ユーザーの保管庫に対する排他処理．
- * @param change - 最新状態から次の状態を決める同期関数．未作成時は `null` を受け取る．
- * 保存が不要なら成功値 `'unchanged'`，更新条件を満たさなければその操作の失敗結果を返す．
- * @returns 保存または変更不要なら成功．読み出し，変更判断，検証，保存での失敗は元の失敗結果を返す．
+ * @param withWriteLock - Serializes access to this OS user's store.
+ * @param change - Receives the latest state or `null`. Returns the new state, `unchanged` to skip the write, or a failure.
+ * @returns Success without a value after saving or skipping the write, or the original read, update or write failure.
+ * @throws Propagates an exception from `change` after releasing the lock.
  */
 export const updateAuthStoreState = (
   withWriteLock: WithAuthStoreWriteLock,

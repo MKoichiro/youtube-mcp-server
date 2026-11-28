@@ -5,10 +5,24 @@ import type { Result } from '#src/result/index'
 import { failure, success } from '#src/result/index'
 import { VIDEO_ID_REGEX } from '#src/videoId'
 
-// 動画全体と字幕形式の両方で使う HTTP ヘッダー．未指定と明示的な null を保持する．
+/**
+ * HTTP headers shared by the video or attached to one format. Omission and explicit null are preserved.
+ *
+ * @example
+ * ```json
+ * {"Accept-Language": "en"}
+ * ```
+ */
 const httpHeadersSchema = z.record(z.string(), z.string()).nullish()
 
-// キーは取得元の字幕タグ．同じタグに vtt，srt など複数の形式が入る．
+/**
+ * Keys are source subtitle tags. Each may offer multiple formats, such as vtt and srt.
+ *
+ * @example
+ * ```json
+ * {"en": [{"ext": "vtt", "url": "https://example.com/captions.vtt"}]}
+ * ```
+ */
 const formatsByTagSchema = z.record(
   z.string().min(1),
   z.array(
@@ -23,11 +37,11 @@ const formatsByTagSchema = z.record(
 )
 
 /**
- * yt-dlp の字幕一覧 JSON を読み取った値の構造．
+ * Structure of a decoded yt-dlp subtitle metadata document.
  *
  * @remarks
- * stdout は JSON 形式の文字列．JSON.parse で得た値をこのスキーマで検証する．
- * 次の例では，同じ投稿者字幕に vtt と srt の 2 形式がある．URL は説明用の架空値．
+ * Validate the value obtained by parsing the command's JSON stdout.
+ * This example shows two formats of one uploader track with illustrative URLs.
  *
  * @example
  * ```json
@@ -60,20 +74,20 @@ const subtitleInfoSchema = z.object({
 })
 
 /**
- * 検証済みの字幕一覧から，配信状態の判定と字幕選択に使う項目．
+ * Validated fields used to assess stream status and select subtitles.
  *
  * @useDeclaredType
  */
 export type SubtitleInfo = z.infer<typeof subtitleInfoSchema>
 
 /**
- * yt-dlp が動画 1 本について出力した JSON から，字幕選択に使う項目を読み取る．
+ * Reads subtitle selection metadata from yt-dlp's JSON output for one video.
  *
- * @param stdout - 一覧取得コマンドが正常終了したときの標準出力．
- * @param expectedVideoId - 今回の字幕要求で指定した，正規化済みの動画 ID．
- * @returns 成功時は配信状態と字幕タグごとの形式一覧を返し，省略された一覧と空の一覧を区別する．
- * JSON の構文不正，項目の形式不正，要求した動画 ID との不一致は TRANSCRIPT_LIST_INVALID を返す．
- * @throws 解析中に生じた想定外の例外をそのまま伝える．
+ * @param stdout - Standard output from a successful list command.
+ * @param expectedVideoId - Normalized video ID supplied in the subtitle request.
+ * @returns Stream status and per-tag format lists, distinguishing omitted lists from empty ones.
+ * Invalid JSON, an invalid schema, or a mismatched video ID yields TRANSCRIPT_LIST_INVALID.
+ * @throws Propagates unexpected parsing exceptions.
  */
 export const parseSubtitleInfo = (
   stdout: string,

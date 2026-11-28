@@ -1,11 +1,11 @@
-// 時は省略可．分・秒は 00〜59，ミリ秒はちょうど 3 桁．
+// Hours are optional. Minutes and seconds range from 00 to 59, with exactly three digits for milliseconds.
 const timestamp = /^(?:(\d+):)?([0-5]\d):([0-5]\d)\.(\d{3})$/u
 
 /**
- * WebVTT の時刻を秒に換算する．
+ * Converts a WebVTT timestamp to seconds.
  *
- * @param value - 設定や前後の空白を含まない時刻文字列．
- * @returns 秒数．構文が不正，またはミリ秒を安全に表現できない場合は null．
+ * @param value - Timestamp string without cue settings or surrounding whitespace.
+ * @returns Seconds, or null for invalid syntax or a millisecond value outside the safe integer range.
  */
 export const parseWebVttTimestamp = (value: string): number | null => {
   const match = timestamp.exec(value)

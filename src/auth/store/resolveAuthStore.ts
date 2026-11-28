@@ -6,10 +6,10 @@ import { createWindowsAuthStore } from './windows/createWindowsAuthStore.ts'
 import { wslAuthStore } from './wsl/wslAuthStore.ts'
 
 /**
- * Node.js の実行環境に応じて，Google 連携記録の保管庫を選ぶ．
+ * Choose the authorization store for the current Node.js platform.
  *
- * @returns Windows では DPAPI，WSL2 を含む Linux では Secret Service を使う保管庫．
- * 対応する実装がなければ `AUTH_STORE_UNAVAILABLE` を返す．保管庫へのアクセスは読み出し・更新時に行う．
+ * @returns The Windows DPAPI store, the Linux Secret Service store (including WSL2), or an unsupported-platform failure.
+ * Access to the selected store is deferred until a read or write.
  */
 export const resolveAuthStore = (): Result<AuthStore> => {
   switch (process.platform) {

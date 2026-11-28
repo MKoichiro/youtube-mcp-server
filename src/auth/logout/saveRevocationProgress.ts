@@ -4,13 +4,14 @@ import { encodeAuthStoreState } from '#src/auth/store/authStoreStateCodec'
 import type { Result } from '#src/result/index'
 
 /**
- * Google 側で取り消しの完了を確認した更新トークンを，保管庫の未完了一覧から除く．
+ * Remove a refresh token from the pending list after Google confirms revocation.
  *
- * @param writeRecord - 下記の状態を読み出した排他ロック内で使う書き込み関数．
- * @param state - 同じロック内で読み出した最新の解除中記録．取り消し要求から保存までロックを保持する．
- * @param revokedToken - 取り消しが成功したか，既に無効と確認できた更新トークン．
- * @returns 残件を保存したら成功．最後の 1 件ならクライアント設定を保持した登録 0 件の通常状態を保存する．
- * @throws 確認済みとして渡されたトークンが，この記録の取り消し待ちに含まれない場合．
+ * @param writeRecord - Writer bound to the lock under which the record was read.
+ * @param state - Latest revoking state from that lock, held until the progress is saved.
+ * @param revokedToken - Refresh token confirmed revoked or already invalid.
+ * @returns Success after saving the remaining queue or, for the last token, an empty ready state retaining the credentials.
+ * Returns a failure if the new state cannot be encoded or written.
+ * @throws A RangeError if the token is absent from the pending list.
  */
 export const saveRevocationProgress = async (
   writeRecord: WriteAuthStoreRecord,

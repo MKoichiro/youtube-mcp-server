@@ -6,11 +6,11 @@ import type { Result } from '#src/result/index'
 import { failure, success } from '#src/result/index'
 
 /**
- * ブラウザーで同意を求める前に，初回連携なら指定ファイルから，追加・再連携なら保管庫の記録から OAuth クライアント設定を取得する．
+ * Choose the desktop client file for the first login or reuse the stored configuration.
  *
- * @param state - 保管庫から読み出して検証した連携状態．記録がまだない場合は `null`．
- * @param clientFilePath - 利用者が `--client-file` に指定したパス．省略時は `undefined`．
- * @returns ログインに使う設定，または設定ファイルの指定・読み込み，一括解除中の状態に対応する AppError．
+ * @param state - Validated store state, or `null` if no record exists.
+ * @param clientFilePath - Path supplied through `--client-file`. Omit for subsequent logins.
+ * @returns The credentials to use, or a file, configuration or revocation failure.
  */
 export const resolveLoginClientConfig = async (
   state: AuthStoreState | null,

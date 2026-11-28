@@ -4,8 +4,28 @@ import { ERROR_NAMES as EN } from '#src/errors/index'
 import type { Result } from '#src/result/index'
 import { failure, success } from '#src/result/index'
 
+/**
+ * Validates a nonempty OAuth token without whitespace.
+ *
+ * @example
+ * ```json
+ * "example-token"
+ * ```
+ */
 const tokenValueSchema = z.string().regex(/^\S+$/u)
 
+/**
+ * Validates the bearer token response before checking the requested scope.
+ *
+ * @example
+ * ```json
+ * {
+ *   "token_type": "Bearer",
+ *   "access_token": "example-access",
+ *   "refresh_token": "example-refresh"
+ * }
+ * ```
+ */
 const tokenResponseSchema = z.object({
   token_type: z.string().refine((value) => value.toLowerCase() === 'bearer'),
   access_token: tokenValueSchema,
@@ -13,20 +33,20 @@ const tokenResponseSchema = z.object({
   scope: z.string().min(1).optional(),
 })
 
-/** チャンネル照合に使うアクセストークンと，同じ応答で Google が発行した更新トークン． */
+/** Access token used to identify the channel and any refresh token issued in the same response. */
 export interface GoogleLoginTokens {
   readonly accessToken: string
-  /** 今回の応答に更新トークンがなければ `null`． */
+  /** New refresh token, or `null` if the response omitted it. */
   readonly refreshToken: string | null
 }
 
 /**
- * 認証コードの交換またはアクセストークンの再取得で得た応答を検証し，チャンネル照合に渡す値を取り出す．
- * 応答に scope があれば要求した権限と照合する．再取得時に省略された場合は refreshGoogleAccessToken が Google に照会する．
+ * Validate tokens returned by a code exchange or access token refresh.
+ * If the response omits the scope during refresh, the refresh operation verifies it with Google separately.
  *
- * @param value - 認証コード交換時は getToken の結果に含まれる tokens，再取得時は SDK の tokens イベントで複製した応答．
- * @param requestedScope - 同意リクエストに指定した YouTube 読み取りスコープ 1 件．
- * @returns 検証済みのトークン．形式が不正なら AUTH_TOKEN_RESPONSE_INVALID，権限が不足していれば AUTH_SCOPE_NOT_GRANTED を返す．
+ * @param value - SDK tokens returned by the exchange or copied from the refresh event.
+ * @param requestedScope - YouTube read scope requested at consent.
+ * @returns The validated tokens, or a failure for an invalid response or a missing grant.
  */
 export const parseGoogleLoginTokens = (
   value: unknown,

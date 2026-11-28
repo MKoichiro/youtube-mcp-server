@@ -1,16 +1,27 @@
 import { z } from 'zod'
 
-/** 初回は video，続きは cursor だけを持つ，検証済みの入力． */
+/** Validated arguments with a video on the first request or a cursor on a continuation. */
 export type GetVideoTranscriptInput =
   | { readonly video: string; readonly cursor?: never }
   | { readonly video?: never; readonly cursor: string }
 
 /**
- * `get-video-transcript` の入力．初回と続きのどちらか一方を指定する．
+ * Accepts exactly one of video and cursor. Runtime refinement and JSON Schema property counts
+ * enforce the same shape.
  *
  * @remarks
- * refine は実行時に排他条件を検証し，minProperties と maxProperties は同じ条件を MCP クライアントへ公開する．
- * 空文字も文字列として受け付け，動画の形式は normalizeVideoId，カーソルの内容は readNextTranscriptPage が検証する．
+ * Empty strings reach the handler, which validates the video reference or decodes the cursor.
+ *
+ * @example
+ * ```ts
+ * getVideoTranscriptInputSchema.parse({ video: 'dQw4w9WgXcQ' })
+ * ```
+ *
+ * @example
+ * Continue with the exact nextCursor string returned by the previous page.
+ * ```ts
+ * getVideoTranscriptInputSchema.parse({ cursor: 'cursor-for-next-page' })
+ * ```
  */
 export const getVideoTranscriptInputSchema = z
   .strictObject({

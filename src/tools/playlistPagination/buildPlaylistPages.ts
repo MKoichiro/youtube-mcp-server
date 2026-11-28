@@ -12,13 +12,13 @@ import type {
 import { encodePlaylistCursor } from './playlistCursorCodec.ts'
 
 /**
- * 取得した再生リストの一覧を，list-my-playlists が返す公開ページにする．
+ * Builds the public page of playlists owned by the active channel.
  *
- * @param page - playlists.list の成功応答から取り出したリストと次のページトークン．
- * @param request - このページの取得条件．次のカーソルには元のページサイズを引き継ぐ．
- * @param activeChannelId - このページを取得した OAuth クライアントのチャンネル ID．
- * @returns 取得順のリストと次のカーソル．次のページトークンが null なら nextCursor は null．
- * @throws 続きがあり，カーソルに含める値がスキーマに適合しない場合は ZodError．
+ * @param page - Playlists and next page token parsed from playlists.list.
+ * @param request - Original page settings carried into the next cursor.
+ * @param activeChannelId - Channel authorized to retrieve this page.
+ * @returns Playlists in API order with a cursor, or a null cursor on the final page.
+ * @throws A ZodError if the next cursor's fields fail validation.
  */
 export const buildMyPlaylistsPage = (
   page: MyPlaylistsApiPage,
@@ -39,14 +39,13 @@ export const buildMyPlaylistsPage = (
 })
 
 /**
- * 取得した収録項目を，list-playlist-items が返す公開ページにする．
+ * Builds the public page of items from one playlist.
  *
- * @param page - playlistItems.list の成功応答から取り出した収録順の項目と次のページトークン．
- * @param request - このページの取得に使った正規化済みリスト ID とページサイズを含む条件．
- * @param activeChannelId - このページを取得した OAuth クライアントのチャンネル ID．
- * @returns 対象リストの ID，収録順の項目，次のカーソル．最終ページでもリストの ID を返す．
- * 次のページトークンが null なら nextCursor は null．
- * @throws 続きがあり，カーソルに含める値がスキーマに適合しない場合は ZodError．
+ * @param page - Ordered items and next page token parsed from playlistItems.list.
+ * @param request - Normalized playlist ID and page settings for this request.
+ * @param activeChannelId - Channel authorized to retrieve this page.
+ * @returns The playlist ID, ordered items, and a cursor, or a null cursor on the final page.
+ * @throws A ZodError if the next cursor's fields fail validation.
  */
 export const buildPlaylistItemsPage = (
   page: PlaylistItemsApiPage,

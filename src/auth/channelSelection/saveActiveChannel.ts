@@ -6,12 +6,12 @@ import { failure, type Result, success } from '#src/result/index'
 import { requireSelectableChannelState } from './requireSelectableChannelState.ts'
 
 /**
- * 端末で選ばれたチャンネルが今も登録されていることを確かめ，使用先を切り替える．
+ * Switch to the chosen channel after verifying that it is still registered.
  *
- * @param withWriteLock - この環境の保管庫が提供する排他更新処理．
- * @param channelId - 利用者が表示済みの候補から選んだチャンネル ID．
- * @param signal - 端末での選択操作の中断を，保存内容を決める直前まで確認するシグナル．
- * @returns 切り替え済み，または既に使用中なら成功．保存条件を満たさない場合と保管庫の失敗は AppError を返す．
+ * @param withWriteLock - Serializes the update in this environment's store.
+ * @param channelId - ID selected from the displayed choices.
+ * @param signal - Checked again inside the lock before deciding what to save.
+ * @returns Success without a value if selected or already active, or a cancellation, selection or store failure.
  */
 export const saveActiveChannel = async (
   withWriteLock: WithAuthStoreWriteLock,

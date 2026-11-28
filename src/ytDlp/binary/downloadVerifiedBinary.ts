@@ -11,10 +11,11 @@ import { checkBinaryChecksum } from '#src/ytDlp/binary/checkBinaryChecksum'
 import type { YtDlpRelease } from '#src/ytDlp/binary/release'
 
 /**
- * 正式な保存先と同じディレクトリ内に，このダウンロードだけの作業場所を作る．
+ * Creates a private download directory beside the final destination.
  *
- * @param cacheDirectory - 指定版の実行ファイルを保存するディレクトリ．
- * @returns 一時ディレクトリのパスと，その中身ごと片付ける非同期の終了処理．
+ * @param cacheDirectory - Directory where the release binary will be installed.
+ * @returns Temporary directory path and asynchronous cleanup that removes its contents.
+ * @throws Rejects if the cache or temporary directory cannot be created.
  */
 const createDownloadDirectory = async (cacheDirectory: string) => {
   await mkdir(cacheDirectory, { recursive: true, mode: 0o700 })
@@ -26,13 +27,13 @@ const createDownloadDirectory = async (cacheDirectory: string) => {
 }
 
 /**
- * 指定版の yt-dlp を取得し，SHA256 の一致を確認してから正式な保存先に移す．
+ * Downloads the pinned yt-dlp release, verifies its SHA-256 digest, and moves it into place.
  *
- * @param release - 取得元 URL，配布ファイル名，期待する SHA256 を含む指定版の情報．
- * @param binaryPath - `resolveBinaryPath()` で決めた実行ファイルの最終保存先．
- * @param signal - ensureBinary から渡される，共有ダウンロードの中止を通知するシグナル．
- * @returns 検証済みファイルの保存後は成功．HTTP の異常ステータス，本文欠落，取得後の照合失敗は TRANSCRIPT_PREPARATION_FAILED．
- * @throws 中止時はその理由．通信，ファイル操作，一時ディレクトリの削除などで生じた例外はそのまま伝える．
+ * @param release - Pinned download URL, asset name, and expected digest.
+ * @param binaryPath - Final binary path determined by resolveBinaryPath().
+ * @param signal - Signal from ensureBinary for cancelling the shared download.
+ * @returns Success after installation, or TRANSCRIPT_PREPARATION_FAILED for a bad HTTP status, missing body, or digest mismatch.
+ * @throws The abort reason or a network, filesystem, or temporary directory cleanup error.
  */
 export const downloadVerifiedBinary = async (
   release: YtDlpRelease,
@@ -41,13 +42,13 @@ export const downloadVerifiedBinary = async (
 ): Promise<Result<void>> => {
   signal.throwIfAborted()
   try {
-    // このブロックを抜けると，一時ディレクトリに残ったファイルも削除される．
+    // Leaving this block also removes files left in the temporary directory.
     await using directory = await createDownloadDirectory(dirname(binaryPath))
     const temporaryPath = join(directory.path, release.fileName)
 
     const response = await fetch(release.downloadUrl, { signal })
     if (!response.ok) {
-      // HTTP エラーの本文は使わない．破棄に失敗しても元のステータスを伝える．
+      // Discard HTTP error bodies and preserve the status even if disposal fails.
       await response.body?.cancel().catch(() => undefined)
       return failure(EN.TRANSCRIPT_PREPARATION_FAILED, { cause: { httpStatus: response.status } })
     }
@@ -55,7 +56,7 @@ export const downloadVerifiedBinary = async (
       return failure(EN.TRANSCRIPT_PREPARATION_FAILED)
     }
 
-    // wx は新規作成専用．届いたデータを順に書き，書き込み完了を待つ．
+    // Open exclusively for creation and wait for the streamed write to complete.
     const output = createWriteStream(temporaryPath, { flags: 'wx', mode: 0o600 })
     const input = Readable.fromWeb(response.body, { signal })
     await pipeline(input, output, { signal })
@@ -65,7 +66,7 @@ export const downloadVerifiedBinary = async (
       return failure(EN.TRANSCRIPT_PREPARATION_FAILED, { cause: { checksumStatus: status } })
     }
 
-    // Linux と macOS では，所有者に読み取り・書き込み・実行を許可する．
+    // Grant the owner read, write, and execute permissions on Linux and macOS.
     if (process.platform !== 'win32') {
       await chmod(temporaryPath, 0o700)
     }

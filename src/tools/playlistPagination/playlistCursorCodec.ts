@@ -12,7 +12,8 @@ const commonFields = {
 }
 
 /**
- * 各一覧 Tool が次ページを取得するための情報．収録項目一覧では playlistId も必須．
+ * Validates the fields required to retrieve the next page for each playlist tool. An item listing
+ * also requires its playlist ID.
  *
  * @example
  * ```json
@@ -40,35 +41,41 @@ export const playlistCursorSchema = z.discriminatedUnion('tool', [
   }),
 ])
 
-/** 一覧カーソルの符号化前，または復元して形式を検証した後の内容． */
+/**
+ * Playlist cursor contents before encoding or after successful decoding.
+ *
+ * @useDeclaredType
+ */
 export type PlaylistCursorPayload = z.output<typeof playlistCursorSchema>
 
 /**
- * カーソルの発行時と復元時の照合に使う文字列表現を作る．
+ * Serializes validated pagination fields in schema order.
  *
- * @param payload - `playlistCursorSchema` の検証を通り，スキーマの項目順に並んだ取得条件．
- * @returns 取得条件の JSON を UTF-8 で符号化した，パディングなしの base64url 文字列．
+ * @param payload - Fields validated and ordered by the cursor schema.
+ * @returns The base64url encoding of the UTF-8 JSON without padding.
  */
 const serializeCursor = (payload: PlaylistCursorPayload): string =>
   Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url')
 
 /**
- * 次ページの取得条件を検証し，一覧の続きを示すカーソルを生成する．
+ * Validates and encodes the conditions for the next page.
  *
- * @param payload - Tool 名，使用中のチャンネル ID，ページサイズ，YouTube のページトークンを含む取得条件．
- * 収録項目一覧では正規化済みの再生リスト ID も含める．
- * @returns ページ応答の `nextCursor` としてクライアントに渡す文字列．
- * @throws 取得条件がスキーマに一致しない場合は `ZodError`．
+ * @param payload - Tool name, active channel, page size, and API token, plus the playlist ID for an
+ * item listing.
+ * @returns The cursor to publish as nextCursor.
+ * @throws A ZodError if the fields fail validation.
  */
 export const encodePlaylistCursor = (payload: PlaylistCursorPayload): string =>
   serializeCursor(playlistCursorSchema.parse(payload))
 
 /**
- * 前ページのカーソルを検証し，次ページの取得条件を復元する．
- * 復元した Tool 名とチャンネル ID は，次ページの要求を組み立てる際に今回の Tool と使用中のチャンネルに照合する．
+ * Decodes the previous page's cursor and validates its canonical encoding.
  *
- * @param cursor - 続きの要求でクライアントが `cursor` に指定した文字列．前の応答の `nextCursor` を受け取る．
- * @returns スキーマに適合し，符号化し直した文字列が入力と一致した場合は，復元した取得条件．それ以外は `null`．
+ * @remarks
+ * The request resolver checks that its tool and channel match the current request.
+ *
+ * @param cursor - Cursor copied from nextCursor in the previous response.
+ * @returns The validated fields, or null for an invalid cursor or a different encoding of the same fields.
  */
 export const decodePlaylistCursor = (cursor: string): PlaylistCursorPayload | null => {
   if (cursor.length === 0 || /[^A-Za-z0-9_-]/.test(cursor)) {

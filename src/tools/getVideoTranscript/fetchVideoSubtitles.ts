@@ -16,7 +16,7 @@ import { normalizeSubtitleLanguage } from '#src/ytDlp/subtitles/subtitleLanguage
 
 import { runTranscriptStage } from './runTranscriptStage.ts'
 
-/** 選択して取得した字幕 1 件． */
+/** One retrieved subtitle track and its WebVTT contents. */
 export type VideoSubtitleResult = {
   readonly status: 'retrieved'
   readonly videoId: string
@@ -25,13 +25,26 @@ export type VideoSubtitleResult = {
   readonly webVtt: string
 }
 
+/**
+ * Checks whether track selection needs an audio language lookup.
+ *
+ * @param candidates - Subtitle tracks available for selection.
+ * @returns True if the tracks have more than one distinct known language after normalization.
+ */
 const hasMultipleSubtitleLanguages = (candidates: readonly SubtitleCandidate[]): boolean => {
   const languages = new Set(candidates.map(({ language }) => normalizeSubtitleLanguage(language)))
   languages.delete(null)
   return languages.size > 1
 }
 
-// 超過したストリームと上限値に，コマンドを呼んだ箇所で分かる取得段階を補う．
+/**
+ * Maps an output limit exception to the public failure for the current stage.
+ *
+ * @param stage - Command stage that exceeded its limit.
+ * @param cause - Exception from the command.
+ * @returns A failure naming the stage, stream, and byte limit.
+ * @throws Rethrows causes other than the output limit exception.
+ */
 const mapSubtitleCommandFailure = (stage: 'list' | 'download', cause: unknown) => {
   if (!(cause instanceof YtDlpOutputLimitError)) {
     throw cause
@@ -42,7 +55,13 @@ const mapSubtitleCommandFailure = (stage: 'list' | 'download', cause: unknown) =
   })
 }
 
-/** 後片付けを確認できなかった段階だけを記録し，元の結果を返す． */
+/**
+ * Logs a warning for unconfirmed cleanup and preserves the original state.
+ *
+ * @param stage - Command stage that initiated cleanup.
+ * @param state - Completion state for that stage.
+ * @returns The supplied completion state.
+ */
 const reportCleanup = <T extends { readonly status: 'closed' | 'unconfirmed' }>(
   stage: 'list' | 'download',
   state: T,
@@ -54,26 +73,22 @@ const reportCleanup = <T extends { readonly status: 'closed' | 'unconfirmed' }>(
 }
 
 /**
- * 動画 1 本の字幕一覧を調べ，選んだ字幕と WebVTT 全文を返す．
+ * Selects one subtitle track and retrieves its entire WebVTT body.
  *
  * @remarks
- * 実行した準備・一覧取得・本文取得について，開始・完了と所要時間を段階ごとに記録する．
- * 既定音声言語の照会には YouTube Data API の通信ログを使う．
- * 一覧・本文の後片付けが unconfirmed になった場合は，その段階名を warn で 1 回記録する．
+ * Preparation, listing, and downloading are timed separately. Unconfirmed command cleanup is logged
+ * once per stage.
  *
- * @param videoId - 正規化済みの動画 ID．
- * @param youtubeClient - 既定音声言語の照会に使う共有クライアント．
- * @param signal - 準備から本文取得まで共通の中止・期限のシグナル．
- * @param knownAudioLanguage - 取得済みの既定音声言語．null は未提供を確認済み，省略は未照会．
- * @returns result は取得できた字幕を成功として返す．一覧から選択に進めない場合は，停止理由に対応する失敗を返す．
- * 配布物または保存先を特定できない場合は，prepareBinary の失敗 Result を返す．
- * コマンドの異常終了，一覧 JSON の不正，WebVTT 本文の上限超過・署名不正は，各取得関数の失敗 Result を返す．
- * 一覧取得・本文取得でコマンドの出力上限を超えた場合は，取得段階と上限を超えた出力を示す失敗を返す．
- * 選んだ字幕に URL 付きの WebVTT 形式がない場合は，本文取得を始めずに TRANSCRIPT_WEBVTT_UNAVAILABLE を返す．
- * 既定音声言語の照会に失敗した場合は，その失敗 Result を返す．
- * cleanup は一覧取得と本文取得の後片付けの結果を返す．開始しなかった処理の値は undefined．
- * @throws 開始前の中止は同期的にその理由を投げる．開始後の中止は result がその理由で拒否される．
- * 公開エラーに分類していない準備・取得時の例外も result の拒否で伝える．
+ * @param videoId - Normalized video ID.
+ * @param youtubeClient - Shared client for the default audio language lookup.
+ * @param signal - Cancellation and deadline signal shared by all stages.
+ * @param knownAudioLanguage - Known default audio language. Null means confirmed absent. Omit to
+ * allow a lookup.
+ * @returns Separate promises for the acquisition result and cleanup. Expected preparation,
+ * availability, selection, lookup, or download failures are returned as results. Cleanup is
+ * undefined for stages that never started.
+ * @throws Throws an existing abort reason synchronously. Later cancellation and unexpected retrieval
+ * exceptions reject the result promise.
  */
 export const fetchVideoSubtitles = (
   videoId: string,
@@ -85,6 +100,12 @@ export const fetchVideoSubtitles = (
   let listCleanup: ReturnType<typeof fetchSubtitleInfo>['cleanup'] | undefined
   let downloadCleanup: ReturnType<typeof fetchSelectedWebVtt>['cleanup'] | undefined
 
+  /**
+   * Prepares the binary, lists the tracks, and downloads the selected WebVTT body.
+   *
+   * @returns A promise resolving to the selected track and text or a classified acquisition failure.
+   * @throws Rejects with the signal's reason on cancellation or an unexpected acquisition exception.
+   */
   const acquire = async (): Promise<Result<VideoSubtitleResult>> => {
     const prepared = await runTranscriptStage('prepare', signal, () => prepareBinary(signal))
     signal.throwIfAborted()
@@ -159,6 +180,12 @@ export const fetchVideoSubtitles = (
     })
   }
 
+  /**
+   * Collects cleanup outcomes for the commands actually started.
+   *
+   * @returns A promise resolving to both stage outcomes, with undefined for a stage that never
+   * started.
+   */
   const collectCleanup = async () => ({ list: await listCleanup, download: await downloadCleanup })
   const result = acquire().finally(() => signal.throwIfAborted())
   return { result, cleanup: result.then(collectCleanup, collectCleanup) }

@@ -14,6 +14,12 @@ const videoIds = [YTF.VIDEO_ID.DEFAULT]
 const videosRequest: VideosRequest = { videoIds, includeDescription: true, includeTags: true }
 const japaneseRequest: VideosRequest = { ...videosRequest, language: 'ja' }
 
+/**
+ * Builds a videos.list response containing one item.
+ *
+ * @param item - Fields to merge into the default item. Omit to return only its ID.
+ * @returns The API response fixture.
+ */
 const createResponse = (item: Record<string, unknown> = {}) => ({
   items: [{ id: YTF.VIDEO_ID.DEFAULT, ...item }],
 })
@@ -37,12 +43,24 @@ const expectedMinimalVideoInfo: VideoMetadata = {
   tags: [],
 }
 
-/** 動画 ID と動画情報の組から，成功した動画の結果の Map を作る． */
+/**
+ * Build a Map of successful video results from ID and information pairs.
+ *
+ * @param entries - Expected metadata paired with each video ID.
+ * @returns A map keyed by ID with a successful result for each video.
+ */
 const videoResults = (entries: readonly (readonly [string, VideoMetadata])[]) =>
   new Map(entries.map(([videoId, videoInfo]) => [videoId, success(videoInfo)]))
 
-// 検証失敗は，問題の項目にかかわらず同じアプリケーションエラーへ変換する．
-// 詳細を調べるテストにも使えるよう，失敗を確認してから Error を返す．
+/**
+ * Map validation issues on any field to the same application error category. Check the failure
+ * before returning its error for detailed assertions.
+ *
+ * @param data - Unvalidated response to parse.
+ * @param requestedIds - IDs requested by the fixture, defaulting to the shared ID list.
+ * @returns The response validation error.
+ * @throws Fails if the parser succeeds or reports a different error.
+ */
 const expectFailure = (data: unknown, requestedIds: readonly string[] = videoIds) => {
   const result = parseVideosResponse(data, { ...videosRequest, videoIds: requestedIds })
 
@@ -56,7 +74,14 @@ const expectFailure = (data: unknown, requestedIds: readonly string[] = videoIds
   return error
 }
 
-// 成功した Map を取り出し，動画ごとの ID の対応を検証する．
+/**
+ * Extract the successful Map and verify the correspondence between videos and IDs.
+ *
+ * @param data - Unvalidated response to parse.
+ * @param requestedIds - IDs requested by the fixture, defaulting to the shared ID list.
+ * @returns The parsed map of per-video results.
+ * @throws Fails if the parser returns a request-wide error.
+ */
 const expectSuccess = (data: unknown, requestedIds: readonly string[] = videoIds) => {
   const result = parseVideosResponse(data, { ...videosRequest, videoIds: requestedIds })
   expect(result.ok).toBe(true)
@@ -66,7 +91,15 @@ const expectSuccess = (data: unknown, requestedIds: readonly string[] = videoIds
   return result.data
 }
 
-// 応答全体は有効で，指定した動画の結果だけが失敗したことを確認する．
+/**
+ * Check that the overall response is valid and only the named video failed.
+ *
+ * @param data - Unvalidated response to parse.
+ * @param videoId - ID whose item should fail, defaulting to the fixture video.
+ * @param requestedIds - IDs requested by the fixture, defaulting to the shared ID list.
+ * @returns The item's response validation error.
+ * @throws Fails if the batch fails, the video is missing, or the item lacks the expected failure.
+ */
 const expectItemFailure = (
   data: unknown,
   videoId: string = YTF.VIDEO_ID.DEFAULT,
@@ -88,7 +121,7 @@ const expectItemFailure = (
 }
 
 describe('parseVideosResponse', () => {
-  // 正常：すべての項目を含むレスポンスから，動画情報を正しく変換できることを確認する．
+  // Convert a response containing every video field.
   it(caseTitle(cases.completeResponse), () => {
     const data = createResponse({
       snippet: {
@@ -114,8 +147,8 @@ describe('parseVideosResponse', () => {
 
     const result = parseVideosResponse(data, videosRequest)
 
-    // 日時は UTC の ISO 8601 文字列，再生時間は 3723 秒，統計値は元の文字列，字幕の有無は真偽値となり，
-    // 全項目がそろった成功結果を返す．
+    // Expect UTC ISO 8601 dates, a duration of 3723 seconds, original statistics strings and boolean caption availability.
+    // Expect a successful result containing every field.
     expect(result).toEqual({
       ok: true,
       data: videoResults([
@@ -151,7 +184,7 @@ describe('parseVideosResponse', () => {
     })
   })
 
-  // 準正常：任意オブジェクトが欠落・未定義・null・空オブジェクトの場合の補完を確認する．
+  // Check defaults for absent, undefined, null and empty optional objects.
   it.each(
     caseRows(cases.optionalObjects, {
       missing: { item: {} },
@@ -173,14 +206,14 @@ describe('parseVideosResponse', () => {
   )('$name', ({ data: { item } }) => {
     const result = parseVideosResponse(createResponse(item), videosRequest)
 
-    // 任意項目を null または空配列に補完し，動画 ID と正規化 URL を含む最小限の動画情報を返す．
+    // Build minimal information with the ID, canonical URL and nulls or empty arrays for missing fields.
     expect(result).toEqual({
       ok: true,
       data: videoResults([[YTF.VIDEO_ID.DEFAULT, expectedMinimalVideoInfo]]),
     })
   })
 
-  // 準正常：任意項目が undefined または null の場合に，共通の形式へ正規化されることを確認する．
+  // Normalize undefined and null optional fields to the shared representation.
   it.each(
     caseRows(cases.optionalFields, {
       undefined: { value: undefined },
@@ -212,14 +245,14 @@ describe('parseVideosResponse', () => {
       videosRequest,
     )
 
-    // 任意項目を null または空配列にそろえ，最小限の動画情報を成功結果として返す．
+    // Expect a successful minimal result with optional values set to null or empty arrays.
     expect(result).toEqual({
       ok: true,
       data: videoResults([[YTF.VIDEO_ID.DEFAULT, expectedMinimalVideoInfo]]),
     })
   })
 
-  // 準正常：空文字のテキストと 0 秒の再生時間が，欠落値として扱われないことを確認する．
+  // Preserve empty text and a zero duration as supplied values.
   it(caseTitle(cases.emptyTextAndZero), () => {
     const result = parseVideosResponse(
       createResponse({
@@ -229,7 +262,7 @@ describe('parseVideosResponse', () => {
       videosRequest,
     )
 
-    // テキストは空文字のまま，再生時間は 0 のまま保持した成功結果を返す．
+    // Expect a successful result containing empty text and a duration of zero.
     expect(result).toEqual({
       ok: true,
       data: videoResults([
@@ -248,14 +281,14 @@ describe('parseVideosResponse', () => {
     })
   })
 
-  // 正常：ハイフンとアンダースコアを含む有効な動画 ID を受け付けることを確認する．
+  // Accept a valid video ID containing a hyphen and underscore.
   it(caseTitle(cases.allowedIdPunctuation), () => {
     const result = parseVideosResponse(createResponse({ id: 'abc_def-GhI' }), {
       ...videosRequest,
       videoIds: ['abc_def-GhI'],
     })
 
-    // 動画 ID を保持し，同じ ID を含む正規化 URL を生成した成功結果を返す．
+    // Preserve the ID and use it in the canonical URL.
     expect(result).toEqual({
       ok: true,
       data: videoResults([
@@ -271,7 +304,7 @@ describe('parseVideosResponse', () => {
     })
   })
 
-  // 異常：レスポンス構造・動画要素・動画 ID の欠落に問題がある場合の拒否を確認する．
+  // Reject invalid response structures, malformed video items and missing IDs.
   it.each(
     caseRows(cases.invalidResponseStructure, {
       undefinedResponse: { data: undefined },
@@ -289,11 +322,11 @@ describe('parseVideosResponse', () => {
       missingVideoId: { data: { items: [{}] } },
     }),
   )('$name', ({ data: { data } }) => {
-    // ok が false となり，空白だけではないエラーメッセージを返す．
+    // Return ok false and an error message containing visible text.
     expectFailure(data)
   })
 
-  // 異常：動画 ID の欠落・型・長さ・使用文字が不正な場合の拒否を確認する．
+  // Reject missing IDs and IDs with an invalid type, length or character.
   it.each(
     caseRows(cases.invalidVideoId, {
       undefined: { value: undefined },
@@ -305,14 +338,14 @@ describe('parseVideosResponse', () => {
       invalidCharacter: { value: 'abcdefghij!' },
     }),
   )('$name', ({ data: { value } }) => {
-    // 不正な動画 ID に対して ok が false となり，空白だけではないエラーメッセージを返す．
+    // Expect ok false and an error message containing visible text for an invalid ID.
     expectFailure(createResponse({ id: value }))
   })
 
   describe.each(['snippet', 'contentDetails', 'statistics', 'liveStreamingDetails'] as const)(
     '%s',
     (field) => {
-      // 異常：動画要素の任意オブジェクトが配列・文字列・数値・真偽値の場合の拒否を確認する．
+      // Reject arrays, strings, numbers and booleans where an optional video object is expected.
       it.each(
         caseRows(cases.optionalObjectsByField[field].invalidObject, {
           array: { value: [] },
@@ -321,7 +354,7 @@ describe('parseVideosResponse', () => {
           boolean: { value: true },
         }),
       )('$name', ({ data: { value } }) => {
-        // 不正な任意オブジェクトに対して ok が false となり，空白だけではないエラーメッセージを返す．
+        // Return ok false and an error message containing visible text for an invalid optional object.
         expectItemFailure(createResponse({ [field]: value }))
       })
     },
@@ -336,7 +369,7 @@ describe('parseVideosResponse', () => {
     'defaultLanguage',
     'defaultAudioLanguage',
   ] as const)('snippet.%s', (field) => {
-    // 異常：snippet の文字列項目に数値・真偽値・配列・オブジェクトを渡した場合の拒否を確認する．
+    // Reject numbers, booleans, arrays and objects in snippet string fields.
     it.each(
       caseRows(cases.snippetFields[field].invalidText, {
         number: { value: 123 },
@@ -345,12 +378,12 @@ describe('parseVideosResponse', () => {
         object: { value: {} },
       }),
     )('$name', ({ data: { value } }) => {
-      // 不正な項目の型に対して ok が false となり，空白だけではないエラーメッセージを返す．
+      // Return ok false and an error message containing visible text for an invalid field type.
       expectItemFailure(createResponse({ snippet: { [field]: value } }))
     })
   })
 
-  // 異常：日時の形式不正と，Date が補正する存在しない日付・時刻を拒否する．
+  // Reject malformed dates and nonexistent dates or times that Date would normalize.
   it.each(
     caseRows(cases.invalidPublicationDate, {
       empty: '',
@@ -365,7 +398,7 @@ describe('parseVideosResponse', () => {
       basicOffset: '2026-01-02T12:00:00+0900',
     }),
   )('$name', ({ data: publishedAt }) => {
-    // どの形式不正も，公開日時の位置と同じ固定メッセージを返す．
+    // Report the publication date path and the same fixed message for each invalid format.
     const error = expectItemFailure(createResponse({ snippet: { publishedAt } }))
 
     expect(error.params).toEqual({
@@ -373,7 +406,7 @@ describe('parseVideosResponse', () => {
     })
   })
 
-  // 異常：再生時間に数値・真偽値・配列・オブジェクトを渡した場合の拒否を確認する．
+  // Reject numbers, booleans, arrays and objects as durations.
   it.each(
     caseRows(cases.invalidDurationType, {
       number: { value: 123 },
@@ -382,11 +415,11 @@ describe('parseVideosResponse', () => {
       object: { value: {} },
     }),
   )('$name', ({ data: { value } }) => {
-    // 不正な再生時間の型に対して ok が false となり，空白だけではないエラーメッセージを返す．
+    // Return ok false and an error message containing visible text for an invalid duration type.
     expectItemFailure(createResponse({ contentDetails: { duration: value } }))
   })
 
-  // 異常：期間の形式不正も，動画情報全体の検証失敗として位置と説明を返す．
+  // Report the path and description of a malformed duration during whole-video validation.
   it.each(
     caseRows(cases.invalidDurationFormat, {
       empty: '',
@@ -406,7 +439,7 @@ describe('parseVideosResponse', () => {
     })
   })
 
-  // 異常：サムネイル候補名を配列位置へ変換した後も，元のフィールドからの位置を保持する．
+  // Preserve the original field path when thumbnail candidate names become array indexes.
   it(caseTitle(cases.emptyThumbnailUrl), () => {
     const error = expectItemFailure(
       createResponse({ snippet: { thumbnails: { default: { url: '' } } } }),
@@ -424,9 +457,9 @@ describe('parseVideosResponse', () => {
 })
 
 describe('parseVideosResponse error classification', () => {
-  // 動画が取得できない空配列は，応答全体の検証失敗とは区別する．
+  // Distinguish an empty array of unavailable videos from response-wide validation failure.
   it(caseTitle(cases.unavailableVideo), () => {
-    // v0.2.0 では動画欠落を空 Map の成功として扱い，旧 3005 を発行しない．
+    // Since v0.2.0, a missing video produces a successful empty Map and no legacy error 3005.
     expect(parseVideosResponse({ items: [] }, videosRequest)).toEqual({ ok: true, data: new Map() })
 
     expect(expectFailure({ items: null }).params).toEqual({
@@ -434,7 +467,7 @@ describe('parseVideosResponse error classification', () => {
     })
   })
 
-  // 外部応答の値を転記せず，不正な項目のパスと固定の説明だけを保持する．
+  // Retain only invalid field paths and fixed descriptions, excluding values from external responses.
   it(caseTitle(cases.privateResponseData), () => {
     const error = expectItemFailure(createResponse({ snippet: { title: ['private-title-value'] } }))
 
@@ -448,7 +481,7 @@ describe('parseVideosResponse error classification', () => {
 })
 
 describe('parseVideosResponse response boundaries', () => {
-  // 未知フィールドを出力へ混ぜず，必要な任意項目の正規化でも元の応答を変更しない．
+  // Exclude unknown output fields and preserve the original response when normalizing optional fields.
   it(caseTitle(cases.unknownFields), () => {
     const data = {
       ...createResponse({
@@ -481,7 +514,7 @@ describe('parseVideosResponse response boundaries', () => {
     expect(data).toEqual(original)
   })
 
-  // API のタグの順序・重複・空文字列を変更せずに保持する．
+  // Preserve the API's tag order, duplicates and empty strings.
   it(caseTitle(cases.tags), () => {
     const tags = ['second', 'first', 'first', '']
 
@@ -491,7 +524,7 @@ describe('parseVideosResponse response boundaries', () => {
     })
   })
 
-  // タグが文字列の配列でなければ，その動画だけを不正とし，位置と固定の説明を返す．
+  // Flag only the affected video for a malformed tags array and return the path and fixed description.
   it.each(
     caseRows(cases.invalidTags, {
       string: {
@@ -509,7 +542,7 @@ describe('parseVideosResponse response boundaries', () => {
     expect(error.params).toEqual({ details: [{ path, message }] })
   })
 
-  // 言語の指定があれば localized を使い，欠けた項目だけを既定の文章で補う．
+  // Use localized text when a language is requested and fall back per missing field.
   it.each(
     caseRows(cases.localizedText, {
       noLanguage: {
@@ -562,7 +595,7 @@ describe('parseVideosResponse response boundaries', () => {
     })
   })
 
-  // localized がオブジェクトでなければ，その動画だけを不正とする．
+  // Flag only the affected video when localized is not an object.
   it(caseTitle(cases.invalidLocalized), () => {
     const error = expectItemFailure(createResponse({ snippet: { localized: 'invalid' } }))
 
@@ -573,7 +606,7 @@ describe('parseVideosResponse response boundaries', () => {
     })
   })
 
-  // 公開日時の時差を解釈し，同じ瞬間を表す UTC の ISO 8601 文字列へ変換する．
+  // Convert the publication timestamp's offset to an ISO 8601 UTC string for the same instant.
   it(caseTitle(cases.publicationOffset), () => {
     const result = parseVideosResponse(
       createResponse({ snippet: { publishedAt: '2026-01-02T12:04:05+09:00' } }),
@@ -594,7 +627,7 @@ describe('parseVideosResponse response boundaries', () => {
     })
   })
 
-  // Z・負の時差・閏日・小数秒を受理し，同じ瞬間を UTC のミリ秒精度で返す．
+  // Accept Z, negative offsets, leap days and fractional seconds and return UTC at millisecond precision.
   it.each(
     caseRows(cases.validPublicationDate, {
       utc: { input: '2026-01-02T03:04:05Z', expected: '2026-01-02T03:04:05.000Z' },
@@ -619,7 +652,7 @@ describe('parseVideosResponse response boundaries', () => {
     })
   })
 
-  // 日付だけの文字列から，提供されていない公開時刻を補わない．
+  // Reject date-only strings instead of supplying a publication time.
   it(caseTitle(cases.publicationDateOnly), () => {
     const error = expectItemFailure(createResponse({ snippet: { publishedAt: '2026-01-02' } }))
 
@@ -628,7 +661,7 @@ describe('parseVideosResponse response boundaries', () => {
     })
   })
 
-  // Date を生成できる値でも，入力が文字列でなければ自動変換しない．
+  // Require a string even for values from which JavaScript could construct a Date.
   it(caseTitle(cases.publicationDateObject), () => {
     const error = expectItemFailure(
       createResponse({ snippet: { publishedAt: new Date('2026-01-02T00:00:00.000Z') } }),
@@ -639,8 +672,8 @@ describe('parseVideosResponse response boundaries', () => {
     })
   })
 
-  // 構造・項目・値の不備を区別できる位置と説明を返す．
-  // 配列位置もドットで表し，実装のパス整形関数から期待値を生成しない．
+  // Return locations and descriptions that distinguish structural, field and value errors.
+  // Use fixed expected paths that express array indexes with dots, independently of production path formatting.
   it.each(
     caseRows(cases.errorPath, {
       response: {
@@ -692,7 +725,7 @@ describe('parseVideosResponse response boundaries', () => {
     expect(error.params).toEqual({ details: [{ path, message }] })
   })
 
-  // テキスト項目ごとに正しいパスを返し，別項目のエラーとして誤診断しない．
+  // Report each text field at its own path to avoid attributing errors to adjacent fields.
   it.each(
     caseRows(cases.snippetErrorPath, {
       title: 'title',
@@ -709,8 +742,8 @@ describe('parseVideosResponse response boundaries', () => {
     })
   })
 
-  // 換算後の範囲超過も，形式不正と同じ分類の中で個別の説明を持つ．
-  // 有限な範囲超過と Infinity の両方について，形式不正と取り違えないことを確認する．
+  // Keep range overflow in the same category as format errors but give it its own description.
+  // Classify both finite overflow and Infinity as range issues.
   it.each(
     caseRows(cases.durationRange, {
       aboveSafeLimit: 'PT9007199254740992S',
@@ -729,7 +762,7 @@ describe('parseVideosResponse response boundaries', () => {
     })
   })
 
-  // 数字が巨大でも，形式に合わなければ換算後の範囲検証へは進まない．
+  // Reject malformed syntax before post-conversion range validation, even with very large digits.
   it(caseTitle(cases.largeMalformedDuration), () => {
     // cspell:disable-next-line
     const duration = 'PT' + '9'.repeat(400) + 'Sextra'
@@ -748,7 +781,7 @@ describe('parseVideosResponse response boundaries', () => {
 })
 
 describe('parseVideosResponse additional metadata', () => {
-  // 統計値は数値へ変換せず，安全な整数を超える値も元の文字列のまま返す．欠けた値は null にする．
+  // Keep statistics as strings even beyond the safe integer range. Normalize missing values to null.
   it(caseTitle(cases.statisticsValues), () => {
     const data = createResponse({
       statistics: { viewCount: '18446744073709551615', commentCount: '0' },
@@ -768,7 +801,7 @@ describe('parseVideosResponse additional metadata', () => {
     })
   })
 
-  // 統計値が数字の文字列でなければ，その動画だけを不正とし，位置と固定の説明を返す．
+  // Flag only the affected video for a statistic outside the digit-string format and return its path and fixed description.
   it.each(
     caseRows(cases.invalidStatistics, {
       number: { statistics: { viewCount: 123 }, field: 'viewCount', message: 'Expected a string' },
@@ -791,7 +824,7 @@ describe('parseVideosResponse additional metadata', () => {
     })
   })
 
-  // 字幕の有無を表す文字列を，自動生成以外の字幕の有無として真偽値へ変換する．
+  // Convert the caption string to a boolean indicating the availability of non-automated captions.
   it.each(
     caseRows(cases.captionValues, {
       trueString: { caption: 'true', hasManualCaptions: true },
@@ -808,7 +841,7 @@ describe('parseVideosResponse additional metadata', () => {
     })
   })
 
-  // 字幕の有無が真偽値で返った場合は変換せず，その動画だけを不正とする．
+  // Reject a boolean caption value for that video without coercion.
   it(caseTitle(cases.invalidCaption), () => {
     const error = expectItemFailure(createResponse({ contentDetails: { caption: true } }))
 
@@ -819,7 +852,7 @@ describe('parseVideosResponse additional metadata', () => {
     })
   })
 
-  // 配信の状態は，API の 3 つの値をそのまま返す．
+  // Return the API's three live broadcast statuses unchanged.
   it.each(
     caseRows(cases.liveStatusValues, {
       none: 'none' as const,
@@ -835,7 +868,7 @@ describe('parseVideosResponse additional metadata', () => {
     })
   })
 
-  // 3 つ以外の配信の状態は，空の値へ変換せず，その動画だけを不正とする．
+  // Flag other live statuses for that video without converting them to empty values.
   it(caseTitle(cases.invalidLiveStatus), () => {
     const error = expectItemFailure(
       createResponse({ snippet: { liveBroadcastContent: 'completed' } }),
@@ -851,7 +884,7 @@ describe('parseVideosResponse additional metadata', () => {
     })
   })
 
-  // 配信の日時は時差を解釈して UTC へ変換し，欠けた日時は null にする．
+  // Convert broadcast timestamps to UTC using their offsets and missing timestamps to null.
   it(caseTitle(cases.liveStreamingDetailsValues), () => {
     const data = createResponse({
       liveStreamingDetails: {
@@ -878,7 +911,7 @@ describe('parseVideosResponse additional metadata', () => {
     })
   })
 
-  // 配信の日時が日時の文字列でなければ，その動画だけを不正とする．
+  // Flag only the affected video for a broadcast timestamp outside the date-time string format.
   it(caseTitle(cases.invalidLiveStreamingDetails), () => {
     const error = expectItemFailure(
       createResponse({ liveStreamingDetails: { actualEndTime: '2026-11-14' } }),
@@ -894,7 +927,7 @@ describe('parseVideosResponse additional metadata', () => {
     })
   })
 
-  // 配信中・配信予定で長さが決まっていない 0 秒だけを null にし，それ以外の秒数は変えない．
+  // Convert zero to null only for live or upcoming videos with undetermined duration and preserve other durations.
   it.each(
     caseRows(cases.liveDuration, {
       liveZero: { liveStatus: 'live' as const, duration: 'P0D', durationSeconds: null },
@@ -926,8 +959,8 @@ describe('parseVideosResponse additional metadata', () => {
 })
 
 describe('parseVideosResponse multiple validation problems', () => {
-  // 一つの項目で失敗しても，検証できる別の項目の問題を同じ詳細一覧へ集める．
-  // 列挙順に依存せず，問題の位置と説明，件数を確認する．
+  // Collect issues from other fields that can be checked independently when one field fails.
+  // Check issue paths, descriptions and counts independently of enumeration order.
   it(caseTitle(cases.multipleProblems), () => {
     const error = expectItemFailure(
       createResponse({
@@ -945,7 +978,7 @@ describe('parseVideosResponse multiple validation problems', () => {
         { path: '$.items.0.snippet.title', message: 'Expected a string or null' },
         { path: '$.items.0.snippet.publishedAt', message: 'Expected a valid date string' },
         { path: '$.items.0.snippet.thumbnails.0.url', message: 'Expected a non-empty string' },
-        // 同じパスでも，整数と非負という独立した条件の問題を両方保持する．
+        // Retain both the integer and nonnegative constraint issues even at the same path.
         { path: '$.items.0.snippet.thumbnails.0.width', message: 'Expected an integer' },
         { path: '$.items.0.snippet.thumbnails.0.width', message: 'Expected a non-negative value' },
         {
@@ -958,7 +991,7 @@ describe('parseVideosResponse multiple validation problems', () => {
     expect(error.params.details).toHaveLength(6)
   })
 
-  // 親の型が不正なら内部の項目は調べられないが，独立した別の親は検証できる．
+  // An invalid parent type prevents checking its own fields while leaving independent parents available for validation.
   it(caseTitle(cases.parentAndSibling), () => {
     const error = expectItemFailure(
       createResponse({ snippet: 123, contentDetails: { duration: false } }),
@@ -975,18 +1008,30 @@ describe('parseVideosResponse multiple validation problems', () => {
 })
 
 describe('parseVideosResponse unexpected exceptions', () => {
-  // getter 自体の失敗は，入力の型・値の不正とは区別する．
-  // 応答の入口と，ネストした変換対象の両方で，同じ例外を呼び出し元へ伝える．
+  // Distinguish a throwing getter from a type or value validation failure.
+  // Propagate the same exception from both the response root and nested transformations.
   it(caseTitle(cases.getterExceptions), () => {
     const cause = new Error('Unexpected property access failure')
     const inputs: unknown[] = [
       {
+        /**
+         * Simulates failure while reading the response envelope.
+         *
+         * @returns Never returns normally.
+         * @throws Throws the fixture's getter exception.
+         */
         get items() {
           throw cause
         },
       },
       createResponse({
         contentDetails: {
+          /**
+           * Simulates failure while reading an individual video's duration.
+           *
+           * @returns Never returns normally.
+           * @throws Throws the fixture's getter exception.
+           */
           get duration() {
             throw cause
           },
@@ -1002,7 +1047,7 @@ describe('parseVideosResponse unexpected exceptions', () => {
         caught = error
       }
 
-      // メッセージの一致だけではなく，元例外と同一の参照であることを確認する．
+      // Check exception identity independently of matching message text.
       expect(caught).toBe(cause)
     }
   })
@@ -1019,7 +1064,7 @@ describe('parseVideosResponse batch matching', () => {
       ],
     }
 
-    // API の応答順に依存せず ID で引けるようにし，欠落した ID を勝手に補完しない．
+    // Index by ID independently of response order and leave missing IDs absent.
     const videos = expectSuccess(data, [YTF.VIDEO_ID.DEFAULT, secondId, missingId])
 
     expect(videos.size).toBe(2)
@@ -1053,7 +1098,7 @@ describe('parseVideosResponse batch matching', () => {
   )('$name', ({ data: { items, index, message } }) => {
     const error = expectFailure({ items })
 
-    // 応答 ID を捨てたり Map で上書きしたりせず，位置と固定の説明を返す．
+    // Report the location and fixed message instead of dropping response IDs or overwriting Map entries.
     expect(error.params).toEqual({ details: [{ path: `$.items.${index}.id`, message }] })
     expect(JSON.stringify(error.params)).not.toContain(YTF.VIDEO_ID.DEFAULT)
     expect(JSON.stringify(error.params)).not.toContain('abcdefghijk')
@@ -1065,7 +1110,7 @@ describe('parseVideosResponse batch matching', () => {
       items: [{ id: 'abcdefghijk' }, { id: 'abcdefghijk' }],
     })
 
-    // 同じ ID が未要求かつ重複している場合も，それぞれの違反を保持する．
+    // Retain both issues when an unexpected ID occurs twice.
     expect(error.params.details).toEqual([
       { path: '$.items.0.id', message: 'Video ID was not requested' },
       { path: '$.items.1.id', message: 'Video ID was not requested' },
@@ -1084,7 +1129,7 @@ describe('parseVideosResponse batch matching', () => {
 
     const error = expectItemFailure(data, 'abcdefghijk', requestedIds)
 
-    // 1 件の不正な値で，同じ応答の正常な動画の結果を失わない．
+    // Preserve valid video results from the same response when one item contains an invalid value.
     expect(expectSuccess(data, requestedIds).get(YTF.VIDEO_ID.DEFAULT)).toEqual(
       success(expectedMinimalVideoInfo),
     )

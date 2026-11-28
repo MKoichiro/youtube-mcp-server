@@ -5,13 +5,13 @@ import { parseWebVttCues } from '#src/ytDlp/transcript/parseWebVttCues'
 import type { TranscriptSegment } from '#src/ytDlp/transcript/transcriptSegment'
 
 /**
- * WebVTT 全文を，ファイルに現れる順に返却用の字幕へ変換する．
+ * Converts a WebVTT document into transcript segments in source order.
  *
- * @param webVtt - 取得した WebVTT 全文．
- * @param checkDeadline - 字幕要求が期限切れまたは中止済みなら，その理由を投げる関数．省略時はこの検査を行わない．
- * @returns 成功時は区間順の字幕配列．区間が 0 件なら空配列を返す．
- * 署名またはブロックの構造が不正な場合は，文書全体の失敗 Result を返す．
- * @throws checkDeadline が投げた理由や，解析・本文整形で生じた想定外の例外をそのまま伝える．
+ * @param webVtt - Complete WebVTT source text.
+ * @param checkDeadline - Optional function that throws the reason if the request expired or was cancelled.
+ * @returns An array of segments in source order, empty if the document has no cues.
+ * An invalid signature or block structure yields a failure for the whole document.
+ * @throws Propagates exceptions from checkDeadline, parsing, or cue text formatting.
  */
 export const convertWebVtt = (
   webVtt: string,
@@ -26,11 +26,11 @@ export const convertWebVtt = (
       return cue
     }
     const { startSeconds, endSeconds, rawText, timingErrors } = cue.data
-    // 時刻が不正な区間でも，読み取れた本文を保持する．
+    // Preserve decoded text even if the cue timing is invalid.
     const text = formatWebVttCueText(rawText)
     checkDeadline?.()
 
-    // 逆転した時刻など，数値を両方読めても理由が記録されている場合がある．
+    // A timing error can exist even with two numeric timestamps, for example if they are reversed.
     if (startSeconds !== null && endSeconds !== null && timingErrors.length === 0) {
       segments.push({ startSeconds, endSeconds, text })
     } else {

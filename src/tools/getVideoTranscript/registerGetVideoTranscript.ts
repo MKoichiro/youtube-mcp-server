@@ -9,20 +9,20 @@ import {
 import { getVideoTranscriptInputSchema } from './schema/inputSchema.ts'
 import { getVideoTranscriptOutputSchema } from './schema/structuredContentSchema.ts'
 
-/** 登録と実行時のログで共有する Tool の名前． */
+/** Tool name used for registration and logging. */
 const TOOL_NAME = 'get-video-transcript'
 
 /**
- * 公開動画の時刻付き字幕をページ単位で返す Tool を MCP サーバーへ登録する．
+ * Registers the paginated subtitle tool on an MCP server.
  *
  * @remarks
- * SDK が入力を検証した後，要求の中止シグナルを runTool に渡す．
- * {@link handleGetVideoTranscript} が初回と続きの取得を振り分け，runTool が結果を MCP 応答に変換する．
+ * The SDK validates the input and the shared runner passes cancellation to {@link handleGetVideoTranscript}.
  *
- * @param server - Tool を登録する MCP サーバー．
- * @param dependencies - YouTube クライアント，字幕の保持領域，後片付けの登録先．
- * @param runTool - 同じサーバーの Tool で共有する実行関数．
- * @throws 同名の Tool が登録済みの場合，SDK が Error を投げる．
+ * @param server - MCP server on which to register the tool.
+ * @param dependencies - Shared YouTube client, transcript store, and cleanup tracker.
+ * @param runTool - Runner shared by tools on this server.
+ * @returns No value.
+ * @throws The SDK throws if the tool name is already registered.
  */
 export const registerGetVideoTranscript = (
   server: McpServer,

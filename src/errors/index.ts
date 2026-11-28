@@ -6,12 +6,12 @@ export { ERROR_NAMES } from './errorConfigs.ts'
 export type { ErrorName, ErrorParams } from './errorConfigs.ts'
 
 /**
- * 指定した分類に対応する，エラー生成時のオプション．
+ * Construction options for the specified error category.
  *
  * @remarks
- * ErrorParams に undefined を含む分類では params を省略できる．
- * undefined だけの分類では Exclude の結果が never となり，
- * params 自体を指定できなくなる．
+ * Categories whose ErrorParams type includes undefined allow params to be omitted.
+ * For categories typed only as undefined, Exclude yields never,
+ * so the caller cannot supply params.
  */
 export type AppErrorOptions<Name extends ErrorName = ErrorName> = {
   [Key in Name]: {
@@ -22,15 +22,15 @@ export type AppErrorOptions<Name extends ErrorName = ErrorName> = {
 }[Name]
 
 /**
- * 分類名と，その分類に対応するオプションの組．
+ * A category name paired with its matching construction options.
  *
  * @remarks
- * 分類ごとに引数の組を作り，そのいずれかを受け付ける型にする．
- * params が必須の分類では，第 2 引数の options も必須になる．
- * 任意の options には，省略と同じ意味の undefined も指定できる．
+ * Each category contributes one possible argument tuple.
+ * Categories requiring params also require the second argument, options.
+ * Optional options accept an explicit undefined as well as omission.
  *
- * 名前の型とオプションの型を別々に列挙すると，
- * 別の分類の params を組み合わせられるため，引数全体を組として扱う．
+ * Keeping the name and options together in a tuple
+ * prevents callers from passing another category's params.
  */
 export type AppErrorArgs = {
   [Name in ErrorName]: undefined extends ErrorParams[Name]
@@ -38,20 +38,20 @@ export type AppErrorArgs = {
     : [name: Name, options: AppErrorOptions<Name>]
 }[ErrorName]
 
-// 実行時のクラスは一度だけ生成する．この変数は外へ公開しない．
+// Create the runtime class once and keep this binding private.
 const AppErrorClass = createAppErrorClass(errorConfigs)
 
-/** このアプリのエラーインスタンスの型． */
+/** An instance of the application's error class. */
 export type AppError = InstanceType<typeof AppErrorClass>
 
 /**
- * このアプリで共有するエラークラス．
+ * Error class shared throughout the application.
  *
  * @remarks
- * 実行時のクラスを変更せず，公開するコンストラクターの引数を限定する．
- * 型アサーションは使わず，この型で許可した引数を
- * AppErrorClass が受け取れることも TypeScript に検査させる．
+ * Its public constructor type narrows the arguments accepted by the runtime class.
+ * Assignment to the explicit type lets TypeScript verify
+ * that AppErrorClass accepts every permitted argument tuple.
  *
- * 各処理はこの値を import するため，instanceof AppError も一貫して使える．
+ * Importing this value gives all modules the same constructor for instanceof checks.
  */
 export const AppError: new (...args: AppErrorArgs) => AppError = AppErrorClass

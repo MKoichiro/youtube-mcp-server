@@ -3,7 +3,7 @@ import type { Result } from '#src/result/index'
 import { failure, success } from '#src/result/index'
 import { parseWebVttTimestamp } from '#src/ytDlp/transcript/parseWebVttTimestamp'
 
-/** 表示区間 1 件の時刻と，タグ・文字参照を含む元の本文．timingErrors には時刻行から判明した理由を格納する． */
+/** Timing and raw tagged text of one cue. timingErrors describes problems detected in its timing line. */
 export type WebVttCue = {
   readonly startSeconds: number | null
   readonly endSeconds: number | null
@@ -11,10 +11,16 @@ export type WebVttCue = {
   readonly timingErrors: readonly string[]
 }
 
-// WebVTT の開始時刻と終了時刻を区切る記号．時刻行の識別にも使う．
+// Separator between WebVTT start and end timestamps, also used to recognize timing lines.
 const arrow = '-->'
 
-// 改行を LF にそろえた文字列から，指定位置の 1 行だけを読む．
+/**
+ * Reads one line from an LF-normalized string at the given offset.
+ *
+ * @param input - WebVTT document with LF line endings.
+ * @param start - UTF-16 offset of the line to read.
+ * @returns Line text without the terminator and the offset of the next line or end of input.
+ */
 const readLine = (input: string, start: number) => {
   const newline = input.indexOf('\n', start)
   return newline < 0
@@ -22,7 +28,13 @@ const readLine = (input: string, start: number) => {
     : { text: input.slice(start, newline), next: newline + 1 }
 }
 
-// 本文・ヘッダー・コメントの終端を探す．空行が欠けても次の時刻行を消費しない．
+/**
+ * Finds the end of cue text, a header, or a comment without consuming a timing line after a missing blank line.
+ *
+ * @param input - WebVTT document with LF line endings.
+ * @param start - UTF-16 offset at which scanning starts.
+ * @returns The offset of the next blank or timing line, or the end of the input.
+ */
 const findBoundary = (input: string, start: number): number => {
   let position = start
   while (position < input.length) {
@@ -35,11 +47,17 @@ const findBoundary = (input: string, start: number): number => {
   return position
 }
 
+/**
+ * Reads cue timestamps and records timing errors independently of cue text.
+ *
+ * @param line - A timing line containing the WebVTT arrow separator.
+ * @returns Start and end times in seconds, null for invalid timestamps, and any detected timing errors.
+ */
 const parseTimingLine = (line: string) => {
   const separator = line.indexOf(arrow)
   const start = /^[ \t\f]*([^ \t\f]+)[ \t\f]*$/u.exec(line.slice(0, separator))?.[1] ?? ''
   const tail = line.slice(separator + arrow.length)
-  // 終了時刻の後ろには表示位置などの設定が続くことがある．
+  // Display settings may follow the end timestamp.
   const end = /^[ \t\f]*([^ \t\f]*)/u.exec(tail)?.[1] ?? ''
   const startSeconds = parseWebVttTimestamp(start)
   const endSeconds = parseWebVttTimestamp(end)
@@ -61,13 +79,13 @@ const parseTimingLine = (line: string) => {
 }
 
 /**
- * WebVTT の各表示区間をファイル順に読み出す．
+ * Yields WebVTT cues in file order.
  *
- * @param webVtt - 取得した WebVTT 全文．
- * @returns 識別できた区間を成功 Result として順に返すイテレーター．
- * 署名不正または識別不能なブロックでは TRANSCRIPT_WEBVTT_INVALID を 1 件返して反復を終える．
- * ブロックを識別できない場合，cause.offset は改行を LF にそろえた文字列内の UTF-16 コード単位の位置．
- * @throws 解析中に生じた想定外の例外をそのまま伝える．
+ * @param webVtt - Complete WebVTT source text.
+ * @returns An iterator yielding each recognized cue as a success result.
+ * An invalid signature or unrecognized block yields TRANSCRIPT_WEBVTT_INVALID once and ends iteration.
+ * For an unrecognized block, cause.offset is the UTF-16 code unit offset in the LF-normalized text.
+ * @throws Propagates unexpected parsing exceptions during iteration.
  */
 export function* parseWebVttCues(webVtt: string): Generator<Result<WebVttCue>, void> {
   const input = webVtt.replace(/\r\n?/gu, '\n').replaceAll('\0', '\uFFFD')
@@ -77,7 +95,7 @@ export function* parseWebVttCues(webVtt: string): Generator<Result<WebVttCue>, v
     return
   }
 
-  // YouTube がヘッダー内に出す Kind や Language などの行を読み飛ばす．
+  // Skip YouTube header metadata such as Kind and Language.
   let position = findBoundary(input, header.next)
   while (position < input.length) {
     const blockStart = position
@@ -89,7 +107,7 @@ export function* parseWebVttCues(webVtt: string): Generator<Result<WebVttCue>, v
     if (!line.text.includes(arrow)) {
       const following = readLine(input, position)
       if (following.text.includes(arrow)) {
-        // 時刻行の直前の 1 行は任意の字幕 ID．
+        // A single line before a timing line is an optional cue identifier.
         line = following
         position = line.next
       } else if (/^(?:NOTE(?:[ \t]|$)|(?:STYLE|REGION)[ \t\f]*$)/u.test(line.text)) {
@@ -103,7 +121,7 @@ export function* parseWebVttCues(webVtt: string): Generator<Result<WebVttCue>, v
 
     const bodyStart = position
     position = findBoundary(input, bodyStart)
-    // 最後の行終端だけを除き，本文中の改行やスペースだけの行も保持する．
+    // Remove only the final line ending. Preserve internal newlines and lines containing spaces.
     const bodyEnd = position > bodyStart && input[position - 1] === '\n' ? position - 1 : position
     yield success({ ...parseTimingLine(line.text), rawText: input.slice(bodyStart, bodyEnd) })
   }

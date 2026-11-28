@@ -10,11 +10,10 @@ import { resolveWindowsAuthStorePath } from './createWindowsAuthStoreReader.ts'
 import { protectWindowsAuthRecord } from './windowsAuthStoreProtection.ts'
 
 /**
- * Google 連携状態の検証済み JSON を，Windows ユーザーの暗号化ファイルに保存する関数を作る．
+ * Create a writer that encrypts the record and atomically replaces the Windows store file.
  *
- * @param localAppData - 読み出しと同じローカルアプリデータの絶対パス．
- * @returns 更新用のロックを保持している間に呼ぶ書き込み関数．
- * 暗号文を最後まで書き，同じディレクトリ内で保存先の名前に置き換えた後に成功を返す．
+ * @param localAppData - Absolute application data directory used by the reader. Defaults to `LOCALAPPDATA`.
+ * @returns A writer to call under the lock. It reports success after the complete ciphertext replaces the destination.
  */
 export const createWindowsAuthStoreWriter = (
   localAppData = process.env.LOCALAPPDATA ?? '',
@@ -42,7 +41,7 @@ export const createWindowsAuthStoreWriter = (
       await mkdir(win32.dirname(recordPath), { recursive: true })
       const tempPath = `${recordPath}.${randomUUID()}.tmp`
 
-      // ファイルを閉じてから rename するため，ハンドルの有効範囲をここに限る．
+      // Limit the handle's lifetime so the temporary file is closed before the rename.
       {
         await using file = await open(tempPath, 'wx')
         ownedTempPath = tempPath
@@ -52,7 +51,7 @@ export const createWindowsAuthStoreWriter = (
       await rename(tempPath, recordPath)
       return success(undefined)
     } catch {
-      // 作成に成功した一時ファイルだけを片付ける．保存先の既存記録は削除しない．
+      // Clean up only a temporary file created by this attempt. Preserve the existing record.
       if (ownedTempPath !== undefined) {
         await unlink(ownedTempPath).catch(() => undefined)
       }

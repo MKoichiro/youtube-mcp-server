@@ -11,7 +11,7 @@ import { wslAuthStoreAttributes, type WslAuthStoreItemLocation } from './findWsl
 import { lockedExitCode, wslAuthStoreSecretSession } from './wslAuthStoreSecretSession.ts'
 
 const writeSecret = `${wslAuthStoreSecretSession}
-# 書き手が途中で終了しても，途切れた記録を保存しない．
+# Reject truncated input if the writer exits before sending the entire record.
 value = sys.stdin.buffer.read()
 if not value or len(value) != int(sys.argv[4]):
     sys.exit(1)
@@ -35,12 +35,11 @@ with_session(write_item)
 `
 
 /**
- * 更新ロック内で読み出した場所に，検証済みの Google 連携記録を保存する関数を作る．
+ * Create a writer for the location read under the store lock.
  *
- * @param location - 読み出しに使ったコレクションと項目のパス．項目が未作成なら itemPath は null．
- * @param lock - 取得済みのロック．保存を行う Python にも継承させ，その終了まで排他を保つ．
- * @returns 同じ排他区間内で呼ぶ書き込み関数．対象が変わっていれば AUTH_STORE_UNAVAILABLE，施錠されていれば AUTH_STORE_LOCKED を返す．
- * ロック解放後の呼び出しは AUTH_STORE_UNAVAILABLE を返す．
+ * @param location - Collection and item paths from the read. A `null` item path means the record must be created.
+ * @param lock - Open lock handle inherited by the Python writer until it exits.
+ * @returns A writer for use under the lock. It reports failure if the handle has been closed, the target has changed or the store is locked.
  */
 export const createWslAuthStoreWriter = (
   { collectionPath, itemPath }: WslAuthStoreItemLocation,

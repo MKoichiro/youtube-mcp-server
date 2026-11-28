@@ -8,19 +8,14 @@ import { registerListPlaylistItems } from './listPlaylistItems/registerListPlayl
 import { createToolRunner } from './runTool.ts'
 
 /**
- * 公開するすべての Tool を MCP サーバーへ登録する．
+ * Registers every public tool on one MCP instance, using a shared {@link createToolRunner} to track all executions.
  *
- * @remarks
- * `server` ごとに一度呼ぶ．{@link createToolRunner} で runner を 1 つ作り，同じ runTool を各 Tool の登録関数へ渡す．
- * そのため，どの Tool の実行も同じ runner が追跡し，返す待機関数 1 つで全 Tool の終了を待てる．
- * 登録時には YouTube API を呼ばず，transport の接続やサーバーの起動・終了も行わない．
- * 中止通知や終了期限の管理は行わない．
- *
- * @param server - Tool を登録する `McpServer` のインスタンス．
- * @param dependencies - 起動時に用意した動画・字幕用の依存先と，一覧用の認可取得関数．
- * @returns 呼び出した時点で実行中の Tool が，成功・失敗にかかわらずすべて終了するまで待つ関数．
- * 接続を閉じてから呼ぶ．
- * @throws 同名の Tool が `server` に登録済みの場合，SDK が `Error` を投げる．
+ * @param server - MCP instance on which to register the tools.
+ * @param dependencies - Shared video and subtitle dependencies and the playlist authorization
+ * provider.
+ * @returns A function to call after closing the connection. Its promise settles when all tool calls
+ * pending at invocation have finished.
+ * @throws The SDK throws if a tool name is already registered.
  */
 export const registerTools = (
   server: McpServer,

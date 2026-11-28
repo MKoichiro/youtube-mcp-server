@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 
-/** MCP エラー応答の共通検証に必要なフィールド． */
+/** Subset of the MCP tool result inspected by error assertions. */
 export type McpToolResultLike = {
   isError?: boolean | undefined
   structuredContent?: unknown
@@ -11,16 +11,12 @@ export type McpToolResultLike = {
 }
 
 /**
- * 指定した文言を含む MCP エラー応答を確認する．
+ * Check the MCP error flag, absence of structured content and single text block containing the expected text.
  *
- * @remarks
- * isError が true で，structuredContent が未定義であることを確認する．
- * content が文字列の text を持つテキストブロック 1 件であることも確認する．
- *
- * @param result - MCP Tool の応答．
- * @param messagePart - エラーテキストに含まれることを確認する文言．
- * @returns ログなどの追加検証に使う，実際のエラーテキスト全文．
- * @throws 応答の形式や文言が条件を満たさない場合にアサーションが失敗する．
+ * @param result - MCP tool response under test.
+ * @param messagePart - Substring required in the error text.
+ * @returns The full error text for further assertions.
+ * @throws If the response shape or text fails an assertion.
  */
 export const expectMcpErrorContaining = (
   result: McpToolResultLike,

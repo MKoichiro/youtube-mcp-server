@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util'
 
-/** 実行ファイルの入口が選ぶサーバー起動または端末の認証操作． */
+/** Server startup or terminal authentication action selected by the entry point. */
 export type CliCommand =
   | { readonly kind: 'server'; readonly transport: 'stdio' | 'http' }
   | { readonly kind: 'login'; readonly clientFilePath?: string }
@@ -8,10 +8,10 @@ export type CliCommand =
   | { readonly kind: 'logout' }
 
 /**
- * コマンドライン引数から実行する操作を選ぶ．
+ * Selects an action from the command-line arguments.
  *
- * @param argv - 実行ファイル名の後にある引数．ファイルパスは入力どおりに渡す．
- * @returns 実行する操作．引数が不正なら null とし，入力値や解析例外を外へ渡さない．
+ * @param argv - Arguments following the executable name. File paths are forwarded verbatim.
+ * @returns The selected action, or null for invalid arguments. Input and parser errors stay private.
  */
 export const parseCliArgs = (argv: readonly string[]): CliCommand | null => {
   try {

@@ -1,12 +1,12 @@
 /**
- * MCP の初期化応答とログで共通に使用するサーバー情報．
+ * Server identity shared by MCP initialization responses and logs.
  *
  * @remarks
- * `package.json` から実行時に読み込む値ではなく，ここで定義した定数を使用する．
+ * These constants are defined here independently of runtime reads of package.json.
  */
 export const SERVER_INFO = {
-  /** MCP クライアントとログに示すサーバーの識別名． */
+  /** Server name exposed to MCP clients and logs. */
   NAME: '@bird-at-nemo/youtube-mcp-server',
-  /** MCP クライアントとログに示すサーバーのバージョン． */
+  /** Server version exposed to MCP clients and logs. */
   VERSION: '1.0.0',
 } as const

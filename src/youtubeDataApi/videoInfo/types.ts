@@ -1,110 +1,117 @@
 /**
- * 検証・変換済みのサムネイル 1 件の URL と寸法．全フィールドを必ず持つ．
+ * URL and dimensions of a parsed thumbnail. All fields are present.
  *
  * @remarks
- * 欠損した寸法を `null` にそろえた形を表す．
- * URL は空でない文字列とし，構文や到達可能性までは検証しない．
- * 幅と高さは非負の安全な整数，または未提供を表す `null` になる．
+ * The URL is a nonempty string. Dimensions are nonnegative safe integers in pixels, or null when
+ * missing.
  */
 export type Thumbnail = {
-  /** サムネイルの URL 文字列． */
+  /** Thumbnail URL. */
   readonly url: string
-  /** 幅（ピクセル）．取得できない場合は null． */
+  /** Width in pixels, or null when unavailable. */
   readonly width: number | null
-  /** 高さ（ピクセル）．取得できない場合は null． */
+  /** Height in pixels, or null when unavailable. */
   readonly height: number | null
 }
 
 /**
- * 統計値．各値は uint64 の値を表す 10 進数字の文字列で，数値へ変換しない．全フィールドを必ず持つ．
+ * Required statistic fields. Each available count is an unsigned 64-bit decimal string.
  *
  * @remarks
- * API が値を返さない場合は null にする．
- * 例えばコメントが無効な動画では，commentCount を返さない（2026-11-14 の実 API 確認）．
- * 欠損を "0" とはみなさない．
+ * A missing count is null. For example, the API omitted commentCount for a video with disabled
+ * comments in a live API check on 2026-11-14.
  */
 export type VideoStatistics = {
-  /** 再生回数．取得できない場合は null． */
+  /** View count, or null when unavailable. */
   readonly viewCount: string | null
-  /** 高評価数．取得できない場合は null． */
+  /** Like count, or null when unavailable. */
   readonly likeCount: string | null
-  /** コメント数．取得できない場合は null． */
+  /** Comment count, or null when unavailable. */
   readonly commentCount: string | null
 }
 
 /**
- * snippet.liveBroadcastContent が表す，配信の状態．
+ * Live broadcast state from snippet.liveBroadcastContent.
  *
  * @remarks
- * none は配信ではない動画と配信が終わった動画の両方を表し，両者を区別しない．
- * 配信が終わったかどうかは，LiveStreamingDetails の actualEndTime で判断できる．
+ * Both ordinary videos and ended streams use none. An actualEndTime identifies an ended stream.
+ *
+ * @inline
  */
 export type LiveStatus = 'none' | 'upcoming' | 'live'
 
-/** 配信の予定・開始・終了の日時．各値は UTC の ISO 8601 文字列．全フィールドを必ず持つ． */
+/** Required scheduled start, actual start, and actual end fields in UTC ISO 8601 format. */
 export type LiveStreamingDetails = {
-  /** 配信の開始予定日時．取得できない場合は null． */
+  /** Scheduled start time, or null when unavailable. */
   readonly scheduledStartTime: string | null
-  /** 配信を実際に開始した日時．開始前などで取得できない場合は null． */
+  /** Actual start time, or null when unavailable, including before the stream starts. */
   readonly actualStartTime: string | null
-  /** 配信を実際に終了した日時．終了前などで取得できない場合は null． */
+  /** Actual end time, or null when unavailable, including before the stream ends. */
   readonly actualEndTime: string | null
 }
 
 /**
- * parseVideosResponse が YouTube API の応答から検証・変換して返す，動画 1 本分の情報．
+ * Parsed and normalized API metadata for one video. All fields are present and generally use null
+ * for unavailable values.
  *
  * @remarks
- * 全フィールドを必ず持ち，取得できない任意項目は原則として null にする．
- * サムネイル候補やタグがない場合は空配列となり，thumbnails と tags 自体は null を含まない．
- * statistics と liveStreamingDetails は常にオブジェクトとし，取得できない値を null にする．
- * publishedAt は UTC の ISO 8601 文字列とし，取得できない場合は null にする．
- * 解析時にタイトル・説明文を短縮したり，サムネイル候補を選別したりしない．
- * 同じ動画への複数の入力が同じオブジェクトを参照するため，全プロパティを readonly とする．
+ * Thumbnails and tags use empty arrays. Statistics and live timing are always objects with nullable
+ * fields. Parsing preserves the full text and all thumbnail candidates.
+ * Fields are readonly because several input references can share the same parsed object.
  */
 export type VideoMetadata = {
-  /** 検証済みの 11 文字の動画 ID． */
+  /** Validated 11-character video ID. */
   readonly videoId: string
-  /** 動画タイトル．取得できない場合は null． */
+  /** Video title, or null when unavailable. */
   readonly title: string | null
-  /** 投稿元チャンネルの ID．取得できない場合は null． */
+  /** Publishing channel ID, or null when unavailable. */
   readonly channelId: string | null
-  /** 投稿元チャンネルの表示名．取得できない場合は null． */
+  /** Publishing channel name, or null when unavailable. */
   readonly channelTitle: string | null
-  /** 公開日時を表す UTC の ISO 8601 文字列．取得できない場合は null． */
+  /** Publication time as a UTC ISO 8601 string, or null when unavailable. */
   readonly publishedAt: string | null
-  /** 動画時間の総秒数．取得できない場合と，配信中・配信予定で長さが決まっていない場合は null． */
+  /**
+   * Duration in seconds, or null when unavailable or when an upcoming or live stream has no known
+   * length.
+   */
   readonly durationSeconds: number | null
-  /** サムネイル候補の一覧．候補がない場合は空配列． */
+  /** Thumbnail candidates, or an empty array when none are supplied. */
   readonly thumbnails: readonly Thumbnail[]
-  /** 動画 ID から組み立てた https://www.youtube.com/watch?v=... 形式の URL． */
+  /** YouTube watch URL built from the video ID. */
   readonly normalizedVideoUrl: string
-  /** 再生回数・高評価数・コメント数． */
+  /** View, like, and comment counts. */
   readonly statistics: VideoStatistics
-  /** 自動生成以外の字幕がある場合に true．自動生成字幕だけの動画は false．取得できない場合は null． */
+  /** Whether the video has captions other than automatic captions. Null when unavailable. */
   readonly hasManualCaptions: boolean | null
-  /** 動画のタイトルと説明文の既定言語．返した文章の言語ではない．取得できない場合は null． */
+  /**
+   * Default language of the title and description, independent of any localization returned. Null
+   * when unavailable.
+   */
   readonly defaultLanguage: string | null
-  /** 動画の既定の音声言語．取得できない場合は null． */
+  /** Default audio language, or null when unavailable. */
   readonly defaultAudioLanguage: string | null
-  /** 配信の状態．取得できない場合は null． */
+  /** Live broadcast state, or null when unavailable. */
   readonly liveStatus: LiveStatus | null
-  /** 配信の予定・開始・終了の日時． */
+  /** Scheduled start, actual start, and actual end times. */
   readonly liveStreamingDetails: LiveStreamingDetails
-  /** 短縮していない説明文．取得できない場合は null． */
+  /** Full description before truncation, or null when unavailable. */
   readonly description: string | null
-  /** API が返したタグの一覧．順序・重複を保持し，タグがない場合は空配列． */
+  /** Tags in API order, including duplicates. Empty when none are available. */
   readonly tags: readonly string[]
 }
 
-/** 一回の動画取得で必要な，正規化済み ID と API の取得条件． */
+/** Normalized IDs and retrieval settings for one API call. */
 export type VideosRequest = {
-  /** 1 件以上の正規化・重複除去済み動画 ID．入力ごとの対応は Tool 側で別に保持する． */
+  /**
+   * One or more normalized, deduplicated IDs. The tool separately tracks the original input order.
+   */
   readonly videoIds: readonly string[]
-  /** タイトル・説明文の希望言語．省略時は動画の既定言語を取得する． */
+  /** Preferred language for titles and descriptions. Omit to use the video's default. */
   readonly language?: string
-  /** 取得対象の入力が一つでも説明文を必要とする場合に true．文字数制限は取得後に適用する． */
+  /**
+   * Whether any valid input requires a description. Per-input truncation is applied after retrieval.
+   */
   readonly includeDescription: boolean
-  /** 取得対象の入力が一つでもタグを必要とする場合に true． */
+  /** Whether any valid input requires tags. */
   readonly includeTags: boolean
 }

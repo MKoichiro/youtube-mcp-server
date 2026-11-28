@@ -7,21 +7,20 @@ import { handleListMyPlaylists } from './handleListMyPlaylists.ts'
 import { listMyPlaylistsInputSchema } from './schema/inputSchema.ts'
 import { listMyPlaylistsOutputSchema } from './schema/structuredContentSchema.ts'
 
-/** 登録と実行時のログで共有する Tool の名前． */
+/** Tool name used for registration and logging. */
 const TOOL_NAME = 'list-my-playlists'
 
 /**
- * 選択中の YouTube チャンネルが所有する再生リストを読む Tool を MCP サーバーへ登録する．
+ * Registers the tool that lists playlists owned by the active YouTube channel.
  *
  * @remarks
- * Google 未連携でも登録できる．SDK が入力を検証した後，runTool が要求の中止シグナルを
- * {@link handleListMyPlaylists} に渡し，ハンドラーの結果を MCP 応答に変換する．
+ * Registration is available before Google authorization. The SDK validates input and the shared runner calls {@link handleListMyPlaylists}.
  *
- * @param server - Tool を登録する MCP サーバー．
- * @param getActiveChannelClient - ハンドラーが要求ごとに選択中のチャンネルの認可を取得する関数．
- * @param runTool - 同じサーバーの Tool で共有する実行関数．
- * @returns 登録を終え，値は返さない．
- * @throws 同名の Tool が登録済みの場合，SDK が Error を投げる．
+ * @param server - MCP server on which to register the tool.
+ * @param getActiveChannelClient - Resolves authorization for the channel selected at request time.
+ * @param runTool - Runner shared by tools on this server.
+ * @returns No value.
+ * @throws The SDK throws if the tool name is already registered.
  */
 export const registerListMyPlaylists = (
   server: McpServer,

@@ -13,12 +13,12 @@ import {
 import type { CliCommand } from './parseCliArgs.ts'
 
 /**
- * 端末から指定された認証操作をこの環境の保管庫で実行する．
+ * Runs the requested terminal authentication action against the local store.
  *
- * @param command - 引数解析で確定した login，use，logout のいずれか．
- * @param signal - 端末からの中断を，選んだ認証処理が完了するまで伝えるシグナル．
- * @returns 成功時は端末に表示する完了メッセージ．認証・保管庫の失敗時は検出元の AppError を返す．
- * @throws チャンネル選択の端末入出力などで発生した予期しない例外．
+ * @param command - The parsed login, use, or logout action.
+ * @param signal - Signal that carries terminal cancellation through completion of the selected action.
+ * @returns A confirmation message on success or the original AppError from authentication or storage.
+ * @throws Propagates unexpected exceptions, including terminal I/O errors during channel selection.
  */
 export const runAuthCommand = async (
   command: Exclude<CliCommand, { kind: 'server' }>,

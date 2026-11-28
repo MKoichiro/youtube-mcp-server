@@ -2,17 +2,49 @@ import { z } from 'zod'
 
 import type { TranscriptPage } from '#src/tools/getVideoTranscript/transcriptPage'
 
+/**
+ * Validates a nonnegative time in seconds from the start of the video.
+ *
+ * @example
+ * ```ts
+ * seconds.parse(2.5)
+ * ```
+ */
 const seconds = z.number().nonnegative().describe('Seconds from the start of the video.')
+/**
+ * Validates the marker included on every fragment of a split segment.
+ *
+ * @example
+ * ```ts
+ * partial.parse(true)
+ * ```
+ */
 const partial = z.literal(true).describe('Present on every fragment of a split segment.')
 
-/** 異常なく変換できた，分割前の字幕区間． */
+/**
+ * Validates a complete transcript segment whose WebVTT fields were parsed successfully.
+ *
+ * @example
+ * ```ts
+ * segmentSchema.parse({ startSeconds: 0, endSeconds: 2.5, text: 'Hello' })
+ * ```
+ */
 const segmentSchema = z.strictObject({
   startSeconds: seconds,
   endSeconds: seconds,
   text: z.string(),
 })
 
-/** 変換中に異常が見つかった区間．読めた値は残し，読み取りの失敗や時刻の逆転を error.message で説明する． */
+/**
+ * Validates a segment with a parsing or timing error. Fields that could be read are preserved.
+ *
+ * @example
+ * ```ts
+ * segmentWithErrorSchema.parse({
+ *   startSeconds: null, endSeconds: 2.5, text: 'Hello', error: { message: 'Invalid start time' },
+ * })
+ * ```
+ */
 const segmentWithErrorSchema = z.strictObject({
   startSeconds: seconds.nullable(),
   endSeconds: seconds.nullable(),
@@ -20,7 +52,25 @@ const segmentWithErrorSchema = z.strictObject({
   error: z.strictObject({ message: z.string() }),
 })
 
-/** 字幕の成功応答 1 ページ．途中のページも最終ページも，同じ 5 項目を返す． */
+/**
+ * Validates a transcript page. Both intermediate and terminal pages carry the same five fields.
+ *
+ * @example
+ * ```ts
+ * getVideoTranscriptOutputSchema.parse({
+ *   videoId: 'dQw4w9WgXcQ', language: 'en', subtitleType: 'manual',
+ *   segments: [{ startSeconds: 0, endSeconds: 2.5, text: 'Hello' }],
+ *   nextCursor: 'cursor-for-next-page',
+ * })
+ * ```
+ *
+ * @example
+ * ```ts
+ * getVideoTranscriptOutputSchema.parse({
+ *   videoId: 'dQw4w9WgXcQ', language: 'en', subtitleType: 'manual', segments: [], nextCursor: null,
+ * })
+ * ```
+ */
 export const getVideoTranscriptOutputSchema = z.strictObject({
   videoId: z.string().describe('The normalized YouTube video ID.'),
   language: z.string().nullable().describe('Subtitle language, or null when unknown.'),

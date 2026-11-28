@@ -4,8 +4,10 @@ import { failure, type Result, success } from '#src/result/index'
 import { type AuthStoreState, authStoreStateSchema } from './authStoreState.ts'
 
 /**
- * YouTube MCP サーバーの Google 連携状態を，暗号化保管庫への保存前と，同じ保管庫からの読み出し後に検証する．
- * クライアント設定や更新トークンがエラーに含まれないように，形式不正を示す AUTH_STORE_RECORD_INVALID に固定の理由だけを記録する．
+ * Validate the store record before serialization or after parsing. Error details never include the credentials.
+ *
+ * @param value - Untrusted authorization state.
+ * @returns Validated state or an invalid-record failure with reason `invalid-state`.
  */
 const validateAuthStoreState = (value: unknown): Result<AuthStoreState> => {
   const result = authStoreStateSchema.safeParse(value)
@@ -15,10 +17,10 @@ const validateAuthStoreState = (value: unknown): Result<AuthStoreState> => {
 }
 
 /**
- * YouTube MCP サーバーの Google 連携状態を検証し，利用者の OS アカウントにひも付いた Google 連携情報の暗号化保管庫へ渡す JSON 文字列に変換する．
+ * Encode validated authorization state for the encrypted store.
  *
- * @param state - Google の OAuth クライアント設定と，通常時のチャンネル別の認可・使用中のチャンネル ID，または一括解除中の取り消し待ちトークンを持つ連携状態．
- * @returns 成功時は OAuth クライアントシークレットや登録状況に応じた Google の OAuth 更新トークンを含む平文 JSON．連携状態が不正なら AUTH_STORE_RECORD_INVALID の理由を `invalid-state` とする．
+ * @param state - Client credentials and channel registrations or outstanding revocations.
+ * @returns Plaintext JSON containing the credentials, or an `invalid-state` failure.
  */
 export const encodeAuthStoreState = (state: AuthStoreState): Result<string> => {
   const result = validateAuthStoreState(state)
@@ -26,10 +28,11 @@ export const encodeAuthStoreState = (state: AuthStoreState): Result<string> => {
 }
 
 /**
- * Google 連携情報の暗号化保管庫から読み出した平文 JSON を検証し，YouTube MCP サーバーの Google 連携状態を復元する．
+ * Decode the plaintext JSON returned by the encrypted store.
  *
- * @param text - Google の OAuth クライアント設定とチャンネルの連携状態が記録された JSON 文字列．
- * @returns 成功時は検証済みの連携状態．失敗は AUTH_STORE_RECORD_INVALID．JSON の構文不正は `invalid-json`，状態の形式不正は `invalid-state` とする．
+ * @param text - Decrypted authorization record.
+ * @returns Validated state, or a failure with reason `invalid-json` for malformed JSON or `invalid-state` for invalid data.
+ * @throws Propagates unexpected parser errors other than a SyntaxError.
  */
 export const decodeAuthStoreState = (text: string): Result<AuthStoreState> => {
   let value: unknown

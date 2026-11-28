@@ -10,28 +10,36 @@ import type { ProcessShutdown } from './processShutdown.ts'
 import { createHttpRunner } from './runHttpServer.ts'
 import { createStdioRunner } from './runStdioServer.ts'
 
-/** 接続方式によらず，起動処理が runner へ要求する停止の理由． */
+/** Transport-independent reasons startup can give a runner for stopping. */
 type LaunchStopReason =
   'CONFIGURATION_ERROR' | 'STARTUP_ERROR' | 'UNEXPECTED_ERROR' | 'SIGINT' | 'SIGTERM'
 
-/** 起動処理が使う，接続方式ごとの runner の操作． */
+/** Transport-specific runner operations used during startup. */
 type Runner<Config> = {
   readonly shutdown: Pick<ProcessShutdown<LaunchStopReason>, 'stop'>
+  /**
+   * Starts the configured transport.
+   *
+   * @param youtubeClient - Shared client for YouTube API requests.
+   * @param config - Validated configuration for this transport.
+   * @returns No value.
+   */
   readonly start: (youtubeClient: youtube_v3.Youtube, config: Config) => void
 }
 
 /**
- * 設定とクライアントを確認し，runner を起動する．
+ * Validates configuration and client creation before starting the runner.
  *
  * @remarks
- * 設定とクライアント生成の失敗は `server.startup_failed` を記録して停止を開始する．
- * 両方の成功後に，シグナルと未捕捉の失敗の処理を一度だけ登録する．
- * 起動後の未捕捉の例外と Promise の拒否は，`server.runtime_failed` を記録して停止を開始する．
- * 原因の message と stack はログへ出力しない．
+ * Configuration or client creation failure logs server.startup_failed and starts shutdown.
+ * After both succeed, signal and uncaught failure handlers are registered once.
+ * Uncaught exceptions and promise rejections at runtime log server.runtime_failed and start shutdown.
+ * Diagnostics omit the underlying cause's message and stack.
  *
- * @param runner - 接続方式ごとの起動・停止の操作．
- * @param config - 接続方式の設定の検証結果．
- * @param createClient - 検証・trim 済み API キーから共有クライアントを生成する関数．
+ * @param runner - Startup and shutdown operations for this transport.
+ * @param config - Result of validating transport configuration.
+ * @param createClient - Factory for a shared client using the validated and trimmed API key.
+ * @returns No value. Startup or shutdown has been initiated when this returns.
  */
 const launch = <Config extends { readonly youtubeApiKey: string }>(
   runner: Runner<Config>,
@@ -53,11 +61,17 @@ const launch = <Config extends { readonly youtubeApiKey: string }>(
     return
   }
 
-  // 設定とクライアント生成の成功後，一つの runner に対して一度だけ登録する．
+  // Register once for this runner after configuration and client creation succeed.
   process.on('SIGINT', () => void runner.shutdown.stop('SIGINT'))
   process.on('SIGTERM', () => void runner.shutdown.stop('SIGTERM'))
 
-  // 既定の処理では，伏字化されていない原因の全文が stderr へ出力される．
+  /**
+   * Reports an uncaught failure and starts shutdown.
+   * The default process handler would print the original cause to stderr.
+   *
+   * @param cause - Uncaught exception or rejection reason.
+   * @returns No value.
+   */
   const stopAfterUnexpectedFailure = (cause: unknown): void => {
     logger.error('server.runtime_failed', { error: new AppError(EN.UNEXPECTED_ERROR, { cause }) })
     void runner.shutdown.stop('UNEXPECTED_ERROR')
@@ -69,15 +83,15 @@ const launch = <Config extends { readonly youtubeApiKey: string }>(
 }
 
 /**
- * 選択した接続方式の runner と設定を用意し，起動する．
+ * Prepares configuration and starts the runner for the selected transport.
  *
  * @remarks
- * プロセスの入口から一度だけ呼ぶ．
+ * The process entry point calls this once.
  *
- * @param transport - 起動する接続方式．
- * @param createClient - 検証・trim 済み API キーから共有クライアントを生成する関数．
- * 省略時は `createYoutubeClient` を使う．
- * @returns 起動または停止処理の開始後に戻る．HTTP の待受開始と停止の完了は待たない．
+ * @param transport - Transport to start.
+ * @param createClient - Factory for a shared client using the validated and trimmed API key.
+ * Defaults to createYoutubeClient.
+ * @returns No value. Startup or shutdown continues asynchronously.
  */
 export const runApplication = (
   transport: 'stdio' | 'http',

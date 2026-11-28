@@ -17,16 +17,17 @@ type Preparation = {
   waitingRequests: number
 }
 
-// キーは実行ファイルの絶対パス．準備が終了した項目は取り除く．
+// Keyed by absolute binary path. Entries are removed when preparation finishes.
 const preparations = new Map<string, Preparation>()
 
 /**
- * 指定版の内容を確認し，必要なときだけ取得する．
+ * Verifies the pinned binary and downloads it only when necessary.
  *
- * @param release - 準備する配布物の情報．
- * @param binaryPath - 照合・保存する実行ファイルの絶対パス．
- * @param signal - この準備を待つ要求がすべて離れたときに中止されるシグナル．
- * @returns 準備済みの絶対パス，またはダウンロード時に判定した失敗 Result．
+ * @param release - Release asset to prepare.
+ * @param binaryPath - Absolute path at which to verify or install the binary.
+ * @param signal - Signal aborted when every request waiting on this preparation has left.
+ * @returns The prepared path or the failure result returned by the download.
+ * @throws Rejects on cancellation or if the binary cannot be read, downloaded, installed, or executed.
  */
 const ensureBinary = async (
   release: YtDlpRelease,
@@ -49,11 +50,11 @@ const ensureBinary = async (
 }
 
 /**
- * 同じ保存先を待つ要求が参加できるように，開始した準備を登録する．
+ * Registers preparation so other requests for the same destination can join it.
  *
- * @param release - 準備する配布物の情報．
- * @param binaryPath - 準備中の項目を識別する保存先．
- * @returns 共有する準備の完了を表す Promise と，中止・待機件数を管理する情報．
+ * @param release - Release asset to prepare.
+ * @param binaryPath - Destination identifying this in-flight preparation.
+ * @returns The shared result promise, abort controller, and waiter count.
  */
 const startPreparation = (release: YtDlpRelease, binaryPath: string): Preparation => {
   const controller = new AbortController()
@@ -66,12 +67,12 @@ const startPreparation = (release: YtDlpRelease, binaryPath: string): Preparatio
 }
 
 /**
- * 共有の準備が終わるか，この要求が中止されるまで待つ．
+ * Waits for shared preparation to finish or for this request to be aborted.
  *
- * @param result - 共有している準備の結果．
- * @param signal - この要求自身のキャンセルまたは期限を伝えるシグナル．
- * @returns この要求の待機中に完了した共有の準備結果．
- * @throws この要求が中止された場合はその理由．共有の準備で生じた例外もそのまま伝える．
+ * @param result - Result promise for the shared preparation.
+ * @param signal - Signal for this request's cancellation or deadline.
+ * @returns The shared result if preparation finishes while this request is waiting.
+ * @throws The request's abort reason or the underlying preparation error.
  */
 const waitForPreparation = async (result: Preparation['result'], signal: AbortSignal) => {
   let listener: Disposable | undefined
@@ -79,23 +80,23 @@ const waitForPreparation = async (result: Preparation['result'], signal: AbortSi
     listener = addAbortListener(signal, () => resolve())
   })
   try {
-    // 準備の完了と，この要求の中止のうち，先に起きた方で待機を終える．
+    // Stop waiting when either preparation completes or this request is aborted.
     await Promise.race([result, interrupted])
   } finally {
     listener?.[Symbol.dispose]()
     signal.throwIfAborted()
   }
-  // 中止なら finally で終了する．ここでは完了済みの共有結果を返せる．
+  // On abort, the finally block throws. Otherwise the shared result is ready.
   return result
 }
 
 /**
- * 動画の字幕を新たに取得するとき，指定版の yt-dlp を準備する．
+ * Prepares the pinned yt-dlp binary for a new subtitle request.
  *
- * @param signal - この字幕要求全体のキャンセルまたは期限を伝えるシグナル．
- * @returns 成功時は準備済みの実行ファイルの絶対パス．
- * 配布物・保存先を特定できない場合，または downloadVerifiedBinary が失敗 Result を返した場合は TRANSCRIPT_PREPARATION_FAILED．
- * @throws 中止時はその理由．環境の読み取り，実行ファイルの取得・検証などで発生した例外はそのまま伝える．
+ * @param signal - Signal for cancellation or deadline expiry of the whole subtitle request.
+ * @returns The absolute path of the prepared binary on success.
+ * Returns TRANSCRIPT_PREPARATION_FAILED if the asset or destination is unknown or the verified download fails.
+ * @throws Rejects on cancellation or errors while resolving the environment, downloading, or verifying the binary.
  */
 export const prepareBinary = async (signal: AbortSignal): Promise<Result<string>> => {
   const release = await resolveCurrentYtDlpRelease(signal)
@@ -120,10 +121,10 @@ export const prepareBinary = async (signal: AbortSignal): Promise<Result<string>
       if (!preparation.controller.signal.aborted) {
         throw error
       }
-      // 全員が中止した直後に新しい要求が来た場合だけ，後片付けを待って準備し直す．
+      // If a new request arrives just after all waiters leave, let cleanup finish before starting again.
     } finally {
       preparation.waitingRequests -= 1
-      // 別の要求が待っていれば，共有のダウンロードを続ける．
+      // Keep the shared download running while another request still needs it.
       if (preparation.waitingRequests === 0 && preparations.get(binaryPath) === preparation) {
         preparation.controller.abort()
       }

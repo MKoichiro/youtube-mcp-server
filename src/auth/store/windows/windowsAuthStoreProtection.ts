@@ -9,13 +9,15 @@ import { failure, type Result, success } from '#src/result/index'
 
 import { createWindowsAuthStoreReader } from './createWindowsAuthStoreReader.ts'
 
-/** Windows PowerShell の起動と DPAPI の処理に与える時間． */
+/** Timeout for starting PowerShell and completing the DPAPI operation. */
 const timeoutMs = 10_000
 
 /**
- * Windows のデータ保護機能（DPAPI）を PowerShell から呼び出し，YouTube MCP サーバーの Google 連携情報を暗号化・復号する．
- * `Protect` は連携情報の JSON を UTF-8 のバイト列で受け取り，`state.dpapi` に保存する暗号文を返す．
- * `Unprotect` はその暗号文を受け取り，元の JSON の UTF-8 バイト列を返す．
+ * Run Windows Data Protection (DPAPI) through PowerShell for the current user.
+ *
+ * @param operation - Encrypt plaintext with `Protect` or decrypt ciphertext with `Unprotect`.
+ * @param input - UTF-8 JSON for encryption, or the contents of `state.dpapi` for decryption.
+ * @returns The encrypted or decrypted bytes, or a store failure.
  */
 const runDataProtection = async (
   operation: 'Protect' | 'Unprotect',
@@ -38,23 +40,23 @@ const runDataProtection = async (
     'powershell.exe',
   )
   const command = `
-# PowerShell の処理エラーも catch で受け，終了コード 1 で Node.js に失敗を知らせる．
+# Treat PowerShell errors as terminating so Node.js receives exit code 1.
 $ErrorActionPreference = 'Stop'
 try {
-  # DPAPI を呼び出す .NET のクラス ProtectedData を読み込む．
+  # Load the .NET ProtectedData class that calls DPAPI.
   Add-Type -AssemblyName System.Security
 
-  # Node.js が標準入力へ送った平文 JSON または暗号文を，バイト列のままメモリに読み込む．
+  # Read the plaintext JSON or ciphertext from Node.js as bytes.
   $source = [IO.MemoryStream]::new()
   [Console]::OpenStandardInput().CopyTo($source)
 
-  # Google 連携記録の用途を示すこの固定文字列を，UTF-8 にして DPAPI の第 2 引数に渡す．
-  # 復号には暗号化時と同じバイト列が必要なので，文字列や文字コードを変えると既存の state.dpapi を復号できない．
+  # Use the fixed purpose string as additional entropy for this authorization record.
+  # Existing files require the same bytes during decryption, including the UTF-8 encoding.
   $purpose = [Text.Encoding]::UTF8.GetBytes('youtube-mcp-server/auth/state/v1')
-  # 暗号文を現在の Windows ユーザーにひも付け，同じユーザーの資格で復号できるようにする．
+  # Bind the ciphertext to the current Windows account.
   $scope = [Security.Cryptography.DataProtectionScope]::CurrentUser
   $bytes = [Security.Cryptography.ProtectedData]::${operation}($source.ToArray(), $purpose, $scope)
-  # 暗号化なら暗号文，復号なら元の JSON のバイト列を，標準出力で Node.js に返す．
+  # Return ciphertext on encryption or the original JSON bytes on decryption.
   [Console]::OpenStandardOutput().Write($bytes, 0, $bytes.Length)
 } catch { exit 1 }`
 
@@ -86,11 +88,21 @@ try {
   }
 }
 
-/** 検証済みの連携状態の平文 JSON を UTF-8 で暗号化し，state.dpapi に保存するバイト列を返す． */
+/**
+ * Encrypt a validated authorization record with the current user's DPAPI credentials.
+ *
+ * @param text - Plaintext authorization JSON encoded as UTF-8 before encryption.
+ * @returns Ciphertext to write to `state.dpapi`, or a store failure.
+ */
 export const protectWindowsAuthRecord = (text: string): Promise<Result<Buffer>> =>
   runDataProtection('Protect', Buffer.from(text, 'utf8'))
 
-/** 現在の Windows ユーザーの DPAPI で暗号文を復号し，UTF-8 の JSON 文字列を返す． */
+/**
+ * Decrypt the Windows store file as UTF-8 JSON.
+ *
+ * @param ciphertext - Bytes read from `state.dpapi`.
+ * @returns The decrypted JSON text, or a store failure for decryption or decoding errors.
+ */
 export const unprotectWindowsAuthRecord = async (ciphertext: Buffer): Promise<Result<string>> => {
   const result = await runDataProtection('Unprotect', ciphertext)
   if (!result.ok) {
@@ -103,5 +115,9 @@ export const unprotectWindowsAuthRecord = async (ciphertext: Buffer): Promise<Re
   }
 }
 
-/** Windows の既定の保管先から Google 連携記録を読み，復号した JSON 文字列を返す． */
+/**
+ * Read the default Windows authorization record.
+ *
+ * @returns Decrypted JSON, `null` if the record is absent, or a store failure.
+ */
 export const readWindowsAuthStoreRecord = createWindowsAuthStoreReader(unprotectWindowsAuthRecord)

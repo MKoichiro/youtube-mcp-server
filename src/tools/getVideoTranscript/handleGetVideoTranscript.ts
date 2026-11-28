@@ -12,27 +12,33 @@ import { runWithTranscriptDeadline } from './runWithTranscriptDeadline.ts'
 import type { GetVideoTranscriptInput } from './schema/inputSchema.ts'
 import type { TranscriptPageResult } from './transcriptPageResult.ts'
 
-/** サーバー側から字幕 Tool に渡す共有クライアント，保存領域，後片付けの登録先． */
+/** Shared YouTube client, transcript store, and cleanup tracker for transcript requests. */
 export type GetVideoTranscriptDependencies = {
   readonly youtubeClient: youtube_v3.Youtube
   readonly store: TranscriptStore
-  /** 後片付けの Promise を終了待機の対象に同期的に登録する． */
+  /**
+   * Registers a cleanup promise synchronously with the shutdown tracker.
+   *
+   * @param cleanup - Cleanup operation to await at shutdown.
+   * @returns No value.
+   */
   readonly trackCleanup: (cleanup: Promise<unknown>) => void
 }
 
 /**
- * 初回は動画の字幕を取得して先頭ページを返し，続きは保存済み字幕から指定のページを返す．
+ * Retrieves the first transcript page or reads a continuation from the store under a single
+ * deadline.
  *
  * @remarks
- * どちらの要求も，開始からページ生成・保存または利用更新まで 1 回の期限で扱う．
- * 初回は取得を始めた時点で後片付けを登録し，応答には取得結果だけを待つ．
- * 一部を読めなかった区間があれば，初回の変換後に字幕全体での該当区間数を 1 回記録する．
+ * For an initial request, registers cleanup as acquisition starts and waits only for the result.
+ * Logs the total number of partially unreadable segments after parsing.
  *
- * @param input - 入力スキーマで検証済みの video または cursor．
- * @param dependencies - 動画の取得・保存と，後片付けの追跡に使う依存先．
- * @param requestSignal - MCP クライアントからの中止を伝えるシグナル．
- * @returns 字幕 1 ページ，または入力・取得・変換・ページ処理・期限超過の失敗結果．
- * @throws クライアントの中止理由や，処理中の想定外の例外をそのまま伝える．
+ * @param input - Validated video reference or continuation cursor.
+ * @param dependencies - Server-provided client, storage, and cleanup tracker.
+ * @param requestSignal - Signal carrying cancellation from the MCP client.
+ * @returns A promise resolving to a transcript page or an input, acquisition, parsing, paging, or
+ * timeout failure.
+ * @throws Rejects with the client's abort reason or an unexpected processing exception.
  */
 export const handleGetVideoTranscript = (
   input: GetVideoTranscriptInput,

@@ -10,28 +10,44 @@ import {
   wslAuthStoreObjectPath,
 } from './wslAuthStoreMetadata.ts'
 
-/** 検索と保存で共用する公開属性．Google 連携情報の本体は項目の秘密値に保存する． */
+/**
+ * Public lookup attributes shared by reads and writes. The authorization record itself is stored as the item secret.
+ */
 export const wslAuthStoreAttributes = {
   application: 'youtube-mcp-server',
   record: 'auth-state',
 } as const
 
+/**
+ * Validates a Secret Service search response containing at most one matching item path.
+ *
+ * @example
+ * ```json
+ * {
+ *   "type": "ao",
+ *   "data": [
+ *     [
+ *       "/collection/item"
+ *     ]
+ *   ]
+ * }
+ * ```
+ */
 const searchReply = z.object({
   type: z.literal('ao'),
   data: z.tuple([z.array(wslAuthStoreObjectPath).max(1)]),
 })
 
-/** 検索したコレクションのパスと，一致した項目のパス．一致が 0 件のときだけ itemPath は null． */
+/** Searched collection and matching item path, or `null` for the item if there was no match. */
 export type WslAuthStoreItemLocation = {
   readonly collectionPath: string
   readonly itemPath: string | null
 }
 
 /**
- * 既定のコレクション内で，このアプリの Google 連携記録の場所を調べる．
+ * Find this application's authorization record in the default Secret Service collection.
  *
- * @returns 検索したコレクションと，一致した項目のパス．0 件なら itemPath は null．
- * 施錠を確認した場合は AUTH_STORE_LOCKED，複数件の一致や照会失敗は AUTH_STORE_UNAVAILABLE．
+ * @returns Collection and item paths (`null` for an absent item), or a failure for a lock, duplicate match or query error.
  */
 export const findWslAuthStoreItem = async (): Promise<Result<WslAuthStoreItemLocation>> => {
   const resolved = await resolveWslAuthStoreCollection()
@@ -52,7 +68,7 @@ export const findWslAuthStoreItem = async (): Promise<Result<WslAuthStoreItemLoc
       ...attributes.flat(),
     ).catch(() => undefined)
 
-    // 検索中に再び施錠された場合も，空の応答や照会失敗を未登録として扱わない．
+    // Recheck the lock after searching so a locked store cannot look like an empty one.
     if (await isWslAuthStoreObjectLocked(collectionPath, 'Collection')) {
       return failure(EN.AUTH_STORE_LOCKED)
     }

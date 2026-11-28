@@ -9,24 +9,24 @@ export const YOUTUBE_READONLY_SCOPE = 'https://www.googleapis.com/auth/youtube.r
 const TOKEN_EXCHANGE_TIMEOUT_MS = 10_000
 
 export interface GoogleLoginRequest {
-  /** 利用者が端末からブラウザーで開く Google の同意 URL． */
+  /** Google consent URL for the user to open in a browser. */
   readonly authorizationUrl: string
-  /** 同じクライアント ID と戻り先で認証コードを交換するためのクライアント． */
+  /** Client configured with the same ID and redirect URI for the code exchange. */
   readonly client: OAuth2Client
-  /** 認証コードの交換に使う PKCE の検証値．端末のメモリに保持する． */
+  /** PKCE verifier held in process memory until the code exchange. */
   readonly codeVerifier: string
-  /** ログイン操作を中断するシグナル．指定を省略した場合は undefined． */
+  /** Login cancellation signal, or `undefined` when omitted. */
   readonly signal: AbortSignal | undefined
 }
 
 /**
- * 1 回のログインに使う PKCE の検証値を生成し，YouTube の読み取り権限を求める同意 URL を作る．
+ * Generate a PKCE verifier for one login and build a consent URL requesting YouTube read access.
  *
- * @param config - 初回連携または追加・再連携で選んだ OAuth クライアント設定．
- * @param redirectUri - 待受を開始した LoginCallbackListener が返した戻り先．
- * @param state - 今回のログイン用に生成し，同意 URL にも含める照合値．
- * @param signal - 端末での操作中断を，認証コードの交換にも伝えるシグナル．
- * @returns 同意 URL と，後で認証コードの交換に使うクライアントと検証値．準備に失敗したら AUTH_LOGIN_REQUEST_FAILED を返す．
+ * @param config - OAuth credentials selected for this login.
+ * @param redirectUri - Redirect URI provided by the running loopback listener.
+ * @param state - Random value for matching this login to its callback.
+ * @param signal - Optional signal that cancels the token exchange. Without it only the exchange timeout applies.
+ * @returns The consent URL, client and verifier, or a login request preparation failure.
  */
 export const createGoogleLoginRequest = async (
   config: OAuthClientConfig,
@@ -43,7 +43,7 @@ export const createGoogleLoginRequest = async (
       clientId: config.clientId,
       clientSecret: config.clientSecret,
       redirectUri,
-      // SDK の既定の診断処理がトークン応答をログへ渡すのを防ぐ．
+      // Keep the SDK's default diagnostics from logging token responses.
       useAuthRequestParameters: false,
       transporterOptions: {
         signal: signal ?? null,

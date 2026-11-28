@@ -1,29 +1,25 @@
 import { VIDEO_ID_REGEX } from '#src/videoId'
 import { YTF } from '#test/fixtures/youtube'
 
-/** 正常系の動画 URL を生成するための指定． */
+/** Options for constructing a valid fixture video URL. */
 export type VideoUrlOptions = {
-  /** 動画 ID．省略時は YTF.VIDEO_ID.DEFAULT を使う． */
+  /** Video ID. Defaults to `YTF.VIDEO_ID.DEFAULT`. */
   videoId?: string
-  /** URL の形式．省略時は watch を使う． */
+  /** URL format. Defaults to `watch`. */
   format?: 'watch' | 'shortened'
-  /** 開始位置の秒数．指定時は t クエリに追加する． */
+  /** Playback offset in seconds, included as the `t` query parameter when supplied. */
   startAtSeconds?: number
 }
 
 /**
- * 正常系の入力に使う HTTPS の YouTube 動画 URL を生成する．
+ * Create an HTTPS YouTube URL for valid test inputs.
+ * The video ID uses the production format rule. Availability and visibility of the video are outside its scope.
+ * Write invalid hosts, protocols or paths directly in the tests that exercise them.
  *
- * @remarks
- * 動画 ID の形式と，再生開始秒が非負の安全な整数であることを確認する．
- * 動画 ID の形式規則は本番側と共有する．
- * 動画の実在・公開状態は保証しない．
- * 不正なホスト，プロトコル，パスなどの入力は各テストへ直接記述する．
- *
- * @param options - 動画 ID，URL の形式，再生開始秒．
- * @returns 形式を満たすテスト用 URL．
- * @throws TypeError - 動画 ID または URL 形式の指定が不正な場合．
- * @throws RangeError - 再生開始秒の指定が不正な場合．
+ * @param options - Optional video ID, URL format and playback offset. Defaults to the standard fixture watch URL.
+ * @returns A syntactically valid test URL.
+ * @throws A TypeError for an invalid video ID or format.
+ * @throws A RangeError for a negative or unsafe integer playback offset.
  */
 export const createVideoUrl = (options: VideoUrlOptions = {}): string => {
   const { videoId = YTF.VIDEO_ID.DEFAULT, format = 'watch', startAtSeconds } = options

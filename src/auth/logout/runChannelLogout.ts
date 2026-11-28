@@ -8,11 +8,11 @@ import { revokeGoogleRefreshToken } from './revokeGoogleRefreshToken.ts'
 import { saveRevocationProgress } from './saveRevocationProgress.ts'
 
 /**
- * この環境の全登録を使用停止にし，取り消し待ちの更新トークンを 1 件ずつ処理する．
+ * Disable all registered channels and revoke the pending refresh tokens one at a time.
  *
- * @param store - 使用停止の保存と，各トークンの読み直し・取り消し・進捗保存を直列化する保管庫．
- * @param signal - 端末からの中断シグナル．取り消しを確認した 1 件は，中断後も保存する．
- * @returns 全件完了または登録なしなら成功．失敗時は保管庫，中断，Google 取り消しのエラーを返す．
+ * @param store - Serializes disabling access and each read, revocation and progress update.
+ * @param signal - Cancels logout. A confirmed revocation is saved even if cancellation follows.
+ * @returns Success without a value once all tokens are revoked or none exist, or a store, cancellation or revocation failure.
  */
 export const runChannelLogout = async (
   store: AuthStore,

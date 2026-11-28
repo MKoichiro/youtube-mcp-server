@@ -8,11 +8,10 @@ import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
 
 /**
- * 同じ WSL2 ユーザーの Google 連携状態を更新するための排他ロックを取得する．
+ * Acquire an exclusive lock for this WSL2 user's authorization store.
  *
- * @returns 成功時はロックを保持するディレクトリのハンドル．状態の読み直しから保存完了まで
- * `await using` で保持し，保存を実行する子プロセスにも同じハンドルの fd を渡す．
- * ロックを取得できないまま 30 秒経過した場合と，ロックの準備に失敗した場合は AUTH_STORE_UNAVAILABLE．
+ * @returns A directory handle to keep open throughout the update and pass to the writer process,
+ * or a store failure when lock setup fails or the 30-second wait expires.
  */
 export const acquireWslAuthStoreWriteLock = async (): Promise<Result<FileHandle>> => {
   if (process.platform !== 'linux') {
@@ -20,7 +19,7 @@ export const acquireWslAuthStoreWriteLock = async (): Promise<Result<FileHandle>
   }
 
   try {
-    // シェルごとの環境変数に左右されず，同じ OS ユーザーは同じ場所で待ち合わせる．
+    // Use the OS account's home directory so different shell environments agree on the lock location.
     const { homedir, uid } = userInfo()
     if (!isAbsolute(homedir)) {
       return failure(EN.AUTH_STORE_UNAVAILABLE)
@@ -38,7 +37,7 @@ export const acquireWslAuthStoreWriteLock = async (): Promise<Result<FileHandle>
         return failure(EN.AUTH_STORE_UNAVAILABLE)
       }
 
-      // 子の fd 3 は handle.fd と同じカーネルのオープンファイル記述を参照する．
+      // The child's descriptor 3 shares the kernel's open file description with handle.fd.
       const child = spawn('/usr/bin/flock', ['--exclusive', '--timeout', '30', '3'], {
         stdio: ['ignore', 'ignore', 'ignore', handle.fd],
       })

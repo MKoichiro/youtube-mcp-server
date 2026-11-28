@@ -7,10 +7,10 @@ import { failure, success } from '#src/result/index'
 import { desktopClientFileSchema, type OAuthClientConfig } from './desktopClientConfig.ts'
 
 /**
- * 初回の Google 連携に使うデスクトップアプリ用設定ファイルを読み，クライアント設定を取り出す．
+ * Read the OAuth desktop client configuration supplied for the first login.
  *
- * @param path - 利用者が指定した JSON ファイルのパス．相対パスは現在の作業ディレクトリを起点とする．
- * @returns 検証済みのクライアント ID とシークレット，または読み出し・形式の失敗を表す AppError．
+ * @param path - JSON file path, relative to the working directory unless absolute.
+ * @returns The validated client credentials, or a read or format failure.
  */
 export const readDesktopClientFile = async (path: string): Promise<Result<OAuthClientConfig>> => {
   let bytes: Buffer

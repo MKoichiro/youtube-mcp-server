@@ -3,18 +3,18 @@ import type { Result } from '#src/result/index'
 import { failure, success } from '#src/result/index'
 
 /**
- * 入力と API 応答の動画 ID に適用する正規表現．
+ * Pattern for video IDs in tool inputs and API responses.
  *
  * @remarks
- * ASCII 英数字，ハイフン，アンダースコアからなる 11 文字を受け付ける．
- * 動画の実在・公開状態は確認しない．
+ * Accepts exactly 11 ASCII letters, digits, hyphens, or underscores.
+ * Existence and visibility are checked separately by YouTube.
  *
- * @see {@link https://developers.google.com/google-ads/api/docs/account-management/linking-youtube | 動画 ID の長さの根拠}
- * @see {@link https://github.com/yt-dlp/yt-dlp/blob/master/yt_dlp/extractor/youtube/_video.py | 許容文字の参考実装（YouTube の公式仕様ではない）}
+ * @see {@link https://developers.google.com/google-ads/api/docs/account-management/linking-youtube | Video ID length}
+ * @see {@link https://github.com/yt-dlp/yt-dlp/blob/master/yt_dlp/extractor/youtube/_video.py | yt-dlp implementation of accepted characters}
  */
 export const VIDEO_ID_REGEX = /^[a-zA-Z0-9_-]{11}$/
 
-// ホスト名と video ID の取得方法の対応表．
+// Maps each hostname to its video ID extraction rules.
 const URL_FORMAT_BY_HOST: ReadonlyMap<string, 'youtube' | 'watch' | 'shortened' | 'embed'> =
   new Map([
     ['youtube.com', 'youtube'],
@@ -28,29 +28,29 @@ const URL_FORMAT_BY_HOST: ReadonlyMap<string, 'youtube' | 'watch' | 'shortened' 
   ])
 
 /**
- * YouTube 動画 URL または動画 ID を検証し，動画 ID を返す．
+ * Extracts and validates a video ID from a YouTube URL or raw ID.
  *
  * @remarks
- * 次の入力形式に対応する．
+ * Supported input forms include the following.
  *
- * - 動画 ID：ASCII 英数字，`_`，`-` からなる 11 文字．
- * - youtube.com・www.youtube.com・m.youtube.com：watch・Shorts・live・embed・v URL．
- * - music.youtube.com：watch URL．
- * - youtu.be・www.youtu.be：短縮 URL．
- * - youtube-nocookie.com・www.youtube-nocookie.com：embed URL．
+ * - Raw ID of 11 ASCII letters, digits, underscores, or hyphens.
+ * - Watch, Shorts, live, embed, and v URLs on youtube.com, www.youtube.com, or m.youtube.com.
+ * - Watch URLs on music.youtube.com.
+ * - Short URLs on youtu.be or www.youtu.be.
+ * - Embed URLs on youtube-nocookie.com or www.youtube-nocookie.com.
  *
- * URL は HTTP または HTTPS に限る．
- * watch URL は /watch の v パラメーター，短縮 URL はパスから ID を取り出す．
- * その他は /shorts/ID・/live/ID・/embed/ID・/v/ID の形に完全一致する場合だけ取り出す．
- * /embed/videoseries と /embed/live_stream は単一動画を指定しないため受け付けない．
- * 動画 ID の取得に不要なクエリやフラグメントは無視する．
- * パスから得た ID 候補への独自の URL デコードや，入力への trim は行わない．
+ * URLs must use HTTP or HTTPS.
+ * For watch URLs, the ID comes from the v parameter on /watch. Short URLs carry it in the path.
+ * Other accepted paths must exactly match /shorts/ID, /live/ID, /embed/ID, or /v/ID.
+ * The /embed/videoseries and /embed/live_stream paths are excluded because they do not identify one video.
+ * Unrelated query parameters and URL fragments are ignored.
+ * Path candidates receive no extra URL decoding, and input is used without trimming.
  *
- * 形式の不備は，URL・プロトコル・ホスト・パス・ID の分類に応じた失敗の Result で返す．
- * 通信とログ出力は行わず，動画の実在・公開状態は確認しない．
+ * Malformed input yields a failure result identifying a URL, protocol, host, path, or ID error.
+ * Validation runs locally without logging or checking the video's existence or visibility.
  *
- * @param video - 対応する YouTube 動画 URL または動画 ID．
- * @returns 成功時は data に動画 ID，失敗時は error に AppError を持つ Result．
+ * @param video - A supported video URL or a raw video ID.
+ * @returns A result containing the video ID on success or an AppError on failure.
  *
  * @example
  * ```ts
@@ -88,7 +88,7 @@ export const normalizeVideoId = (video: string): Result<string> => {
           return url.searchParams.get('v')
         }
 
-        // 単一動画の ID ではなく，プレイリストやチャンネルを指定する埋め込み形式．
+        // These embed paths identify a playlist or channel.
         if (url.pathname === '/embed/videoseries' || url.pathname === '/embed/live_stream') {
           return null
         }

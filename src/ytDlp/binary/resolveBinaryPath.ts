@@ -3,7 +3,7 @@ import { posix, win32 } from 'node:path'
 
 import type { YtDlpRelease } from '#src/ytDlp/binary/release'
 
-/** 保存先の計算に必要な環境情報．通常は現在のプロセスから取得する． */
+/** Environment used to calculate the cache path. Defaults to the current process. */
 export type BinaryPathEnvironment = {
   readonly platform: NodeJS.Platform
   readonly homeDirectory: string
@@ -11,22 +11,22 @@ export type BinaryPathEnvironment = {
 }
 
 /**
- * 指定版の実行ファイルを保存する絶対パスを返す．
+ * Resolves the absolute cache path of the pinned executable.
  *
  * @remarks
- * Linux／WSL では `XDG_CACHE_HOME`，Windows では `LOCALAPPDATA` が有効な
- * 絶対パスなら，そのディレクトリを保存先の起点にする．
- * ディレクトリの作成，存在確認，ダウンロードは行わない．
+ * On Linux or WSL, XDG_CACHE_HOME supplies the cache root when absolute.
+ * On Windows, LOCALAPPDATA serves the same purpose.
+ * Path resolution performs no filesystem access or downloading.
  *
- * @param release - 保存する版と配布ファイル名を含む取得情報．
- * @param environment - テストなどで明示できる実行環境．省略時は現在の環境．
- * @returns 保存先．対象外の OS，または絶対パスを決められない場合は `undefined`．
+ * @param release - Release metadata containing the version and asset name.
+ * @param environment - Optional execution environment, useful for tests. Defaults to the current environment.
+ * @returns The destination, or undefined for an unsupported OS or an unresolvable absolute path.
  *
  * @example
- * yt-dlp が `2026.10.26` で，保存先を指定する環境変数が未設定の場合．
+ * For yt-dlp version 2026.10.26 with no environment override for the cache root.
  *
  * ```ts
- * // Linux／WSL
+ * // Linux or WSL
  * resolveBinaryPath(getYtDlpRelease('yt-dlp_linux'), {
  *   platform: 'linux',
  *   homeDirectory: '/home/example',
@@ -62,6 +62,12 @@ export const resolveBinaryPath = (
   const { platform, homeDirectory, env } = environment
   const paths = platform === 'win32' ? win32 : posix
 
+  /**
+   * Checks that the platform can identify an absolute cache root.
+   *
+   * @param value - Directory path from the environment, if present.
+   * @returns True for an absolute path with a drive or share on Windows, or an absolute POSIX path.
+   */
   const isAbsolute = (value: string | undefined): value is string =>
     value !== undefined &&
     paths.isAbsolute(value) &&

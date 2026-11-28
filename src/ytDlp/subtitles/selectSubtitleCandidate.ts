@@ -1,7 +1,13 @@
 import type { SubtitleCandidate } from '#src/ytDlp/subtitles/collectSubtitleCandidates'
 import { type LanguageCode, readLanguageCode } from '#src/ytDlp/subtitles/subtitleLanguage'
 
-// 小さい値を優先する．音声言語が不明なら，既知の字幕言語はすべて同順位になる．
+/**
+ * Lower values take precedence. When the audio language is unknown, all known languages rank equally.
+ *
+ * @param subtitle - Normalized subtitle language, or null if unknown.
+ * @param audio - Normalized audio language, or null if unknown.
+ * @returns A rank from zero for an exact match to three for unknown subtitle language.
+ */
 const languageRank = (subtitle: LanguageCode | null, audio: LanguageCode | null): number => {
   if (subtitle === null) {
     return 3
@@ -12,6 +18,13 @@ const languageRank = (subtitle: LanguageCode | null, audio: LanguageCode | null)
   return subtitle.primary === audio?.primary ? 1 : 2
 }
 
+/**
+ * Orders two strings by UTF-16 code units for deterministic tie breaking.
+ *
+ * @param left - First string.
+ * @param right - Second string.
+ * @returns Minus one, zero, or one according to the strings' relative order.
+ */
 const compareText = (left: string, right: string): number => {
   if (left === right) {
     return 0
@@ -20,16 +33,16 @@ const compareText = (left: string, right: string): number => {
 }
 
 /**
- * 優先する種類に絞った候補から，音声言語と同順位の規則に従って字幕を 1 件選ぶ．
+ * Selects one candidate of the preferred kind using the audio language and deterministic tie breakers.
  *
  * @remarks
- * 完全一致，基本言語の一致，その他の既知言語，言語不明の順に優先する．
- * 同順位は正規化した言語コード，取得元タグ，元の一覧順で決める．
+ * Prefers an exact match, then a primary language match, another known language, and finally an unknown language.
+ * Breaks ties by normalized language code, source tag, and original order.
  *
- * @param candidates - assessSubtitleAvailability が元の一覧順で返した，同じ種類の候補．
- * @param defaultAudioLanguage - 動画の既定音声言語．未提供なら null．
- * @returns 選んだ元の候補．言語の表記，取得元タグ，WebVTT 形式の配列を保持する．
- * @throws 候補が空なら RangeError．
+ * @param candidates - Candidates of one kind returned in source order by assessSubtitleAvailability.
+ * @param defaultAudioLanguage - Default audio language of the video, or null if unavailable.
+ * @returns The original candidate, retaining its language, source tag, and WebVTT formats.
+ * @throws A RangeError if the candidate list is empty.
  */
 export const selectSubtitleCandidate = (
   candidates: readonly SubtitleCandidate[],
@@ -41,7 +54,7 @@ export const selectSubtitleCandidate = (
     return { candidate, rank: languageRank(language, audio), code: language?.full ?? '' }
   })
 
-  // 比較結果が 0 なら，安定ソートによって元の一覧で先にあった候補を優先する．
+  // A zero comparison preserves source order through stable sorting.
   ranked.sort(
     (left, right) =>
       left.rank - right.rank ||

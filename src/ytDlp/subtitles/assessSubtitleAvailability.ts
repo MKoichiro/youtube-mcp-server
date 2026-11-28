@@ -4,7 +4,7 @@ import {
   type SubtitleInfo,
 } from '#src/ytDlp/subtitles/collectSubtitleCandidates'
 
-/** 言語の順位付けに渡す候補，または字幕選択に進めない理由． */
+/** Candidates for language ranking, or the reason subtitle selection cannot proceed. */
 export type SubtitleAvailability =
   | { readonly status: 'candidates'; readonly candidates: readonly SubtitleCandidate[] }
   | { readonly status: 'live' | 'upcoming' | 'unknown-live-status' }
@@ -17,11 +17,11 @@ export type SubtitleAvailability =
     }
 
 /**
- * 動画 1 本の配信状態を確認し，字幕の言語選択に進める場合は優先する種類の候補を返す．
+ * Checks stream status and returns candidates of the preferred kind when language selection can proceed.
  *
- * @param info - fetchSubtitleInfo の result から得た，検証済みの字幕一覧情報．
- * @returns 投稿者字幕を優先した候補，または配信状態・一覧情報から分かる停止理由．
- * candidates には URL 付きの WebVTT がない候補も含む．取得可否は字幕を選んだ後に確認する．
+ * @param info - Validated subtitle metadata from the result of fetchSubtitleInfo.
+ * @returns Candidates with uploader subtitles preferred, or a reason determined from stream status or track metadata.
+ * Candidates can lack a WebVTT URL. The download step checks the selected track for a usable format.
  */
 export const assessSubtitleAvailability = (info: SubtitleInfo): SubtitleAvailability => {
   const { live_status: liveStatus, is_live: isLive } = info
@@ -44,7 +44,7 @@ export const assessSubtitleAvailability = (info: SubtitleInfo): SubtitleAvailabi
     if (group === undefined) {
       return { status: 'missing-list', subtitleType }
     }
-    // 同じ種類に確定候補があれば，その候補だけを言語選択へ渡す．
+    // If definite candidates exist for this kind, pass only those to language selection.
     if (group.candidates.length > 0) {
       return { status: 'candidates', candidates: group.candidates }
     }
@@ -53,6 +53,6 @@ export const assessSubtitleAvailability = (info: SubtitleInfo): SubtitleAvailabi
     }
   }
 
-  // post_live では録画の処理が続いている．現時点の空一覧を録画処理完了後の結果として返さない．
+  // An empty list during post_live processing may change once the recording is ready.
   return { status: liveStatus === 'post_live' ? 'archive-processing' : 'no-subtitles' }
 }

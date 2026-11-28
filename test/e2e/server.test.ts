@@ -22,10 +22,16 @@ const cases = serverSuite.cases
 const serverPath = fileURLToPath(new URL('../../dist/src/index.js', import.meta.url))
 const fixturePath = fileURLToPath(new URL('../fixtures/startStdioServer.ts', import.meta.url))
 const requestOptions = { timeout: 3_000 }
-// 起動直後の子プロセスへ接続して呼び出す試験の上限．API の性能要件ではない．
+// Allow time to connect to and call a newly started child process. This is a test timeout.
 const startupRequestOptions = { timeout: 15_000 }
 
-/** 改行まで出力された JSON ログを読み，未完の末尾は次の確認へ回す． */
+/**
+ * Read complete newline-delimited JSON records and leave a partial trailing line for the next read.
+ *
+ * @param output - Captured JSON log output with a possibly incomplete final line.
+ * @returns Parsed records ending in a newline.
+ * @throws SyntaxError if a complete line contains invalid JSON.
+ */
 const parseRecords = (output: string): Record<string, unknown>[] =>
   output
     .split('\n')
@@ -44,7 +50,7 @@ describe('MCP server over stdio', () => {
     transport = new StdioClientTransport({
       command: process.execPath,
       args: ['--enable-source-maps', fixturePath, youtubeServer.rootUrl],
-      // 前後の空白を除去してから API キーを登録・送信する起動時の契約も確認する．
+      // Check that startup trims surrounding whitespace before registering and sending an API key.
       env: { YOUTUBE_API_KEY: ` \t${YTF.API_KEY.DUMMY}\n `, LOG_LEVEL: 'info' },
       stderr: 'pipe',
     })
@@ -54,7 +60,7 @@ describe('MCP server over stdio', () => {
     if (!(serverStderr instanceof Readable)) {
       throw new Error('Expected the server stderr to be a readable stream.')
     }
-    // 日本語などの文字がチャンク境界で分割されても，完全な文字として受け取る．
+    // Reassemble multibyte characters even when a chunk boundary splits a character.
     serverStderr.setEncoding('utf8').on('data', (chunk: string) => {
       stderr += chunk
     })
@@ -78,11 +84,11 @@ describe('MCP server over stdio', () => {
     }
   }, 10_000)
 
-  // 正常：stdio 接続したサーバーから，get-video-info と入出力スキーマが公開されることを確認する．
+  // Discover get-video-info and its input and output schemas over stdio.
   it(
     caseTitle(cases.publishedSchemas),
     async () => {
-      // サーバー名が一致し，video を必須文字列とする入力スキーマとオブジェクト型の出力スキーマが取得できる．
+      // Check the server name, required string video input and object output schema.
       const packageInfo = JSON.parse(
         readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
       ) as { name: string; version: string }
@@ -112,11 +118,11 @@ describe('MCP server over stdio', () => {
     10_000,
   )
 
-  // 正常：動画 URL を MCP 経由で渡し，サーバープロセスから整形済みの動画情報を取得できることを確認する．
+  // Send a video URL through MCP and retrieve formatted information from the server process.
   it(
     caseTitle(cases.videoInformation),
     async () => {
-      // 一覧取得で，クライアントにも出力スキーマを認識させる．
+      // List tools first so the client learns the output schema.
       await client.listTools(undefined, requestOptions)
 
       const video = createVideoUrl({ format: 'shortened', startAtSeconds: 90 })
@@ -139,7 +145,7 @@ describe('MCP server over stdio', () => {
         durationSeconds: 90,
         thumbnails: [{ url: 'https://example.com/default.jpg', width: 120, height: 90 }],
         normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
-        // fixture の動画は配信ではない通常の動画で，統計・字幕・既定言語の値を返す．
+        // The fixture represents a regular video and includes statistics, captions and a default language.
         statistics: { viewCount: '12345', likeCount: '678', commentCount: '90' },
         hasManualCaptions: false,
         defaultLanguage: 'en',
@@ -150,19 +156,19 @@ describe('MCP server over stdio', () => {
           actualStartTime: null,
           actualEndTime: null,
         },
-        // 別プロセスの現在時刻は固定できないので，文字列であることだけを確認する．
+        // The child process has its own clock, so check only the timestamp's string type.
         retrievedAt: expect.any(String) as unknown,
       }
       const expected = [{ input: video, result: expectedVideoInfo, error: null }]
 
-      // isError が false になり，期待する動画情報が構造化データと同内容の JSON テキストで返る．
-      // 既定の接続では，SDK が配列の構造化データを result キーで包む．
+      // Expect isError to be false and the JSON text to match the structured video data.
+      // With the default connection, the SDK wraps a structured array in a result property.
       expect(result.isError).toBe(false)
       expect(result.structuredContent).toEqual({ result: expected })
       const { result: items } = result.structuredContent as { result: unknown }
       expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(items) }])
 
-      // info では Tool の結果だけを記録し，API の途中経過や取得内容は含めない．
+      // At info level log the tool outcome and omit API progress and retrieved content.
       await expect.poll(() => parseRecords(stderr)).toHaveLength(2)
       expect(parseRecords(stderr).map((record) => record.event)).toEqual([
         'server.starting',
@@ -188,7 +194,7 @@ describe('MCP server over stdio', () => {
     10_000,
   )
 
-  // 複数動画：別プロセスのサーバーが，一回の API 要求で入力順の結果を返すことを確認する．
+  // Check that the separate server process returns multiple videos in input order with a single API request.
   it(
     caseTitle(cases.multipleVideos),
     async () => {
@@ -232,7 +238,7 @@ describe('MCP server over stdio', () => {
     10_000,
   )
 
-  // オプション：新旧のプロトコルで，入力ごとの設定と言語の指定が別プロセスのサーバーまで届く．
+  // Check that per-input options and language reach the server process under both protocol versions.
   it.each(
     caseRows(cases.appliedOptions, {
       legacy: 'legacy' as const,
@@ -257,7 +263,7 @@ describe('MCP server over stdio', () => {
 
       try {
         await optionsClient.connect(optionsTransport, startupRequestOptions)
-        // 一覧取得で，クライアントにも出力スキーマを認識させる．
+        // List tools first so the client learns the output schema.
         await optionsClient.listTools(undefined, startupRequestOptions)
         const result = await optionsClient.callTool(
           {
@@ -285,7 +291,7 @@ describe('MCP server over stdio', () => {
           durationSeconds: 90,
           thumbnails: [{ url: 'https://example.com/default.jpg', width: 120, height: 90 }],
           normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
-          // fixture の動画は配信ではない通常の動画で，統計・字幕・既定言語の値を返す．
+          // The fixture represents a regular video and includes statistics, captions and a default language.
           statistics: { viewCount: '12345', likeCount: '678', commentCount: '90' },
           hasManualCaptions: false,
           defaultLanguage: 'en',
@@ -296,10 +302,10 @@ describe('MCP server over stdio', () => {
             actualStartTime: null,
             actualEndTime: null,
           },
-          // 別プロセスの現在時刻は固定できないので，文字列であることだけを確認する．
+          // The child process has its own clock, so check only the timestamp's string type.
           retrievedAt: expect.any(String) as unknown,
         }
-        // 旧プロトコルでは，SDK が配列の構造化データを result キーで包む．
+        // For the older protocol the SDK wraps structured arrays in a result property.
         const items =
           mode === 'legacy'
             ? (result.structuredContent as { result: unknown }).result
@@ -333,7 +339,7 @@ describe('MCP server over stdio', () => {
     30_000,
   )
 
-  // 異常：video に数値を渡し，登録された入力スキーマによって文字列以外が拒否されることを確認する．
+  // Pass a numeric video value to exercise the registered schema's string requirement.
   it(
     caseTitle(cases.invalidInputType),
     async () => {
@@ -342,14 +348,14 @@ describe('MCP server over stdio', () => {
         requestOptions,
       )
 
-      // Input validation error: を含むエラーテキストが 1 件返り，structuredContent は付かない．
+      // Expect one error text containing "Input validation error:" and no structuredContent.
       expectMcpErrorContaining(result, 'Input validation error:')
       expect(youtubeServer?.requests).toHaveLength(0)
     },
     10_000,
   )
 
-  // 準正常：不正な動画入力の後に有効な動画 ID を送り，同じ接続でリクエスト処理を継続できることを確認する．
+  // Send a valid video ID after invalid input to exercise subsequent requests on the same connection.
   it(
     caseTitle(cases.continuesAfterInvalidVideo),
     async () => {
@@ -358,14 +364,14 @@ describe('MCP server over stdio', () => {
         requestOptions,
       )
 
-      // 最初は要素に入力エラーの番号を返し，続く呼び出しは成功して指定した動画 ID の情報が返る．
+      // Expect an item-level input error first, followed by successful retrieval of the requested video.
       expect(failed.isError).toBe(false)
       expect(failed.structuredContent).toMatchObject({
         result: [{ input: 'not-a-valid-video', result: null, error: { code: 2001 } }],
       })
       expect(youtubeServer?.requests).toHaveLength(0)
 
-      // 同じ接続・同じサーバープロセスを使い続ける．
+      // Reuse the same connection and server process.
       const recovered = await client.callTool(
         { name: 'get-video-info', arguments: { videos: [{ video: YTF.VIDEO_ID.DEFAULT }] } },
         requestOptions,
@@ -380,7 +386,7 @@ describe('MCP server over stdio', () => {
     10_000,
   )
 
-  // 異常：API が HTTP 403 を返す動画 ID を指定し，取得失敗が MCP クライアントへ伝わることを確認する．
+  // Request a video that returns HTTP 403 and verify the client receives the retrieval failure.
   it(
     caseTitle(cases.httpFailure),
     async () => {
@@ -389,7 +395,7 @@ describe('MCP server over stdio', () => {
         requestOptions,
       )
 
-      // 権限エラー 3009 のテキストが 1 件返り，structuredContent は付かない．
+      // Expect one text entry for permission error 3009 and no structuredContent.
       expectMcpErrorContaining(result, '[3009]')
       await expect.poll(() => parseRecords(stderr)).toHaveLength(2)
       expect(parseRecords(stderr)[1]).toMatchObject({
@@ -410,7 +416,7 @@ describe('MCP server over stdio', () => {
 })
 
 describe('MCP server startup', { timeout: 20_000 }, () => {
-  // 不正な HTTP 設定があっても，通常の stdio 入口で接続・一覧取得・終了ができる．
+  // Exercise stdio connection, tool discovery and shutdown with invalid HTTP configuration.
   it(caseTitle(cases.normalEntrypoint), async () => {
     const client = new Client({ name: 'youtube-mcp-entrypoint-test', version: '1.0.0' })
     const transport = new StdioClientTransport({
@@ -474,7 +480,7 @@ describe('MCP server startup', { timeout: 20_000 }, () => {
     }
   })
 
-  // 設定不足：未設定・空文字・空白だけのキーは，いずれも API を呼ばず終了コード 1 で停止する．
+  // Missing, empty and whitespace-only keys must exit with status 1 before calling the API.
   it.each(
     caseRows(cases.missingApiKey, {
       missing: { apiKey: undefined },
@@ -485,7 +491,7 @@ describe('MCP server startup', { timeout: 20_000 }, () => {
     '$name',
     ({ data: { apiKey } }) => {
       const result = spawnSync(process.execPath, ['--enable-source-maps', serverPath], {
-        // 親プロセスの API キーが設定不足のケースへ混入しないよう，環境を組み立てる．
+        // Construct an environment that prevents the parent's API key from leaking into missing-key cases.
         env: {
           ...getDefaultEnvironment(),
           LOG_LEVEL: 'info',
@@ -495,11 +501,11 @@ describe('MCP server startup', { timeout: 20_000 }, () => {
         timeout: 15_000,
       })
 
-      // プロセス起動自体は成功し，終了コード 1 と API キー不足の標準エラー出力だけが返る．
+      // Expect a successful spawn followed by exit code 1 and only the missing-key error on stderr.
       expect(result.error).toBeUndefined()
       expect(result.status).toBe(1)
       expect(result.stdout).toBe('')
-      // エラーの先頭フレームは設定の検証元，ログの source は記録した起動処理を指す．
+      // The first stack frame identifies configuration validation. The log source identifies startup code.
       expect(parseRecords(result.stderr)).toEqual([
         expect.objectContaining({
           event: 'server.startup_failed',
@@ -522,7 +528,7 @@ describe('MCP server startup', { timeout: 20_000 }, () => {
 })
 
 describe('MCP diagnostic context', () => {
-  // 並行要求：API 処理を重ねても，debug のログが同じ Tool 呼び出しの ID だけを引き継ぐ．
+  // Overlap API requests and verify that debug logs retain the ID of their own tool call.
   it(
     caseTitle(cases.concurrentContext),
     async () => {
@@ -540,7 +546,7 @@ describe('MCP diagnostic context', () => {
         if (!(serverStderr instanceof Readable)) {
           throw new Error('Expected the server stderr to be a readable stream.')
         }
-        // 日本語などの文字がチャンク境界で分割されても，完全な文字として受け取る．
+        // Reassemble multibyte characters even when a chunk boundary splits a character.
         serverStderr.setEncoding('utf8').on('data', (chunk: string) => {
           stderr += chunk
         })
@@ -560,7 +566,7 @@ describe('MCP diagnostic context', () => {
         expect(youtubeServer.requests).toHaveLength(2)
         await expect.poll(() => parseRecords(stderr)).toHaveLength(9)
         const records = parseRecords(stderr).filter((record) => record.logContextId != null)
-        // ID ごとに分ける前の順序で，どちらかが完了する前に両方が開始したことを確認する．
+        // Check the original event order before grouping by ID to verify both calls started before either completed.
         const apiRecords = records.filter(
           (record) =>
             record.event === 'youtube.request.started' ||

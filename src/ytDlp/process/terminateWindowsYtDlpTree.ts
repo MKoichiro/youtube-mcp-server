@@ -8,13 +8,13 @@ import type { startYtDlpProcess } from '#src/ytDlp/process/startYtDlpProcess'
 const execFileAsync = promisify(execFile)
 
 /**
- * Windows で，実行中の yt-dlp とそこから起動された子プロセスの強制終了を要求する．
+ * Requests forced termination of yt-dlp and its descendants on Windows.
  *
- * @param child - startYtDlpProcess がこの字幕要求のために起動した子プロセス．
- * @param timeoutMs - taskkill 自身に終了を要求するまでの時間（ミリ秒）．
- * @returns sent は taskkill が正常終了，absent は PID 未割当，
- * leader-exited は yt-dlp 自身の終了をすでに検知し，要求を送らなかったことを表す．
- * @throws 実行環境・PID・待ち時間が不正な場合，または taskkill の起動・実行に失敗した場合のエラー．
+ * @param child - Child started by startYtDlpProcess for this request.
+ * @param timeoutMs - Milliseconds before requesting termination of taskkill itself.
+ * @returns 'sent' when taskkill succeeds, 'absent' when no PID was assigned,
+ * or 'leader-exited' when the child had already exited and no request was sent.
+ * @throws Rejects on an unsupported platform, an invalid PID, timeout, or system root, or a taskkill failure.
  */
 export const terminateWindowsYtDlpTree = async (
   child: ReturnType<typeof startYtDlpProcess>,
@@ -32,11 +32,11 @@ export const terminateWindowsYtDlpTree = async (
     throw new RangeError(`Invalid yt-dlp process ID: ${pid}`)
   }
   if (child.exitCode !== null || child.signalCode !== null) {
-    // 終了が分かっている親の PID は，再び停止対象に指定しない．
+    // Skip the old PID once the leader has exited.
     return 'leader-exited'
   }
 
-  // 0 は execFile のタイムアウト無効を意味する．Node.js のタイマーで扱える正の整数に限る．
+  // A zero timeout disables the execFile timeout. Require a positive integer supported by Node timers.
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) {
     throw new RangeError(`Invalid taskkill timeout: ${timeoutMs}`)
   }
@@ -45,7 +45,7 @@ export const terminateWindowsYtDlpTree = async (
     throw new Error('Could not determine the absolute Windows system root')
   }
 
-  // Windows のシステムディレクトリにある taskkill.exe を，シェルを介さず直接起動する．
+  // Launch taskkill.exe directly from the Windows system directory without a shell.
   const taskkillPath = win32.join(systemRoot, 'System32', 'taskkill.exe')
   await execFileAsync(taskkillPath, ['/PID', String(pid), '/T', '/F'], {
     shell: false,

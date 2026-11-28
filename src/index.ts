@@ -1,11 +1,15 @@
 #!/usr/bin/env node
-// ビルド後 index.js にそのまま転写される． npx -y package-name で実行可能にするための shebang 行
+// The build preserves this shebang so npx can invoke the installed executable.
 
 import { parseCliArgs } from './cli/parseCliArgs.ts'
 import { logger } from './logging/index.ts'
 import { createProcessShutdown } from './runtime/processShutdown.ts'
 
-/** 起動引数を検証し，サーバーの起動または端末の認証操作を実行する． */
+/**
+ * Validates startup arguments and starts the server or runs a terminal authentication command.
+ *
+ * @returns Resolves after dispatching server startup, completing authentication, or shutting down for invalid arguments.
+ */
 const main = async (): Promise<void> => {
   const argv = process.argv.slice(2)
   const command = parseCliArgs(argv)
@@ -13,7 +17,7 @@ const main = async (): Promise<void> => {
     const shutdown = createProcessShutdown({
       beginCleanup: () => [],
       reportError: () => {},
-      // 引数や parser の例外文をそのまま出さず，固定の利用案内を記録する．
+      // Log fixed usage guidance to avoid exposing input or parser exceptions.
       onStopping: (reason, exitCode) => {
         logger.error('server.startup_failed', {
           reason,

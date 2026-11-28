@@ -1,22 +1,22 @@
 import type { AuthStoreState } from '#src/auth/store/authStoreState'
 
-/** 通常状態の保管記録．登録が 0 件の場合も含む． */
+/** Ready store state, including an empty channel list. */
 type ReadyAuthStoreState = Extract<AuthStoreState, { status: 'ready' }>
 
-/** 端末の `auth use` で利用者に示すチャンネル候補 1 件． */
+/** One registered channel displayed by `auth use`. */
 export interface ChannelChoice {
   readonly channelId: string
-  /** 登録時に表示名を取得できなかった場合は `null`． */
+  /** Channel name at registration, or `null` if unavailable. */
   readonly displayName: string | null
-  /** このチャンネルが現在の使用先なら `true`． */
+  /** Whether this channel is currently selected. */
   readonly isActive: boolean
 }
 
 /**
- * 保管庫の登録から，端末の選択に必要な項目を登録順に取り出す．
+ * Build the terminal's choices in registration order.
  *
- * @param state - 保管庫から読み出し，通常状態であることを確認した連携記録．
- * @returns 登録ごとのチャンネル ID，表示名，使用中の印．登録が 0 件なら空配列．
+ * @param state - Validated ready state from the store.
+ * @returns Each channel's ID, display name and selection status, or an empty array for an empty store.
  */
 export const buildChannelChoices = (state: ReadyAuthStoreState): readonly ChannelChoice[] =>
   state.channels.map(({ channelId, displayName }) => ({

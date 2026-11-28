@@ -5,40 +5,51 @@ import type { LoggingOptions } from '#lib/logger/index'
 import { SERVER_INFO } from '#src/serverInfo'
 
 /**
- * このアプリが公開・受理するログレベルの唯一の一覧．
+ * Authoritative list of log levels accepted and exposed by this application.
  *
  * @remarks
- * ログメソッド，LogLevel，環境変数の検証を，すべてこの一覧から作る．
- * satisfies により，Pino が扱えない名前の混入も型検査で検出する．
+ * Logger methods, LogLevel, and environment validation all derive from this list.
+ * The satisfies check ensures Pino supports every name.
  */
 export const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const satisfies readonly Level[]
 
-/** このアプリで使用するログレベル． */
+/**
+ * Log levels used by this application.
+ *
+ * @useDeclaredType
+ */
 export type LogLevel = (typeof LOG_LEVELS)[number]
 
-/** 未設定・不正な LOG_LEVEL に対する既定値． */
+/** Default for an unset or invalid LOG_LEVEL. */
 export const LOG_LEVEL_FALLBACK = 'info' satisfies LogLevel
 
-// 外部入力の検証はアプリ側で行い，基盤には確定したレベルを渡す．
-// catch により，undefined や空文字，未対応の文字列も既定値へ変換する．
+/**
+ * The application validates external input before passing a level to the logging facility.
+ * The schema's fallback handles undefined, empty strings, and unsupported names.
+ *
+ * @example
+ * ```json
+ * "warn"
+ * ```
+ */
 const logLevelSchema = z.enum(LOG_LEVELS).catch(LOG_LEVEL_FALLBACK)
 
 /**
- * 環境変数とアプリの定義から，ロギング基盤へ渡す設定を作る．
+ * Builds logging options from the environment and application defaults.
  *
  * @remarks
- * createLogging に関数として渡し，最初のログ呼び出し時に実行する．
- * モジュールの import 時には環境変数を読み取らない．
+ * createLogging invokes this function on the first log call.
+ * Importing the module leaves the environment unread.
  *
- * LOG_LEVEL は trim するが，小文字への変換は行わない．
- * 例えば INFO は未対応として info にフォールバックする．
+ * LOG_LEVEL is trimmed and remains case-sensitive.
+ * For example, INFO is unsupported and falls back to info.
  *
- * API キーがないことは，ここではエラーにしない．
- * 設定不足による起動失敗もログへ記録する必要があるため，
- * API キーの必須検証はサーバーの起動処理が担当する．
+ * Logging can start without an API key.
+ * Startup errors still need to be recorded when configuration is incomplete,
+ * so server startup validates the required key.
  *
- * @param env - 読み取る環境変数．省略時は呼び出した時点の process.env．
- * @returns ロギング基盤の初期化に使う設定．
+ * @param env - Environment to read. Defaults to process.env at call time.
+ * @returns Options used to initialize the logging facility.
  */
 export const readLoggingOptions = (
   env: Readonly<NodeJS.ProcessEnv> = process.env,
@@ -48,17 +59,17 @@ export const readLoggingOptions = (
   return {
     level: logLevelSchema.parse(env.LOG_LEVEL?.trim()),
 
-    // 共通項目に何を記録するかも，このアプリの方針として決める．
+    // Choose shared application metadata here.
     base: {
       name: SERVER_INFO.NAME,
       serverVersion: SERVER_INFO.VERSION,
       pid: process.pid,
     },
 
-    // 基盤には，環境変数名ではなく伏せる値だけを渡す．
+    // Pass secret values to the logger without exposing environment variable names.
     redactValues: apiKey ? [apiKey] : [],
 
-    // 現在のバッファ上限と再試行回数を維持する．
+    // Bound the output buffer and retries.
     maxBufferBytes: 256 * 1024,
     maxRetries: 3,
   }
