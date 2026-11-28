@@ -1,16 +1,16 @@
-// JavaScript に共通する，ESLint 公式の推奨ルール．
+// ESLint's recommended JavaScript rules.
 import js from '@eslint/js'
-// Flat Config を組み立てる公式ヘルパーと，全体の除外設定用ヘルパー．
+// Helpers for composing flat configurations and global ignores.
 import { defineConfig, globalIgnores } from 'eslint/config'
-// Prettier と競合する，ESLint の整形系ルールを無効にする設定．
+// Disable formatting rules that conflict with Prettier.
 import eslintConfigPrettier from 'eslint-config-prettier/flat'
-// import のグループ分けと並び順を検査・自動修正するプラグイン．
+// Check and fix import groups and ordering.
 import simpleImportSort from 'eslint-plugin-simple-import-sort'
-// TSDoc 形式のドキュメントコメントを検査するプラグイン．
+// Check documentation comments for valid TSDoc syntax.
 import tsdoc from 'eslint-plugin-tsdoc'
-// process や Buffer など，Node.js が提供するグローバル変数の一覧．
+// Globals provided by Node.js, including process and Buffer.
 import globals from 'globals'
-// TypeScript を解析し，型情報を使って検査するためのルール群．
+// Parse TypeScript and enable rules that use type information.
 import tseslint from 'typescript-eslint'
 
 const parentImportRestriction = {
@@ -20,15 +20,20 @@ const parentImportRestriction = {
 const mockCall =
   'CallExpression[callee.object.name=/^(vi|vitest)$/][callee.property.name=/^(mock|doMock|unmock|doUnmock|importActual|importMock)$/]'
 
-// 静的参照と動的参照へ，同じ禁止先と説明を適用する．
+/**
+ * Apply the same restricted paths and messages to static and dynamic references.
+ *
+ * @param restrictions - Disallowed path patterns and the diagnostic message for each.
+ * @returns Rules for static imports and selectors for matching dynamic references.
+ */
 const createImportRestrictionRules = (restrictions) => ({
-  // 静的 import・型 import・再 export を検査する．
+  // Check static imports, type-only imports and re-exports.
   'no-restricted-imports': ['error', { patterns: restrictions }],
-  // 動的 import・import 型式・Vitest のモック参照を検査する．
+  // Check dynamic imports, import types and Vitest mocks.
   'no-restricted-syntax': [
     'error',
     ...restrictions.flatMap(({ regex, message }) => {
-      // セレクター内の正規表現では，/ を Unicode エスケープで表す．
+      // Represent slashes with Unicode escapes inside selector regular expressions.
       const specifier = `/${regex.replaceAll('/', '\\u002F')}/`
       return [
         `ImportExpression[source.value=${specifier}]`,
@@ -42,63 +47,63 @@ const createImportRestrictionRules = (restrictions) => ({
 })
 
 export default defineConfig(
-  // 生成物と Git フックの内部ファイルは検査しない．
-  // node_modules と .git は ESLint の既定でも除外される．
+  // Exclude generated output and internal Git hook files.
+  // ESLint already ignores node_modules and .git.
   globalIgnores(['dist/**', 'docs/api/**', 'coverage/**', '.vitest/**', '.husky/**']),
   {
-    // このファイルや Prettier の設定など，JavaScript 形式の設定ファイルが対象．
+    // Check JavaScript configuration files, including this file and the Prettier configuration.
     files: ['**/*.{js,mjs,cjs}'],
     extends: [js.configs.recommended],
     languageOptions: {
-      // Node.js で提供される変数を，未定義変数として報告しない．
+      // Recognize Node.js globals when checking for undefined names.
       globals: globals.node,
     },
   },
   {
-    // 基盤・アプリ・テスト・開発用スクリプトの TypeScript ファイルが対象．
+    // Check TypeScript files in the library, application, tests and development scripts.
     files: ['lib/**/*.ts', 'src/**/*.ts', 'test/**/*.ts', 'scripts/**/*.ts'],
     extends: [
       js.configs.recommended,
-      // 型情報を利用し，処理されていない Promise なども検出する推奨ルール．
+      // Enable type-aware rules, including detection of unhandled promises.
       tseslint.configs.recommendedTypeChecked,
     ],
     plugins: {
       tsdoc,
     },
     rules: {
-      // ドキュメントコメントの TSDoc 構文違反をエラーにする．
+      // Report invalid TSDoc syntax as an error.
       'tsdoc/syntax': 'error',
     },
     languageOptions: {
       globals: globals.node,
       parserOptions: {
-        // 対象ファイルの tsconfig.json を基に，TypeScript の型情報を取得する．
+        // Read type information from the tsconfig.json associated with each file.
         projectService: true,
-        // コマンドの起動場所に左右されないよう，この設定ファイルの場所を基準にする．
+        // Resolve paths relative to this configuration regardless of the working directory.
         tsconfigRootDir: import.meta.dirname,
       },
     },
   },
-  // 共有設定に含まれる，Prettier と競合する整形ルールを無効にする．
-  // Prettier 自体を実行する設定ではない．実行は npm scripts から別に行う．
+  // Disable formatting rules in shared presets that conflict with Prettier.
+  // The npm scripts run Prettier separately.
   eslintConfigPrettier,
   {
-    // 上で定義した JavaScript・TypeScript の検査対象へ共通の規約を適用する．
+    // Apply shared rules to the JavaScript and TypeScript files selected above.
     files: ['**/*.{js,mjs,cjs}', 'lib/**/*.ts', 'src/**/*.ts', 'test/**/*.ts', 'scripts/**/*.ts'],
     plugins: {
       'simple-import-sort': simpleImportSort,
     },
     rules: {
-      // 標準のグループ順で import を並べ替える．空白や改行の整形は Prettier が担当する．
+      // Sort import groups in their default order. Prettier handles whitespace and line breaks.
       'simple-import-sort/imports': 'error',
       ...createImportRestrictionRules([parentImportRestriction]),
-      // eslintConfigPrettier が無効にするため，併用可能な all を後から明示する．
-      // if・else・ループの本体に波括弧を必須とする．三項演算子は対象外．
+      // Restore the compatible "all" option after eslintConfigPrettier disables the rule.
+      // Require braces around conditional and loop bodies. Ternary expressions are unaffected.
       curly: ['error', 'all'],
     },
   },
   {
-    // 汎用基盤から，アプリ・テスト・開発用スクリプトへ依存させない．
+    // Keep the shared library independent of application, test and development code.
     files: ['lib/**/*.ts'],
     rules: createImportRestrictionRules([
       parentImportRestriction,
@@ -109,7 +114,7 @@ export default defineConfig(
     ]),
   },
   {
-    // アプリから，テスト・開発用スクリプトへ依存させない．
+    // Keep the application independent of tests and development scripts.
     files: ['src/**/*.ts'],
     rules: createImportRestrictionRules([
       parentImportRestriction,

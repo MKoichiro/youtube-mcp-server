@@ -33,6 +33,13 @@ vi.mock('node:os', async (original) => {
 
 const native = await vi.importActual<typeof import('node:child_process')>('node:child_process')
 const fixture = fileURLToPath(new URL('./fakeSecretService.py', import.meta.url))
+/**
+ * Append a registration through the WSL store lock.
+ *
+ * @param channelId - ID of the channel to register.
+ * @returns Success after validation and persistence, or a store failure.
+ * @throws If the existing record is already revoking.
+ */
 const appendChannel = (channelId: string) =>
   updateAuthStoreState(wslAuthStore.withWriteLock, (current) => {
     if (current?.status === 'revoking') {
@@ -94,7 +101,7 @@ describe.skipIf(pythonUnavailable || !existsSync('/usr/bin/flock'))('WSL auth st
       'first',
       'second',
     ])
-    // 2 回の更新と最後の通常読み出しが，それぞれ保存先を 1 回だけ検索する．
+    // Each of the two updates and the final ordinary read must search for the destination once.
     expect(findWslAuthStoreItem).toHaveBeenCalledTimes(3)
   })
 })

@@ -118,7 +118,7 @@ describe('sliceTranscriptText', () => {
 
   it(caseTitle(cases.successiveSlices), () => {
     const text = 'Ae\u0301👨‍👩‍👧‍👦🇯🇵\r\nZ'
-    // 期待する UTF-16 位置は固定値で示し，実装の Segmenter から計算しない．
+    // Use fixed expected UTF-16 offsets independent of the application's Segmenter.
     const expectedSlices = [
       { text: 'A', nextTextOffset: 1 },
       { text: 'e\u0301', nextTextOffset: 3 },

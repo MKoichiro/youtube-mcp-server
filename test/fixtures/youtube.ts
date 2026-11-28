@@ -1,43 +1,39 @@
-/**
- * テストで共通利用されるデータセット．
- *
- * @remarks
- * YTF は YouTube Test Fixtures の意．
- */
+/** Shared YouTube test fixtures (YTF). */
 export const YTF = {
-  /** YouTube 動画 ID */
+  /** Video IDs used in different fixture responses. */
   VIDEO_ID: {
     /**
-     * 正常な入力
-     * @see {@link https://www.youtube.com/watch?v=dQw4w9WgXcQ | Never Gonna Give You Up }
+     * Valid video ID for successful requests.
+     *
+     * @see {@link https://www.youtube.com/watch?v=dQw4w9WgXcQ | Never Gonna Give You Up}
      */
     DEFAULT: 'dQw4w9WgXcQ',
 
-    /** HTTP 403 応答を模擬するテストシナリオに割り当てる動画 ID． */
+    /** Video ID that triggers the simulated HTTP 403 response. */
     HTTP_403: 'aaaaaaaaaaa',
 
-    /** API の正常応答に含まれない動画を模擬するテストシナリオに割り当てる動画 ID． */
+    /** Video ID omitted from a successful API response. */
     MISSING: 'bbbbbbbbbbb',
   },
 
-  /** テスト用 URL の生成に使用するドメイン */
+  /** Domains used to construct fixture URLs. */
   DOMAINS: {
     WATCH: 'youtube.com',
     SHORTENED: 'youtu.be',
   },
 
-  /** YouTube Data API v3 の API キー */
+  /** YouTube Data API v3 keys used in tests. */
   API_KEY: {
-    /** 実在しないダミー */
+    /** Synthetic API key. */
     DUMMY: 'AIzaSy7kN2pQ9vT4mR6xDummy3TesT4aPI9kEy0',
   },
 
-  /** API 応答へ設定する固定の公開日時 */
+  /** Fixed publication timestamps used in API responses. */
   PUBLISHED_AT: {
     DEFAULT: '2026-01-02T03:04:05Z',
   },
 
-  /** 正常なサムネイル候補の固定データ */
+  /** Valid thumbnail fixtures for API responses. */
   THUMBNAIL: {
     DEFAULT: {
       url: 'https://example.com/default.jpg',

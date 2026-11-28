@@ -31,12 +31,17 @@ const ready = {
 const send = vi.hoisted(() => vi.fn<typeof fetch>())
 vi.mock('#src/auth/store/resolveAuthStore', () => ({ resolveAuthStore: vi.fn() }))
 
-// OAuth2Client と YouTube クライアントが組み立てるトークン更新・一覧の HTTP 要求を捕捉する．
+// Capture the refresh and list HTTP requests built by OAuth2Client and the YouTube client.
 vi.mock('google-auth-library', async (importOriginal) => {
   const sdk = await importOriginal<typeof import('google-auth-library')>()
   return {
     ...sdk,
     OAuth2Client: class extends sdk.OAuth2Client {
+      /**
+       * Configure the OAuth client to issue requests through the test's fetch mock.
+       *
+       * @param options - OAuth client options supplied by the application.
+       */
       constructor(options: OAuth2ClientOptions) {
         super(options)
         this.transporter.defaults.fetchImplementation = send
@@ -45,6 +50,11 @@ vi.mock('google-auth-library', async (importOriginal) => {
   }
 })
 
+/**
+ * Prepare a mutable authorization record for the active-channel provider.
+ *
+ * @returns Read, write and lock mocks and a way to replace the stored state.
+ */
 const prepareStore = () => {
   let record = JSON.stringify(ready)
   const read = vi.fn<ReadAuthStoreRecord>(() => Promise.resolve(success(record)))
@@ -64,6 +74,13 @@ const prepareStore = () => {
   }
 }
 
+/**
+ * Queue a successful Google token refresh.
+ *
+ * @param access - Access token to issue.
+ * @param extra - Optional expiry and replacement refresh token fields for this response.
+ * @returns No value.
+ */
 const queueToken = (access: string, extra: { expires_in?: number; refresh_token?: string }) => {
   send.mockResolvedValueOnce(
     Response.json({
@@ -75,6 +92,14 @@ const queueToken = (access: string, extra: { expires_in?: number; refresh_token?
   )
 }
 
+/**
+ * Get a usable client from the provider or fail the test.
+ *
+ * @param get - Active-channel client provider under test.
+ * @param signal - Request signal. Defaults to a fresh signal.
+ * @returns The selected channel client.
+ * @throws The provider error or cancellation reason if acquisition fails.
+ */
 const getChannel = async (get: GetActiveChannelClient, signal = new AbortController().signal) => {
   const result = await get(signal)
   if (!result.ok) {
@@ -83,6 +108,13 @@ const getChannel = async (get: GetActiveChannelClient, signal = new AbortControl
   return result.data
 }
 
+/**
+ * Request one playlist page and inspect its outgoing authorization.
+ *
+ * @param channel - Selected channel whose client makes the request.
+ * @returns The authorization header, or `null` if absent.
+ * @throws If the SDK request fails or its method or destination is unexpected.
+ */
 const readPage = async (channel: ActiveChannelClient) => {
   send.mockResolvedValueOnce(Response.json({ items: [] }))
   await channel.youtubeClient.playlists.list({ mine: true, part: ['id'] }, { retry: false })

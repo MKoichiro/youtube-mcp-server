@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 起動した子プロセスの出力・終了監視に対応する検証条件と期待結果． */
+/** Cover monitoring the output and termination of a spawned process. */
 export const observeYtDlpProcessSuite = {
   testFile: 'test/unit/ytDlp/process/observeYtDlpProcess.test.ts',
   cases: {

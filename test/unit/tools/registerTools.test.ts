@@ -16,7 +16,7 @@ import { YTF } from '#test/fixtures/youtube'
 
 const cases = registerToolsSuite.cases
 
-// 各 Tool の登録と runner の生成を置き換え，registerTools が両者をつなぐことだけを確認する．
+// Stub tool registration and runner creation to isolate how registerTools connects them.
 vi.mock('#src/tools/getVideoInfo/registerGetVideoInfo')
 vi.mock('#src/tools/getVideoTranscript/registerGetVideoTranscript')
 vi.mock('#src/tools/listMyPlaylists/registerListMyPlaylists')
@@ -28,7 +28,7 @@ beforeEach(() => {
 })
 
 describe('registerTools', () => {
-  // 全 Tool が同じ runTool を使うので，返す待機関数 1 つで全 Tool の終了を待てる．
+  // Every tool shares runTool, so a single returned wait function covers all running tools.
   it(caseTitle(cases.sharedRunner), () => {
     const runner: ToolRunner = { runTool: vi.fn(), waitForTools: vi.fn() }
     vi.mocked(createToolRunner).mockReturnValue(runner)

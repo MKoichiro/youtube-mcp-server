@@ -1,26 +1,36 @@
 import { decodeHTML } from 'entities/decode'
 
-// WebVTT の字幕本文で，入れ子関係を追跡するタグ名．
-// c はクラス指定，i・b・u はそれぞれ斜体・太字・下線を表す．
-// ruby はルビ全体，rt はその読み，v は話者，lang は言語を表す．
+// WebVTT cue text tags whose nesting is tracked.
+// c indicates a class, and i, b, and u indicate italic, bold, and underline.
+// ruby groups an annotation, rt contains its reading, v identifies a speaker, and lang identifies a language.
 const spanNames = new Set(['c', 'i', 'b', 'u', 'ruby', 'rt', 'v', 'lang'])
 
-// WebVTT は話者名の ASCII 空白をまとめる．本文やノーブレークスペースはそのまま残す．
+/**
+ * Collapse ASCII whitespace in speaker names while preserving cue text and non-breaking spaces.
+ *
+ * @param annotation - Raw annotation from a voice span.
+ * @returns The decoded speaker name with surrounding and repeated ASCII whitespace removed.
+ */
 const readVoiceName = (annotation: string): string =>
   decodeHTML(annotation)
     .replace(/[\t\n\f\r ]+/gu, ' ')
     .replace(/^ | $/gu, '')
 
 /**
- * WebVTT の表示区間 1 件の本文を，返却用の文字列に変換する．
+ * Converts one WebVTT cue's payload into transcript text.
  *
- * @param rawText - parseWebVttCues が取り出した，改行を LF にそろえた本文．
- * @returns 話者名とルビを含む本文．表示用の装飾と区間内部の時刻を除く．
+ * @param rawText - Cue payload extracted by parseWebVttCues with LF line endings.
+ * @returns Text including speaker names and ruby annotations, with visual styling and inline timestamps removed.
  */
 export const formatWebVttCueText = (rawText: string): string => {
   const openSpans: string[] = []
   const output: string[] = []
 
+  /**
+   * Closes the innermost span and appends the closing parenthesis of a ruby reading.
+   *
+   * @returns No value.
+   */
   const closeSpan = (): void => {
     if (openSpans.pop() === 'rt') {
       output.push('）')
@@ -29,7 +39,7 @@ export const formatWebVttCueText = (rawText: string): string => {
 
   let position = 0
   while (position < rawText.length) {
-    // 元の文字列でタグを区別してから，文字部分だけの参照を一度復元する．
+    // Recognize tags in the source before decoding character references once in text nodes.
     const opening = rawText.indexOf('<', position)
     if (opening < 0) {
       output.push(decodeHTML(rawText.slice(position)))
@@ -39,7 +49,7 @@ export const formatWebVttCueText = (rawText: string): string => {
       output.push(decodeHTML(rawText.slice(position, opening)))
     }
 
-    // タグを閉じる > がなければ，WebVTT の規則に従って本文の末尾でタグを終える．
+    // If the closing angle bracket is missing, WebVTT ends the tag at the end of the cue.
     const closing = rawText.indexOf('>', opening + 1)
     const end = closing < 0 ? rawText.length : closing
     const tag = rawText.slice(opening + 1, end)
@@ -47,7 +57,7 @@ export const formatWebVttCueText = (rawText: string): string => {
 
     if (tag.startsWith('/')) {
       const name = tag.slice(1)
-      // 読みの終了タグを省いてルビを閉じた場合は，読みとルビの両方を閉じる．
+      // Closing ruby with an open reading implicitly closes both elements.
       if (name === 'ruby' && openSpans.at(-1) === 'rt') {
         closeSpan()
       }
@@ -57,9 +67,9 @@ export const formatWebVttCueText = (rawText: string): string => {
       continue
     }
 
-    // タグ名の後にはクラス名（ドット区切り）と注釈（空白区切り）を置ける．
+    // A tag name may be followed by dot-separated classes and a whitespace-delimited annotation.
     const name = /^[^.\t\n\f ]+/u.exec(tag)?.[0] ?? ''
-    // 内部時刻と未知のタグは出力しない．rt は ruby の直下でだけ読みとして扱う．
+    // Skip timestamps and unknown tags. Treat rt as a reading only directly inside ruby.
     if (!spanNames.has(name) || (name === 'rt' && openSpans.at(-1) !== 'ruby')) {
       continue
     }
@@ -75,7 +85,7 @@ export const formatWebVttCueText = (rawText: string): string => {
     }
   }
 
-  // 本文末尾で開いたままの読みも，同じ括弧の形式で返す．
+  // Use the same parenthesized format for any reading still open at the end of the cue.
   while (openSpans.length > 0) {
     closeSpan()
   }

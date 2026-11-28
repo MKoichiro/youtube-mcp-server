@@ -2,22 +2,22 @@ import { z } from 'zod'
 
 import { playlistPaginationInputFields } from '#src/tools/playlistPagination/inputFields'
 
-/** 指定した再生リストの初回入力，またはそのリストの続きの入力． */
+/** Initial arguments for listing a playlist's items or a continuation of the same listing. */
 export type ListPlaylistItemsInput =
   | { readonly playlist: string; readonly pageSize?: number; readonly cursor?: never }
   | { readonly playlist?: never; readonly pageSize?: never; readonly cursor: string }
 
 /**
- * 初回は playlist と任意の pageSize，続きは cursor のみを受け付ける．
+ * Accepts a playlist and optional page size for the first page, or only a cursor for a continuation.
  *
  * @example
- * 再生リスト ID を指定して先頭から読む．
+ * Start with a playlist ID.
  * ```json
  * { "playlist": "PL1234567890abcdefghijklmnopqrstuv" }
  * ```
  *
  * @example
- * 同じリストを URL で指定し，先頭から最大 3 件ずつ読む．
+ * Request up to three items from the same playlist by URL.
  * ```json
  * {
  *   "playlist": "https://www.youtube.com/playlist?list=PL1234567890abcdefghijklmnopqrstuv",
@@ -26,7 +26,7 @@ export type ListPlaylistItemsInput =
  * ```
  *
  * @example
- * 前の応答の `nextCursor` が `"videos-page-2"` だった場合の続き．
+ * Continue with the cursor from the previous response.
  * ```json
  * { "cursor": "videos-page-2" }
  * ```

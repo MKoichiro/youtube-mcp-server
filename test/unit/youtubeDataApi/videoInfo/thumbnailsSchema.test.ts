@@ -9,8 +9,14 @@ const cases = thumbnailsSchemaSuite.cases
 
 const url = 'https://example.com/default.jpg'
 
-// safeParse の失敗を確認し，検証する相対パスと説明だけを取り出す．
-// AppError への変換とレスポンス全体からのパスは，parseVideosResponse のテストで確認する．
+/**
+ * Check safeParse failure and extract only the relative paths and descriptions under test. The
+ * parseVideosResponse tests cover AppError conversion and paths relative to the whole response.
+ *
+ * @param thumbnailsField - Thumbnail candidate map expected to fail validation.
+ * @returns Relative paths and messages for the reported issues.
+ * @throws Fails if the map is accepted or an issue lacks a message.
+ */
 const expectFailure = (thumbnailsField: unknown) => {
   const result = thumbnailsSchema.safeParse(thumbnailsField)
 
@@ -28,13 +34,13 @@ const expectFailure = (thumbnailsField: unknown) => {
 }
 
 describe('thumbnailsSchema', () => {
-  // 正常：複数のサムネイル候補を渡した場合に，すべて配列へ変換できることを確認する．
+  // Convert every entry when several thumbnail candidates are supplied.
   it(caseTitle(cases.allCandidates), () => {
     const thumbnailsField = createApiThumbnails()
 
     const result = thumbnailsSchema.safeParse(thumbnailsField)
 
-    // 各候補の URL・幅・高さを保持した 2 要素の配列を，成功結果として返す．
+    // Expect a successful two-element array preserving each URL, width and height.
     expect(result).toEqual({
       success: true,
       data: [
@@ -44,7 +50,7 @@ describe('thumbnailsSchema', () => {
     })
   })
 
-  // 準正常：入力が undefined・null・空オブジェクトの場合の扱いを確認する．
+  // Check handling of undefined, null and empty-object inputs.
   it.each(
     caseRows(cases.absentCandidates, {
       undefined: { input: undefined },
@@ -54,22 +60,22 @@ describe('thumbnailsSchema', () => {
   )('$name', ({ data: { input } }) => {
     const result = thumbnailsSchema.safeParse(input)
 
-    // success が true となり，サムネイルの空配列を返す．
+    // Expect success true and an empty thumbnails array.
     expect(result).toEqual({ success: true, data: [] })
   })
 
-  // 準正常：幅と高さの両方が欠落しているサムネイルを補完できることを確認する．
+  // Fill in both missing dimensions on a thumbnail.
   it(caseTitle(cases.missingDimensions), () => {
     const result = thumbnailsSchema.safeParse({ default: { url } })
 
-    // URL を保持し，幅と高さを両方とも null にした成功結果を返す．
+    // Keep the URL and return null for both width and height.
     expect(result).toEqual({
       success: true,
       data: [{ url, width: null, height: null }],
     })
   })
 
-  // 異常：サムネイル全体に配列・文字列・数値・真偽値を渡した場合の拒否を確認する．
+  // Reject arrays, strings, numbers and booleans supplied as the thumbnail collection.
   it.each(
     caseRows(cases.invalidCollection, {
       array: { input: [] },
@@ -78,11 +84,11 @@ describe('thumbnailsSchema', () => {
       boolean: { input: false },
     }),
   )('$name', ({ data: { input } }) => {
-    // success が false となり，空白だけではないエラーメッセージを返す．
+    // Expect success false and an error message containing visible text.
     expectFailure(input)
   })
 
-  // 異常：個々のサムネイル候補が undefined や null，配列などの不正な値の場合の拒否を確認する．
+  // Reject invalid individual candidates including undefined, null and arrays.
   it.each(
     caseRows(cases.invalidCandidate, {
       undefined: { input: undefined },
@@ -93,17 +99,17 @@ describe('thumbnailsSchema', () => {
       boolean: { input: false },
     }),
   )('$name', ({ data: { input } }) => {
-    // 不正な候補に対して success が false となり，空白だけではないエラーメッセージを返す．
+    // Expect success false and an error message containing visible text for an invalid candidate.
     expectFailure({ default: input })
   })
 
-  // 異常：候補に URL が存在しない場合の拒否を確認する．
+  // Reject a candidate with no URL.
   it(caseTitle(cases.missingUrl), () => {
-    // URL の欠落に対して success が false となり，空白だけではないエラーメッセージを返す．
+    // Expect success false and an error message containing visible text for a missing URL.
     expectFailure({ default: { width: 120, height: 90 } })
   })
 
-  // 異常：候補の URL が未定義・null・空文字・文字列以外の場合の拒否を確認する．
+  // Reject undefined, null, empty and non-string candidate URLs.
   it.each(
     caseRows(cases.invalidUrl, {
       undefined: { input: undefined },
@@ -115,25 +121,25 @@ describe('thumbnailsSchema', () => {
       object: { input: {} },
     }),
   )('$name', ({ data: { input } }) => {
-    // 不正な URL に対して success が false となり，空白だけではないエラーメッセージを返す．
+    // Expect success false and an error message containing visible text for an invalid URL.
     expectFailure({ default: { url: input, width: 120, height: 90 } })
   })
 
   describe.each(['width', 'height'] as const)('%s', (dimension) => {
-    // 準正常：幅または高さの片方が欠落している場合に，その項目だけを補完することを確認する．
+    // Fill in only the missing dimension when width or height is absent.
     it(caseTitle(cases.dimensionFields[dimension].missing), () => {
       const thumbnail = dimension === 'width' ? { url, height: 90 } : { url, width: 120 }
 
       const result = thumbnailsSchema.safeParse({ default: thumbnail })
 
-      // URL ともう片方の寸法を保持し，欠落した寸法だけを null にした成功結果を返す．
+      // Preserve the URL and supplied dimension and return null for the missing dimension.
       expect(result).toEqual({
         success: true,
         data: [{ url, width: 120, height: 90, [dimension]: null }],
       })
     })
 
-    // 準正常：幅または高さが undefined または null の場合の正規化を確認する．
+    // Normalize undefined and null width or height.
     it.each(
       caseRows(cases.dimensionFields[dimension].nullish, {
         undefined: { input: undefined },
@@ -144,14 +150,14 @@ describe('thumbnailsSchema', () => {
         default: { url, width: 120, height: 90, [dimension]: input },
       })
 
-      // URL ともう片方の寸法を保持し，対象の寸法を null にした成功結果を返す．
+      // Preserve the URL and other dimension and normalize the affected dimension to null.
       expect(result).toEqual({
         success: true,
         data: [{ url, width: 120, height: 90, [dimension]: null }],
       })
     })
 
-    // 準正常：幅または高さが 0 または安全な整数の最大値の場合に，境界値を受け付けることを確認する．
+    // Accept zero and the maximum safe integer for width or height.
     it.each(
       caseRows(cases.dimensionFields[dimension].boundary, {
         zero: 0,
@@ -162,14 +168,14 @@ describe('thumbnailsSchema', () => {
         default: { url, width: 120, height: 90, [dimension]: value },
       })
 
-      // 対象の寸法を 0 または Number.MAX_SAFE_INTEGER のまま保持した成功結果を返す．
+      // Expect success preserving zero or Number.MAX_SAFE_INTEGER as the dimension.
       expect(result).toEqual({
         success: true,
         data: [{ url, width: 120, height: 90, [dimension]: value }],
       })
     })
 
-    // 異常：幅または高さに範囲外の数値や数値文字列などの不正値を渡した場合の拒否を確認する．
+    // Reject out-of-range dimensions and numeric strings in width or height.
     it.each(
       caseRows(cases.dimensionFields[dimension].invalid, {
         negative: { input: -1 },
@@ -184,14 +190,14 @@ describe('thumbnailsSchema', () => {
         object: { input: {} },
       }),
     )('$name', ({ data: { input } }) => {
-      // 不正な寸法に対して success が false となり，空白だけではないエラーメッセージを返す．
+      // Expect success false and an error message containing visible text for an invalid dimension.
       expectFailure({ default: { url, width: 120, height: 90, [dimension]: input } })
     })
   })
 
-  // 異常：有効な候補の後に不正な候補がある場合も，全体を失敗として扱うことを確認する．
+  // Fail the entire collection when an invalid candidate follows a valid one.
   it(caseTitle(cases.invalidFollowingCandidate), () => {
-    // 有効な候補が先にあっても success が false となり，空白だけではないエラーメッセージを返す．
+    // Expect success false and an error message containing visible text even with a valid first candidate.
     expectFailure({
       default: { url, width: 120, height: 90 },
       high: { url: '', width: 480, height: 360 },
@@ -200,8 +206,8 @@ describe('thumbnailsSchema', () => {
 })
 
 describe('thumbnailsSchema error details', () => {
-  // 期待するパスと説明はテスト側で定義する．
-  // 製品のスキーマから生成せず，この部品スキーマを起点とする相対パスを検証する．
+  // Define expected paths and descriptions within the test.
+  // Check paths relative to this component independently of the production schema.
   it.each(
     caseRows(cases.errorDetails, {
       collection: {
@@ -253,11 +259,11 @@ describe('thumbnailsSchema error details', () => {
   )('$name', ({ data: { input, path, message } }) => {
     const details = expectFailure(input)
 
-    // 一覧全体の不正は []，候補や項目の不正は候補番号を先頭に持つパスになる．
+    // The whole collection uses an empty path. Candidate and field paths begin with the candidate index.
     expect(details).toEqual([{ path, message }])
   })
 
-  // 候補名を配列番号へ置き換え，不正な入力値を説明へ埋め込まないことを確認する．
+  // Replace candidate names with array indexes and keep invalid input values out of the descriptions.
   it(caseTitle(cases.privateCandidateData), () => {
     const details = expectFailure({
       'private-candidate-name': { url, width: 'private-width-value' },
@@ -272,16 +278,16 @@ describe('thumbnailsSchema error details', () => {
     expect(JSON.stringify(details)).not.toContain('private-')
   })
 
-  // 複数の候補・項目が不正でも，最初の問題だけでなく全件を保持する．
+  // Retain every issue across multiple invalid candidates and fields.
   it(caseTitle(cases.multipleInvalidFields), () => {
     const details = expectFailure({
       default: { url, width: -1, height: -1 },
       high: { url: '' },
     })
 
-    // 同じ説明の幅・高さも別の問題として残す．
-    // 1 は Object.values() 後の候補番号であり，元の候補名 high ではない．
-    // 問題の有無と件数を検証し，項目間の報告順序までは固定しない．
+    // Keep width and height issues separate even when their descriptions match.
+    // Index 1 comes from Object.values() and replaces the original candidate name high.
+    // Check issue presence and counts without fixing the order of unrelated fields.
     expect(details).toEqual(
       expect.arrayContaining([
         {
@@ -301,8 +307,8 @@ describe('thumbnailsSchema error details', () => {
     expect(details).toHaveLength(3)
   })
 
-  // 負の小数は「整数でない」と「負数である」の両方に該当する．
-  // 同じパスだからといって，片方の説明が失われないことを確認する．
+  // A negative fraction violates both integer and nonnegative constraints.
+  // Require both descriptions even though the issues share a path.
   it(caseTitle(cases.sameFieldIssues), () => {
     const details = expectFailure({
       default: { url, width: -0.5 },
@@ -325,8 +331,8 @@ describe('thumbnailsSchema error details', () => {
 })
 
 describe('thumbnailsSchema validation boundaries', () => {
-  // URL の構文確認や trim は行わず，空ではない文字列をそのまま保持する．
-  // 空白だけの文字列も，長さが 1 以上なら受理する．
+  // Preserve nonempty strings verbatim without trimming or URL syntax validation.
+  // Accept whitespace-only strings with a length of at least one.
   it.each(
     caseRows(cases.urlSyntaxBoundary, {
       relative: 'relative-thumbnail.jpg',
@@ -341,7 +347,7 @@ describe('thumbnailsSchema validation boundaries', () => {
     })
   })
 
-  // API が未知の候補名・項目を追加しても，列挙順と必要な値を保ち，入力を書き換えない．
+  // Preserve enumeration order, required values and the original input when the API adds unknown candidates or fields.
   it(caseTitle(cases.unknownFieldsAndOrder), () => {
     const thumbnails = {
       futureSize: { url: 'https://example.com/future.jpg', height: 720, extra: 'ignored' },
@@ -359,8 +365,8 @@ describe('thumbnailsSchema validation boundaries', () => {
     expect(thumbnails).toEqual(original)
   })
 
-  // JSON の "__proto__" は列挙可能な自分自身のプロパティになる．
-  // 候補名だけを理由に読み飛ばさず，通常の候補と同様に保持する．
+  // In parsed JSON, "__proto__" is an enumerable own property.
+  // Retain a candidate with this name on the same terms as ordinary candidates.
   it(caseTitle(cases.protoCandidate), () => {
     const thumbnails: unknown = JSON.parse('{"__proto__":{"url":"https://example.com/proto.jpg"}}')
 
@@ -376,7 +382,7 @@ describe('thumbnailsSchema validation boundaries', () => {
     })
   })
 
-  // 特殊な候補名でも，中身の検証を省略して成功にしてしまわないことを確認する．
+  // Check that unusual candidate names still undergo content validation.
   it(caseTitle(cases.invalidProtoCandidate), () => {
     const thumbnails: unknown = JSON.parse('{"__proto__":{"url":""}}')
     const details = expectFailure(thumbnails)
@@ -389,11 +395,17 @@ describe('thumbnailsSchema validation boundaries', () => {
     ])
   })
 
-  // プロパティ取得中の例外は，通常の検証失敗に変換せず呼び出し元へ伝える．
+  // Propagate property-access exceptions separately from ordinary validation failures.
   it(caseTitle(cases.getterExceptions), () => {
     const cause = new Error('Property access failed')
     const thumbnailsFields = [
       {
+        /**
+         * Simulates failure while reading a thumbnail candidate.
+         *
+         * @returns Never returns normally.
+         * @throws Throws the fixture's getter exception.
+         */
         get default() {
           throw cause
         },
@@ -401,6 +413,12 @@ describe('thumbnailsSchema validation boundaries', () => {
       {
         default: {
           url,
+          /**
+           * Simulates failure while reading a thumbnail dimension.
+           *
+           * @returns Never returns normally.
+           * @throws Throws the fixture's getter exception.
+           */
           get width() {
             throw cause
           },
@@ -417,8 +435,8 @@ describe('thumbnailsSchema validation boundaries', () => {
         caught = error
       }
 
-      // メッセージの一致だけでなく，同じ例外オブジェクトが伝わったことを確認する．
-      // 例外が出なかった場合も，caught が undefined なので失敗する．
+      // Verify that the same exception object reaches the caller.
+      // If no exception occurs, caught stays undefined and the assertion fails.
       expect(caught).toBe(cause)
     }
   })

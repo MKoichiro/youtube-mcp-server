@@ -1,6 +1,6 @@
 import { YTF } from '#test/fixtures/youtube'
 
-/** 正常系の API 応答で使用するサムネイル候補． */
+/** Thumbnail candidate used in a successful API response fixture. */
 export type ApiThumbnailFixture = {
   url: string
   width: number
@@ -8,9 +8,9 @@ export type ApiThumbnailFixture = {
 }
 
 /**
- * API 応答の正常なサムネイル候補を作成する．
+ * Create valid thumbnail candidates for an API response.
  *
- * @returns 親オブジェクトと各候補を新規作成した，default と high の候補．
+ * @returns A new object with independently copied default and high thumbnail entries.
  */
 export const createApiThumbnails = (): {
   default: ApiThumbnailFixture

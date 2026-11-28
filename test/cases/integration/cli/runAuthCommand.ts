@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** CLI の認証操作と，保管庫・端末のコールバック・完了メッセージの接続を検証するケース． */
+/** Verify how CLI authorization uses the store, terminal callbacks and completion messages. */
 export const runAuthCommandSuite = {
   testFile: 'test/integration/cli/runAuthCommand.test.ts',
   cases: {

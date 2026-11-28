@@ -16,7 +16,19 @@ const cases = createTranscriptStoreSuite.cases
 const ttl = 1_800_000
 const capacity = 67_108_864
 const halfCapacity = 33_554_432
+/**
+ * Builds a reproducible transcript UUID for a numbered fixture.
+ *
+ * @param index - Numeric suffix to place in the UUID.
+ * @returns A UUID v4 string.
+ */
 const id = (index: number): string => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`
+/**
+ * Builds a transcript with a single timed segment.
+ *
+ * @param text - Body of the fixture segment, defaulting to an empty string.
+ * @returns The complete transcript fixture.
+ */
 const transcript = (text = ''): TranscriptData => ({
   videoId: 'dQw4w9WgXcQ',
   language: 'ja',
@@ -24,15 +36,44 @@ const transcript = (text = ''): TranscriptData => ({
   segments: [{ startSeconds: 0, endSeconds: 1, text }],
 })
 
-// この固定メタデータ・時刻で本文が空の JSON は 122 バイト．製品の計数値には依存しない．
+/**
+ * Constructs a transcript of a known serialized byte size. With fixed metadata and timestamps the
+ * empty-text JSON is 122 bytes, measured independently of the application.
+ *
+ * @param bytes - Desired byte count including the fixed metadata.
+ * @returns The transcript padded to the requested size.
+ * @throws A RangeError if the requested size is smaller than the fixed JSON overhead.
+ */
 const sizedTranscript = (bytes: number): TranscriptData => transcript('a'.repeat(bytes - 122))
 
+/**
+ * Creates a deadline that tests can expire at a chosen point.
+ *
+ * @returns The controls for expiring, checking, and recognizing its reason.
+ */
 const requestDeadline = () => {
   const controller = new AbortController()
   const reason = new Error('Request deadline reached.')
   return {
+    /**
+     * Expires this test deadline.
+     *
+     * @returns No value.
+     */
     expire: () => controller.abort(reason),
+    /**
+     * Checks whether the test deadline expired.
+     *
+     * @returns No value.
+     * @throws Throws the fixture's reason after expiration.
+     */
     check: () => controller.signal.throwIfAborted(),
+    /**
+     * Checks that an exception is the original deadline reason.
+     *
+     * @param cause - Caught exception to compare by identity.
+     * @returns True for this deadline's reason.
+     */
     isReason: (cause: unknown) => cause === reason,
   }
 }
@@ -41,7 +82,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-// 大容量の入力は各テスト内だけで作り，同じファイル内でも並列実行しない．
+// Create large inputs inside individual tests and run those tests serially within the file.
 describe('createTranscriptStore', { concurrent: false }, () => {
   it(caseTitle(cases.limits), () => {
     expect(TRANSCRIPT_STORE_TTL_MS).toBe(1_800_000)
@@ -219,6 +260,11 @@ describe('createTranscriptStore', { concurrent: false }, () => {
     const readSegments = vi.fn(() => [])
     const input = {
       ...transcript(),
+      /**
+       * Records whether a rejected save reads the segments.
+       *
+       * @returns The segments supplied by the read spy.
+       */
       get segments() {
         return readSegments()
       },
@@ -240,6 +286,11 @@ describe('createTranscriptStore', { concurrent: false }, () => {
         {
           startSeconds: 0,
           endSeconds: 1,
+          /**
+           * Expires the deadline while the first segment is copied.
+           *
+           * @returns The first segment's text.
+           */
           get text() {
             deadline.expire()
             return 'first'
@@ -248,6 +299,11 @@ describe('createTranscriptStore', { concurrent: false }, () => {
         {
           startSeconds: 1,
           endSeconds: 2,
+          /**
+           * Records access to the second segment.
+           *
+           * @returns The text provided by the second read spy.
+           */
           get text() {
             return readSecond()
           },
@@ -265,6 +321,11 @@ describe('createTranscriptStore', { concurrent: false }, () => {
     const deadline = requestDeadline()
     const input = {
       ...transcript(),
+      /**
+       * Expires the deadline when metadata is read.
+       *
+       * @returns The fixture language after expiration.
+       */
       get language() {
         deadline.expire()
         return 'ja'
@@ -507,7 +568,7 @@ describe('createTranscriptStore', { concurrent: false }, () => {
   )('$name', ({ data: { data, bytes } }) => {
     expect(Buffer.byteLength(JSON.stringify(data), 'utf8')).toBe(bytes)
     const store = createTranscriptStore(() => 0)
-    // 期待する UTF-8 バイト数より 1 バイトだけ少ない空きを残す．
+    // Leave one byte less space than the expected UTF-8 size.
     store.save(id(1), sizedTranscript(capacity - bytes + 1))
     expect(store.save(id(2), data)).toBe(true)
 

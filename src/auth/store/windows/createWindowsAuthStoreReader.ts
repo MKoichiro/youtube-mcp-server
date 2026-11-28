@@ -5,7 +5,12 @@ import type { ReadAuthStoreRecord } from '#src/auth/store/authStore'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
 
-/** Windows 版で読み書きする DPAPI 暗号文の保存先を，利用者のローカルアプリデータ配下に決める． */
+/**
+ * Locate the DPAPI ciphertext under the user's local application data directory.
+ *
+ * @param localAppData - Absolute Windows application data directory.
+ * @returns The ciphertext file path, or `undefined` if the path lacks an absolute drive or network root.
+ */
 export const resolveWindowsAuthStorePath = (localAppData: string): string | undefined => {
   if (!win32.isAbsolute(localAppData) || win32.parse(localAppData).root.length <= 1) {
     return undefined
@@ -14,11 +19,11 @@ export const resolveWindowsAuthStorePath = (localAppData: string): string | unde
 }
 
 /**
- * Windows の暗号化ファイルを毎回読み，復号した Google 連携情報を返す関数を作る．
+ * Create a reader that loads and decrypts the Windows file on each call.
  *
- * @param unprotect - DPAPI の CurrentUser で暗号文を復号して UTF-8 の JSON を返す関数．復号失敗は `AUTH_STORE_UNAVAILABLE`．
- * @param localAppData - Windows のローカルアプリデータの絶対パス．既定は実行環境の LOCALAPPDATA．
- * @returns `readAuthStoreState` に渡せる読み出し関数．
+ * @param unprotect - Decrypts the ciphertext for the current user and returns UTF-8 JSON or a store failure.
+ * @param localAppData - Absolute application data directory. Defaults to `LOCALAPPDATA`.
+ * @returns A reader for the decrypted record, `null` if absent, or a store failure.
  */
 export const createWindowsAuthStoreReader = (
   unprotect: (ciphertext: Buffer) => Promise<Result<string>>,
@@ -41,7 +46,7 @@ export const createWindowsAuthStoreReader = (
         'code' in cause &&
         cause.code === 'ENOENT'
       ) {
-        // 保存先のドライブやユーザーディレクトリ自体に到達できない場合は，未登録と判定しない．
+        // An unavailable drive or user directory is a store failure, even if the file itself is missing.
         const rootAvailable = await stat(localAppData).then(
           (entry) => entry.isDirectory(),
           () => false,

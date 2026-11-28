@@ -1,11 +1,11 @@
 import { formatMessage, type MessageParams } from '#lib/message'
 
 /**
- * 一つの失敗分類に対応する定義．
+ * Definition of a single error category.
  *
  * @remarks
- * Level は利用側が指定するログレベルの型．
- * このモジュール自体は Pino やアプリの LOG_LEVELS に依存しない．
+ * The caller supplies the log level type, Level.
+ * Definitions can be used independently of Pino or the application's LOG_LEVELS.
  */
 export type ErrorDefinition<Level extends string = string> = {
   readonly code: number
@@ -13,43 +13,43 @@ export type ErrorDefinition<Level extends string = string> = {
   readonly message: string
 }
 
-/** エラーのメッセージへ渡す変数と，元の失敗原因． */
+/** Message parameters and the original cause of a failure. */
 export type AppErrorOptions = {
   /**
-   * メッセージの名前付き変数と，追加の診断情報．
+   * Named message parameters and additional diagnostic information.
    *
    * @remarks
-   * 指定されたオブジェクトを複製せずに保持する．
-   * 省略時は，エラーごとに新しい空オブジェクトを作る．
+   * The error retains the supplied object by reference.
+   * Each error gets a new empty object when this option is omitted.
    */
   readonly params?: MessageParams
 
   /**
-   * 元の失敗原因．Error 以外の値も指定できる．
+   * Original cause, which can be any value.
    *
    * @remarks
-   * キーを省略した場合と，cause: undefined を指定した場合を区別する．
-   * Error の標準コンストラクターへ options をそのまま渡して保持する．
+   * Omitting the key is distinct from explicitly passing `cause: undefined`.
+   * The standard Error constructor receives these options directly.
    */
   readonly cause?: unknown
 }
 
 /**
- * アプリ固有の失敗分類を使う AppError クラスを生成する．
+ * Creates an AppError class for the application's error categories.
  *
  * @remarks
- * アプリの組み立て時に一度呼び，返されたクラスを共有して使う．
- * 呼び出すたびに別のクラスが生成されるため，
- * 別々に生成したクラスのインスタンスは instanceof でも区別される．
+ * Call this once during application setup and share the returned class.
+ * Each call creates a distinct class, so an instanceof check
+ * can distinguish instances from different calls.
  *
- * Name は configs のキーから，Level は各定義の level から推論する．
- * そのため，定義にない失敗名は TypeScript の型検査で検出できる．
+ * Name is inferred from the keys of configs and Level from their level properties.
+ * TypeScript therefore catches unknown error names.
  *
- * configs は複製・凍結しない．利用側は定義を変更せずに使用する．
- * この関数や生成されたクラス自体は，ログを記録しない．
+ * The class retains configs by reference. Treat the definitions as immutable.
+ * Logging is the caller's responsibility.
  *
- * @param configs - 失敗名ごとの番号，ログレベル，メッセージテンプレート．
- * @returns 指定された定義を参照する AppError クラス．
+ * @param configs - Error numbers, log levels, and message templates keyed by failure name.
+ * @returns An AppError class that uses the supplied definitions.
  */
 export const createAppErrorClass = <Name extends string, Level extends string>(
   configs: Readonly<Record<Name, ErrorDefinition<Level>>>,
@@ -58,28 +58,41 @@ export const createAppErrorClass = <Name extends string, Level extends string>(
     override readonly name: Name
     readonly params: MessageParams
 
+    /**
+     * Creates an error from one registered definition.
+     *
+     * @param name - Key selecting the error code, level, and message template.
+     * @param options - Optional interpolation parameters and original cause.
+     * @throws Propagates exceptions raised when formatting message parameters.
+     */
     constructor(name: Name, options: AppErrorOptions = {}) {
-      // message は生成時に一度だけ整形する．
-      // options をそのまま渡し，cause の有無も標準の Error と同じように保持する．
+      // Format the message once during construction.
+      // Forward options so that Error preserves the presence or absence of cause.
       super(formatMessage(configs[name].message, options.params), options)
 
       this.name = name
       this.params = options.params ?? {}
 
-      // stack の先頭を，このコンストラクターを呼んだ場所にする．
+      // Start the stack trace at the constructor's call site.
       Error.captureStackTrace(this, AppError)
     }
 
-    /** 失敗分類に対応する公開用の番号． */
+    /**
+     * Public error number assigned to this category.
+     *
+     * @returns The code from the selected error definition.
+     */
     get code(): number {
       return configs[this.name].code
     }
 
     /**
-     * 失敗分類に対応する推奨ログレベル．
+     * Recommended log level for this category.
      *
      * @remarks
-     * 値を取得するだけで，ログ出力やレベルの変更は行わない．
+     * Reading the level has no logging side effects.
+     *
+     * @returns The severity from the selected error definition.
      */
     get level(): Level {
       return configs[this.name].level

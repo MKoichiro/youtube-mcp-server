@@ -6,17 +6,33 @@ import type { ChannelChoice } from '#src/auth/channelSelection/buildChannelChoic
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
 
-/** 認証 CLI の対話用テキストを stderr に書く．書き込み失敗は呼び出した箇所に同期的に伝える． */
+/**
+ * Writes interactive authentication prompts to stderr and propagates synchronous write errors.
+ *
+ * @param text - Prompt or status text to write verbatim.
+ * @returns No value.
+ * @throws Propagates errors writing to stderr.
+ */
 export const writeAuthTerminal = (text: string): void => writeFileSync(process.stderr.fd, text)
 
-/** 外部から得た表示名や ID を，制御文字が端末で実行されない 1 行の引用文字列にする． */
+/**
+ * Quotes an external name or ID on one line, escaping terminal control characters.
+ *
+ * @param value - External field to display.
+ * @returns A quoted string safe to display on a single terminal line.
+ */
 export const quoteChannelField = (value: string): string =>
   JSON.stringify(value).replace(
     /[\p{Cc}\p{Bidi_Control}\p{Zl}\p{Zp}]/gu,
     (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`,
   )
 
-/** ログイン完了時と候補一覧で，名前の取得可否とチャンネル ID を同じ形式で表示する． */
+/**
+ * Formats the available name and channel ID consistently in login confirmations and choice lists.
+ *
+ * @param channel - Channel ID and display name, which may be null.
+ * @returns A display label containing the name or its placeholder and the quoted ID.
+ */
 export const formatTerminalChannel = (
   channel: Pick<ChannelChoice, 'channelId' | 'displayName'>,
 ): string => {
@@ -26,14 +42,14 @@ export const formatTerminalChannel = (
 }
 
 /**
- * 登録順に候補を示し，端末で選んだ番号に対応する元のチャンネル ID を返す．
+ * Lists channels in registration order and returns the ID corresponding to the selected number.
  *
- * @param choices - 使用先の選択処理が確認した，1 件以上の登録候補．
- * @param signal - 実行中のコマンドに届いた中断を入力待ちにも伝えるシグナル．
- * @param input - 番号を読む入力ストリーム．既定は標準入力．
- * @param write - 候補・入力案内の表示先．既定は認証 CLI の対話出力．
- * @returns 選択した ID．選択前の入力終了または中断は 3230．
- * @throws 候補が空の場合，または端末の入出力に失敗した場合．
+ * @param choices - One or more registered candidates verified by the channel selection step.
+ * @param signal - Signal that interrupts pending input when the command is cancelled.
+ * @param input - Stream supplying the selection number. Defaults to stdin.
+ * @param write - Writer for choices and prompts. Defaults to the authentication CLI output.
+ * @returns The chosen ID, or error 3230 if input ends or is interrupted before selection.
+ * @throws When the candidate list is empty or terminal input or output fails.
  */
 export const chooseChannelInTerminal = async (
   choices: readonly ChannelChoice[],
@@ -48,8 +64,13 @@ export const chooseChannelInTerminal = async (
     throw new RangeError('Expected at least one channel choice.')
   }
 
-  // 行編集は端末に任せ，Ctrl+C はプロセスの中断シグナルとして扱う．
+  // Let the terminal handle line editing and deliver Ctrl+C as a process signal.
   const lines = createInterface({ input, terminal: false, crlfDelay: Infinity, signal })
+  /**
+   * Closes the line reader when the input stream closes.
+   *
+   * @returns No value.
+   */
   const close = () => lines.close()
   input.once('close', close)
   try {

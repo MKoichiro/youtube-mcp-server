@@ -1,29 +1,26 @@
 /**
- * ページ生成を開始する，ページ分割前の字幕内の位置．
- *
- * @remarks
- * 数値の範囲と書記素の境界は，カーソルの復元後に保存結果と照合する．
- * この型だけでは値の妥当性を保証しない．
+ * Position in the full transcript at which page generation starts. Bounds and grapheme boundaries
+ * are checked against the stored result after decoding.
  */
 export type TranscriptPosition = {
-  /** 元の segments 配列の添字．0 始まりの非負の安全な整数． */
+  /** Zero-based, nonnegative safe integer index into the original segments. */
   readonly segmentIndex: number
-  /** 整形済みの元の text 内の UTF-16 オフセット．書記素の先頭を指す非負の安全な整数． */
+  /** Nonnegative safe integer UTF-16 offset at the beginning of a grapheme in the segment text. */
   readonly textOffset: number
 }
 
 /**
- * カーソルの文字列化前，または形式検証後の内容．
+ * Required fields of an unsigned, unencrypted transcript cursor. The JSON is encoded as base64url
+ * for clients.
  *
  * @remarks
- * キーはすべて必須．JSON を base64url にした形式を使い，クライアントには文字列として渡す．
- * 内容は暗号化・署名せず，保存結果と再開位置は続きの取得時に検証する．
+ * Continuation requests validate the referenced transcript and position.
  */
 export type TranscriptCursorPayload = {
-  /** カーソル形式の版． */
+  /** Cursor format version. */
   readonly version: 1
-  /** 保存した取得結果ごとに randomUUID で発行する UUID v4．動画 ID とは異なる． */
+  /** UUID v4 issued by randomUUID for this stored retrieval. */
   readonly transcriptId: string
-  /** 次に返す字幕の開始位置． */
+  /** Start position of the next page. */
   readonly position: TranscriptPosition
 }

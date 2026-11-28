@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Windows の Google 連携記録を DPAPI に渡す入出力と，失敗の扱いを確認する． */
+/** Check Windows DPAPI inputs, outputs and failure handling for Google connection records. */
 export const windowsAuthStoreProtectionSuite = {
   testFile: 'test/unit/auth/store/windows/windowsAuthStoreProtection.test.ts',
   cases: {

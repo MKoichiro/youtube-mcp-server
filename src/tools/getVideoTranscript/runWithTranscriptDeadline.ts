@@ -6,17 +6,18 @@ import { failure, type Result } from '#src/result/index'
 const TRANSCRIPT_TIMEOUT_MS = 50_000
 
 /**
- * 1 回の字幕要求に共通の期限を設け，結果が確定するまで待つ．
+ * Applies a single deadline to a transcript request and waits for its outcome.
  *
  * @remarks
- * run には，取得を中止する signal と，同期処理が自分で期限を検査する checkDeadline を渡す．
- * checkDeadline は単調時計で経過を確認するため，タイマーの通知前でも期限に達していれば処理を止める．
- * run が中止後も保留中なら，その完了を待たずに応答側の待機を終える．
+ * The operation receives an abort signal and a synchronous monotonic-clock deadline check. The
+ * caller stops waiting on cancellation even if the operation is still pending.
  *
- * @param requestSignal - MCP クライアントからの中止を伝えるシグナル．
- * @param run - 字幕の初回取得または続きのページを作る処理．
- * @returns 期限内に確定した処理結果，または字幕要求全体の期限を示す失敗結果．
- * @throws クライアントが中止した場合は元の理由．処理が投げた想定外の例外もそのまま伝える．
+ * @param requestSignal - Cancellation signal supplied by the MCP client.
+ * @param run - Operation that retrieves the initial page or builds a continuation.
+ * @returns A promise resolving to the operation's result or a failure when the request deadline
+ * expires.
+ * @throws Rejects with the client's cancellation reason or an unexpected exception from the
+ * operation.
  */
 export const runWithTranscriptDeadline = async <T>(
   requestSignal: AbortSignal,
@@ -27,9 +28,20 @@ export const runWithTranscriptDeadline = async <T>(
   const expiresAt = performance.now() + TRANSCRIPT_TIMEOUT_MS
   const deadline = new AbortController()
   const signal = AbortSignal.any([requestSignal, deadline.signal])
+  /**
+   * Aborts the internal signal with a timeout reason.
+   *
+   * @returns No value.
+   */
   const expire = (): void =>
     deadline.abort(new DOMException('Transcript deadline exceeded.', 'TimeoutError'))
 
+  /**
+   * Checks cancellation and the monotonic deadline during synchronous work.
+   *
+   * @returns No value.
+   * @throws The client's abort reason or the internal timeout exception.
+   */
   const checkDeadline = (): void => {
     requestSignal.throwIfAborted()
     if (!deadline.signal.aborted && performance.now() >= expiresAt) {
@@ -38,13 +50,18 @@ export const runWithTranscriptDeadline = async <T>(
     deadline.signal.throwIfAborted()
   }
 
+  /**
+   * Expires the deadline or reschedules an early timer notification.
+   *
+   * @returns No value.
+   */
   const onTimer = (): void => {
     const remainingMs = expiresAt - performance.now()
     if (remainingMs <= 0) {
       expire()
       return
     }
-    // タイマーが少し早く通知された場合は，元の期限までの残り時間だけ待つ．
+    // An early timer notification must wait for the remaining time.
     timer = setTimeout(onTimer, Math.ceil(remainingMs)).unref()
   }
   let timer = setTimeout(onTimer, TRANSCRIPT_TIMEOUT_MS).unref()
@@ -56,7 +73,7 @@ export const runWithTranscriptDeadline = async <T>(
     checkDeadline()
     const result = run(signal, checkDeadline)
     await Promise.race([result, interrupted])
-    // 中止で待機を終えた場合はここで抜ける．通過した場合，result はすでに確定している．
+    // If the wait ended on cancellation, stop here. Otherwise the result has settled.
     checkDeadline()
     return result
   } catch (cause) {

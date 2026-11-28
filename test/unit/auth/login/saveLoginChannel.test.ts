@@ -20,6 +20,13 @@ const first = { channelId: 'channel-a', displayName: 'Example A', refreshToken: 
 const second = { channelId: 'channel-b', displayName: 'Example B', refreshToken: 'token-b' }
 const third = { channelId: 'channel-c', displayName: 'Example C', refreshToken: 'token-c' }
 type ReadyState = Extract<AuthStoreState, { status: 'ready' }>
+/**
+ * Builds a ready store record containing the given channels.
+ *
+ * @param channels - Registered channels in storage order.
+ * @param activeChannelId - Selected channel, defaulting to the first channel's ID or null when empty.
+ * @returns Ready store fixture with the test client configuration.
+ */
 const ready = (
   channels: ReadyState['channels'],
   activeChannelId: string | null = channels[0]?.channelId ?? null,
@@ -33,14 +40,40 @@ const revoking: AuthStoreState = {
   activeChannelId: null,
   pendingRefreshTokens: [first.refreshToken],
 }
+/**
+ * Marks a refresh token as newly issued by the authorization server.
+ *
+ * @param value - Token to store.
+ * @returns An issued token fixture.
+ */
 const issued = (value: string) => ({ source: 'issued' as const, value })
+/**
+ * Marks a previously stored refresh token as verified.
+ *
+ * @param value - Verified token to reuse.
+ * @returns A verified existing token fixture.
+ */
 const verified = (value: string) => ({ source: 'verified-existing' as const, value })
+/**
+ * Builds input for saving a completed channel login.
+ *
+ * @param initialState - Record observed at the start of login, or null if absent.
+ * @param channel - Channel returned by login. Defaults to the first fixture channel.
+ * @param refreshToken - Resolved token, defaulting to the first channel's newly issued token.
+ * @returns Complete saveLoginChannel input.
+ */
 const input = (
   initialState: AuthStoreState | null,
   channel: LoginChannel = first,
   refreshToken: SaveLoginChannelInput['refreshToken'] = issued(first.refreshToken),
 ): SaveLoginChannelInput => ({ initialState, clientConfig, channel, refreshToken })
 
+/**
+ * Creates an in-memory store for testing login writes.
+ *
+ * @param current - Initial stored state, or null for an empty store.
+ * @returns Read and write spies, a simulated lock, and an accessor for saved state.
+ */
 const createStore = (current: AuthStoreState | null) => {
   let record = current === null ? null : JSON.stringify(current)
   const read = vi.fn<ReadAuthStoreRecord>(() => Promise.resolve(success(record)))
@@ -48,7 +81,20 @@ const createStore = (current: AuthStoreState | null) => {
     record = text
     return Promise.resolve(success(undefined))
   })
+  /**
+   * Runs the operation against the in-memory record.
+   *
+   * @param operation - Callback that reads or updates the record.
+   * @returns The result of the callback.
+   * @throws Propagates exceptions or rejections from the callback.
+   */
   const lock: WithAuthStoreWriteLock = (operation) => operation(read, write)
+  /**
+   * Reads the most recently written test record.
+   *
+   * @returns The decoded JSON value or null if no record exists.
+   * @throws A SyntaxError if the written record contains invalid JSON.
+   */
   const saved = (): unknown => (record === null ? null : JSON.parse(record))
   return { lock, read, write, saved }
 }

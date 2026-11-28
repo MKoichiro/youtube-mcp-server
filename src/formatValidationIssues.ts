@@ -1,19 +1,19 @@
 import type { ZodError } from 'zod'
 
 /**
- * 検証エラーの位置を，$ 起点の表示用パス文字列へ変換する．
+ * Formats a validation path relative to the displayed root, $.
  *
  * @remarks
- * 各要素を String で文字列化し，ドットで連結して $. の後ろへ付ける．
- * 数値の配列番号も `$.0.width` のように表し，角括弧形式には変換しない．
- * 空のパスは検証対象全体を意味するため，ルートを表す `$` を返す．
+ * Each element is converted with String and joined with dots after the root.
+ * Array indexes appear as `$.0.width` using the same notation as object properties.
+ * An empty path points to the entire value and is displayed as `$`.
  *
- * キーに含まれるドットなどはエスケープしない．
- * 表示用の表記であり，元データをたどる JSONPath としては扱わない．
- * 入力されたパス配列は変更しない．
+ * Dots and other characters in property names retain their original spelling.
+ * The result is intended for display and cannot be relied on as a JSONPath expression.
+ * The input path is preserved.
  *
- * @param path - 検証対象からの相対位置．空配列は検証対象全体を示す．
- * @returns 検証対象のルート $ を起点とする表示用の文字列．
+ * @param path - Location relative to the validated value. An empty array denotes that value itself.
+ * @returns A display path starting at the root, $.
  *
  * @example
  * ```ts
@@ -36,22 +36,22 @@ export const formatIssuePath = (path: readonly PropertyKey[]): string => {
 }
 
 /**
- * Zod の検証エラーから，表示用のパスと個別の説明を持つ詳細一覧を作る．
+ * Converts Zod validation issues to individual display paths and messages.
  *
  * @remarks
- * ZodError の issues の全要素を，元の順序で変換する．
- * 同じパスに複数の問題がある場合も，それぞれを別の要素として保持する．
+ * Every issue is included in the original order.
+ * Multiple issues at the same path remain separate entries.
  *
- * 各 issue.path を $ 起点の表示用パスへ整形し，issue.message はそのまま使う．
- * 複数の問題をまとめた要約メッセージは生成しない．
- * 入力の検証エラーは変更せず，新しい配列と各要素のオブジェクトを生成する．
+ * Each issue.path is formatted relative to $, and issue.message is preserved.
+ * The caller receives one message for each issue.
+ * The returned array and entries are newly allocated.
  *
- * この関数は YouTube 固有のパスやエラー分類を持たない．
- * parseVideosResponse が渡す検証エラーでは，$ は API 応答全体を表す．
+ * The formatting is independent of YouTube path and error conventions.
+ * For a validation error from parseVideosResponse, $ denotes the entire API response.
  *
- * @param error - safeParse の失敗結果が持つ Zod の検証エラー．
- * @param basePath - 部分的に検証した値の位置．各問題の位置の前に付ける．省略時は検証対象全体を起点とする．
- * @returns 各問題の位置を表す path と，説明を表す message の配列．
+ * @param error - Zod validation error returned by an unsuccessful safeParse.
+ * @param basePath - Path to prepend when validating part of a larger value. Defaults to its root.
+ * @returns One path and message per validation issue.
  */
 export const formatValidationIssues = (
   error: ZodError,

@@ -2,34 +2,45 @@ import type { TranscriptSegment } from '#src/ytDlp/transcript/transcriptSegment'
 
 import type { TranscriptData } from './transcriptData.ts'
 
-/** 最後に有効な利用があってから失効するまでの時間．単位はミリ秒． */
+/** Milliseconds until a stored result expires after its last successful use. */
 export const TRANSCRIPT_STORE_TTL_MS = 30 * 60 * 1000
-/** 同時に保持する取得結果の最大件数． */
+/** Maximum number of transcripts held at the same time. */
 export const MAX_STORED_TRANSCRIPTS = 100
-/** 保持する TranscriptData の JSON を UTF-8 にしたバイト数の合計上限． */
+/** Total byte limit for UTF-8 JSON representations of stored transcripts. */
 export const MAX_TRANSCRIPT_STORE_BYTES = 64 * 1024 * 1024
 
 /**
- * 保存・参照・成功した利用の記録を分けた，字幕の一時保持 API．
- * save と touch に渡す checkDeadline は，字幕要求が期限切れまたは中止済みならその理由を投げる．
+ * Process-local storage with separate operations for saving, reading, and recording successful use.
  */
 export type TranscriptStore = {
   /**
-   * 新しい取得結果をコピーして保存する．ID は取得ごとに発行した UUID v4 を渡す．
+   * Copies and saves a newly retrieved transcript.
    *
-   * @returns 保存成功なら true，1 件だけで容量上限を超える場合は false．
-   * @throws 既に保持している ID が渡された場合の Error．checkDeadline が投げた理由もそのまま伝える．
+   * @param transcriptId - Fresh UUID v4 for this retrieval.
+   * @param transcript - Complete parsed transcript.
+   * @param checkDeadline - Optional cancellation or timeout check.
+   * @returns True on success or false if this transcript alone exceeds the byte limit.
+   * @throws An Error for a duplicate ID, or the reason thrown by the deadline check.
    */
   readonly save: (
     transcriptId: string,
     transcript: TranscriptData,
     checkDeadline?: () => void,
   ) => boolean
-  /** 有効な保存結果を返す．未保存・失効済みなら null．期限と利用順は更新しない． */
+  /**
+   * Looks up a transcript without extending its lifetime or changing eviction order.
+   *
+   * @param transcriptId - ID of the stored transcript.
+   * @returns The frozen transcript, or null if absent or expired.
+   */
   readonly peek: (transcriptId: string) => TranscriptData | null
   /**
-   * ページ生成成功後に保持期限と利用順を更新する．未保存・失効済みなら false．
-   * @throws checkDeadline が投げた理由を，利用を更新する前にそのまま伝える．
+   * Refreshes expiration and eviction order after successfully building a continuation page.
+   *
+   * @param transcriptId - ID of the stored transcript.
+   * @param checkDeadline - Optional cancellation or timeout check.
+   * @returns False if the transcript is absent or expired, otherwise true.
+   * @throws Propagates the deadline check's exception before refreshing the transcript.
    */
   readonly touch: (transcriptId: string, checkDeadline?: () => void) => boolean
 }
@@ -40,7 +51,14 @@ type StoredTranscript = {
   readonly lastUsedAt: number
 }
 
-/** 保存元を変更せず，保持するオブジェクトを配列・区間・error までコピーして凍結する． */
+/**
+ * Copies and freezes transcript data, including its segments and errors.
+ *
+ * @param transcript - Parsed transcript to store.
+ * @param checkDeadline - Optional cancellation or timeout check during the copy.
+ * @returns A frozen copy of the transcript.
+ * @throws Propagates exceptions from the deadline check.
+ */
 const copyTranscript = (transcript: TranscriptData, checkDeadline?: () => void): TranscriptData => {
   const segments = transcript.segments.map((segment): TranscriptSegment => {
     checkDeadline?.()
@@ -69,32 +87,41 @@ const copyTranscript = (transcript: TranscriptData, checkDeadline?: () => void):
 }
 
 /**
- * 期限・件数・容量を制限した，プロセス内の字幕保持領域を作る．
+ * Creates a process-local transcript store with expiration, count, and byte limits.
  *
  * @remarks
- * save は先頭ページの生成成功後，touch は続きのページ生成成功後に呼ぶ．
- * peek だけでは有効な利用として扱わず，期限や削除順を変更しない．
- * 保存内容は凍結して返し，毎ページの参照で字幕全体をコピーし直さない．
+ * Expired results are removed on access. If space is needed, the least recently used results are
+ * evicted first.
+ * A result that alone exceeds the byte limit is rejected before eviction. Frozen results are shared
+ * across reads.
  *
- * 期限切れは各操作時に削除し，容量不足なら最終利用が古い結果から削除する．
- * 単独で容量を超える保存要求は，既存の結果を削除せずに拒否する．
- * 期限を監視するタイマーは作らず，無操作中の期限切れデータは次の操作時に削除する．
- * この関数を呼ぶたびに独立した保持領域になるため，共有には同じインスタンスを渡す．
- *
- * @param now - 単調増加するミリ秒の時計．既定は performance.now．テストでは時計を差し替えられる．
- * @returns 同じ保持領域を操作する save・peek・touch．すべて同期処理．
+ * @param now - Monotonic clock in milliseconds. Defaults to performance.now.
+ * @returns Synchronous save, peek, and touch operations sharing the same storage.
  */
 export const createTranscriptStore = (
   now: () => number = () => performance.now(),
 ): TranscriptStore => {
-  // Map の先頭を最も古い利用，末尾を最も新しい利用として管理する．
+  // Map insertion order runs from least to most recently used.
   const entries = new Map<string, StoredTranscript>()
   let totalBytes = 0
 
+  /**
+   * Removes an entry and releases its byte count.
+   *
+   * @param transcriptId - ID of the entry to remove.
+   * @param entry - Entry whose size is deducted from the store.
+   * @returns No value.
+   */
   const remove = (transcriptId: string, entry: StoredTranscript): void => {
     entries.delete(transcriptId)
     totalBytes -= entry.bytes
   }
+  /**
+   * Removes entries whose lifetime has elapsed.
+   *
+   * @param at - Monotonic time in milliseconds at which to check expiration.
+   * @returns No value.
+   */
   const pruneExpired = (at: number): void => {
     for (const [transcriptId, entry] of entries) {
       if (at - entry.lastUsedAt >= TRANSCRIPT_STORE_TTL_MS) {
@@ -104,6 +131,15 @@ export const createTranscriptStore = (
   }
 
   return {
+    /**
+     * Saves a frozen copy after enforcing count and byte limits.
+     *
+     * @param transcriptId - Fresh UUID v4 for this retrieval.
+     * @param transcript - Complete parsed transcript to retain.
+     * @param checkDeadline - Optional cancellation or timeout check before committing changes.
+     * @returns True if saved, or false if this transcript exceeds the byte limit.
+     * @throws An Error for a duplicate ID, or the reason thrown by the deadline check.
+     */
     save: (transcriptId, transcript, checkDeadline) => {
       checkDeadline?.()
       if (entries.has(transcriptId)) {
@@ -121,7 +157,7 @@ export const createTranscriptStore = (
       }
 
       const at = now()
-      // 期限を確認してから既存の結果を整理し，新しい結果の登録まで同期的に終える．
+      // Check the deadline before eviction, then insert the new entry synchronously.
       checkDeadline?.()
       pruneExpired(at)
       while (
@@ -139,10 +175,24 @@ export const createTranscriptStore = (
       totalBytes += bytes
       return true
     },
+    /**
+     * Reads the entry without extending its lifetime.
+     *
+     * @param transcriptId - ID of the stored transcript.
+     * @returns The stored transcript, or null if absent or expired.
+     */
     peek: (transcriptId) => {
       pruneExpired(now())
       return entries.get(transcriptId)?.data ?? null
     },
+    /**
+     * Records successful use of a stored transcript.
+     *
+     * @param transcriptId - ID of the transcript to refresh.
+     * @param checkDeadline - Optional cancellation or timeout check before refreshing the entry.
+     * @returns True if refreshed, or false if the entry is absent or expired.
+     * @throws Propagates an exception from the deadline check.
+     */
     touch: (transcriptId, checkDeadline) => {
       const at = now()
       checkDeadline?.()
@@ -152,7 +202,7 @@ export const createTranscriptStore = (
         return false
       }
 
-      // 既存キーへの set だけでは順序が変わらないため，削除して末尾へ入れ直す．
+      // Reinsert the key to move it to the end of the eviction order.
       entries.delete(transcriptId)
       entries.set(transcriptId, { ...entry, lastUsedAt: at })
       return true

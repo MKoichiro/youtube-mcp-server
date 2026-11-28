@@ -8,23 +8,22 @@ import {
 import { createTranscriptStore } from './getVideoTranscript/createTranscriptStore.ts'
 import type { GetVideoTranscriptDependencies } from './getVideoTranscript/handleGetVideoTranscript.ts'
 
-/** 同じサーバープロセスで動画・字幕・再生リストの Tool に渡す依存先． */
+/** Dependencies shared by the video, transcript, and playlist tools in one server process. */
 export type ToolDependencies = GetVideoTranscriptDependencies & {
-  /** 一覧要求ごとに選択中のチャンネルの認可を取得する関数． */
+  /** Resolves authorization for the selected channel on each playlist request. */
   readonly getActiveChannelClient: GetActiveChannelClient
 }
 
 /**
- * 同じサーバープロセスの MCP インスタンスが共有する Tool の依存先を用意する．
+ * Creates the dependencies shared across MCP instances at stdio or HTTP startup.
  *
  * @remarks
- * stdio または HTTP の起動時に一度呼ぶ．字幕の保持領域と一覧用の認可取得関数をここで作り，
- * HTTP の次の要求でも同じ字幕とアクセストークンのキャッシュを利用できるようにする．
- * 保管庫の読み出しは，一覧のハンドラーが getActiveChannelClient を呼ぶ時点で行う．
+ * The transcript store and token cache survive individual HTTP requests. The playlist handler reads
+ * the vault on demand.
  *
- * @param youtubeClient - 起動時に API キーを設定した，動画情報・字幕 Tool 用の YouTube クライアント．
- * @param trackCleanup - 字幕取得の後片付けをプロセスの終了待ちに登録する関数．
- * @returns 動画情報・字幕用のクライアント，字幕の保持領域，後片付けの登録関数，一覧用の認可取得関数．
+ * @param youtubeClient - Shared API-key client for video information and subtitles.
+ * @param trackCleanup - Registers subtitle cleanup with the process shutdown tracker.
+ * @returns The client, transcript store, cleanup tracker, and active-channel client provider.
  */
 export const createToolDependencies = (
   youtubeClient: youtube_v3.Youtube,

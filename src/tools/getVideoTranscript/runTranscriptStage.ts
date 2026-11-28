@@ -2,17 +2,18 @@ import { logger } from '#src/logging/index'
 import type { Result } from '#src/result/index'
 
 /**
- * 字幕取得の外部処理を 1 段階だけ実行し，開始・完了を debug で記録する．
+ * Runs one external subtitle acquisition stage and logs its start, outcome, and elapsed time at
+ * debug level.
  *
  * @remarks
- * 完了ログには段階名，成否または中止，経過時間を記録する．
- * 処理が返した Result や例外，中止理由はログに渡さない．
+ * The log excludes the returned value, exception, and abort reason.
  *
- * @param stage - 実行ファイルの準備，字幕一覧の取得，字幕本文の取得のいずれか．
- * @param signal - この字幕要求の中止・期限を伝えるシグナル．
- * @param run - この段階を開始し，後片付けとは独立した取得結果を返す関数．
- * @returns この段階が返した Result．
- * @throws 開始前または結果確定時に中止されていればその理由．それ以外の例外はそのまま伝える．
+ * @param stage - Binary preparation, subtitle listing, or subtitle download.
+ * @param signal - Cancellation and deadline signal for this request.
+ * @param run - Starts the stage and returns its acquisition result independently of cleanup.
+ * @returns A promise resolving to the stage's result.
+ * @throws Rejects with the abort reason if cancelled before or during the stage, or with an
+ * exception from the operation.
  */
 export const runTranscriptStage = async <T>(
   stage: 'prepare' | 'list' | 'download',

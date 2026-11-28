@@ -13,18 +13,23 @@ const toolCall = {
   arguments: { videos: [{ video: YTF.VIDEO_ID.DEFAULT }] },
 }
 
-// 実通信の到達・切断を待つ期限は，製品側の通信・終了期限と分ける．
+// Give network arrival and disconnection their own timeouts, independent of production deadlines.
 const REQUEST_START_TIMEOUT_MS = 5_000
 const REQUEST_CLOSE_TIMEOUT_MS = 5_000
-// 到達待ちより先に，クライアント側から要求を中止しないための期限．
+// Allow the client request to stay active until the server has received it.
 const TOOL_CALL_TIMEOUT_MS = 15_000
-// 起動・接続・要求到達・終了・後始末を含む，テスト全体の期限．
+// Bound the entire test, including startup, connection, request arrival, shutdown and cleanup.
 const SDK_CANCELLATION_TEST_TIMEOUT_MS = 60_000
 
 type ToolCallResult = Awaited<ReturnType<Client['callTool']>>
 type ToolCallOutcome = PromiseSettledResult<ToolCallResult>
 
-/** 終了時の拒否を処理済みにし，停止前の失敗も診断できる形で保持する． */
+/**
+ * Handle shutdown rejections while preserving earlier failures for diagnostics.
+ *
+ * @param client - Connected MCP client that sends the tool request.
+ * @returns Resolves with the response or rejection reason tagged with its settlement status.
+ */
 const callPendingTool = (client: Client): Promise<ToolCallOutcome> =>
   client.callTool(toolCall, { timeout: TOOL_CALL_TIMEOUT_MS }).then(
     (value): ToolCallOutcome => ({ status: 'fulfilled', value }),
@@ -32,7 +37,7 @@ const callPendingTool = (client: Client): Promise<ToolCallOutcome> =>
   )
 
 describe('HTTP server shutdown', { timeout: 20_000 }, () => {
-  // 通常のシグナル終了と既存終了コードの保持を，実 CLI 入口から確認する．
+  // Exercise normal signal termination and preservation of an existing exit code through the CLI.
   it.each(
     caseRows(cases.signals, {
       sigint: { signal: 'SIGINT', reason: 'SIGINT', code: 130, exitCode: undefined },
@@ -56,7 +61,7 @@ describe('HTTP server shutdown', { timeout: 20_000 }, () => {
     }
   })
 
-  // 実 SDK の接続終了を，fixture 側の close より前に観測する．
+  // Observe the SDK connection closing before the fixture's own close call.
   it(
     caseTitle(cases.realSdkCancellation),
     async () => {
@@ -113,7 +118,7 @@ describe('HTTP server shutdown', { timeout: 20_000 }, () => {
         expect(records[apiIndex]).toMatchObject({ outcome: 'cancelled' })
         expect(records[toolIndex]).toMatchObject({ outcome: 'cancelled' })
 
-        // サーバー側の検証後に接続を閉じ，残るクライアントの応答待ちを回収する．
+        // After verifying the server, close the connection and settle the client's pending response.
         await client.close()
         await pending
       } finally {
@@ -128,7 +133,7 @@ describe('HTTP server shutdown', { timeout: 20_000 }, () => {
     SDK_CANCELLATION_TEST_TIMEOUT_MS,
   )
 
-  // 中止の受信と各依存処理の解放を IPC で分け，固定 sleep なしで待機を確認する．
+  // Use separate IPC events for cancellation and release of each dependency to avoid fixed sleeps.
   it(caseTitle(cases.waitsForAllTools), async () => {
     const server = startHttpProcess({ mode: 'controlled' })
     const client = new Client({ name: 'http-drain-e2e', version: '1.0.0' })
@@ -170,7 +175,7 @@ describe('HTTP server shutdown', { timeout: 20_000 }, () => {
       }
       expect(server.stdout).toBe('')
 
-      // サーバー側の検証後に接続を閉じ，残るクライアントの応答待ちを回収する．
+      // After verifying the server, close the connection and settle the client's pending response.
       await client.close()
       await pending
     } finally {
@@ -182,7 +187,7 @@ describe('HTTP server shutdown', { timeout: 20_000 }, () => {
     }
   })
 
-  // 中止に応じない依存処理の完了を偽装せず，共通期限で待機を打ち切る．
+  // Verify the common deadline stops waiting when a dependency ignores cancellation and remains pending.
   it(caseTitle(cases.forcedDeadline), async () => {
     const server = startHttpProcess({ mode: 'stalled' })
     const client = new Client({ name: 'http-deadline-e2e', version: '1.0.0' })
@@ -204,7 +209,7 @@ describe('HTTP server shutdown', { timeout: 20_000 }, () => {
       expect(records.filter((record) => record.event === 'youtube.request.completed')).toEqual([])
       expect(server.stdout).toBe('')
 
-      // サーバー側の検証後に接続を閉じ，残るクライアントの応答待ちを回収する．
+      // After verifying the server, close the connection and settle the client's pending response.
       await client.close()
       await pending
     } finally {

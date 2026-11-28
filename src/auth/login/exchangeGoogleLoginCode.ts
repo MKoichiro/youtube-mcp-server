@@ -8,11 +8,11 @@ import { type GoogleLoginRequest, YOUTUBE_READONLY_SCOPE } from './createGoogleL
 import { type GoogleLoginTokens, parseGoogleLoginTokens } from './parseGoogleLoginTokens.ts'
 
 /**
- * 同意 URL を生成したクライアントと PKCE 検証値で認証コードを交換し，チャンネル照合に使うトークンを返す．
+ * Exchange the callback code with the client and PKCE verifier used to generate the consent URL.
  *
- * @param request - 今回の同意 URL を生成したときのログイン要求．
- * @param code - コールバックで state を照合して受け取った認証コード．
- * @returns 検証済みのトークン．操作中断，通信期限，交換失敗を区別し，応答の検証失敗はそのまま返す．
+ * @param request - Retained client, verifier and optional signal for this login.
+ * @param code - Authorization code from the callback with verified state.
+ * @returns Validated tokens, or a cancellation, timeout, exchange or response validation failure.
  */
 export const exchangeGoogleLoginCode = async (
   request: GoogleLoginRequest,

@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Google の認証コード交換で受け取るトークンと付与スコープの検証条件． */
+/** Validate tokens and granted scopes from Google's authorization code exchange. */
 export const parseGoogleLoginTokensSuite = {
   testFile: 'test/unit/auth/login/parseGoogleLoginTokens.test.ts',
   cases: {

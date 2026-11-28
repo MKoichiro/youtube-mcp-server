@@ -22,6 +22,11 @@ vi.mock('pino', () => ({
   default: Object.assign(mocks.pino, { destination: mocks.destination }),
 }))
 
+/**
+ * Creates a Pino stand-in with enabled log levels.
+ *
+ * @returns Spies for the expected log methods and level check.
+ */
 const createPinoLogger = () => ({
   trace: vi.fn(),
   info: vi.fn(),
@@ -29,7 +34,13 @@ const createPinoLogger = () => ({
   isLevelEnabled: vi.fn(() => true),
 })
 
-// アプリの環境変数やエラー分類を知らない利用側を，テスト内の設定として用意する．
+/**
+ * Creates a logging configuration identifiable by name in formatted messages.
+ * Configure a test consumer independent of the application's environment variables and error categories.
+ *
+ * @param name - Value used in base fields and the message prefix.
+ * @returns An info-level configuration with option and formatting spies.
+ */
 const createConfig = (name: string) => ({
   levels: ['info'] as const,
   readOptions: vi.fn((): LoggingOptions<'info'> => ({
@@ -50,7 +61,7 @@ beforeEach(() => {
 })
 
 describe('createLogging', () => {
-  // 初回ログの直前まで設定取得を遅らせ，その後は同じ設定と出力先を使用する．
+  // Defer configuration until the first log, then reuse the configuration and destination.
   it(caseTitle(cases.lazyConfiguration), () => {
     const destination = new Destination()
     const pinoLogger = createPinoLogger()
@@ -92,8 +103,8 @@ describe('createLogging', () => {
     logging.abortLogging()
   })
 
-  // アプリが現在公開していない trace を含め，渡した一覧だけが公開メソッドと型に反映される．
-  // 変換関数が予約項目を返しても，イベント名と利用箇所は基盤が取得したものを使う．
+  // Expose only configured methods and types, including trace for this test consumer.
+  // Retain the recorded event name and source location even if the converter returns reserved fields.
   it(caseTitle(cases.customLevelsAndCallsite), () => {
     const destination = new Destination()
     const pinoLogger = createPinoLogger()
@@ -117,6 +128,11 @@ describe('createLogging', () => {
     expectTypeOf<keyof typeof logging.logger>().toEqualTypeOf<'trace' | 'error'>()
     expect(Object.keys(logging.logger)).toEqual(['trace', 'error'])
 
+    /**
+     * Emits two test events from a known call site.
+     *
+     * @returns No value.
+     */
     function loggingOrigin(): void {
       logging.logger.trace('job.started', { jobId: 7 })
       logging.logger.error('job.failed', { jobId: 7 })
@@ -143,8 +159,8 @@ describe('createLogging', () => {
     logging.abortLogging()
   })
 
-  // 最低レベルの設定から公開メソッドの型を広げず，levels の一覧だけを基準にする．
-  // 型エラーの期待と expectTypeOf の検証は，Vitest の実行とは別に typecheck が行う．
+  // Infer public method types solely from levels, independently of the minimum level.
+  // The typecheck command checks expected type errors and expectTypeOf assertions separately from Vitest.
   it(caseTitle(cases.levelInference), () => {
     const readOptions = vi.fn((): LoggingOptions<'error'> => ({
       level: 'error',
@@ -155,7 +171,7 @@ describe('createLogging', () => {
     }))
     const logging = createLogging({
       levels: ['info'] as const,
-      // @ts-expect-error -- 一覧にない最低レベルから，公開メソッドの型を拡張しない．
+      // @ts-expect-error -- A minimum level outside the list cannot expand the public method type.
       readOptions,
       formatRecord: (event: string) => ({ fields: {}, message: event }),
     })
@@ -166,7 +182,7 @@ describe('createLogging', () => {
     logging.abortLogging()
   })
 
-  // 正常終了・明示的中断・出力障害を別々に再現し，停止状態が別インスタンスへ波及しないことを確認する．
+  // Exercise graceful shutdown, explicit abortion and output failure separately and check isolation between instances.
   it.each(
     caseRows(cases.instanceIsolation, {
       shutdown: 'shutdown',
@@ -204,7 +220,7 @@ describe('createLogging', () => {
     expect(secondDestination.destroy).not.toHaveBeenCalled()
     expect(mocks.destination).toHaveBeenCalledTimes(2)
 
-    // 正常終了の場合は，片方の終了待ちが残っていても他方が記録を続けられる．
+    // Allow one instance to keep logging while another waits for graceful shutdown.
     firstDestination.emit('finish')
     await pending
     second.logger.info('second.after-first-finished')
@@ -213,7 +229,7 @@ describe('createLogging', () => {
     await Promise.all([first.shutdownLogging(), second.shutdownLogging()])
   })
 
-  // 設定取得の失敗は初期化失敗として扱い，再取得や別ロガーの停止を引き起こさない．
+  // Treat configuration lookup failure as initialization failure without retrying or stopping other loggers.
   it(caseTitle(cases.configurationFailure), async () => {
     const brokenConfig = createConfig('broken')
     brokenConfig.readOptions.mockImplementation(() => {
@@ -243,7 +259,7 @@ describe('createLogging', () => {
     healthy.abortLogging()
   })
 
-  // Pino の同期例外を再現し，一件の直列化失敗で出力先全体を停止しないことを確認する．
+  // Make Pino throw synchronously and verify one serialization failure leaves the destination available.
   it(caseTitle(cases.serializationFailure), () => {
     const destination = new Destination()
     const pinoLogger = createPinoLogger()
@@ -260,7 +276,7 @@ describe('createLogging', () => {
     abortLogging()
   })
 
-  // 出力先の生成失敗を再現し，本処理へ例外を伝えたり繰り返し初期化したりしないことを確認する．
+  // Fail destination creation and verify the failure neither propagates to the application nor triggers repeated initialization.
   it(caseTitle(cases.initializationFailure), async () => {
     mocks.destination.mockImplementation(() => {
       throw new Error('Cannot initialize')
@@ -272,7 +288,7 @@ describe('createLogging', () => {
     expect(mocks.destination).toHaveBeenCalledOnce()
   })
 
-  // 再試行上限・drain 後の復帰・出力障害を順に再現し，元の destroy で確実に受付を止めることを確認する．
+  // Exercise the retry limit, drain recovery and output failure, then check that the original destroy stops new writes.
   it(caseTitle(cases.retryAndOutputFailure), async () => {
     const destination = new Destination()
     const pinoLogger = createPinoLogger()
@@ -310,7 +326,7 @@ describe('createLogging', () => {
 })
 
 describe('logging shutdown', () => {
-  // finish を遅らせ，終了要求が新規記録を停止しつつ未出力ログの完了を待つことを確認する．
+  // Delay finish to verify shutdown stops accepting records while waiting for pending output.
   it(caseTitle(cases.shutdownFinish), async () => {
     const destination = new Destination()
     const pinoLogger = createPinoLogger()
@@ -334,7 +350,7 @@ describe('logging shutdown', () => {
     expect(destination.end).toHaveBeenCalledOnce()
   })
 
-  // 破棄処理自体が失敗しても，終了待ちが残らず重複破棄もしないことを確認する．
+  // Fail destruction and verify shutdown settles without destroying the destination twice.
   it(caseTitle(cases.abortDestroyFailure), async () => {
     const destination = new Destination()
     const pinoLogger = createPinoLogger()
@@ -352,7 +368,7 @@ describe('logging shutdown', () => {
     expect(destination.destroy).toHaveBeenCalledOnce()
   })
 
-  // end の例外を再現し，受付と出力先を停止して終了待ちを解消することを確認する．
+  // Make end throw and verify acceptance stops, the destination closes and the shutdown wait settles.
   it(caseTitle(cases.shutdownEndFailure), async () => {
     const destination = new Destination()
     const pinoLogger = createPinoLogger()
@@ -369,7 +385,7 @@ describe('logging shutdown', () => {
     expect(pinoLogger.info).toHaveBeenCalledOnce()
   })
 
-  // finish の代わりに close を通知し，出力先が閉じた場合にも終了待ちを解消することを確認する．
+  // Emit close in place of finish and verify destination closure releases the shutdown wait.
   it(caseTitle(cases.shutdownClose), async () => {
     const destination = new Destination()
     const pinoLogger = createPinoLogger()
@@ -384,7 +400,7 @@ describe('logging shutdown', () => {
     expect(pinoLogger.info).toHaveBeenCalledOnce()
   })
 
-  // 初回ログより前に中断し，終了後の呼び出しから出力先が新規生成されないことを確認する．
+  // Abort before the first log and verify subsequent calls never create a destination.
   it(caseTitle(cases.abortBeforeInitialization), async () => {
     const { logger, abortLogging, shutdownLogging } = createLogging(
       createConfig('abort-before-initialization'),
@@ -396,7 +412,7 @@ describe('logging shutdown', () => {
     expect(mocks.destination).not.toHaveBeenCalled()
   })
 
-  // 初回ログより前に正常終了し，終了後のログから初期化されないことを確認する．
+  // Close gracefully before the first log and verify later calls cannot initialize the logger.
   it(caseTitle(cases.shutdownBeforeInitialization), async () => {
     const { logger, shutdownLogging } = createLogging(
       createConfig('shutdown-before-initialization'),

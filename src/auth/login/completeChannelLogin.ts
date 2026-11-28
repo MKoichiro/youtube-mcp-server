@@ -12,26 +12,25 @@ import type { LoginChannel } from './parseLoginChannel.ts'
 import { resolveLoginRefreshToken } from './resolveLoginRefreshToken.ts'
 import { saveLoginChannel } from './saveLoginChannel.ts'
 
-/** 同意開始時に保持した値と，同じログインのコールバックから受け取った認証コード． */
+/** Values retained from the start of consent and the code returned for the same login. */
 export interface CompleteChannelLoginInput {
-  /** ブラウザーで同意を求める前に読み出した保管状態．記録がなければ `null`． */
+  /** Store state before opening the consent page, or `null` for the first login. */
   readonly initialState: AuthStoreState | null
-  /** 同意 URL の生成に使った OAuth クライアント設定． */
+  /** Client credentials used to generate the consent URL. */
   readonly clientConfig: OAuthClientConfig
-  /** 同意 URL の生成に使ったクライアントと PKCE 検証値を持つログイン要求． */
+  /** Client and PKCE verifier used to generate the consent URL. */
   readonly request: GoogleLoginRequest
-  /** ループバックの待受で state を照合済みの認証コード． */
+  /** Authorization code whose state the loopback listener has verified. */
   readonly code: string
 }
 
 /**
- * 認証コードを交換し，今回の認可に対応する YouTube チャンネルを照合して保管庫に登録する．
+ * Exchange the code, verify the channel covered by the grant and save its registration.
  *
- * @param withWriteLock - 保存時に登録を読み直して書き込むための，保管庫の排他更新処理．
- * @param input - 同意開始時の保管状態・クライアント設定・ログイン要求と，待受が返した認証コード．
- * @param signal - 同意 URL の生成時に createGoogleLoginRequest に渡した操作中断シグナル．
- * @returns 保存に成功したチャンネルの ID と今回取得した表示名，または処理を中止した段階の AppError．
- * 名前だけを取得できなかった場合，成功結果の表示名は `null`．
+ * @param withWriteLock - Locks the store while checking the registration again and writing it.
+ * @param input - Initial state, credentials, login request and callback code for this login.
+ * @param signal - Cancellation signal supplied when creating the Google login request.
+ * @returns The saved channel ID and display name (or `null` if unavailable), or the failure that ended login.
  */
 export const completeChannelLogin = async (
   withWriteLock: WithAuthStoreWriteLock,

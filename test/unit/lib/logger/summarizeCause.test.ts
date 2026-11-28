@@ -7,7 +7,7 @@ import { summarizeCauseSuite } from '#test/cases/unit/lib/logger/summarizeCause'
 const cases = summarizeCauseSuite.cases
 
 describe('summarizeCause', () => {
-  // 原因を二段つなぎ，診断用の名前とコードだけを取り出して元の例外を保つことを確認する．
+  // Chain two causes and check that summarization preserves the exceptions and includes only diagnostic names and codes.
   it(caseTitle(cases.errorChain), () => {
     const root = Object.assign(new TypeError('private root'), {
       code: 17,
@@ -28,13 +28,19 @@ describe('summarizeCause', () => {
     expect(root.detail).toBe('private detail')
   })
 
-  // 秘密情報の getter が例外を投げるようにし，非公開項目を出力だけでなく参照もしないことを確認する．
+  // Make secret getters throw to verify that summarization never reads those fields.
   it(caseTitle(cases.privateGetters), () => {
     const cause = new Error('private')
-    // stack の遅延生成を先に完了し，検証対象の getter だけを設定する．
+    // Force lazy stack generation before installing the getters under test.
     void cause.stack
     for (const key of ['message', 'stack', 'detail']) {
       Object.defineProperty(cause, key, {
+        /**
+         * Detects accidental access to private error fields.
+         *
+         * @returns Never returns.
+         * @throws An Error when the protected field is read.
+         */
         get() {
           throw new Error('Private field was read')
         },
@@ -43,7 +49,7 @@ describe('summarizeCause', () => {
     expect(summarizeCause(cause)).toEqual({ name: 'Error', code: undefined, cause: undefined })
   })
 
-  // Error 以外の値を一通り与え，値そのものを漏らさず型だけを記録することを確認する．
+  // Summarize non-Error values by type without recording the values themselves.
   it.each(
     caseRows(cases.nonErrorType, {
       string: { value: 'private', expected: 'string' },
@@ -61,7 +67,7 @@ describe('summarizeCause', () => {
     expect(summarizeCause(value)).toEqual({ valueType: expected })
   })
 
-  // cause の明示的な undefined と未指定を比べ，存在する原因を省略と混同しないことを確認する．
+  // Distinguish an explicitly undefined cause from an absent cause.
   it(caseTitle(cases.explicitUndefinedCause), () => {
     expect(summarizeCause(new Error('private', { cause: undefined }))).toEqual({
       name: 'Error',
@@ -75,7 +81,7 @@ describe('summarizeCause', () => {
     })
   })
 
-  // 継承した原因とオブジェクトのコードを与え，不要な連鎖や追加情報を記録しないことを確認する．
+  // Pass an inherited cause and object-valued code to check that summaries omit unnecessary chains and details.
   it(caseTitle(cases.inheritedCauseAndInvalidCode), () => {
     class VendorError extends Error {}
     Object.defineProperty(VendorError.prototype, 'cause', { value: new Error('private inherited') })
@@ -83,7 +89,7 @@ describe('summarizeCause', () => {
     expect(summarizeCause(cause)).toEqual({ name: 'Error', code: undefined, cause: undefined })
   })
 
-  // 二つの Error を循環させ，参照を変更せず有限の要約で処理を終えることを確認する．
+  // Create a cycle between two errors and verify that summarization terminates and preserves references.
   it(caseTitle(cases.circularCause), () => {
     const first = new Error('first')
     const second = new TypeError('second', { cause: first })

@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** プロセス終了方針の単体テストに対応する固定 ID と説明． */
+/** Stable IDs and descriptions for process exit policy unit tests. */
 export const processShutdownSuite = {
   testFile: 'test/unit/runtime/processShutdown.test.ts',
   cases: {

@@ -7,13 +7,13 @@ import { registerTools } from '#src/tools/registerTools'
 import type { McpServerLifecycle, ReportError } from './lifecycle.ts'
 
 /**
- * 共通の Tool を持つ MCP インスタンスを生成し，終了待機の対象へ登録する．
+ * Creates an MCP instance, registers the shared tools, and tracks the instance for shutdown.
  *
- * @param dependencies - 同じプロセスの MCP インスタンス間で共有する Tool の依存先．
- * @param lifecycle - 生成したインスタンスと Tool の終了を追跡する管理オブジェクト．
- * @param reportError - MCP の実行時障害を記録する関数．
- * @returns Tool を登録し，lifecycle で追跡を開始した MCP インスタンス．
- * @throws lifecycle が停止中の場合．
+ * @param dependencies - Tool dependencies shared by MCP instances in this process.
+ * @param lifecycle - Lifecycle that tracks instances and waits for their tools.
+ * @param reportError - Function for reporting MCP runtime failures.
+ * @returns An MCP instance with registered tools and active lifecycle tracking.
+ * @throws When the lifecycle is already shutting down.
  */
 export const createMcpServer = (
   dependencies: ToolDependencies,

@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Windows の暗号化ファイルの作成，置き換えと失敗時の片付けを検証する． */
+/** Check creation and replacement of encrypted Windows files and cleanup after failures. */
 export const createWindowsAuthStoreWriterSuite = {
   testFile: 'test/unit/auth/store/windows/createWindowsAuthStoreWriter.test.ts',
   cases: {

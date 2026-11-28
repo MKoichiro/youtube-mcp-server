@@ -39,6 +39,11 @@ vi.mock('google-auth-library', async (importOriginal) => {
   return {
     ...sdk,
     OAuth2Client: class extends sdk.OAuth2Client {
+      /**
+       * Configure the OAuth client to issue requests through the test's fetch mock.
+       *
+       * @param options - OAuth client options supplied by the application.
+       */
       constructor(options: OAuth2ClientOptions) {
         super(options)
         this.transporter.defaults.fetchImplementation = send
@@ -47,6 +52,12 @@ vi.mock('google-auth-library', async (importOriginal) => {
   }
 })
 
+/**
+ * Create a promise whose success is controlled by the test.
+ *
+ * @typeParam T - Value delivered on resolution.
+ * @returns The pending promise and its resolver.
+ */
 const deferred = <T>() => {
   let resolve!: (value: T) => void
   const promise = new Promise<T>((complete) => {
@@ -55,6 +66,12 @@ const deferred = <T>() => {
   return { promise, resolve }
 }
 
+/**
+ * Create an in-memory store that serializes refresh operations.
+ *
+ * @param initial - Initial record, defaulting to the ready registration. Pass `null` for an empty store.
+ * @returns Read, write and lock mocks and a reader for the latest decoded state.
+ */
 const createStore = (initial: AuthStoreState | null = ready) => {
   let text: string | null = initial === null ? null : JSON.stringify(initial)
   const read = vi.fn<ReadAuthStoreRecord>(() => Promise.resolve(success(text)))
@@ -62,7 +79,7 @@ const createStore = (initial: AuthStoreState | null = ready) => {
     text = updated
     return Promise.resolve(success(undefined))
   })
-  // 同じ保管庫を使う操作を要求順に実行し，前の操作が例外を投げても次の操作を開始する．
+  // Serialize operations on the same store and start the next operation even if its predecessor throws.
   let tail = Promise.resolve()
   const lock = mockAuthStoreWriteLock((operation) => {
     const result = tail.then(() => operation(read, write))
@@ -245,6 +262,12 @@ describe('refreshActiveChannelAuthorization', () => {
       return reply.promise
     })
     const signal = new AbortController().signal
+    /**
+     * Repeat the refresh against this test's store and authorization.
+     *
+     * @returns The refreshed token or a failure result.
+     * @throws The signal's abort reason if canceled.
+     */
     const refresh = () => refreshActiveChannelAuthorization(store.lock, expected, signal)
     const firstRequest = refresh()
     await started.promise
@@ -325,6 +348,11 @@ describe('refreshActiveChannelAuthorization', () => {
     const store = createStore()
     const controller = new AbortController()
     const reason = new Error('private interruption')
+    /**
+     * Abort the in-flight request with the test's reason.
+     *
+     * @returns No value.
+     */
     const abort = () => controller.abort(reason)
     if (data === 'beforeLock') {
       abort()

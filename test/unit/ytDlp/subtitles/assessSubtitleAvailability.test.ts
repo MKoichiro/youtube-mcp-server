@@ -53,7 +53,7 @@ describe('assessSubtitleAvailability', () => {
   })
 
   it(caseTitle(cases.manual), () => {
-    // 確定・保留が同じ群に混在しても，確定済みの全候補を元の順序で言語選択へ渡す．
+    // Pass all confirmed candidates to language selection in original order even alongside unresolved entries.
     expect(
       assessSubtitleAvailability({
         ...video,

@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 字幕言語の正規形と，順位付けに使う基本言語を検証する条件． */
+/** Validate canonical subtitle language tags and the base language used for ranking. */
 export const subtitleLanguageSuite = {
   testFile: 'test/unit/ytDlp/subtitles/subtitleLanguage.test.ts',
   cases: {

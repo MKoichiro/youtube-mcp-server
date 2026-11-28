@@ -11,7 +11,7 @@ const cases = projectVideoInfoSuite.cases
 
 const RETRIEVED_AT = '2026-10-30T00:00:00.000Z'
 
-/** 入力の設定によらず，値を変えずに公開する項目． */
+/** Fields exposed unchanged for every input option combination. */
 const commonFields = {
   videoId: YTF.VIDEO_ID.DEFAULT,
   title: 'Test video',
@@ -39,7 +39,13 @@ const metadata: VideoMetadata = {
   tags: ['music'],
 }
 
-/** 説明文とタグの有無に関わらない項目を含む，公開結果の期待値を作る． */
+/**
+ * Build expected public results including fields independent of description and tag settings.
+ *
+ * @param fields - Expected fields specific to the projection, including description or tags when
+ * applicable.
+ * @returns The complete public video fixture with a fixed retrieval timestamp.
+ */
 const expectedInfo = (fields: Record<string, unknown>) => ({
   ...commonFields,
   ...fields,
@@ -47,7 +53,7 @@ const expectedInfo = (fields: Record<string, unknown>) => ({
 })
 
 describe('projectVideoInfo', () => {
-  // 上限ちょうどと全文は短縮ではなく，他の項目も変わらない．
+  // Treat exact-length and full descriptions as untruncated and preserve all other fields.
   it.each(
     caseRows(cases.descriptionLimit, {
       truncated: { maxChars: 3, description: 'あいう', truncated: true },
@@ -65,7 +71,7 @@ describe('projectVideoInfo', () => {
     expect(result).toStrictEqual(expectedInfo({ description, descriptionTruncated: truncated }))
   })
 
-  // 欠損と空文字列は値を保持し，短縮扱いにしない．
+  // Preserve missing and empty descriptions without marking them truncated.
   it.each(
     caseRows(cases.missingOrEmptyDescription, {
       nullWithLimit: { description: null, maxChars: 3 },
@@ -83,7 +89,7 @@ describe('projectVideoInfo', () => {
     expect(result).toStrictEqual(expectedInfo({ description, descriptionTruncated: false }))
   })
 
-  // 上限 0 は説明文の省略を表すので，キー自体を持たない．
+  // A zero limit omits the description key entirely.
   it.each(
     caseRows(cases.omittedDescription, {
       text: 'あいうえお',
@@ -99,7 +105,7 @@ describe('projectVideoInfo', () => {
     expect(result).toStrictEqual(expectedInfo({}))
   })
 
-  // タグの有無は入力の設定だけで決まり，タグがない動画でも指定すれば空配列を返す．
+  // Tag settings alone control whether tags appear. Return an empty array when requested for an untagged video.
   it.each(
     caseRows(cases.tags, {
       omitted: { tags: ['music'], option: false, expected: {} },
@@ -116,7 +122,7 @@ describe('projectVideoInfo', () => {
     expect(result).toStrictEqual(expectedInfo(expected))
   })
 
-  // 同じ内部情報を複数の入力へ使うので，凍結した入力でも例外なく新しい結果を作る．
+  // Build fresh results from frozen internal data that may be shared across inputs.
   it(caseTitle(cases.preservesInputs), () => {
     const frozenMetadata: VideoMetadata = Object.freeze({
       ...metadata,
@@ -134,7 +140,7 @@ describe('projectVideoInfo', () => {
     expect(options).toStrictEqual({ descriptionMaxChars: 3, tags: true })
   })
 
-  // 重複入力の片方の結果を変更しても，別の結果と内部情報へ影響しない．
+  // Mutating one duplicate result must leave the other result and the internal data intact.
   it(caseTitle(cases.independentResults), () => {
     const options = { descriptionMaxChars: -1, tags: true }
     const first = projectVideoInfo(metadata, options, RETRIEVED_AT)
@@ -156,7 +162,7 @@ describe('projectVideoInfo', () => {
     expect(metadata.liveStreamingDetails).toStrictEqual(commonFields.liveStreamingDetails)
   })
 
-  // 実際に作る結果が，SDK の出力検証で使う公開スキーマに合うことを確認する．
+  // Validate actual results against the public schema used by the SDK.
   it.each(
     caseRows(cases.publishedResults, {
       truncated: { description: 'あいうえお', maxChars: 3 },
@@ -174,7 +180,7 @@ describe('projectVideoInfo', () => {
     expect(videoInfoSchema.safeParse(result).success).toBe(true)
   })
 
-  // 説明文と短縮フラグの相互条件は，公開スキーマの追加検査で拒否する．
+  // Reject inconsistent descriptions and truncation flags through the public schema's refinement.
   it.each(
     caseRows(cases.invalidDescriptionPair, {
       descriptionOnly: { description: 'あいう' },

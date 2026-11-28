@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** この環境のチャンネルの使用停止と一括解除開始時の保管庫の更新を検証するケース． */
+/** Verify local access suspension and store updates at the start of bulk disconnection. */
 export const beginChannelRevocationSuite = {
   testFile: 'test/unit/auth/logout/beginChannelRevocation.test.ts',
   cases: {

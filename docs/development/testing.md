@@ -1,0 +1,180 @@
+# Testing and case management
+
+[日本語](./ja/testing.md)
+
+When adding or changing a test, keep its case description, its Vitest registration, and its entry in the case
+catalog in sync. This guide explains how to define a case, check its registration, and export the catalog.
+See [Tests in the development workflow](./workflow.md#tests) for commands and the scope of unit, integration, and E2E
+tests. All file paths and commands in this guide are relative to the repository root.
+
+## Imports and test runtime conditions
+
+Use `#src` and `#lib` to import production code, `#test` for case definitions and test helpers,
+and `#scripts` for development scripts. Omit file extensions from aliases.
+For example, the unit test for message formatting uses the following imports.
+
+```ts
+import { formatMessage } from '#lib/message'
+import { caseTitle } from '#test/cases/helpers'
+import { messageSuite } from '#test/cases/unit/lib/message'
+```
+
+References starting with `./` can point to files in the same directory or a child directory.
+Use the same aliases for mock targets in `vi.mock` so they match the modules loaded by production code.
+Module references beginning with `../` are prohibited. Relative file locations passed to `new URL()` are valid.
+
+Vitest enables the `development` condition in `ssr.resolve.conditions` so `#src` and `#lib` resolve to source files.
+Unit and integration tests and test registration collection can run without a compiled `dist/` directory.
+Logging integration tests pass `--conditions=development` to their Node.js child processes to run source files.
+
+E2E server subprocesses run without the development condition. They resolve `#src` and `#lib` to JavaScript in `dist/`.
+Preloading a TypeScript fixture with `--import` still uses compiled production code.
+`#test` and `#scripts` always point to sources, so E2E setup code can use the same aliases.
+`npm test` and `npm run test:e2e` build the server before running E2E tests.
+`npm run test:watch` runs unit and integration tests.
+
+In the video retrieval E2E tests, the parent process starts a local HTTP server.
+In the child process, [startStdioServer.ts](../../test/fixtures/startStdioServer.ts) imports the compiled
+`runApplication` from `#src/runtime/runApplication` and passes it a factory for clients that connect to that server.
+The factory sets the SDK's public `rootUrl` option and uses the production SDK networking implementation.
+Production code handles API key validation, tool registration, the stdio connection, and shutdown.
+For retrieval over HTTP, [httpBootstrap.ts](../../test/fixtures/httpBootstrap.ts) selects the HTTP transport
+and passes the test client factory to the compiled `runApplication` to exercise the same retrieval path.
+
+[youtubeVideoHttpServer.ts](../../test/fixtures/youtubeVideoHttpServer.ts) serves the standard video responses.
+For requests with `hl` set to `ja`, it puts a translation in `snippet.localized`.
+For other requests, it puts content in the default language there.
+[concurrentYoutubeHttpServer.ts](../../test/fixtures/concurrentYoutubeHttpServer.ts) waits for two requests
+before responding, so the tests can check that requests overlap and retain separate log contexts.
+Both fixtures respond to actual HTTP requests using the original `globalThis.fetch`.
+
+Separate tests run `dist/src/index.js` directly to check the standard CLI entry point.
+They cover configuration errors and, with a dummy API key, successful startup, listing tools, and shutdown.
+The successful startup test lists tools without requesting video data or contacting YouTube.
+HTTP tests use `dist/src/index.js --transport http` to check transport selection, invalid arguments, and HTTP settings.
+
+New tests need stable IDs and matching case definitions. Existing tests cover the following aspects of HTTP operation.
+
+| Test file                                         | What it verifies                                                                                                                                          |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test/unit/config.test.ts`                        | API key handling, ignoring HTTP settings for stdio, and validating and converting the port and hostname list                                              |
+| `test/unit/runtime/processShutdown.test.ts`       | Shared shutdown reasons, deadlines, repeated shutdown requests, and waiting for cleanup and logging to finish                                             |
+| `test/integration/runtime/runHttpServer.test.ts`  | Shutdown during HTTP startup and cleanup of the handle returned after startup                                                                             |
+| `test/unit/server/lifecycle.test.ts`              | Explicit close and SDK `onclose`, repeated shutdown, and waiting for tool cleanup                                                                         |
+| `test/integration/server/createMcpServer.test.ts` | Shared tool registration and creating and stopping separate server instances                                                                              |
+| `test/integration/transport/http.test.ts`         | Host, Origin, path, and body limits over HTTP, old and new protocol versions, isolating a client disconnect from other requests, and startup cancellation |
+| `test/e2e/http.test.ts`                           | Starting HTTP from the shared CLI, listing tools, tool inputs and outputs, invalid configuration and arguments                                            |
+| `test/e2e/httpShutdown.test.ts`                   | SIGINT and SIGTERM in child processes, preserving exit codes, cancelling active requests, and the shutdown deadline                                       |
+
+Transport integration tests pass `port: 0` to `startHttpServer` as an internal setting and use the returned
+`HttpServerHandle.port` to find the actual listening port. This avoids port collisions in tests.
+The environment variable still rejects `HTTP_PORT=0`.
+Close child processes, HTTP connections, and fixtures at the end of each test.
+Wait for cleanup to finish before continuing. A fixed delay alone cannot establish that cleanup completed.
+These automated checks exercise local connections. Connectivity through the live YouTube API, Inspector,
+or an external proxy requires a separate check.
+
+[test/integration/config/eslint.test.ts](../../test/integration/config/eslint.test.ts) checks ESLint's dependency
+direction and syntax restrictions. It loads the real `eslint.config.mjs` and passes source text and virtual file
+paths to `ESLint.lintText`. It covers the forbidden directions for `lib/` and `src/`, valid references,
+and the existing ban on `../`. This test checks reference rules.
+`npm run lint` runs checks that require type information.
+
+## Defining test cases
+
+Keep the names, conditions, and expected behavior for one test file in a single case definition file.
+Keep inputs, values used in assertions, mocks, and test logic in the corresponding `*.test.ts`.
+Under `test/cases/`, mirror the layout of the tests. For example, the definitions for `test/unit/lib/message.test.ts`
+belong in [test/cases/unit/lib/message.ts](../../test/cases/unit/lib/message.ts).
+
+| Suite       | Individual case definitions | Suite catalog                                                |
+| ----------- | --------------------------- | ------------------------------------------------------------ |
+| Unit        | `test/cases/unit/`          | [test/cases/unit.ts](../../test/cases/unit.ts)               |
+| Integration | `test/cases/integration/`   | [test/cases/integration.ts](../../test/cases/integration.ts) |
+| E2E         | `test/cases/e2e/`           | [test/cases/e2e.ts](../../test/cases/e2e.ts)                 |
+
+Each definition file exports a `CaseSuite` with `testFile` and `cases`.
+Set `testFile` to the path of the corresponding `*.test.ts`.
+Use `as const satisfies CaseSuite` to check the structure while preserving the literal types of case and pattern names.
+Definition files import only shared types and can be loaded independently of Vitest, test files, and production code.
+
+Each case has a stable `id` and an English `title`, `condition`, and `expectedResult`.
+`expectedResult` describes the expected behavior in words. The test supplies a separate expected value for `expect`.
+A regular test imports its own definition file and uses `caseTitle` to include the stable ID in the test output.
+
+For example, `messageSuite.cases.repeatedParameters` has the ID `unit.message.repeatedParameters`.
+`caseTitle` formats the ID and `title` as `[stable ID] title`, and the test passes that string to `it`.
+This case calls `formatMessage` to check that repeated variables expand, unspecified variables remain in the text,
+and text without variables is preserved. The definition records those conditions and behaviors.
+The test contains the actual input strings and expected values for comparison.
+
+For `it.each`, put the shared description on the case group and pattern-specific descriptions in `patterns`.
+`caseRows` joins the definitions to executable test data by key and detects missing or extra pattern keys.
+Preserve the keys when changing descriptions or display order to keep the IDs stable.
+When moving a test to another file, move its definition, keep the ID, and update `testFile` to the new path.
+See [message.test.ts](../../test/unit/lib/message.test.ts) and its case definition for an example.
+[vitest.config.mjs](../../vitest.config.mjs) disables truncation of `it.each` names so the complete ID and title
+appear in test results.
+
+Each suite catalog imports its definition files explicitly. The order of entries in the catalog object determines
+the order of the exported list. When adding a test file, create its definition file
+and register it in the suite catalog.
+[test/cases/index.ts](../../test/cases/index.ts) collects all suites.
+`listCases` in [helpers.ts](../../test/cases/helpers.ts) returns a list of descriptions for individual patterns
+without starting the tests. Catalog export, registration checks, translation, and the full-catalog tests in
+`catalog.test.ts` and `render.test.ts` all use this entry point. Those two tests still import their own case
+descriptions from their respective files and use `testCases` for the full dataset they check.
+Review the descriptions against the assertions whenever a test changes.
+
+## Checking case definitions against registered tests
+
+The following command compares the IDs in the case definitions with the IDs and file locations registered by Vitest.
+It checks for missing cases and verifies each `it.each` pattern by its stable ID.
+
+```bash
+npm run test:cases:check
+```
+
+The command takes no additional arguments or options and checks unit, integration, and E2E tests.
+It passes `--conditions=development` to tsx so the script and the tests it collects load source files.
+A test without an ID, an undefined or unregistered ID, a duplicate, or a mismatch in file location produces
+a diagnostic and exit code 1. Collection errors and an empty registration list also fail the check.
+When all registrations match, the command prints the count and exits with code 0.
+
+Vitest evaluates imports, files listed in `setupFiles`, and registration code such as `describe`.
+It skips assertion callbacks passed to `it` and setup or teardown callbacks registered in hooks such as
+`beforeAll` and `beforeEach`. The check includes cases marked `skip` or `todo` and rejects `.only`,
+which would limit execution to selected tests. The `[stable ID]` prefix on test names is a project convention.
+[check-test-cases.ts](../../scripts/check-test-cases.ts) collects the registered tests.
+`checkCaseRegistrations` in [check.ts](../../scripts/test-cases/check.ts) compares them with the definitions.
+
+`npm run check` includes this registration check both locally and in CI. Run `npm test` to check the assertions,
+and review the tests to confirm that the descriptions match what they actually verify.
+
+## Exporting the case catalog
+
+Run the following command at the repository root to generate English Markdown tables and CSV files from the case
+definitions. The export runs independently of the tests and the MCP server.
+
+```bash
+npm run test:cases:export
+```
+
+The command writes to `.cache/test-cases/en/` in the repository and takes no additional arguments or options.
+It passes `--conditions=development` to tsx to use development module resolution.
+
+| Suite       | Markdown         | CSV               |
+| ----------- | ---------------- | ----------------- |
+| Unit        | `unit.md`        | `unit.csv`        |
+| Integration | `integration.md` | `integration.csv` |
+| E2E         | `e2e.md`         | `e2e.csv`         |
+
+Both formats use the same five columns, `ID`, `Name`, `Condition`, `Expected result`, and `Test file`.
+Each regular case gets one row and each parameterized case gets one row per pattern, in definition order.
+`Expected result` describes the behavior the test should verify. The export contains no test outcomes.
+
+The command creates the output directories as needed and overwrites the six named files,
+leaving other files there intact. Git and Prettier ignore the generated files.
+To make a correction, edit the definitions in `test/cases/` and regenerate the catalog.
+The files contain no timestamps, so the same definitions produce the same output.
+Japanese translation is a separate step.

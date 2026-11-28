@@ -2,18 +2,22 @@ import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
 import { type FileHandle, open } from 'node:fs/promises'
 
-/** 保存先にファイルがない，照合値が異なる，照合値が一致する，のいずれか． */
+/**
+ * Whether the cached file is missing, has a different checksum, or matches.
+ *
+ * @inline
+ */
 export type BinaryChecksumStatus = 'missing' | 'mismatch' | 'verified'
 
 /**
- * 照合するファイルを読み取り専用で開く．
+ * Opens the file read-only for checksum verification.
  *
- * @param binaryPath - 照合するファイルのパス．
- * @returns 開いたファイル．保存先またはその親ディレクトリが存在しなければ `undefined`．
- * @throws 権限不足などでファイルを開けない場合は，そのエラー．
+ * @param binaryPath - Path of the file to verify.
+ * @returns An open handle, or undefined if the file or a parent directory is missing.
+ * @throws Propagates other open errors, such as insufficient permissions.
  */
 const openBinaryIfPresent = async (binaryPath: string): Promise<FileHandle | undefined> => {
-  // Linux などでは，指定先が名前付きパイプでも書き手の接続を待たずに開く．
+  // On platforms such as Linux, opening a named pipe must not wait for a writer.
   const flags =
     process.platform === 'win32' ? constants.O_RDONLY : constants.O_RDONLY | constants.O_NONBLOCK
   try {
@@ -27,13 +31,13 @@ const openBinaryIfPresent = async (binaryPath: string): Promise<FileHandle | und
 }
 
 /**
- * 保存済みの yt-dlp の内容を，指定版の SHA256 と照合する．
+ * Verifies the cached yt-dlp binary against the pinned release's SHA-256 digest.
  *
- * @param binaryPath - 照合するファイルのパス．
- * @param expectedSha256 - `getYtDlpRelease()` が返す `sha256`（小文字の 16 進文字列）．
- * @param signal - 字幕取得の中止や期限を伝えるシグナル．
- * @returns ファイルがなければ `'missing'`，内容が違えば `'mismatch'`，一致すれば `'verified'`．
- * @throws 中止時はその理由．通常ファイル以外を指定した場合や，読み取りに失敗した場合はエラー．
+ * @param binaryPath - Path of the file to verify.
+ * @param expectedSha256 - Expected lowercase hexadecimal digest from getYtDlpRelease().
+ * @param signal - Signal carrying transcript cancellation or deadline expiry.
+ * @returns 'missing' for an absent file, 'mismatch' for a different digest, or 'verified' for a match.
+ * @throws The abort reason, an error if the path is not a regular file, or a filesystem error.
  */
 export const checkBinaryChecksum = async (
   binaryPath: string,
@@ -51,7 +55,7 @@ export const checkBinaryChecksum = async (
     }
 
     const hashCalculator = createHash('sha256')
-    // ファイル全体を一度にメモリへ載せず，64 KiB の読み取り領域を繰り返し使う．
+    // Reuse a 64 KiB buffer to hash the binary without loading it all into memory.
     const buffer = Buffer.alloc(64 * 1024)
     for (;;) {
       signal.throwIfAborted()
@@ -64,7 +68,7 @@ export const checkBinaryChecksum = async (
 
     return hashCalculator.digest('hex') === expectedSha256 ? 'verified' : 'mismatch'
   } finally {
-    // 読み取り中やファイルを閉じる間に中止された場合も，その理由を優先する．
+    // Give cancellation precedence even if it occurs while reading or closing the file.
     signal.throwIfAborted()
   }
 }

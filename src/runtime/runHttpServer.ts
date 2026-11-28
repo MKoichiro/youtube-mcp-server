@@ -15,14 +15,14 @@ type FailureName =
   typeof EN.UNEXPECTED_ERROR | typeof EN.MCP_RUNTIME_ERROR | typeof EN.HTTP_SERVER_ERROR
 
 /**
- * HTTP の待受・接続・Tool の終了を管理する runner を生成する．
+ * Creates a runner that manages the HTTP listener, connections, and tool shutdown.
  *
  * @remarks
- * `start` はクライアントと HTTP 設定を受け取り，待受開始を予約して戻る．
- * 起動中の停止は待受開始を中止し，停止後に得た handle も閉じる．
- * 待受の障害ではプロセスの停止を開始するが，個別要求の障害では停止しない．
+ * start takes a client and HTTP settings and schedules the listener startup.
+ * Stopping during startup aborts the pending listener and closes any handle received afterward.
+ * Listener failures start process shutdown. Individual request failures are reported locally.
  *
- * @returns 起動する `start` と，停止要求・完了待機を行う `shutdown`．
+ * @returns The start method and shutdown controller used to request and await shutdown.
  */
 export const createHttpRunner = () => {
   let handle: HttpServerHandle | undefined
@@ -32,6 +32,14 @@ export const createHttpRunner = () => {
   const startupAbortReason = new Error('HTTP startup was stopped.')
   const isDuplicateError = createDuplicateErrorCheck()
 
+  /**
+   * Logs a runtime failure unless the same Error has already been reported.
+   *
+   * @param event - Log event name for this failure.
+   * @param name - Application error category.
+   * @param cause - Original failure observed by the runner.
+   * @returns No value.
+   */
   const recordFailure = (event: string, name: FailureName, cause: unknown): void => {
     if (isDuplicateError(cause)) {
       return
@@ -39,11 +47,22 @@ export const createHttpRunner = () => {
     logger.error(event, { error: new AppError(name, { cause }) })
   }
 
-  // 一要求の障害は記録するが，プロセス全体の停止理由にはしない．
+  /**
+   * Record the request failure locally so the server can continue handling other requests.
+   *
+   * @param cause - Request or MCP handler failure.
+   * @returns No value.
+   */
   const reportError = (cause: unknown): void => {
     recordFailure('mcp.runtime_failed', EN.MCP_RUNTIME_ERROR, cause)
   }
 
+  /**
+   * Logs a listener or shutdown failure at server scope.
+   *
+   * @param cause - Failure observed by the HTTP runner.
+   * @returns No value.
+   */
   const reportHttpError = (cause: unknown): void => {
     recordFailure('server.runtime_failed', EN.HTTP_SERVER_ERROR, cause)
   }
@@ -59,7 +78,7 @@ export const createHttpRunner = () => {
   >({
     reportError,
     beginCleanup: () => {
-      // 新規 MCP 生成と起動待ちを止め，接続の終了も並行して進める．
+      // Stop new MCP instances, cancel startup, and begin closing connections in parallel.
       const pendingLifecycle = lifecycle.close()
       startupController.abort(startupAbortReason)
       const pendingTransport = Promise.resolve()
@@ -73,23 +92,23 @@ export const createHttpRunner = () => {
   })
 
   /**
-   * HTTP の待受開始を予約し，各要求で使う Tool の依存先を起動時に一度用意する．
+   * Schedules the HTTP listener and prepares tool dependencies shared by requests.
    *
-   * @param youtubeClient - 動画情報・字幕 Tool 用の API キークライアント．
-   * @param config - 検証済みの HTTP 起動設定．
-   * @returns 待受開始を予約して戻り，値は返さない．
+   * @param youtubeClient - API-key client used by video information and subtitle tools.
+   * @param config - Validated HTTP startup configuration.
+   * @returns No value. The listener starts asynchronously.
    */
   const start = (youtubeClient: youtube_v3.Youtube, config: HttpAppConfig): void => {
     logger.info('server.starting')
 
-    // 参照を代入してから起動するため，同期的な停止通知でも起動 Promise を待てる．
+    // Assign the promise before starting so a synchronous stop can await it.
     pendingStartup = Promise.resolve()
       .then(async () => {
         if (shutdown.stopping) {
           return
         }
 
-        // HTTP 要求ごとに作る MCP インスタンスで，字幕の保持領域と認可取得関数を共有する．
+        // Share transcript storage and authorization lookup across per-request MCP instances.
         const dependencies = createToolDependencies(youtubeClient, (cleanup) =>
           lifecycle.trackCleanup(cleanup),
         )
@@ -108,7 +127,7 @@ export const createHttpRunner = () => {
 
         handle = started
         if (shutdown.stopping) {
-          // 停止要求の後に待受が成功した場合も，返された資源を必ず閉じる．
+          // Close the returned resources even when listening succeeds after a stop request.
           await started.close()
           return
         }
@@ -130,13 +149,13 @@ export const createHttpRunner = () => {
           return
         }
 
-        // 開始失敗と，停止後に得た handle の close 失敗を区別する．
+        // Distinguish startup failure from failure to close a handle received after stopping.
         recordFailure(
           handle === undefined ? 'server.startup_failed' : 'server.runtime_failed',
           EN.HTTP_SERVER_ERROR,
           cause,
         )
-        // pendingStartup を待つ終了処理を，pendingStartup 自身から待たない．
+        // Avoid waiting on shutdown from pendingStartup because shutdown awaits pendingStartup.
         void shutdown.stop('HTTP_SERVER_ERROR')
       })
   }

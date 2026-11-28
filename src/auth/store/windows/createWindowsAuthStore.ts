@@ -6,10 +6,10 @@ import { createWindowsAuthStoreWriter } from './createWindowsAuthStoreWriter.ts'
 import { unprotectWindowsAuthRecord } from './windowsAuthStoreProtection.ts'
 
 /**
- * 同じ Windows 保管庫を使う読み出し関数と，ロックを保持して更新する関数を作る．
+ * Create a reader and an exclusive update operation for the same Windows store.
  *
- * @param localAppData - 保管先の起点となる絶対パス．省略時は作成時点の `LOCALAPPDATA` を使う．
- * @returns `readAuthStoreState` に渡す `readRecord` と，`updateAuthStoreState` に渡す `withWriteLock`．
+ * @param localAppData - Absolute base directory. Defaults to `LOCALAPPDATA` at creation time.
+ * @returns A store with a record reader and a write lock for state updates.
  */
 export const createWindowsAuthStore = (
   localAppData = process.env.LOCALAPPDATA ?? '',
@@ -17,6 +17,13 @@ export const createWindowsAuthStore = (
   const readRecord = createWindowsAuthStoreReader(unprotectWindowsAuthRecord, localAppData)
   const writeRecord = createWindowsAuthStoreWriter(localAppData)
 
+  /**
+   * Hold the Windows store lock for the duration of one operation.
+   *
+   * @param operation - Reads or writes under the acquired lock.
+   * @returns The operation result, or a failure if the lock cannot be acquired.
+   * @throws Propagates an exception from the operation after releasing the lock.
+   */
   const withWriteLock: WithAuthStoreWriteLock = async (operation) => {
     const acquired = await acquireWindowsAuthStoreWriteLock(localAppData)
     if (!acquired.ok) {
@@ -25,7 +32,7 @@ export const createWindowsAuthStore = (
 
     await using lock = acquired.data
     void lock
-    // 操作の完了を待ってからこのスコープを抜け，ロックを解放する．
+    // Await the operation inside this scope so the lock covers the entire update.
     return await operation(readRecord, writeRecord)
   }
 

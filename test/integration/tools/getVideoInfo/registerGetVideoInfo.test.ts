@@ -19,13 +19,13 @@ import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
 
 const cases = registerGetVideoInfoSuite.cases
 
-// ログの記録先だけを置き換え，runTool のログ文脈と MCP 応答への変換は実物を使う．
+// Replace only the log destination and exercise runTool's log context and MCP response conversion.
 vi.mock('#src/logging/index', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#src/logging/index')>()),
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
 
-// 取得処理だけを置き換え，登録したスキーマの検証と MCP 要求・応答は実 SDK で確認する．
+// Stub retrieval and use the SDK for registered schema validation and MCP requests and responses.
 vi.mock('#src/tools/getVideoInfo/handleGetVideoInfo')
 const handleGetVideoInfoMock = vi.mocked(handleGetVideoInfo)
 const output = {
@@ -50,7 +50,12 @@ const output = {
 const videos = [{ video: YTF.VIDEO_ID.DEFAULT }]
 const results = [{ input: YTF.VIDEO_ID.DEFAULT, result: output, error: null }]
 
-/** 動画情報を，一つの入力に対応する結果の配列へ包む． */
+/**
+ * Wrap the video information in a results array for a single input.
+ *
+ * @param value - Video information returned for the default fixture ID.
+ * @returns A single successful item in the public batch format.
+ */
 const withResult = (value: unknown): unknown[] => [
   { input: YTF.VIDEO_ID.DEFAULT, result: value, error: null },
 ]
@@ -64,7 +69,7 @@ let waitForTools: ToolRunner['waitForTools']
 beforeEach(async () => {
   handleGetVideoInfoMock.mockReset()
   youtubeClient = createYoutubeClient(YTF.API_KEY.DUMMY)
-  // 登録した Tool が誤って SDK を直接呼んでも，実際の API へ通信しない．
+  // Block external requests even if the registered tool accidentally calls the SDK directly.
   vi.spyOn(youtubeClient.videos, 'list').mockImplementation(() => {
     throw new Error('Unexpected SDK request')
   })
@@ -94,10 +99,10 @@ afterEach(async () => {
 })
 
 describe('registerGetVideoInfo', () => {
-  // 登録だけでは取得しない．入力には videos と globalOptions を公開し，サーバー設定の API キーを要求しない．
+  // Registration performs no retrieval. Advertise videos and globalOptions without requesting the server's API key.
   it(caseTitle(cases.toolDefinition), async () => {
     const { tools } = await client.listTools()
-    // 個別設定と共通設定で共有する説明．既定値と特殊値を，クライアントが読める形で公開する．
+    // Publish shared descriptions for local and global options, including defaults and special values.
     const optionDescriptions = {
       descriptionMaxChars: {
         description: expect.stringContaining(
@@ -146,7 +151,7 @@ describe('registerGetVideoInfo', () => {
           },
         },
       },
-      // 旧プロトコルでは，SDK が配列の出力スキーマを result キーのオブジェクトへ包む．
+      // For the older protocol the SDK wraps array output schemas in an object with a result property.
       outputSchema: {
         type: 'object',
         required: ['result'],
@@ -195,7 +200,7 @@ describe('registerGetVideoInfo', () => {
     expect(handleGetVideoInfoMock).not.toHaveBeenCalled()
   })
 
-  // クライアントの videos，共有 YouTube クライアント，SDK の signal を実行関数へ渡す．
+  // Forward the client's videos, shared YouTube client and SDK signal to the handler.
   it(caseTitle(cases.serverApiKey), async () => {
     const result = await client.callTool({
       name: 'get-video-info',
@@ -215,7 +220,7 @@ describe('registerGetVideoInfo', () => {
     })
   })
 
-  // 入力型：契約に反する引数は，取得処理へ届く前に拒否する．
+  // Reject arguments that violate the input contract before retrieval.
   it.each(
     caseRows(cases.invalidInputType, {
       missingVideo: { arguments: { videos: [{}] } },
@@ -248,7 +253,7 @@ describe('registerGetVideoInfo', () => {
     expect(handleGetVideoInfoMock).not.toHaveBeenCalled()
   })
 
-  // 件数の境界：下限と上限の件数は入力検証を通し，そのまま実行関数へ渡す．
+  // Pass both the minimum and maximum permitted counts through validation to the handler.
   it.each(caseRows(cases.acceptedVideoCounts, { minimum: 1, maximum: 50 }))(
     '$name',
     async ({ data: count }) => {
@@ -264,7 +269,7 @@ describe('registerGetVideoInfo', () => {
     },
   )
 
-  // オプション：検証を通った設定は，既定値を埋めずに実行関数へ渡す．
+  // Pass validated options to the handler with defaults still unset.
   it(caseTitle(cases.forwardedOptions), async () => {
     const input = {
       videos: [{ video: YTF.VIDEO_ID.DEFAULT, localOptions: { descriptionMaxChars: -1 } }],
@@ -280,7 +285,7 @@ describe('registerGetVideoInfo', () => {
     )
   })
 
-  // 入力値：空文字は文字列型の検証を通し，URL・ID の妥当性は handleGetVideoInfo に委ねる．
+  // Allow empty strings through type validation and delegate URL and ID validation to handleGetVideoInfo.
   it(caseTitle(cases.emptyVideo), async () => {
     const error = new AppError(EN.INPUT_INVALID_VIDEO)
     handleGetVideoInfoMock.mockResolvedValue({ ok: false, error })
@@ -299,7 +304,7 @@ describe('registerGetVideoInfo', () => {
     expectMcpErrorContaining(result, `${error.message} [${error.code}]`)
   })
 
-  // 回帰：入力検証中に接続が閉じた要求は，待機完了後にも取得処理を始めない．
+  // If the connection closes during input validation, skip retrieval after validation completes.
   it(caseTitle(cases.cancelledBeforeHandler), async () => {
     let markValidationStarted!: () => void
     let resumeValidation!: () => void
@@ -330,7 +335,7 @@ describe('registerGetVideoInfo', () => {
       await server.close()
       await waitForTools()
       resumeValidation()
-      // 検証と実行関数の Promise が進むまで待ち，早すぎる未呼出し判定を避ける．
+      // Let validation and handler promises advance before asserting the handler was never called.
       await new Promise<void>((resolve) => setImmediate(resolve))
       await rejected
       expect(handleGetVideoInfoMock).not.toHaveBeenCalled()
@@ -339,7 +344,7 @@ describe('registerGetVideoInfo', () => {
     }
   })
 
-  // 出力型：null を許す項目もキーは必須であり，整数・非負という制約を SDK に伝える．
+  // Require nullable keys and communicate integer and nonnegative constraints to the SDK.
   it.each(
     caseRows(cases.invalidOutput, {
       missingFields: { value: withResult({ videoId: YTF.VIDEO_ID.DEFAULT }) },
@@ -396,7 +401,7 @@ describe('registerGetVideoInfo', () => {
     expectMcpErrorContaining(result, 'Output validation error:')
   })
 
-  // 境界値：0 秒・0 ピクセルと取得不能な null は，負数と区別して成功応答として許可する．
+  // Allow zero seconds, zero pixels and null for unavailable data while rejecting negative values.
   it(caseTitle(cases.zeroAndNullableOutput), async () => {
     const value = withResult({
       ...output,

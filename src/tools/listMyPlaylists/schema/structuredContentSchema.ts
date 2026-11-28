@@ -1,24 +1,26 @@
 import { z } from 'zod'
 
 /**
- * `list-my-playlists` の成功応答で structuredContent に返す 1 ページ．
- * 各行の 3 キーは必須で，取得できない値には null を入れる．
- * itemCount はリスト全体の収録本数で，0 は空のリスト，null は本数不明を表す．
+ * Validates one successful page of owned playlists. All three fields of each entry are required and
+ * unavailable values are null.
+ *
+ * @remarks
+ * An item count of zero denotes an empty playlist. A null count denotes an unknown size.
  *
  * @example
- * 空のリストと本数不明のリストを含み，続きがあるページ．
+ * A page with a continuation cursor, an empty playlist, and a playlist of unknown size.
  * ```json
  * {
  *   "playlists": [
- *     { "playlistId": "PL1234567890abcdefghijklmnopqrstuv", "title": "復習用", "itemCount": 0 },
- *     { "playlistId": null, "title": "勉強用", "itemCount": null }
+ *     { "playlistId": "PL1234567890abcdefghijklmnopqrstuv", "title": "Review", "itemCount": 0 },
+ *     { "playlistId": null, "title": "Study", "itemCount": null }
  *   ],
  *   "nextCursor": "my-lists-page-2"
  * }
  * ```
  *
  * @example
- * 所有するリストが 1 件もない場合の成功ページ．
+ * The active channel owns no playlists.
  * ```json
  * { "playlists": [], "nextCursor": null }
  * ```
@@ -40,5 +42,9 @@ export const listMyPlaylistsOutputSchema = z.strictObject({
   nextCursor: z.string().nullable().describe('Cursor for the next page, or null on the last page.'),
 })
 
-/** 自分の再生リスト一覧の成功ページ． */
+/**
+ * A successful page of playlists owned by the active channel.
+ *
+ * @useDeclaredType
+ */
 export type ListMyPlaylistsPage = z.output<typeof listMyPlaylistsOutputSchema>

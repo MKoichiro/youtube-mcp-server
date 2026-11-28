@@ -6,16 +6,14 @@ import { YTF } from './youtube.ts'
 import { createYoutubeHttpServer, type YoutubeHttpServer } from './youtubeHttpServer.ts'
 
 /**
- * E2E で使う動画情報または HTTP 403 を，実 SDK からの HTTP 要求へ返す．
+ * Serve fixture video metadata or an HTTP error for an SDK request.
+ * Requests must include all four parts used by `createVideosListParams`. A batch containing `HTTP_403` receives 403.
+ * `DEFAULT` is an ordinary video without live details. `MISSING` is omitted from the response. Unknown IDs receive 400.
+ * Japanese localization is supplied for `hl=ja`. Other languages receive the default text.
  *
- * @remarks
- * 一回の要求で複数の id を受け付ける．HTTP_403 を含む要求は全体を 403 とする．
- * part は，createVideosListParams が要求する 4 つがそろっている場合だけ受け付ける．
- * DEFAULT は配信ではない通常の動画として，liveStreamingDetails を含めずに返す．
- * MISSING は items へ含めず，API が動画を返さない場合を再現する．
- * その他の未知の ID は，テストの誤りとして 400 を返す．
- * 実 API と同じく，hl に翻訳があれば localized へ入れ，なければ既定言語の内容を入れる．
- * 翻訳があるのは hl が ja の場合だけとする．
+ * @param request - Incoming SDK request for one or more video IDs.
+ * @param response - Receives the HTTP status and fixture body.
+ * @returns No value.
  */
 export const respondWithYoutubeVideo: RequestListener = (request, response) => {
   const url = new URL(request.url ?? '/', 'http://127.0.0.1')
@@ -34,7 +32,7 @@ export const respondWithYoutubeVideo: RequestListener = (request, response) => {
     return
   }
 
-  // この ID は，このテスト内だけで HTTP エラーのシナリオに割り当てる．
+  // This fixture reserves the ID for the HTTP error scenario.
   if (videoIds.includes(YTF.VIDEO_ID.HTTP_403)) {
     response.writeHead(403, { 'content-type': 'application/json' })
     response.end('{}')
@@ -89,6 +87,11 @@ export const respondWithYoutubeVideo: RequestListener = (request, response) => {
   )
 }
 
-/** 親テストで起動し，子プロセスの SDK が使う rootUrl と終了関数を返す． */
+/**
+ * Start the video fixture in the parent test.
+ *
+ * @returns The loopback endpoint for the child SDK, request log and shutdown function.
+ * @throws Rejects if the loopback server cannot start.
+ */
 export const createYoutubeVideoHttpServer = (): Promise<YoutubeHttpServer> =>
   createYoutubeHttpServer(respondWithYoutubeVideo)

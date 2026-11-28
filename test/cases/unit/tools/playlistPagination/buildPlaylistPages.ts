@@ -16,7 +16,7 @@ const pageShapes = {
   emptyFinal: { label: 'empty final page', condition: 'There are no rows or next token.' },
 } as const
 
-/** 一覧 API の内部ページから各 Tool の公開ページと続きのカーソルへの変換を検証する． */
+/** Convert internal API pages into public tool pages with continuation cursors. */
 export const buildPlaylistPagesSuite = {
   testFile: 'test/unit/tools/playlistPagination/buildPlaylistPages.test.ts',
   cases: {

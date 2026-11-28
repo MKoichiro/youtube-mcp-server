@@ -1,11 +1,12 @@
 import type { youtube_v3 } from '@googleapis/youtube'
 
 /**
- * 使用中のチャンネルが所有する再生リストを 1 ページ取得するための SDK 引数を作る．
+ * Builds SDK arguments for one page of playlists owned by the active channel.
  *
- * @param pageSize - 取得条件で確定した 1 ページの最大件数（1〜50）．
- * @param pageToken - 続きの取得条件から復元した YouTube のページトークン．省略時は先頭ページを要求する．
- * @returns `playlists.list` に渡す引数．各リストの ID・タイトル・収録本数と，続きのトークンを要求する．
+ * @param pageSize - Maximum number of playlists, from 1 to 50.
+ * @param pageToken - Token from the previous page. Omit for the first page.
+ * @returns playlists.list arguments requesting each playlist's ID, title, item count, and the next
+ * page token.
  */
 export const createMyPlaylistsListParams = (
   pageSize: number,
@@ -19,12 +20,13 @@ export const createMyPlaylistsListParams = (
 })
 
 /**
- * 指定した再生リストの収録項目を 1 ページ取得するための SDK 引数を作る．
+ * Builds SDK arguments for one page of playlist items.
  *
- * @param playlistId - 取得条件で確定した再生リスト ID．初回・続きともに同じリストを指定する．
- * @param pageSize - 取得条件で確定した 1 ページの最大件数（1〜50）．
- * @param pageToken - 続きの取得条件から復元した YouTube のページトークン．省略時は先頭ページを要求する．
- * @returns `playlistItems.list` に渡す引数．各収録項目の動画 ID・タイトルと，続きのトークンを要求する．
+ * @param playlistId - Normalized playlist ID shared by all pages.
+ * @param pageSize - Maximum number of items, from 1 to 50.
+ * @param pageToken - Token from the previous page. Omit for the first page.
+ * @returns playlistItems.list arguments requesting each video's ID and title and the next page
+ * token.
  */
 export const createPlaylistItemsListParams = (
   playlistId: string,

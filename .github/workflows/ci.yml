@@ -1,8 +1,8 @@
-# GitHub の Actions 画面に表示されるワークフロー名．
+# Workflow name shown in the Actions tab.
 name: CI
 
-# main への push と，main に対する Pull Request で検査する．
-# workflow_dispatch により，Actions 画面から手動実行することもできる．
+# Run checks on pushes to main and on pull requests targeting main.
+# The workflow_dispatch event also allows manual runs from the Actions tab.
 on:
   push:
     branches: [main]
@@ -10,52 +10,76 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# この検査はリポジトリの読み取り権限だけで動く．
+# The check jobs need only read access to the repository contents.
 permissions:
   contents: read
 
 jobs:
   check:
-    # Actions 画面で，どの Node.js で検査したジョブかを区別する．
+    # Include the Node.js version label in each job name in the Actions tab.
     name: check (Node.js ${{ matrix.label }})
-    # GitHub が用意する Ubuntu 環境．自分の WSL 上で動くわけではない．
+    # Run on a GitHub-hosted Ubuntu runner.
     runs-on: ubuntu-24.04
-    # 想定外に終了しない処理を，最大 10 分で打ち切る．
+    # Stop the job after 10 minutes if a step hangs.
     timeout-minutes: 10
     strategy:
-      # 一方の版で失敗しても，もう一方の版の結果も確認できるようにする．
+      # Let both versions finish so each result is available even if the other fails.
       fail-fast: false
       matrix:
         include:
-          # ローカルと同じ，mise.toml に固定した Node.js．対応する最も古い系列でもある．
+          # Use the version pinned in mise.toml for local development, from the oldest supported Node.js series.
           - label: mise.toml
             node-version-file: mise.toml
-          # 対応する系列のうち，最新の LTS．
+          # Test the latest supported LTS series as well.
           - label: '26'
             node-version: '26'
     env:
-      # CI ではコミットしないため，Husky の Git フックをインストールしない．
+      # Skip installing Husky hooks because CI does not create commits.
       HUSKY: '0'
     steps:
-      # リポジトリのファイルを CI 環境へ取り込む．
+      # Check out the repository on the runner.
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      # matrix で指定した Node.js を使う．
-      # node-version が空のジョブは，node-version-file の mise.toml から tools.node を読み取る．
+      # Set up the Node.js version selected by the matrix.
+      # When node-version is empty, read tools.node from mise.toml via node-version-file.
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
           node-version-file: ${{ matrix.node-version-file }}
-          # npm のダウンロードキャッシュを再利用する．node_modules の保存ではない．
+          # Reuse npm's download cache across runs. npm ci installs node_modules on each run.
           cache: npm
 
-      # package-lock.json に記録した依存関係を再現する．
+      # Install the exact dependencies recorded in package-lock.json.
       - name: Install dependencies
         run: npm ci
 
-      # 型・lint・整形・綴り・ビルド・全テスト・ケース照合・API ドキュメントを検査する．
-      # 自動修正はせず，問題があれば失敗として報告する．
+      # Check types, lint, format, and spelling. Build the project, run all tests, verify case IDs, and generate API docs.
+      # Report failures without applying automatic fixes.
       - name: Check project
         run: npm run check
+
+      # Upload the generated TypeDoc site from docs/api for deployment to GitHub Pages.
+      - name: Upload documentation for GitHub Pages
+        if: github.ref == 'refs/heads/main' && matrix.label == 'mise.toml'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/api
+
+  deploy-pages:
+    name: Deploy GitHub Pages
+    if: github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency: github-pages
+    steps:
+      - name: Deploy documentation
+        id: deployment
+        uses: actions/deploy-pages@v5

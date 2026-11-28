@@ -8,13 +8,13 @@ import { fetchLoginChannel } from './fetchLoginChannel.ts'
 import type { SaveLoginChannelInput } from './saveLoginChannel.ts'
 
 /**
- * 今回のチャンネル登録で保存する更新トークンを決める．発行されなかった場合は，同じ ID の登録を Google で再検証する．
+ * Choose the refresh token to store. If Google omitted it, verify the saved token against the same channel ID.
  *
- * @param initialState - ログイン開始時の保管状態．初回連携なら `null`．
- * @param channelId - コード交換で得たアクセストークンで照合済みの YouTube チャンネル ID．
- * @param issuedRefreshToken - コード交換で検証した更新トークン．その応答に含まれなければ `null`．
- * @param signal - ログイン操作の中断を更新要求とチャンネル照合に伝えるシグナル．
- * @returns 保存処理へ渡す更新トークンとその取得元．トークン応答の検証またはチャンネルの再照合に失敗した場合は，その失敗結果を返す．
+ * @param initialState - State at login start, or `null` for the first login.
+ * @param channelId - Channel identified with the access token from the code exchange.
+ * @param issuedRefreshToken - Refresh token returned by the exchange, or `null` if absent.
+ * @param signal - Cancels the refresh request and channel check.
+ * @returns The token and its source, or a cancellation, token, state or channel verification failure.
  */
 export const resolveLoginRefreshToken = async (
   initialState: AuthStoreState | null,

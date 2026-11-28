@@ -27,6 +27,12 @@ const video = YTF.VIDEO_ID.DEFAULT
 const youtubeClient = createYoutubeClient(YTF.API_KEY.DUMMY)
 const fetched = vi.mocked(fetchVideoSubtitles)
 const closed = { list: { status: 'closed' }, download: { status: 'closed' } } as const
+/**
+ * Builds a retrieved automatic subtitle result.
+ *
+ * @param webVtt - Complete WebVTT fixture body.
+ * @returns A successful acquisition result for the fixture video.
+ */
 const retrieved = (webVtt: string) =>
   success<VideoSubtitleResult>({
     status: 'retrieved',
@@ -36,6 +42,11 @@ const retrieved = (webVtt: string) =>
     webVtt,
   })
 
+/**
+ * Creates a promise that the test can resolve later.
+ *
+ * @returns The pending promise and its resolving function.
+ */
 const deferred = <T>() => {
   let resolve!: (value: T) => void
   const promise = new Promise<T>((done) => {
@@ -44,15 +55,33 @@ const deferred = <T>() => {
   return { promise, resolve }
 }
 
+/**
+ * Creates isolated storage and cleanup spies for the handler.
+ *
+ * @returns The request function, save spy, and cleanup tracker.
+ */
 const setup = () => {
   const store = createTranscriptStore()
   const save = vi.spyOn(store, 'save')
   const trackCleanup = vi.fn<(cleanup: Promise<unknown>) => void>()
+  /**
+   * Executes the handler against this test's storage and spies.
+   *
+   * @param input - Initial or continuation request.
+   * @param signal - Cancellation signal, defaulting to an active signal.
+   * @returns A promise resolving to the transcript page or a classified failure.
+   * @throws Rejects when the request is cancelled or an unexpected exception occurs.
+   */
   const run = (input: GetVideoTranscriptInput, signal = new AbortController().signal) =>
     handleGetVideoTranscript(input, { youtubeClient, store, trackCleanup }, signal)
   return { run, save, trackCleanup }
 }
 
+/**
+ * Arranges independently pending acquisition and cleanup.
+ *
+ * @returns Controls for settling the mocked result and cleanup promises.
+ */
 const pendingAcquisition = () => {
   const result = deferred<Result<VideoSubtitleResult>>()
   const cleanup = deferred<typeof closed>()
@@ -94,7 +123,7 @@ describe('handleGetVideoTranscript', () => {
       ),
     )
 
-    // 後片付けが保留中でも先頭ページを返し，後続ページに出る区間の異常もこの時点で記録する．
+    // Return page one while cleanup is pending and log segment issues even if they first appear on later pages.
     const first = await firstPage
     assert(first.ok)
     expect(first.data).toMatchObject({ videoId: video, language: null, subtitleType: 'automatic' })

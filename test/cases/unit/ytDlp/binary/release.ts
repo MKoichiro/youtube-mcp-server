@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 対応するテストの条件と期待結果． */
+/** Conditions and expected results for the corresponding tests. */
 export const ytDlpReleaseSuite = {
   testFile: 'test/unit/ytDlp/binary/release.test.ts',
   cases: {

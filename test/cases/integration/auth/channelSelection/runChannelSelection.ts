@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 端末の候補表示から，最新の保管記録での選択の確定までを検証するケース． */
+/** Cover channel selection from listing terminal choices through committing against the latest stored record. */
 export const runChannelSelectionSuite = {
   testFile: 'test/integration/auth/channelSelection/runChannelSelection.test.ts',
   cases: {

@@ -14,6 +14,13 @@ const cases = transcriptPaginationSuite.cases
 const metadata = { videoId: 'dQw4w9WgXcQ', language: null, subtitleType: 'automatic' } as const
 const segmenter = new Intl.Segmenter('en', { granularity: 'grapheme' })
 
+/**
+ * Require a successful transcript page before checking its contents.
+ *
+ * @param result - Pagination result under test.
+ * @returns The successful transcript page.
+ * @throws If the operation returned a failure.
+ */
 const expectPage = (result: TranscriptPageResult): TranscriptPage => {
   assert(result.ok, 'Expected a readable transcript page')
   return result.data
@@ -22,7 +29,7 @@ const expectPage = (result: TranscriptPageResult): TranscriptPage => {
 describe('transcript pagination', () => {
   it(caseTitle(cases.traversal), () => {
     const edge = { startSeconds: 0, endSeconds: 1, text: '繰り返し' }
-    // NUL は JSON 化すると 6 文字になる．結合文字と混ぜて，実際に本文分割を起こす．
+    // A JSON-encoded NUL occupies six characters. Mix NULs and combining marks to force a text split.
     const longCue = {
       startSeconds: 1,
       endSeconds: null,
@@ -36,7 +43,7 @@ describe('transcript pagination', () => {
     assert(typeof cursor === 'string')
     const seen = new Set<string>()
     while (cursor !== null) {
-      // 同じカーソルも，新しいカーソルを返し続ける不具合も有限回で検出する．
+      // Bound the number of requests to catch both repeated cursors and an endless sequence of new cursors.
       expect(seen.has(cursor)).toBe(false)
       expect(seen.size).toBeLessThan(5)
       seen.add(cursor)

@@ -7,22 +7,29 @@ import { SERVER_INFO } from '#src/serverInfo'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { loggingSuite } from '#test/cases/integration/logging/logger'
 
-// 子プロセスの起動・読込・処理・終了を含む，ハング検出用の期限．
+// Bound child startup, loading, execution and exit to detect hangs.
 const LOGGING_CHILD_TIMEOUT_MS = 15_000
-// 停止・出力回収・失敗報告の猶予を加えた，テスト全体の期限．
+// Allow additional time for termination, output collection and failure reporting.
 const LOGGING_TEST_TIMEOUT_MS = LOGGING_CHILD_TIMEOUT_MS + 5_000
 
 const cases = loggingSuite.cases
 
 const fixturesUrl = new URL('../../fixtures/logging/', import.meta.url)
 
-/** 実際の Pino と pipe で出力と終了を確認する．pauseStderr は読み手の停滞を再現する． */
+/**
+ * Check output and shutdown using Pino and pipes. pauseStderr simulates a stalled reader.
+ *
+ * @param fixture - Filename relative to the logging fixtures directory.
+ * @param options - Optional child arguments and stderr pause switch. Defaults to no arguments and immediate reads.
+ * @returns The exit code and captured stdout and stderr after the child closes.
+ * @throws Rejects with the captured output if the child fails to start or exceeds its deadline.
+ */
 const runChild = async (
   fixture: string,
   { args = [], pauseStderr = false }: { args?: readonly string[]; pauseStderr?: boolean } = {},
 ): Promise<{ code: number | null; stdout: string; stderr: string }> => {
   const fixturePath = fileURLToPath(new URL(fixture, fixturesUrl))
-  // fixture はソースの TypeScript を直接実行し，製品コードも同じソースへ解決する．
+  // Run the TypeScript fixture directly and resolve the application to its TypeScript sources.
   const child = spawn(process.execPath, ['--conditions=development', fixturePath, ...args], {
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, NODE_OPTIONS: '', LOG_LEVEL: 'info', YOUTUBE_API_KEY: '' },
@@ -62,12 +69,12 @@ const runChild = async (
       if (child.exitCode === null && child.signalCode === null) {
         child.kill('SIGKILL')
       }
-      // 読み取りを止めた試験でも，残りの出力を回収してから close を待つ．
+      // Resume collection of remaining output before awaiting close, even after pausing reads.
       child.stderr.resume()
       await closed
     }
   } catch (cause) {
-    // close 後の出力を添えるため，後始末が完了してからエラーを組み立てる．
+    // Build the error after cleanup so it includes output received through close.
     const message = cause instanceof Error ? cause.message : String(cause)
     throw new Error(
       `Logging child ${fixture} failed: ${message}\nstdout:\n${stdout}\nstderr:\n${stderr}`,
@@ -76,15 +83,22 @@ const runChild = async (
   }
 }
 
+/**
+ * Parse the JSON log records emitted by a logging fixture.
+ *
+ * @param output - Captured newline-delimited log text.
+ * @returns Parsed values in output order.
+ * @throws A SyntaxError if a line does not contain valid JSON.
+ */
 const parseRecords = (output: string): unknown[] =>
   output
     .trim()
     .split('\n')
     .map((line): unknown => JSON.parse(line))
 
-// 子プロセスの期限に加え，停止・出力回収・失敗報告の時間を確保する．
+// Allow time beyond the child deadline to stop, collect output and report failure.
 describe('Pino output', { timeout: LOGGING_TEST_TIMEOUT_MS }, () => {
-  // 実際の子プロセスで出力先・レベル・サーバー情報を調べ，MCP 用の stdout を汚さないことを確認する．
+  // Inspect the child process's destination, level and server information and keep MCP stdout clear.
   it(caseTitle(cases.jsonOutput), async () => {
     const result = await runChild('jsonOutput.ts')
     expect(result.code).toBe(0)
@@ -109,7 +123,7 @@ describe('Pino output', { timeout: LOGGING_TEST_TIMEOUT_MS }, () => {
     expect(records[1]).not.toHaveProperty('toolName')
   })
 
-  // 例外の生成とログ発行を別関数に置き，二種類の位置を保ちつつ外部原因の本文を非公開にすることを確認する．
+  // Create and log an exception in separate functions. Preserve both locations and omit the external cause text.
   it(caseTitle(cases.callsitesAndCauses), async () => {
     const result = await runChild('callsitesAndCauses.ts')
     expect(result.code).toBe(0)
@@ -151,7 +165,7 @@ describe('Pino output', { timeout: LOGGING_TEST_TIMEOUT_MS }, () => {
     expect(result.stderr).not.toContain('causeOrigin')
   })
 
-  // 四つのメソッドを実際に呼び，エラーの推奨レベルが出力レベルを上書きしないことを確認する．
+  // Call all four logger methods to verify that an error's recommended level does not override the chosen level.
   it(caseTitle(cases.explicitMethodLevels), async () => {
     const result = await runChild('explicitMethodLevels.ts')
     expect(result.code).toBe(0)
@@ -164,7 +178,7 @@ describe('Pino output', { timeout: LOGGING_TEST_TIMEOUT_MS }, () => {
     ])
   })
 
-  // AppError を実際に JSON 化し，公開メッセージ・変数・原因の要約を契約した場所へ記録することを確認する．
+  // Serialize an AppError and check the locations of its public message, variables and cause summary.
   it(caseTitle(cases.applicationErrorSerialization), async () => {
     const result = await runChild('applicationErrorSerialization.ts')
     expect(result.code).toBe(0)
@@ -195,7 +209,7 @@ describe('Pino output', { timeout: LOGGING_TEST_TIMEOUT_MS }, () => {
     expect(result.stderr).not.toContain('private vendor denial')
   })
 
-  // 想定内外の失敗に同じ循環原因を渡し，分類にかかわらず秘密情報を除外し処理を完了することを確認する．
+  // Pass the same cyclic cause to expected and unexpected failures and verify safe, complete logging.
   it(caseTitle(cases.circularExternalCauses), async () => {
     const result = await runChild('circularExternalCauses.ts')
     expect(result.code).toBe(0)
@@ -213,9 +227,9 @@ describe('Pino output', { timeout: LOGGING_TEST_TIMEOUT_MS }, () => {
     expect(result.stderr).not.toContain('private response body')
   })
 
-  // 引用符とバックスラッシュを含むキーを使い，JSON を壊さず値を伏せ，元の例外は変更しないことを確認する．
+  // Use a key with quotes and backslashes to check valid JSON, redaction and preservation of the original error.
   it(caseTitle(cases.apiKeyMasking), async () => {
-    // JSON のエスケープを要する文字を含め，伏字化後も一行の JSON として読めることを確認する．
+    // Include characters requiring JSON escaping and verify that the redacted record is a single JSON line.
     const secret = 'LOGGER_"KEY\\123456'
     const result = await runChild('apiKeyMasking.ts', { args: [secret] })
     expect(result.code).toBe(0)
@@ -236,7 +250,7 @@ describe('Pino output', { timeout: LOGGING_TEST_TIMEOUT_MS }, () => {
     ])
   })
 
-  // 子プロセスの stderr 読み取りを止め，キュー上限を守りながら stdout の別処理が進むことを確認する．
+  // Pause child stderr reads and verify independent stdout work continues within the queue limit.
   it(caseTitle(cases.boundedStderrQueue), async () => {
     const result = await runChild('boundedStderrQueue.ts', { pauseStderr: true })
     expect(result.code).toBe(0)
@@ -247,14 +261,14 @@ describe('Pino output', { timeout: LOGGING_TEST_TIMEOUT_MS }, () => {
     expect(Buffer.byteLength(result.stderr)).toBeLessThanOrEqual(256 * 1024)
     expect(result.stderr).toMatch(/\n$/)
 
-    // 先に受け付けたレコードが，多バイト文字を含め元の内容と順序を保つことを確認する．
+    // Verify that accepted records retain their original order and content, including multibyte characters.
     for (const [index, record] of records.entries()) {
       const expectedMessage = '日'.repeat(1000) + index
       expect(record).toMatchObject({ event: expectedMessage, msg: expectedMessage })
     }
   })
 
-  // ログの終了直後に stderr へ直接書き込み，ロガーが共有ファイル記述子を閉じないことを確認する．
+  // Write directly to stderr after logger shutdown to verify the shared file descriptor stays open.
   it(caseTitle(cases.sharedStderrLifetime), async () => {
     const result = await runChild('sharedStderrLifetime.ts')
     expect(result.code).toBe(0)
@@ -263,7 +277,7 @@ describe('Pino output', { timeout: LOGGING_TEST_TIMEOUT_MS }, () => {
     expect(result.stderr).toMatch(/stderr remains open\n$/)
   })
 
-  // 実際の非同期書き込みを失敗させ，回復可能な回数と停止すべき障害の境界を確認する．
+  // Fail an asynchronous write to test the boundary between retryable and terminal errors.
   it.each(
     caseRows(cases.shutdownWriteFailures, {
       eagainRecovered: { code: 'EAGAIN', failures: 3, retained: true },

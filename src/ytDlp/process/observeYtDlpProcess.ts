@@ -2,7 +2,7 @@ import type { startYtDlpProcess } from '#src/ytDlp/process/startYtDlpProcess'
 
 type YtDlpProcess = ReturnType<typeof startYtDlpProcess>
 
-/** yt-dlp の子プロセスと入出力が閉じた時点の終了情報． */
+/** Exit information after the yt-dlp child and its streams have closed. */
 export type CloseResult = {
   exitCode: number | null
   exitSignal: NodeJS.Signals | null
@@ -10,18 +10,24 @@ export type CloseResult = {
 }
 
 /**
- * yt-dlp の標準出力・標準エラーを区別する名前．
+ * Identifies yt-dlp's standard output or standard error stream.
  *
  * @inline
  */
 type YtDlpOutputStream = 'stdout' | 'stderr'
 
-/** yt-dlp の出力が指定したバイト数を超えたとき，該当するストリームと上限を保持する． */
+/** Identifies the stream and limit when yt-dlp produces too many bytes. */
 export class YtDlpOutputLimitError extends RangeError {
   override readonly name = 'YtDlpOutputLimitError'
   readonly stream: YtDlpOutputStream
   readonly limitBytes: number
 
+  /**
+   * Creates a range error identifying the stream that exceeded its budget.
+   *
+   * @param stream - Output stream that exceeded its limit.
+   * @param limitBytes - Maximum number of bytes accepted on that stream.
+   */
   constructor(stream: YtDlpOutputStream, limitBytes: number) {
     super(`yt-dlp ${stream} exceeded ${limitBytes} bytes`)
     this.stream = stream
@@ -30,13 +36,13 @@ export class YtDlpOutputLimitError extends RangeError {
 }
 
 /**
- * 出力をバイト数の上限まで読み，最後にまとめて UTF-8 の文字列にする．
+ * Reads a bounded stream and decodes the accumulated bytes as UTF-8.
  *
- * @param stream - yt-dlp の標準出力または標準エラーから届くバイト列．
- * @param name - 上限を超えた出力を識別する名前．
- * @param maxBytes - この出力に許す最大バイト数．
- * @returns 出力全体の文字列．
- * @throws 上限値が不正なら RangeError，出力が上限を超えたら YtDlpOutputLimitError．読み取り失敗は元の例外を伝える．
+ * @param stream - Bytes from yt-dlp's standard output or standard error.
+ * @param name - Name identifying this stream in a limit error.
+ * @param maxBytes - Maximum number of bytes permitted on this stream.
+ * @returns The complete decoded output.
+ * @throws Throws RangeError for an invalid limit, YtDlpOutputLimitError for excess output, or the underlying read error.
  */
 const readOutput = async (
   stream: AsyncIterable<Uint8Array>,
@@ -56,17 +62,17 @@ const readOutput = async (
     }
     chunks.push(chunk)
   }
-  // 1 文字の途中で出力が分割されても，バイト列をまとめてから変換すれば文字化けしない．
+  // Decode after joining chunks so split multibyte characters stay intact.
   return Buffer.concat(chunks, bytes).toString('utf8')
 }
 
 /**
- * yt-dlp の起動直後に終了の監視を始め，標準出力と標準エラーを並行して読む．
+ * Observes yt-dlp immediately after startup and reads stdout and stderr concurrently.
  *
- * @param child - startYtDlpProcess が返した直後の子プロセス．
- * @param limits - 標準出力と標準エラーにそれぞれ許す最大バイト数．
- * @returns closed はプロセスと入出力が閉じたときに完了する．
- * @throws 子プロセスの起動後に発生した error は result から伝える．
+ * @param child - The child just returned by startYtDlpProcess.
+ * @param limits - Independent maximum byte counts for stdout and stderr.
+ * @returns The closed promise resolves with the exit status and any child error after all streams close.
+ * The result promise resolves with output and exit status, or rejects for child errors, read failures, or output limits.
  */
 export const observeYtDlpProcess = (
   child: YtDlpProcess,
@@ -74,10 +80,16 @@ export const observeYtDlpProcess = (
 ) => {
   const closed = new Promise<CloseResult>((resolve) => {
     let processError: Error | undefined
+    /**
+     * Keeps the first process error until the child closes.
+     *
+     * @param error - Error emitted by the child process.
+     * @returns No value.
+     */
     const onError = (error: Error) => {
       processError ??= error
     }
-    // 実行ファイルを起動できなかった場合も，原因を保持して close を待つ．
+    // Retain the cause and wait for close even when the executable fails to start.
     child.on('error', onError)
     child.once('close', (exitCode, exitSignal) => {
       child.off('error', onError)
@@ -85,7 +97,7 @@ export const observeYtDlpProcess = (
     })
   })
 
-  // 終了を待つ間に両方のパイプを読み，片方の出力が多い場合も詰まらせない．
+  // Drain both pipes while waiting for exit so neither stream blocks the child.
   const result = Promise.all([
     closed,
     readOutput(child.stdout, 'stdout', limits.stdoutBytes),

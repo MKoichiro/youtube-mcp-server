@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** WebVTT 変換の組立てと，部分エラー・構造失敗を区別する条件． */
+/** Cover WebVTT conversion and distinguish partial errors from structural failures. */
 export const convertWebVttSuite = {
   testFile: 'test/unit/ytDlp/transcript/convertWebVtt.test.ts',
   cases: {

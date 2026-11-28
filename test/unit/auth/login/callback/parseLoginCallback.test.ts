@@ -9,6 +9,15 @@ import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = parseLoginCallbackSuite.cases
 
+/**
+ * Checks that an invalid callback yields a sanitized authentication error.
+ *
+ * @param params - Query parameters received by the callback.
+ * @param expectedState - OAuth state expected by the pending login.
+ * @param reason - Expected classification of the invalid callback.
+ * @returns No value.
+ * @throws An assertion error if the failure or its public diagnostics differ.
+ */
 const expectInvalidCallback = (
   params: URLSearchParams,
   expectedState: string,

@@ -10,8 +10,8 @@ const cases = errorParamsSuite.cases
 type ConstructorArgs = ConstructorParameters<typeof AppError>
 type FailureArgs = Parameters<typeof failure>
 
-// expectTypeOf の検証は npm run typecheck が行う．
-// Vitest だけでは型の正誤を判定しないため，npm run check で両方を確認する．
+// npm run typecheck verifies the expectTypeOf assertions.
+// npm run check includes static type checks alongside Vitest execution.
 describe('Application error parameter types', () => {
   it(caseTitle(cases.requiredParameters), () => {
     type ValidArgs =
@@ -31,7 +31,7 @@ describe('Application error parameter types', () => {
     expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
     expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
 
-    // invalid のいずれか一つでも受理されると，Extract の結果が never ではなくなる．
+    // If any invalid case is accepted, Extract yields a type other than never.
     expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
     expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
   })
@@ -338,7 +338,7 @@ describe('Application error parameter types', () => {
       | ['YOUTUBE_HTTP_ERROR' | 'YOUTUBE_RESPONSE_INVALID']
       | [ErrorName]
 
-    // 分類名がまだ絞られていない変数にも，別分類の補足値を組み合わせられない．
+    // Require callers to narrow the category before supplying category-specific parameters.
     expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
     expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
   })

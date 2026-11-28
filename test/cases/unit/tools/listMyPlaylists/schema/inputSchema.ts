@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 自分の再生リスト一覧の入力形式と検証後の型を確認する． */
+/** Check the input format and parsed type for listing owned playlists. */
 export const listMyPlaylistsInputSchemaSuite = {
   testFile: 'test/unit/tools/listMyPlaylists/schema/inputSchema.test.ts',
   cases: {

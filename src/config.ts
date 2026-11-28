@@ -1,21 +1,21 @@
 import { ERROR_NAMES as EN } from './errors/index.ts'
 import { failure, type Result, success } from './result/index.ts'
 
-/** HTTP の待受と，要求の Host・Origin を検証する設定． */
+/** HTTP listening port and rules for validating the Host and Origin headers. */
 export interface HttpConfig {
-  /** 待受ポート．readHttpConfig は 1〜65535 の整数を受理する． */
+  /** Listening port. readHttpConfig accepts integers from 1 through 65535. */
   port: number
-  /** Host に許可する hostname の一覧．scheme と port は含まない． */
+  /** Allowed Host header hostnames, without schemes or ports. */
   allowedHostnames: readonly string[]
-  /** Origin に許可する hostname の一覧．Origin がない要求は許可する． */
+  /** Allowed Origin header hostnames. Requests without Origin are allowed. */
   allowedOriginHostnames: readonly string[]
 }
 
 /**
- * HTTP 環境変数が未設定の場合に使う既定値．
+ * Defaults used when an HTTP environment variable is unset.
  *
  * @remarks
- * 各キーは {@link HttpConfig} の項目に対応する．例えば PORT は port の既定値である．
+ * Each key corresponds to a field in {@link HttpConfig}. For example, PORT supplies the default port.
  */
 export const DEFAULT_HTTP_CONFIG = {
   PORT: 3000,
@@ -23,19 +23,26 @@ export const DEFAULT_HTTP_CONFIG = {
   ALLOWED_ORIGIN_HOSTNAMES: ['localhost', '127.0.0.1', '[::1]'],
 } as const
 
-/** stdio の起動に必要な設定． */
+/** Configuration required for stdio startup. */
 export interface StdioAppConfig {
-  /** 前後の空白を除去した YouTube API キー． */
+  /** YouTube API key with leading and trailing whitespace removed. */
   youtubeApiKey: string
 }
 
-/** HTTP の起動に必要な設定． */
+/** Configuration required for HTTP startup. */
 export interface HttpAppConfig extends StdioAppConfig {
-  /** HTTP の待受と要求の検証に使う設定． */
+  /** HTTP listener and request validation settings. */
   http: HttpConfig
 }
 
-/** 一つの環境変数から，検証・正規化したホスト名一覧を作る． */
+/**
+ * Parses one environment variable into a validated, normalized list of hostnames.
+ *
+ * @param fieldName - Environment variable identified in validation failures.
+ * @param value - Comma-separated hostnames, or undefined to use the defaults.
+ * @param defaultValue - Trusted hostnames used when the variable is absent.
+ * @returns Lowercase unique hostnames, the defaults, or a configuration failure.
+ */
 const readHostnames = (
   fieldName: 'HTTP_ALLOWED_HOSTS' | 'HTTP_ALLOWED_ORIGINS',
   value: string | undefined,
@@ -47,7 +54,7 @@ const readHostnames = (
 
   const entries = value.split(',').map((entry) => entry.trim())
 
-  // 空要素・空白・制御文字・非 ASCII 文字・* を，小文字化より前に拒否する．
+  // Reject empty entries, whitespace, control characters, non-ASCII characters, and wildcards before lowercasing.
   if (entries.some((entry) => !/^[\x21-\x7e]+$/u.test(entry) || entry.includes('*'))) {
     return failure(EN.CONFIG_INVALID_HTTP_CONFIG, {
       params: { fieldName },
@@ -73,21 +80,26 @@ const readHostnames = (
   return success([...new Set(hostnames)])
 }
 
-/** 両方式で必要な API キーを検証し，前後の空白を除去して返す． */
+/**
+ * Validates the API key shared by both transports and removes surrounding whitespace.
+ *
+ * @param env - Environment containing YOUTUBE_API_KEY.
+ * @returns The trimmed key, or a configuration failure if it is absent or blank.
+ */
 const readYoutubeApiKey = (env: Readonly<NodeJS.ProcessEnv>): Result<string> => {
   const youtubeApiKey = env.YOUTUBE_API_KEY?.trim()
   return youtubeApiKey ? success(youtubeApiKey) : failure(EN.CONFIG_MISSING_API_KEY)
 }
 
 /**
- * stdio に必要な環境変数を検証し，起動設定を返す．
+ * Reads and validates the environment for stdio startup.
  *
  * @remarks
- * API キーの前後の空白を除去し，未設定または空の場合は失敗する．
- * HTTP の環境変数は読み取らない．API キーの実際の有効性は確認しない．
+ * The API key is trimmed and must be present and nonempty.
+ * Only stdio settings are read. Verification of the key with YouTube occurs later.
  *
- * @param env - 読み取る環境変数．省略時は呼び出し時の process.env．
- * @returns 成功時は起動設定，失敗時は設定エラーを持つ Result．
+ * @param env - Environment to read. Defaults to process.env at call time.
+ * @returns Startup configuration on success, or a configuration error on failure.
  */
 export const readStdioConfig = (
   env: Readonly<NodeJS.ProcessEnv> = process.env,
@@ -97,15 +109,15 @@ export const readStdioConfig = (
 }
 
 /**
- * HTTP に必要な環境変数を検証し，起動設定を返す．
+ * Reads and validates the environment for HTTP startup.
  *
  * @remarks
- * API キーの前後の空白を除去し，未設定または空の場合は失敗する．
- * port と Host・Origin の許可 hostname を検証し，未設定の場合は {@link DEFAULT_HTTP_CONFIG} の既定値を使う．
- * API キーの実際の有効性は確認しない．
+ * The API key is trimmed and must be present and nonempty.
+ * The port and allowed Host and Origin hostnames default to {@link DEFAULT_HTTP_CONFIG} when unset.
+ * The key's validity with YouTube is checked outside this function.
  *
- * @param env - 読み取る環境変数．省略時は呼び出し時の process.env．
- * @returns 成功時は起動設定，失敗時は設定エラーを持つ Result．
+ * @param env - Environment to read. Defaults to process.env at call time.
+ * @returns Startup configuration on success, or a configuration error on failure.
  */
 export const readHttpConfig = (
   env: Readonly<NodeJS.ProcessEnv> = process.env,
@@ -115,7 +127,7 @@ export const readHttpConfig = (
     return youtubeApiKey
   }
 
-  // 未設定の場合だけ既定値を使う．空文字は検証で拒否する．
+  // Apply defaults only to unset variables. Explicit empty strings must fail validation.
   const portText = env.HTTP_PORT?.trim() ?? String(DEFAULT_HTTP_CONFIG.PORT)
   const port = Number(portText)
 

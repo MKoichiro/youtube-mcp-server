@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 字幕取得の一段階で記録するログと，取得結果・例外・中止理由の受け渡しを検証する． */
+/** Verify stage logging and propagation of transcript results, exceptions and cancellation reasons. */
 export const runTranscriptStageSuite = {
   testFile: 'test/unit/tools/getVideoTranscript/runTranscriptStage.test.ts',
   cases: {

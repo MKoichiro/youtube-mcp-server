@@ -8,11 +8,16 @@ import { failure, success } from '#src/result/index'
 import { requestYoutubeApi } from '#src/youtubeDataApi/requestYoutubeApi'
 
 /**
- * 動画 ID を 1 件指定した videos.list の部分応答．items は必須で，空配列も受け付ける．
+ * Builds a schema for a single video's partial videos.list response. An empty items array is valid.
+ *
+ * @param videoId - Requested ID against which each returned ID is checked.
+ * @returns A schema accepting zero or one matching item and trimming its audio language.
  *
  * @example
- * ```json
- * {"items":[{"id":"01234567890","snippet":{"defaultAudioLanguage":"en-US"}}]}
+ * ```ts
+ * audioLanguageResponseSchema('dQw4w9WgXcQ').parse({
+ *   items: [{ id: 'dQw4w9WgXcQ', snippet: { defaultAudioLanguage: ' en ' } }],
+ * }) // The parsed language is 'en'.
  * ```
  */
 const audioLanguageResponseSchema = (videoId: string) =>
@@ -28,14 +33,14 @@ const audioLanguageResponseSchema = (videoId: string) =>
   })
 
 /**
- * 字幕の言語選択に使う，動画 1 本の既定音声言語を照会する．
+ * Looks up the default audio language used to select a subtitle track.
  *
- * @param videoId - 字幕一覧を取得した，正規化済みの動画 ID．
- * @param youtubeClient - API キーを設定済みの共有 YouTube クライアント．
- * @param signal - 字幕取得の要求全体に使う中止・期限のシグナル．
- * @returns 成功時は音声言語．対象動画または音声言語が未提供の場合と，値が空白だけの場合は null．
- * 通信の失敗は元のエラーを返し，応答の構造や動画 ID が不正なら YOUTUBE_RESPONSE_INVALID を返す．
- * @throws 要求の中止を確認した場合，signal.reason で Promise が拒否される．
+ * @param videoId - Normalized ID of the video whose subtitles were listed.
+ * @param youtubeClient - Shared API-key client.
+ * @param signal - Cancellation and deadline signal for the complete transcript request.
+ * @returns A promise resolving to the language, or null for a missing video or missing or blank
+ * language. Transport failures are forwarded and malformed responses produce a validation failure.
+ * @throws Rejects with the signal's reason on cancellation.
  */
 export const fetchDefaultAudioLanguage = async (
   videoId: string,

@@ -20,7 +20,7 @@ import { createApiThumbnails, createVideoUrl } from '#test/helpers/youtube'
 
 const cases = handleGetVideoInfoSuite.cases
 
-// 記録先だけを置き換え，ログ文脈と YouTube の各処理は実物のまま接続する．
+// Replace the log destination while exercising log contexts and YouTube operations together.
 vi.mock('#src/logging/index', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#src/logging/index')>()),
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -35,7 +35,7 @@ beforeEach(() => {
   for (const method of Object.values(logger)) {
     vi.mocked(method).mockReset()
   }
-  // retrievedAt を比較できるよう，現在時刻だけを固定する．
+  // Freeze the clock to compare retrievedAt values.
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(RETRIEVED_AT)
 })
@@ -50,7 +50,13 @@ afterEach(async () => {
   }
 })
 
-/** 通信先だけをローカル fixture へ変更し，SDK とアプリの実処理を接続する． */
+/**
+ * Point the SDK at a local fixture and exercise it together with the application code.
+ *
+ * @param handler - HTTP listener that builds the SDK response for this scenario.
+ * @returns The listening fixture and YouTube SDK client configured to use it.
+ * @throws Rejects if the loopback server cannot start.
+ */
 const startFixture = async (
   handler: RequestListener,
 ): Promise<{ server: YoutubeHttpServer; youtubeClient: youtube_v3.Youtube }> => {
@@ -64,14 +70,27 @@ const startFixture = async (
   return { server, youtubeClient }
 }
 
-/** HTTP ステータスと JSON 本文を返す fixture を用意する． */
+/**
+ * Serve the HTTP status and JSON body from a local fixture.
+ *
+ * @param body - Value serialized as the fixture's JSON response.
+ * @param status - HTTP response status, defaulting to 200.
+ * @returns The local HTTP fixture and its SDK client.
+ * @throws Rejects if the loopback server cannot start.
+ */
 const startJsonFixture = (body: unknown, status = 200) =>
   startFixture((_request, response) => {
     response.writeHead(status, { 'content-type': 'application/json' })
     response.end(JSON.stringify(body))
   })
 
-/** Tool の登録と同じく，runTool を通して handleGetVideoInfo を呼び，MCP 応答を受け取る． */
+/**
+ * Call handleGetVideoInfo through runTool as registration does and capture the MCP response.
+ *
+ * @param input - Validated public video lookup input.
+ * @param youtubeClient - Client configured with the fixture endpoint.
+ * @returns The MCP result produced by the registered tool's execution path.
+ */
 const callTool = (
   input: GetVideoInfoInput,
   youtubeClient: youtube_v3.Youtube,
@@ -80,8 +99,16 @@ const callTool = (
     handleGetVideoInfo(input, youtubeClient, requestSignal),
   )
 
-// 公開応答と完了ログは，それぞれ独立した期待値で検証する．
-// ログの分類・番号・必要な診断変数も確認し，空の error オブジェクトでは成功させない．
+/**
+ * Use independent expectations for the public response and completion log.
+ * Require the log category, code and diagnostic variables so an empty error object fails the check.
+ *
+ * @param result - MCP failure result under test.
+ * @param messagePart - Required substring of the public diagnostic.
+ * @param expectedError - Expected error name, code and optional diagnostic fields in the completion log.
+ * @returns No value.
+ * @throws If the tool response or completion log differs from the expected failure.
+ */
 const expectFailure = (
   result: CallToolResult,
   messagePart: string,
@@ -98,11 +125,24 @@ const expectFailure = (
   })
 }
 
-/** 成功応答の structuredContent を，公開する結果の配列として読み取る． */
+/**
+ * Read successful structuredContent as the public results array.
+ *
+ * @param result - Successful MCP response for a video lookup.
+ * @returns Its structured content as the public video results array.
+ */
 const resultItems = (result: CallToolResult): VideoResultItem[] =>
   result.structuredContent as VideoResultItem[]
 
-// 入力単位の失敗は要求全体の失敗ではないため，正常な配列と成功の完了ログを確認する．
+/**
+ * An item-level failure still produces a successful array and completion log.
+ *
+ * @param result - MCP response that should contain one failed input.
+ * @param input - Original video input expected in the results array.
+ * @param code - Public item-level error code.
+ * @returns No value.
+ * @throws If the result or completion log differs from the expected successful batch with one failed item.
+ */
 const expectInputError = (result: CallToolResult, input: string, code: number): void => {
   expect(result.isError).toBe(false)
   expect(resultItems(result)).toEqual([
@@ -115,9 +155,9 @@ const expectInputError = (result: CallToolResult, input: string, code: number): 
 }
 
 describe('handleGetVideoInfo integration', () => {
-  // 正常：動画 URL と API 応答を使い，動画情報の取得から MCP 応答への変換までを確認する．
+  // Exercise the path from a video URL and API response through conversion to an MCP result.
   it(caseTitle(cases.successfulResponse), async () => {
-    // 準備：YouTube API から返る JSON と同じ形のデータを用意する．
+    // Construct data with the shape of the YouTube API's JSON response.
     const responseBody = {
       items: [
         {
@@ -149,7 +189,7 @@ describe('handleGetVideoInfo integration', () => {
 
     const { server, youtubeClient } = await startJsonFixture(responseBody)
 
-    // 期待値は，本番の変換関数を使わずに定義する．
+    // Define expected values independently of the production converter.
     const expectedVideoInfo = {
       videoId: YTF.VIDEO_ID.DEFAULT,
       title: 'Test video',
@@ -178,11 +218,11 @@ describe('handleGetVideoInfo integration', () => {
     }
     const expectedOutput = [{ input: video, result: expectedVideoInfo, error: null }]
 
-    // 実行：内部の正規化・取得・解析関数も実際に動く．
+    // Run normalization, retrieval and parsing together.
     const result = await callTool({ videos }, youtubeClient)
 
-    // 確認：最終的な MCP の返却値を調べる．
-    // 日時・再生秒数・URL を整えた動画情報を返し，正規化済み ID で API を 1 回呼び出し，エラーログは出さない．
+    // Inspect the final MCP response.
+    // Expect normalized dates, duration and URL, one API call with the normalized ID and no error logs.
     expect(result).toEqual({
       isError: false,
       structuredContent: expectedOutput,
@@ -193,7 +233,7 @@ describe('handleGetVideoInfo integration', () => {
       durationMs: expect.any(Number) as unknown,
     })
 
-    // SDK が実際に送信した要求で，正規化した ID と設定済みのキーを確認する．
+    // Inspect the SDK's outgoing request for the normalized ID and configured key.
     expect(server.requests).toHaveLength(1)
     const request = server.requests[0]
     if (!request) {
@@ -213,7 +253,7 @@ describe('handleGetVideoInfo integration', () => {
     ])
   })
 
-  // 正常：追加 URL から実 SDK へ同じ ID が渡り，通常 URL と同じ MCP 応答になる．
+  // Verify alternative URL forms send the same ID through the SDK and produce the same MCP result.
   it.each(
     caseRows(cases.additionalUrlFormats, {
       shorts: `https://www.youtube.com/shorts/${YTF.VIDEO_ID.DEFAULT}?feature=share&v=abcdefghijk`,
@@ -235,7 +275,7 @@ describe('handleGetVideoInfo integration', () => {
 
     expect(watchResult.isError).toBe(false)
     expect(result.isError).toBe(false)
-    // 元の入力文字列だけが異なり，動画情報は通常の URL と一致する．
+    // Check that only the input string differs and that video information matches the ordinary URL.
     expect(resultItems(result)).toEqual([{ ...resultItems(watchResult)[0], input }])
     expect(resultItems(result)[0]?.result).toMatchObject({
       videoId: YTF.VIDEO_ID.DEFAULT,
@@ -248,14 +288,14 @@ describe('handleGetVideoInfo integration', () => {
       expect(request.url.origin).toBe(new URL(server.rootUrl).origin)
       expect(request.url.pathname).toBe('/youtube/v3/videos')
       expect(request.url.searchParams.getAll('id')).toEqual([YTF.VIDEO_ID.DEFAULT])
-      // 入力 URL の表示・共有用パラメーターは API 要求へ転送しない．
+      // Keep display and sharing parameters out of the API request.
       for (const key of ['v', 'feature', 'si', 'start', 't', 'list']) {
         expect(request.url.searchParams.has(key)).toBe(false)
       }
     }
   })
 
-  // 準正常：追加形式でも，入力単位の分類を返して API 通信を開始しない．
+  // Check that invalid alternative forms return item-level errors before any network request.
   it.each(
     caseRows(cases.rejectedUrlFormats, {
       unsupportedHost: [
@@ -281,18 +321,18 @@ describe('handleGetVideoInfo integration', () => {
     expect(server.requests).toHaveLength(0)
   })
 
-  // 準正常：不正な動画入力を渡し，API 通信の前に入力単位の失敗として処理されることを確認する．
+  // Check that invalid video input yields an item-level failure before contacting the API.
   it(caseTitle(cases.invalidVideo), async () => {
     const { server, youtubeClient } = await startJsonFixture({ items: [] })
 
     const result = await callTool({ videos: [{ video: 'not-a-valid-video' }] }, youtubeClient)
 
-    // 入力不正の番号を要素へ含めて正常な配列を返し，HTTP 要求は到達しない．
+    // Expect a successful array containing an input error code and no HTTP request.
     expectInputError(result, 'not-a-valid-video', 2001)
     expect(server.requests).toHaveLength(0)
   })
 
-  // 複数動画：実 SDK が一回の要求で一意な ID を送り，応答順によらず入力順の結果を返す．
+  // Send unique IDs in one SDK request and return results in input order regardless of response order.
   it(caseTitle(cases.multipleVideos), async () => {
     const secondVideoId = 'abcdefghijk'
     const secondVideoUrl = `https://youtu.be/${secondVideoId}`
@@ -338,7 +378,7 @@ describe('handleGetVideoInfo integration', () => {
     ])
   })
 
-  // オプション：同じ動画への入力でも，説明文の上限とタグの有無を入力ごとに適用する．
+  // Apply description limits and tag settings per input even for repeated videos.
   it(caseTitle(cases.perInputOptions), async () => {
     const secondVideoId = 'abcdefghijk'
     const { server, youtubeClient } = await startJsonFixture({
@@ -378,7 +418,7 @@ describe('handleGetVideoInfo integration', () => {
       descriptionTruncated: false,
       tags: [],
     })
-    // 設定の組合せによらず，一意な ID を一回の要求で取得する．
+    // Fetch unique IDs in one request across option combinations.
     expect(server.requests).toHaveLength(1)
     expect(server.requests[0]?.url.searchParams.getAll('id')).toEqual([
       YTF.VIDEO_ID.DEFAULT,
@@ -386,7 +426,7 @@ describe('handleGetVideoInfo integration', () => {
     ])
   })
 
-  // 既定値：オプションがなくても説明文を 500 文字に抑え，タグは返さない．
+  // Without options, limit descriptions to 500 characters and omit tags.
   it(caseTitle(cases.defaultOptions), async () => {
     const secondVideoId = 'abcdefghijk'
     const exactLimit = 'あ'.repeat(500)
@@ -406,7 +446,7 @@ describe('handleGetVideoInfo integration', () => {
     expect(atLimit).toMatchObject({ description: exactLimit, descriptionTruncated: false })
   })
 
-  // 言語：実 SDK が hl を送り，localized を使う．翻訳のない項目は原文で補う．
+  // Send hl through the SDK and use localized fields, falling back to original fields individually.
   it(caseTitle(cases.preferredLanguage), async () => {
     const secondVideoId = 'abcdefghijk'
     const { server, youtubeClient } = await startJsonFixture({
@@ -445,7 +485,7 @@ describe('handleGetVideoInfo integration', () => {
     expect(server.requests[0]?.url.searchParams.getAll('hl')).toEqual(['ja'])
   })
 
-  // 言語の省略：hl を送らず，応答に localized があっても原文を返す．
+  // When language is omitted, omit hl and return original fields even if localized values exist.
   it(caseTitle(cases.omittedLanguage), async () => {
     const { server, youtubeClient } = await startJsonFixture({
       items: [
@@ -462,7 +502,7 @@ describe('handleGetVideoInfo integration', () => {
     expect(server.requests[0]?.url.searchParams.has('hl')).toBe(false)
   })
 
-  // 言語の拒否：HTTP 400 でも reason から言語の問題と分かれば，言語の失敗として返す．
+  // Map HTTP 400 to a language failure if its reason identifies the language problem.
   it(caseTitle(cases.rejectedLanguage), async () => {
     const { server, youtubeClient } = await startJsonFixture(
       { error: { errors: [{ reason: 'unsupportedLanguageCode' }] } },
@@ -480,13 +520,13 @@ describe('handleGetVideoInfo integration', () => {
     expect(server.requests[0]?.url.searchParams.getAll('hl')).toEqual(['xx'])
   })
 
-  // 異常：API が HTTP 403 を返す場合に，取得失敗が MCP のエラー応答へ変換されることを確認する．
+  // Check that an HTTP 403 retrieval failure becomes an MCP error response.
   it(caseTitle(cases.httpFailure), async () => {
     const { server, youtubeClient } = await startJsonFixture({}, 403)
 
     const result = await callTool({ videos }, youtubeClient)
 
-    // 本文に既知 reason がない 403 を権限エラーとし，HTTP 要求は 1 回だけ送信する．
+    // Treat a 403 without a recognized reason as a permission error and send only one HTTP request.
     expectFailure(result, '[3009]', {
       name: 'YOUTUBE_PERMISSION_ERROR',
       code: 3009,
@@ -497,13 +537,13 @@ describe('handleGetVideoInfo integration', () => {
     expect(server.requests).toHaveLength(1)
   })
 
-  // 準正常：API 応答の動画一覧が空でも，取得できない動画を正常な配列の要素として返す．
+  // Handle an empty API video list by returning an unavailable item in a successful array.
   it(caseTitle(cases.noVideos), async () => {
     const { server, youtubeClient } = await startJsonFixture({ items: [] })
 
     const result = await callTool({ videos }, youtubeClient)
 
-    // result と error が null の要素を返し，HTTP 要求は 1 回だけ送信される．
+    // Expect an item with null result and error fields and exactly one HTTP request.
     const expectedOutput = [{ input: video, result: null, error: null }]
     expect(result).toEqual({
       isError: false,
@@ -513,7 +553,7 @@ describe('handleGetVideoInfo integration', () => {
     expect(server.requests).toHaveLength(1)
   })
 
-  // 欠損：API が必須 ID だけを返す場合も，省略せず null と空配列へ揃えた出力を返す．
+  // For an ID-only response, preserve all output keys and populate missing values with null or empty arrays.
   it(caseTitle(cases.absentMetadata), async () => {
     const { youtubeClient } = await startJsonFixture({ items: [{ id: YTF.VIDEO_ID.DEFAULT }] })
 
@@ -550,7 +590,7 @@ describe('handleGetVideoInfo integration', () => {
     })
   })
 
-  // 解析失敗：通信と JSON の読み取りが成功しても，動画情報の不正で Tool 全体は失敗する．
+  // Invalid video information fails the tool even after successful transport and JSON decoding.
   it(caseTitle(cases.invalidResponse), async () => {
     const { youtubeClient } = await startJsonFixture({ items: [{ id: 123 }] })
 
@@ -571,7 +611,7 @@ describe('handleGetVideoInfo integration', () => {
     })
   })
 
-  // 対応不正：形式が正しくても，要求した動画と異なる ID を成功として返さない．
+  // Reject a well-formed response item if its ID differs from the requested video.
   it(caseTitle(cases.mismatchedVideoId), async () => {
     const responseVideoId = 'abcdefghijk'
     const responseTitle = 'Different video title'
@@ -591,7 +631,7 @@ describe('handleGetVideoInfo integration', () => {
     expect(server.requests).toHaveLength(1)
     expect(server.requests[0]?.url.searchParams.getAll('id')).toEqual([YTF.VIDEO_ID.DEFAULT])
 
-    // 失敗応答と全レベルのログは，要求・応答 ID や応答の動画情報を含まない．
+    // Exclude request IDs, response video IDs and returned video information from the failure response and all log levels.
     const calls = Object.values(logger).flatMap((method) => vi.mocked(method).mock.calls)
     const visible = JSON.stringify({ result, calls })
     expect(visible).not.toContain(YTF.VIDEO_ID.DEFAULT)
@@ -599,7 +639,7 @@ describe('handleGetVideoInfo integration', () => {
     expect(visible).not.toContain(responseTitle)
   })
 
-  // 部分失敗：1 件の想定外の値で，同じ応答の正常な動画を失わない．
+  // Preserve valid videos in the response when one item has an unexpected value.
   it(caseTitle(cases.partialResponseFailure), async () => {
     const invalidVideoId = 'abcdefghijk'
     const { server, youtubeClient } = await startJsonFixture({
@@ -629,7 +669,7 @@ describe('handleGetVideoInfo integration', () => {
     expect(JSON.stringify(result)).not.toContain('unexpected-duration')
   })
 
-  // 一括検証：別項目と同じ項目の複数の問題を，1 件のログへすべて引き継ぐ．
+  // Carry all validation issues across items and within an item into a single log record.
   it(caseTitle(cases.allValidationDetails), async () => {
     const { youtubeClient } = await startJsonFixture({
       items: [
@@ -646,7 +686,7 @@ describe('handleGetVideoInfo integration', () => {
 
     const result = await callTool({ videos }, youtubeClient)
 
-    // MCP の結果には固定の番号とメッセージだけを返し，詳細はログへ渡す．
+    // Return only the fixed error code and message in MCP and send diagnostics to the log.
     expect(result.isError).toBe(false)
     expect(resultItems(result)).toEqual([
       {
@@ -659,8 +699,8 @@ describe('handleGetVideoInfo integration', () => {
     const error = vi.mocked(logger.warn).mock.calls[0]?.[1]?.error
     expect(error).toMatchObject({ name: 'YOUTUBE_RESPONSE_INVALID', code: 3006 })
 
-    // Zod の列挙順には依存せず，各位置と説明が欠けずにログへ渡ることを確認する．
-    // 幅の -0.5 は整数・非負の両条件に違反するため，同じパスの詳細が 2 件ある．
+    // Require every issue path and description in the log independently of Zod's enumeration order.
+    // Width -0.5 violates both integer and nonnegative constraints and produces two issues at the same path.
     expect(error?.params.details).toEqual(
       expect.arrayContaining([
         { path: '$.items.0.snippet.title', message: 'Expected a string or null' },
@@ -678,7 +718,7 @@ describe('handleGetVideoInfo integration', () => {
     expect(JSON.stringify(error?.params)).not.toContain('private-duration-value')
   })
 
-  // 本文失敗：HTTP 200 でも JSON でない本文を成功扱いせず，本文の文字列は応答へ転載しない．
+  // Reject a non-JSON body even for HTTP 200 and keep its text out of the response.
   it(caseTitle(cases.invalidJsonBody), async () => {
     const { server, youtubeClient } = await startFixture((_request, response) => {
       response.writeHead(200, { 'content-type': 'application/json' })
@@ -697,13 +737,13 @@ describe('handleGetVideoInfo integration', () => {
     })
   })
 
-  // 通信失敗：実 SDK の拒否原因は診断用に保持し，MCP 応答には公開用の分類だけを返す．
+  // Retain SDK rejection causes for diagnostics and expose only the public failure category through MCP.
   it(caseTitle(cases.networkFailure), async () => {
     const { server, youtubeClient } = await startFixture((request) => {
-      // ヘッダーを返す前に切断し，本文失敗ではなく SDK の要求失敗を起こす．
+      // Disconnect before sending headers to trigger an SDK request failure before body decoding.
       request.socket.destroy()
     })
-    // 実装を置き換えず，実 SDK が返す Promise とその拒否原因を観測する．
+    // Observe the promise and rejection cause returned by the SDK without replacing its implementation.
     const listSpy = vi.spyOn(youtubeClient.videos, 'list')
 
     const result = await callTool({ videos }, youtubeClient)
@@ -716,7 +756,7 @@ describe('handleGetVideoInfo integration', () => {
     expect(server.requests).toHaveLength(1)
     expect(listSpy).toHaveBeenCalledOnce()
 
-    // SDK の最終 overload は callback 型なので，観測値を unknown として実体を確認する．
+    // The SDK's final overload takes a callback, so narrow the observed runtime value from unknown.
     const sdkPending: unknown = listSpy.mock.results[0]?.value
     if (!(sdkPending instanceof Promise)) {
       throw new Error('Expected the SDK call to return a Promise.')

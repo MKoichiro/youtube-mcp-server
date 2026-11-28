@@ -14,31 +14,34 @@ import {
   refreshActiveChannelAuthorization,
 } from './refreshActiveChannelAuthorization.ts'
 
-/** 一覧要求に使うチャンネル ID，専用の YouTube クライアント，応答直前の選択確認． */
+/** Channel identity, YouTube client and final selection check for a single list request. */
 export interface ActiveChannelClient {
   readonly channelId: string
   readonly youtubeClient: youtube_v3.Youtube
 
   /**
-   * この要求で取得したページを返す直前に，選択中のチャンネルを保管庫から読み直す．
+   * Read the store again before returning the page fetched with this client.
    *
-   * @returns 同じチャンネルなら値を持たない成功結果，切り替え・解除・読み取り失敗なら対応する失敗結果．
-   * @throws この要求が中止された場合は，その中止理由で Promise が拒否される．
+   * @returns Success without a value if the channel is still selected, or a failure if it changed or cannot be read.
+   * @throws The request's abort reason if canceled.
    */
   readonly confirmStillActive: () => Promise<Result<void>>
 }
 
-/** 保管庫の使用先を読み直し，一覧要求用のクライアントを準備する操作． */
+/**
+ * Prepare a client for the channel currently selected in the store.
+ *
+ * @param signal - Cancels preparation and the final selection check.
+ * @returns The channel ID, client and selection check, or a store or authorization failure.
+ * @throws The abort reason if the request is canceled.
+ */
 export type GetActiveChannelClient = (signal: AbortSignal) => Promise<Result<ActiveChannelClient>>
 
 /**
- * 同じサーバープロセスの一覧要求で共有する，認可の取得関数を作る．
- * 要求の開始時に保管庫を読み，必要に応じて Google にトークンの更新を要求する．
- * ハンドラーが confirmStillActive を呼ぶと，同じ保管庫から現在の選択を読み直す．
+ * Create a provider that shares cached authorization across list requests in this server process.
+ * Each request reads the store, refreshes the access token when needed and can recheck the selection before responding.
  *
- * @returns 一覧要求ごとに，チャンネル ID・専用クライアント・応答直前の照合関数をまとめた成功結果，
- * または保管庫・認可の失敗結果を返す関数．
- * 返した関数は，要求が中止された場合にその中止理由で拒否する．
+ * @returns A function that prepares a YouTube client and selection check for each request.
  */
 export const createActiveChannelClientProvider = (): GetActiveChannelClient => {
   const store = resolveAuthStore()
@@ -68,7 +71,7 @@ export const createActiveChannelClientProvider = (): GetActiveChannelClient => {
       !isDeepStrictEqual(token.authorization, active.data)
     ) {
       cached = undefined
-      // より新しい更新や読み出し失敗の後に，先行する要求がキャッシュを上書きするのを防ぐ．
+      // An older request must not overwrite a newer refresh or restore a cache cleared after a failed read.
       const attempt = Symbol()
       latestRefresh = attempt
       const refreshed = await refreshActiveChannelAuthorization(
@@ -82,7 +85,7 @@ export const createActiveChannelClientProvider = (): GetActiveChannelClient => {
       }
       token = refreshed.data
       if (token.expiresAt !== null) {
-        // Google の応答を検証してから保管庫のロックを解放するまでに期限を過ぎる場合がある．
+        // The token can expire between validating the response and releasing the store lock.
         if (token.expiresAt <= Date.now()) {
           return failure(EN.AUTH_TOKEN_RESPONSE_INVALID)
         }

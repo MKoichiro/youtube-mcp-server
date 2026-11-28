@@ -10,7 +10,13 @@ import type { TranscriptPageResult } from './transcriptPageResult.ts'
 
 const segmenter = new Intl.Segmenter('en', { granularity: 'grapheme' })
 
-/** 形式検証済みの位置が，保存済み字幕の区間先頭または本文の書記素先頭を指すか確認する． */
+/**
+ * Checks that a decoded position points to the beginning of a segment or a grapheme in its text.
+ *
+ * @param transcript - Complete transcript from storage.
+ * @param position - Decoded segment index and UTF-16 text offset.
+ * @returns True for a readable position. Empty or null text can be read at offset zero.
+ */
 const isReadablePosition = (transcript: TranscriptData, position: TranscriptPosition): boolean => {
   const segment = transcript.segments[position.segmentIndex]
   if (segment === undefined) {
@@ -29,21 +35,18 @@ const isReadablePosition = (transcript: TranscriptData, position: TranscriptPosi
 }
 
 /**
- * カーソルが指す保存結果から続きのページを作り，成功した利用を記録して返す．
+ * Reads the page identified by a cursor and records successful use of the stored transcript.
  *
  * @remarks
- * カーソルの形式を復元してから，保存結果の存在と本文内の位置を検証する．
- * null・空の本文を持つ区間も位置 0 から読めるが，本文末尾だけを指す位置は受け付けない．
- * 同じカーソルを再使用しても読出し位置を進めず，同じページを作る．
- * ページ生成に失敗した場合は touch を呼ばず，期限と利用順を更新しない．
- * 生成中に失効して touch が失敗した場合も，そのページは返さない．
- * 参照から利用更新までは同期処理とし，途中に await を挟まない．
+ * Repeated reads of a cursor produce the same page. A failed build leaves the usage time unchanged.
+ * A transcript that expires during generation cannot be returned.
  *
- * @param cursor - 続きの取得要求で受け取ったカーソル文字列．
- * @param store - 初回の取得結果を保存した，同じ字幕保持領域．
- * @param checkDeadline - 字幕要求が期限切れまたは中止済みなら，その理由を投げる関数．
- * @returns 続きのページ，またはカーソル不正・参照不能・ページ容量超過の失敗結果．
- * @throws checkDeadline が投げた理由や，想定外の例外をそのまま伝える．
+ * @param cursor - Cursor from the continuation request.
+ * @param store - Store holding the initial retrieval.
+ * @param checkDeadline - Optional cancellation or timeout check.
+ * @returns The continuation page or a failure for an invalid cursor, unavailable transcript, or
+ * excessive page size.
+ * @throws Propagates deadline exceptions and unexpected storage or page generation errors.
  */
 export const readNextTranscriptPage = (
   cursor: string,

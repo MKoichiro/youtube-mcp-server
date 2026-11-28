@@ -3,10 +3,10 @@ import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
 
 /**
- * 保管記録から，使用先を選べる通常状態を取得する．
+ * Require at least one registered channel before selection.
  *
- * @param state - 読み出し時点の検証済みの記録．記録が未作成なら `null`．
- * @returns 登録が 1 件以上ある通常状態．解除中は 3209，未登録は設定の有無に応じたログイン方法を持つ 3201．
+ * @param state - Validated store state, or `null` if no record exists.
+ * @returns Ready state with channels, error 3209 during revocation, or error 3201 with the applicable login command.
  */
 export const requireSelectableChannelState = (
   state: AuthStoreState | null,

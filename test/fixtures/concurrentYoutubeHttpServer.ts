@@ -4,11 +4,11 @@ import { createYoutubeHttpServer, type YoutubeHttpServer } from './youtubeHttpSe
 import { respondWithYoutubeVideo } from './youtubeVideoHttpServer.ts'
 
 /**
- * 2 件の HTTP 要求が到達するまで，どちらの応答も返さない E2E 用サーバーを起動する．
+ * Start a local server that waits for two pending SDK requests before responding to either.
+ * A disconnected request drops out of the waiting pair. Closing the fixture also releases pending connections.
  *
- * @remarks
- * 接続が先に閉じた要求は待機対象から外す．
- * 返された close は，応答待ちの接続も解放して終了を待つ．
+ * @returns The listening server, request log and shutdown function.
+ * @throws Rejects if the loopback server cannot start.
  */
 export const createConcurrentYoutubeHttpServer = (): Promise<YoutubeHttpServer> => {
   const waitingRequests = new Map<ServerResponse, IncomingMessage>()

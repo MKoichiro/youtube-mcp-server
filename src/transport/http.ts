@@ -15,42 +15,51 @@ const HEADERS_TIMEOUT_MS = 60_000
 const REQUEST_TIMEOUT_MS = 300_000
 const KEEP_ALIVE_TIMEOUT_MS = 5_000
 
-/** HTTP 待受と MCP handler の終了操作． */
+/** Operations for shutting down the HTTP listener and MCP handler. */
 export interface HttpServerHandle {
-  /** 待受に使用している host． */
+  /** Host used by the listener. */
   readonly host: string
-  /** 待受に使用している実際の port． */
+  /** Actual port assigned to the listener. */
   readonly port: number
-  /** MCP の要求を受け付ける path． */
+  /** Path that accepts MCP requests. */
   readonly path: string
-  /** 受付停止と MCP handler の終了を開始し，完了まで待つ．重複呼出しは同じ Promise を返す． */
+  /**
+   * Stops accepting requests and waits for handler shutdown. Repeated calls share the same promise.
+   *
+   * @returns The shared promise settled when both the HTTP server and MCP handler finish closing.
+   * @throws Rejects when the HTTP server fails to close.
+   */
   close(): Promise<void>
-  /** 受付停止を開始し，実行中の HTTP 接続を強制的に閉じる． */
+  /**
+   * Stops accepting requests and forcibly closes active HTTP connections.
+   *
+   * @returns No value.
+   */
   forceClose(): void
 }
 
-/** 起動中止と，要求・サーバー障害の通知先． */
+/** Startup cancellation and reporting callbacks for request and listener failures. */
 export interface HttpServerOptions {
-  /** 起動中止と，新規要求の受付停止を通知する signal． */
+  /** Signal for cancelling startup and stopping acceptance of new requests. */
   shutdownSignal: AbortSignal
-  /** 個別要求や MCP handler の障害を記録する関数． */
+  /** Reports failures in individual requests or the MCP handler. */
   reportError: ReportError
-  /** 待受開始後のサーバー障害と，強制終了時の close 失敗を通知する関数． */
+  /** Reports listener failures after startup and close failures during forced shutdown. */
   onServerError: ReportError
 }
 
 /**
- * loopback の /mcp で Streamable HTTP の待受を開始する．
+ * Starts a loopback Streamable HTTP listener at /mcp.
  *
  * @remarks
- * `127.0.0.1` に bind し，Host・Origin と要求本文の上限を検査する．
- * 個別要求の障害は `reportError`，待受開始後のサーバー障害は `onServerError` へ通知する．
+ * Binds to 127.0.0.1 and enforces Host, Origin, and request body limits.
+ * Routes request failures to reportError and post-startup listener failures to onServerError.
  *
- * @param factory - 要求に対応する MCP インスタンスを生成する関数．
- * @param config - 検証済みの HTTP 設定．
- * @param options - 起動中止 signal と障害の通知先．
- * @returns 待受開始後に，HTTP 資源を終了する handle を返す．
- * @throws 起動失敗・中止時は，作成済み資源を終了してから拒否する．
+ * @param factory - Factory for the MCP instance serving a request.
+ * @param config - Validated HTTP configuration.
+ * @param options - Startup cancellation signal and error callbacks.
+ * @returns A handle for shutting down HTTP resources once the listener is ready.
+ * @throws Rejects after closing allocated resources if startup fails or is cancelled.
  */
 export const startHttpServer = async (
   factory: McpServerFactory,
@@ -74,14 +83,19 @@ export const startHttpServer = async (
   let pendingListening: Promise<unknown[]> | undefined
   const waitingController = new AbortController()
 
-  // async 関数にせず，重複呼出しには同じ Promise を返す．
+  /**
+   * Use a regular function so repeated calls share promise identity.
+   *
+   * @returns The shared promise settled after HTTP and MCP shutdown.
+   * @throws Rejects if closing the HTTP server fails.
+   */
   const close = (): Promise<void> => {
     stopping = true
     if (closing !== undefined) {
       return closing
     }
 
-    // Node の受付停止を同期的に開始する．
+    // Stop the Node listener from accepting new requests synchronously.
     const pendingHttp = new Promise<void>((resolve, reject) => {
       if (httpServer === undefined) {
         resolve()
@@ -97,22 +111,27 @@ export const startHttpServer = async (
       })
     })
 
-    // HTTP 接続の終了を待ち切る前に，MCP 側の終了も開始する．
+    // Start MCP shutdown while HTTP connections are still closing.
     const pendingMcp = Promise.resolve()
       .then(() => handler.close())
       .catch(reportError)
 
     closing = Promise.allSettled([pendingHttp, pendingMcp]).then(([httpResult]) => {
       if (httpResult.status === 'rejected') {
-        // Node 側の終了失敗は，runner の HTTP エラー境界へ返す．
+        // Propagate Node shutdown failures to the runner's HTTP error handler.
         throw httpResult.reason
       }
     })
     return closing
   }
 
+  /**
+   * Disconnects active HTTP clients after initiating shutdown.
+   *
+   * @returns No value.
+   */
   const forceClose = (): void => {
-    // 受付停止を開始してから，実行中の HTTP 接続も切断する．
+    // Stop accepting requests before disconnecting active connections.
     void close().catch(onServerError)
     httpServer?.closeAllConnections()
   }
@@ -140,7 +159,7 @@ export const startHttpServer = async (
             return
           }
 
-          // guard が false を返した時点で，403 の応答は送信済み．
+          // A false result means the guard already sent a 403 response.
           if (!validateHost(request, response) || !validateOrigin(request, response)) {
             return
           }
@@ -160,8 +179,8 @@ export const startHttpServer = async (
             return
           }
 
-          // 本文の読取り・protocol 検証・JSON/SSE 応答は SDK に任せる．
-          // exactOptionalPropertyTypes に合わせ，未定義の optional キーは渡さない．
+          // Delegate body reading, protocol validation, and JSON or SSE responses to the SDK.
+          // Omit undefined optional keys to satisfy exactOptionalPropertyTypes.
           await handleMcpRequest(
             {
               ...(request.method === undefined ? {} : { method: request.method }),
@@ -172,7 +191,7 @@ export const startHttpServer = async (
             response,
           )
         })().catch((cause: unknown) => {
-          // 応答書込みなど，adapter の外へ出た拒否も未処理にしない．
+          // Handle rejections outside the adapter, such as response write failures.
           reportError(cause)
           response.destroy()
         })
@@ -180,7 +199,7 @@ export const startHttpServer = async (
     )
     httpServer = server
 
-    // listening の通知時点で切り替え，await の再開前の障害も取りこぼさない．
+    // Switch on the listening event to capture failures before the await resumes.
     server.once('listening', () => {
       started = true
     })
@@ -188,7 +207,7 @@ export const startHttpServer = async (
       if (started) {
         onServerError(cause)
       }
-      // 起動中の error は，下の once の Promise が受け取る．
+      // The pending once promise receives errors during startup.
     })
 
     pendingListening = once(server, 'listening', {
@@ -206,16 +225,16 @@ export const startHttpServer = async (
     }
     return { host: HOST, port: address.port, path: MCP_PATH, close, forceClose }
   } catch (cause) {
-    // listen が同期的に失敗した場合も，イベント待機を残さない．
+    // Cancel event waits even when listen throws synchronously.
     waitingController.abort()
 
     const pendingCleanup = close()
-    // handle を返せなかった起動では，途中まで受け付けた接続も回収する．
+    // Reclaim connections already accepted if startup cannot return a handle.
     httpServer?.closeAllConnections()
 
     const [, cleanupResult] = await Promise.allSettled([pendingListening, pendingCleanup])
     if (cleanupResult.status === 'rejected') {
-      // 起動中止に重なった後始末の失敗を，正常な中止として隠さない．
+      // Report cleanup failures even when they coincide with startup cancellation.
       throw new AggregateError([cause, cleanupResult.reason], 'HTTP startup cleanup failed.', {
         cause,
       })

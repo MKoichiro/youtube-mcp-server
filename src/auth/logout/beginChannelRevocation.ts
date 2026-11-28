@@ -4,11 +4,11 @@ import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
 
 /**
- * この環境の全登録を使用停止にし，Google で取り消す更新トークンを保管庫に記録する．
+ * Disable all registered channels and record the refresh tokens to revoke at Google.
  *
- * @param withWriteLock - この環境の保管庫が提供する排他更新処理．
- * @param signal - 端末からの中断を，使用停止の保存を始める直前まで確認するシグナル．
- * @returns 使用停止の保存が済めば成功．未登録または解除中なら書き込みを省く．中断は 3232，保管庫の失敗はそのまま返す．
+ * @param withWriteLock - Serializes the update to this environment's store.
+ * @param signal - Optional terminal cancellation checked before writing. Omit to proceed without cancellation.
+ * @returns Success without a value after saving or if empty or already revoking, or a cancellation or store failure.
  */
 export const beginChannelRevocation = async (
   withWriteLock: WithAuthStoreWriteLock,

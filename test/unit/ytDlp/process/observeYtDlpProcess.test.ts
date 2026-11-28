@@ -14,7 +14,13 @@ import { observeYtDlpProcessSuite } from '#test/cases/unit/ytDlp/process/observe
 const cases = observeYtDlpProcessSuite.cases
 const zeroLimits = { stdoutBytes: 0, stderrBytes: 0 }
 
-// OS プロセスは起動せず，テストから close や error の時点を決められるハンドルを作る．
+/**
+ * Create a handle with test-controlled close and error events without launching an OS process.
+ *
+ * @param stdout - Readable standard output. Defaults to an empty stream.
+ * @param stderr - Readable standard error. Defaults to an empty stream.
+ * @returns An event-emitting child with the supplied streams attached.
+ */
 const createChild = (stdout = Readable.from([]), stderr = Readable.from([])) => {
   const stdio: ReturnType<typeof startYtDlpProcess>['stdio'] = [
     null,
@@ -58,7 +64,7 @@ describe('observeYtDlpProcess', () => {
   it.each(caseRows(cases.earlyFailure, { stdout: 'stdout', stderr: 'stderr' } as const))(
     '$name',
     async ({ data: name }) => {
-      // 4 バイトの文字を，指定したストリームだけ 3 バイトまでに制限する．
+      // Limit only the selected stream to three bytes of a four-byte character.
       const output = Readable.from([Buffer.from('🌙')])
       const child = name === 'stdout' ? createChild(output) : createChild(Readable.from([]), output)
       const observed = observeYtDlpProcess(child, {
@@ -143,7 +149,7 @@ describe('observeYtDlpProcess', () => {
       { stdio: ['ignore', 'pipe', 'pipe'] },
     )
     const observed = observeYtDlpProcess(child, { stdoutBytes: 4, stderrBytes: size })
-    // 片方の出力を読まずに待ち続ける不具合があっても，テスト終了時に子プロセスを回収する．
+    // Reap the child at test completion even if failing to read one stream would otherwise hang.
     onTestFinished(async () => {
       if (child.exitCode === null && child.signalCode === null) {
         child.kill('SIGKILL')
@@ -164,7 +170,7 @@ describe('observeYtDlpProcess', () => {
         startYtDlpProcess(join(directory, 'missing'), []),
         zeroLimits,
       )
-      // 起動失敗で rejected になる result を直ちに監視し，close との対応を照合する．
+      // Observe result rejection immediately after startup failure and compare it with close.
       const failed = expect(observed.result).rejects.toMatchObject({ code: 'ENOENT' })
       const status = await observed.closed
       await failed

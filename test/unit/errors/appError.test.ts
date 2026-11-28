@@ -8,7 +8,7 @@ import { appErrorSuite } from '#test/cases/unit/errors/appError'
 const cases = appErrorSuite.cases
 
 describe('AppError', () => {
-  // 元例外の参照と診断情報を維持し，公開メッセージには機密情報を流さない．
+  // Keep the original exception and diagnostics available while excluding secrets from the public message.
   it(caseTitle(cases.nativeCause), () => {
     const cause = new Error('private response body and API key')
     const causeStack = cause.stack
@@ -24,7 +24,7 @@ describe('AppError', () => {
     expect(error.message).not.toContain(cause.message)
   })
 
-  // Error 以外の throw 値も保持し，null と明示的な undefined を省略と区別する．
+  // Retain non-Error throws and distinguish null and explicit undefined from an omitted cause.
   it.each(
     caseRows(cases.nonErrorCause, {
       string: 'private thrown text',
@@ -42,7 +42,7 @@ describe('AppError', () => {
     expect(error.code).toBe(9001)
   })
 
-  // 本文に使わない引数もログへ渡せるよう，同じ params オブジェクトを保持する．
+  // Retain the params object so unused message arguments are still available to logging.
   it(caseTitle(cases.formattedParameters), () => {
     const params = { httpStatus: 403, retryAfterMs: 500 }
     const error = new AppError('YOUTUBE_HTTP_ERROR', { params })
@@ -53,8 +53,13 @@ describe('AppError', () => {
     expect(error.message).toBe('YouTube API returned HTTP 403.')
   })
 
-  // 作成位置の特定に使う先頭フレームを，AppError の内部実装で隠さない．
+  // Keep the creation site visible in the first stack frame above AppError internals.
   it(caseTitle(cases.constructionSite), () => {
+    /**
+     * Creates an application error at a known stack location.
+     *
+     * @returns A new invalid-response error for the stack assertions.
+     */
     const detectFailure = (): AppError => new AppError('YOUTUBE_RESPONSE_INVALID')
     const error = detectFailure()
 
@@ -62,7 +67,7 @@ describe('AppError', () => {
     expect(error.stack).not.toContain('at new AppError')
   })
 
-  // タイムアウトの公開文には設定時間だけを使い，中断原因の URL は含めない．
+  // Expose only the configured duration in the timeout message and omit the cancellation URL.
   it(caseTitle(cases.timeoutCause), () => {
     const cause = new DOMException('private request URL', 'TimeoutError')
     const error = new AppError('YOUTUBE_TIMEOUT', { params: { timeoutMs: 10_000 }, cause })
@@ -72,7 +77,7 @@ describe('AppError', () => {
     expect(error.code).toBe(3001)
   })
 
-  // 未指定時には cause キーを作らず，空の params をインスタンス間で共有しない．
+  // Omit the cause key when absent and allocate separate empty params objects per instance.
   it(caseTitle(cases.independentDefaults), () => {
     const first = new AppError('INPUT_INVALID_VIDEO')
     const second = new AppError('INPUT_INVALID_VIDEO')
@@ -83,7 +88,7 @@ describe('AppError', () => {
     expect(first.cause).toBeUndefined()
   })
 
-  // params は参照を保持するが，公開文は作成時に確定し，後からの値変更で変わらない．
+  // Retain the params reference and keep the public message as rendered at construction.
   it(caseTitle(cases.fixedMessage), () => {
     const params = { httpStatus: 403 }
     const error = new AppError('YOUTUBE_HTTP_ERROR', { params })
@@ -94,7 +99,7 @@ describe('AppError', () => {
     expect(error.message).toBe('YouTube API returned HTTP 403.')
   })
 
-  // 検証の詳細は構造化したまま保持し，公開用の固定メッセージへ埋め込まない．
+  // Preserve structured validation details separately from the fixed public message.
   it(caseTitle(cases.structuredDetails), () => {
     const params = {
       details: [{ path: '$.items.0.snippet.title', message: 'Expected a string or null' }],
@@ -106,7 +111,7 @@ describe('AppError', () => {
     expect(error.params.details).toBe(params.details)
   })
 
-  // 診断情報は任意なので，省略時も同じ分類と公開文を返す．
+  // Omitting optional diagnostics must preserve the category and public text.
   it(caseTitle(cases.optionalDetails), () => {
     const error = new AppError('YOUTUBE_RESPONSE_INVALID')
 
@@ -116,7 +121,7 @@ describe('AppError', () => {
     expect(Object.hasOwn(error, 'cause')).toBe(false)
   })
 
-  // 設定エラーには対象項目名だけを渡し，公開文と診断情報へ設定値を持ち込まない．
+  // Provide only the setting name and omit its value from public text and diagnostics.
   it.each(
     caseRows(cases.httpConfigurationFields, {
       port: 'HTTP_PORT',
@@ -135,7 +140,7 @@ describe('AppError', () => {
     expect(error.cause).toBeUndefined()
   })
 
-  // HTTP サーバーの元例外は診断用に保持し，公開文と params へは転記しない．
+  // Retain the HTTP server's original exception for diagnostics and exclude it from public text and params.
   it(caseTitle(cases.httpServerCause), () => {
     const cause = new Error('private HTTP listener address')
     const causeStack = cause.stack
@@ -152,8 +157,8 @@ describe('AppError', () => {
     expect(error.message).not.toContain(cause.message)
   })
 
-  // 現在の各分類について，公開番号と推奨レベルの対応を実装のカタログから独立して確認する．
-  // 設定・入力・API/解析・予期しない障害は，番号帯と記録レベルが異なる．
+  // Check each public error code and recommended level independently of the implementation catalog.
+  // Configuration, input, API or parsing errors and unexpected failures use distinct code ranges and levels.
   it.each(
     caseRows(cases.classification, {
       missingApiKey: { args: ['CONFIG_MISSING_API_KEY'], code: 1001, level: 'error' },

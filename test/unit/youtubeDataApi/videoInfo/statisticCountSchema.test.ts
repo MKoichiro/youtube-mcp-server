@@ -6,13 +6,20 @@ import { statisticCountSchemaSuite } from '#test/cases/unit/youtubeDataApi/video
 
 const cases = statisticCountSchemaSuite.cases
 
-// 期待する説明は製品のスキーマから取得せず，受理条件に対応する値をテスト側へ明記する．
+// Define expected descriptions from the acceptance criteria independently of the production schema.
 const invalidTypeMessage = 'Expected a string'
 const invalidFormatMessage = 'Expected a non-negative decimal integer string'
 const outOfRangeMessage = 'Expected a value within the unsigned 64-bit integer range'
 
-// この部品スキーマは統計値自体を検証するため，問題の相対パスは常に [] になる．
-// 欠損の扱いと，レスポンス全体からのパスは，parseVideosResponse のテストで確認する．
+/**
+ * This component validates the statistic itself, so its issue path is always the empty array. The
+ * parseVideosResponse tests cover missing values and paths relative to the whole response.
+ *
+ * @param count - Candidate statistic count expected to fail validation.
+ * @param message - Expected validation issue message.
+ * @returns No value.
+ * @throws Fails if the count is accepted or the issue differs.
+ */
 const expectFailure = (count: unknown, message: string) => {
   const result = statisticCountSchema.safeParse(count)
 
@@ -26,7 +33,7 @@ const expectFailure = (count: unknown, message: string) => {
 }
 
 describe('statisticCountSchema', () => {
-  // 正常：uint64 の範囲の 10 進数字文字列を指定し，数値へ変換せず同じ文字列を返すことを確認する．
+  // Return decimal digit strings in the uint64 range unchanged.
   it.each(
     caseRows(cases.validCount, {
       zero: '0',
@@ -39,7 +46,7 @@ describe('statisticCountSchema', () => {
     expect(statisticCountSchema.safeParse(count)).toEqual({ success: true, data: count })
   })
 
-  // 異常：uint64 の上限を超える数字文字列を指定し，範囲の不正として拒否することを確認する．
+  // Reject digit strings above the uint64 maximum with a range error.
   it.each(
     caseRows(cases.outOfRange, {
       justAboveUint64Maximum: '18446744073709551616',
@@ -49,7 +56,7 @@ describe('statisticCountSchema', () => {
     expectFailure(count, outOfRangeMessage)
   })
 
-  // 異常：数字以外を含む文字列を指定し，BigInt に渡さず形式の不正として拒否することを確認する．
+  // Reject strings containing characters other than decimal digits before passing them to BigInt.
   it.each(
     caseRows(cases.invalidFormat, {
       empty: '',
@@ -67,7 +74,7 @@ describe('statisticCountSchema', () => {
     expectFailure(count, invalidFormatMessage)
   })
 
-  // 異常：文字列以外の値を指定し，数値からの変換や欠損の補完をせずに拒否することを確認する．
+  // Reject non-string input without numeric conversion or missing-value defaults.
   it.each(
     caseRows(cases.invalidType, {
       number: 12,

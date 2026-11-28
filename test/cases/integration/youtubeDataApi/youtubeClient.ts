@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 実 SDK とローカル HTTP サーバーを接続する試験の固定 ID・条件・期待値． */
+/** Stable IDs, conditions and expected results for the SDK against a local HTTP server. */
 export const youtubeClientSuite = {
   testFile: 'test/integration/youtubeDataApi/youtubeClient.test.ts',
   cases: {

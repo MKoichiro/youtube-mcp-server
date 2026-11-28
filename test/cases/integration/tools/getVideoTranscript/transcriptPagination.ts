@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 初回取得と続き取得を実際の保持領域で接続し，字幕ページの契約を確認する． */
+/** Connect the initial and continuation requests through the real store and check the transcript page contract. */
 export const transcriptPaginationSuite = {
   testFile: 'test/integration/tools/getVideoTranscript/transcriptPagination.test.ts',
   cases: {

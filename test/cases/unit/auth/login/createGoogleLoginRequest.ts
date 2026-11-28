@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Google の同意 URL と，端末に保持する PKCE 検証値の生成条件． */
+/** Cover the Google consent URL and the PKCE verifier kept locally. */
 export const createGoogleLoginRequestSuite = {
   testFile: 'test/unit/auth/login/createGoogleLoginRequest.test.ts',
   cases: {

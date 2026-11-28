@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 一覧用の認可の取得で，保管庫の失敗，中止，並行する要求が再利用に与える影響を確認する． */
+/** Check how store failures, cancellation and concurrent requests affect reuse of list authorization. */
 export const createActiveChannelClientProviderSuite = {
   testFile: 'test/unit/auth/channelAccess/createActiveChannelClientProvider.test.ts',
   cases: {

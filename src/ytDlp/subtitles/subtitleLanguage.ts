@@ -1,11 +1,12 @@
-/** 比較用の言語コード．例えば en-US なら full は en-US，primary は en． */
+/** Language codes used for comparison. For en-US, full is en-US and primary is en. */
 export type LanguageCode = { readonly full: string; readonly primary: string }
 
 /**
- * 字幕や既定音声の言語コードを，完全一致と基本言語の一致を判定できる形にする．
+ * Normalizes a subtitle or audio language code for exact and primary-language comparisons.
  *
- * @param value - 取得元の言語コード．未提供の場合は null．
- * @returns 正規化した完全なコードと基本言語．言語を特定できない場合は null．
+ * @param value - Source language code, or null when unavailable.
+ * @returns Normalized full and primary codes, or null when the language cannot be identified.
+ * @throws Propagates unexpected locale errors. Invalid language tags yield null.
  */
 export const readLanguageCode = (value: string | null): LanguageCode | null => {
   if (value === null) {
@@ -14,7 +15,7 @@ export const readLanguageCode = (value: string | null): LanguageCode | null => {
   try {
     const locale = new Intl.Locale(value.trim())
     const primary = locale.language
-    // und は undetermined（言語不明）を表すため，基本言語が取得できない場合と同じく null を返す．
+    // Treat und (undetermined) the same as a missing primary language.
     if (!primary || primary === 'und') {
       return null
     }
@@ -27,6 +28,12 @@ export const readLanguageCode = (value: string | null): LanguageCode | null => {
   }
 }
 
-/** 比較と返却に使う字幕言語の正規形．言語を特定できない場合は null． */
+/**
+ * Canonical subtitle language for comparison and output, or null for an unidentified language.
+ *
+ * @param value - Source language code, or null if unavailable.
+ * @returns The normalized full language tag, or null when the language cannot be identified.
+ * @throws Propagates unexpected locale errors from readLanguageCode.
+ */
 export const normalizeSubtitleLanguage = (value: string | null): string | null =>
   readLanguageCode(value)?.full ?? null

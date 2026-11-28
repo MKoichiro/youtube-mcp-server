@@ -7,7 +7,7 @@ import { genericResultSuite } from '#test/cases/unit/lib/genericResult'
 const cases = genericResultSuite.cases
 
 describe('generic Result', () => {
-  // 基盤の failure はエラーを生成せず，Error 以外の失敗表現もそのまま包む．
+  // Preserve the supplied failure value, including values outside the Error hierarchy.
   it(caseTitle(cases.applicationFailureValue), () => {
     const error = { reason: 'capacity', retryAfterMs: 500 }
     const result: Result<never, typeof error> = failure(error)
@@ -16,7 +16,7 @@ describe('generic Result', () => {
     expect(result.error).toBe(error)
   })
 
-  // アプリ側の failure と異なり，すでに存在するエラーの生成位置を書き換えない．
+  // Wrapping an existing error preserves its original creation site.
   it(caseTitle(cases.existingError), () => {
     const error = new TypeError('Invalid payload')
     const stack = error.stack

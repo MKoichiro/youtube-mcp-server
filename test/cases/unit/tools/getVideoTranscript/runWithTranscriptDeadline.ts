@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 字幕要求の期限，中止，処理結果と後始末を検証する． */
+/** Check transcript request deadlines, cancellation, results and cleanup. */
 export const runWithTranscriptDeadlineSuite = {
   testFile: 'test/unit/tools/getVideoTranscript/runWithTranscriptDeadline.test.ts',
   cases: {

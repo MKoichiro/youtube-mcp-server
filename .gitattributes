@@ -1,3 +1,3 @@
-# テキストかどうかを Git が判定し，テキストの改行を LF に統一する．
-# 画像などのバイナリファイルは改行変換しない．
+# Let Git detect text files and use LF line endings for them.
+# Keep binary files such as images unchanged during line-ending conversion.
 * text=auto eol=lf

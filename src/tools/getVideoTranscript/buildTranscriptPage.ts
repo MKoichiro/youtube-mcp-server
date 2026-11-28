@@ -7,10 +7,15 @@ import { encodeTranscriptCursor } from './transcriptCursorCodec.ts'
 import type { TranscriptData } from './transcriptData.ts'
 import type { TranscriptPage, TranscriptPageSegment } from './transcriptPage.ts'
 
-/** 返却データ全体を JSON 化したときの，1 ページの書記素数の上限． */
+/** Maximum grapheme count of an entire serialized transcript page. */
 export const MAX_TRANSCRIPT_PAGE_CHARACTERS = 50_000
 
-/** 保存元の区間と error の可変な参照を，返却ページへ渡さない． */
+/**
+ * Copies a segment and its error before returning it to a caller.
+ *
+ * @param segment - Stored transcript segment.
+ * @returns A segment sharing no mutable error object with the stored copy.
+ */
 const copySegment = (segment: TranscriptSegment): TranscriptSegment =>
   segment.error === undefined
     ? {
@@ -26,22 +31,22 @@ const copySegment = (segment: TranscriptSegment): TranscriptSegment =>
       }
 
 /**
- * 保存済み字幕の指定位置から，文字数上限以内の返却ページを作る．
+ * Builds a page from a validated position within a stored transcript.
  *
  * @remarks
- * 通常の区間は丸ごと入れ，単独でも収まらない先頭区間だけ本文を分割する．
- * 分割の続きでは，最後の断片にも partial: true を付ける．
- * 区間ごとの計数を再利用し，完成した JSON でも上限を確認する．
- * 次の区間を追加すると終端になりカーソルが短くなる場合も確認する．
- * 保存元を書き換えず，取得結果 ID の発行・保存・利用時刻の更新は行わない．
+ * Whole segments are preferred. If the first segment cannot fit, split its text and mark every
+ * fragment, including the last, as partial.
+ * Reuses per-segment counts and verifies the final JSON. The last page can fit more text because its
+ * cursor is null.
  *
- * @param transcript - ページ分割前の字幕データ．
- * @param transcriptId - この保存結果に発行済みの UUID v4．
- * @param position - 読出し位置．省略すると先頭．保存結果に照らして検証した位置を渡す．
- * @param checkDeadline - 字幕要求が期限切れまたは中止済みなら，その理由を投げる関数．
- * @returns 完成ページ．文字数上限内のページを作れない場合は null．
- * 空の字幕は，空配列と nextCursor: null のページを返す．
- * @throws 読出し位置が不正な場合の RangeError．checkDeadline が投げた理由もそのまま伝える．
+ * @param transcript - Transcript before pagination.
+ * @param transcriptId - UUID v4 assigned to this stored result.
+ * @param position - Validated read position. Defaults to the start.
+ * @param checkDeadline - Optional callback that throws on timeout or cancellation.
+ * @returns A page within the character limit, or null if none fits. Empty transcripts have an empty
+ * page and a null cursor.
+ * @throws A RangeError for an invalid position or a sparse transcript, a ZodError if cursor
+ * construction receives an invalid retrieval ID, or the reason thrown by the deadline check.
  */
 export const buildTranscriptPage = (
   transcript: TranscriptData,
@@ -51,8 +56,22 @@ export const buildTranscriptPage = (
 ): TranscriptPage | null => {
   checkDeadline?.()
   const limit = MAX_TRANSCRIPT_PAGE_CHARACTERS
+  /**
+   * Counts serialized graphemes using the page limit.
+   *
+   * @param value - Page or segment in public output form.
+   * @returns The exact count or the limit plus one on overflow.
+   * @throws Propagates the deadline check's exception.
+   */
   const countCharacters = (value: TranscriptPage | TranscriptPageSegment): number =>
     countTranscriptJsonCharacters(value, limit, checkDeadline)
+  /**
+   * Combines a page's segments with the stored transcript metadata.
+   *
+   * @param segments - Segments or fragments in read order.
+   * @param nextCursor - Continuation cursor, or null on the final page.
+   * @returns The candidate public page.
+   */
   const createPage = (
     segments: readonly TranscriptPageSegment[],
     nextCursor: string | null,
@@ -63,8 +82,23 @@ export const buildTranscriptPage = (
     segments,
     nextCursor,
   })
+  /**
+   * Verifies the final serialized page against the character limit.
+   *
+   * @param page - Fully assembled public page.
+   * @returns The page if it fits, or null on overflow.
+   * @throws Propagates the deadline check's exception.
+   */
   const finishPage = (page: TranscriptPage): TranscriptPage | null =>
     countCharacters(page) <= limit ? page : null
+  /**
+   * Encodes the position of the first unread text.
+   *
+   * @param segmentIndex - Index in the original transcript.
+   * @param textOffset - UTF-16 offset within the segment.
+   * @returns The cursor for the next page.
+   * @throws A ZodError if the transcript ID or position fails validation.
+   */
   const createCursor = (segmentIndex: number, textOffset: number): string =>
     encodeTranscriptCursor({
       version: 1,
@@ -92,13 +126,21 @@ export const buildTranscriptPage = (
   }
   const firstSlice = first.text === null ? null : sliceTranscriptText(first.text, textOffset, limit)
 
-  // [] に区間の JSON オブジェクトとコンマを挿入するため，この境界では計数を加算できる．
+  // Count each segment's JSON and its separating comma inside the empty array.
   const frameChars = countCharacters(createPage([], null))
   if (frameChars > limit) {
     return null
   }
+  /**
+   * Checks whether segments and a cursor fit in the page's JSON envelope.
+   *
+   * @param segmentChars - Sum of serialized grapheme counts for the segments.
+   * @param segmentCount - Number of segments, used to count separators.
+   * @param nextCursor - Encoded continuation cursor, or null on the final page.
+   * @returns True if the page fits within the grapheme limit.
+   */
   const fits = (segmentChars: number, segmentCount: number, nextCursor: string | null): boolean => {
-    // base64url は ASCII だけなので，null の 4 文字を引用符付き文字列へ置き換えた差を加える．
+    // The ASCII cursor replaces the four characters of null with a quoted string.
     const cursorChars = nextCursor === null ? 0 : nextCursor.length - 2
     return frameChars + segmentChars + Math.max(0, segmentCount - 1) + cursorChars <= limit
   }
@@ -121,7 +163,7 @@ export const buildTranscriptPage = (
           ? null
           : sliceTranscriptText(original.text, 0, limit)
 
-    // 本文だけで上限を超える区間は，全文を JSON 化せず分割処理へ回す．
+    // Split oversized text without serializing the entire segment.
     if (textSlice !== null && textSlice.nextTextOffset !== null) {
       break
     }
@@ -143,7 +185,7 @@ export const buildTranscriptPage = (
       acceptedCount = segments.length
       acceptedCursor = nextCursor
     }
-    // 実際のカーソルでは超過しても，残り全部と null なら収まる可能性があるため走査を続ける．
+    // Keep scanning in case the remaining segments fit with a shorter terminal null cursor.
   }
 
   checkDeadline?.()
@@ -154,7 +196,7 @@ export const buildTranscriptPage = (
     return null
   }
 
-  // 先頭区間を単独でも返せない場合だけ，本文を分割する．
+  // Split the first segment only when it cannot fit on its own.
   const copied = copySegment(first)
   let lower = 1
   let upper = limit
@@ -166,7 +208,7 @@ export const buildTranscriptPage = (
     const fragmentText = sliceTranscriptText(firstSlice.text, 0, middle).text
     const nextTextOffset = textOffset + fragmentText.length
 
-    // 元の区間の末尾候補は上で確認済み．ここでは同一区間内の続きだけを探索する．
+    // The segment end was checked above. Search only for offsets within this segment.
     if (nextTextOffset === first.text.length) {
       upper = middle - 1
       continue

@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** プロセスごとの Tool の依存先生成に対応する単体テストのケース定義． */
+/** Unit cases for creating process-scoped tool dependencies. */
 export const createToolDependenciesSuite = {
   testFile: 'test/unit/tools/createToolDependencies.test.ts',
   cases: {

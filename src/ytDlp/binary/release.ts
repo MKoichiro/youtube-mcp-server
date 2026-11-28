@@ -1,7 +1,7 @@
-/** MCP のリリースごとに検証し，固定する yt-dlp の版． */
+/** yt-dlp version verified and pinned for this MCP release. */
 export const YT_DLP_VERSION = '2026.10.26'
 
-/** 指定版の公式 SHA2-256SUMS に記載された，単体実行ファイルの照合値． */
+/** Standalone asset digests from the pinned release's official SHA2-256SUMS. */
 export const SHA256_BY_ASSET = {
   'yt-dlp_linux': '767ba9dce7052aa196f8b12652f433d76de128ba168966fa84b6394d5e6c6795',
   'yt-dlp_linux_aarch64': 'e87e9533e89fe5889abaa21f5114dfe7756d6aa6219b83551add04d48b18e483',
@@ -12,10 +12,14 @@ export const SHA256_BY_ASSET = {
   'yt-dlp_arm64.exe': '0066dbac3c124028e2dcae2a197fccee33cd91f456313d24f7af89fd54590e98',
 } as const
 
-/** 照合値を登録した配布ファイル名． */
+/**
+ * Name of a release asset with a registered checksum.
+ *
+ * @useDeclaredType
+ */
 export type YtDlpAssetName = keyof typeof SHA256_BY_ASSET
 
-/** 実行ファイルの取得と完全性の検証に渡す情報． */
+/** Information required to download an executable and verify its integrity. */
 export type YtDlpRelease = {
   readonly version: string
   readonly fileName: YtDlpAssetName
@@ -24,10 +28,13 @@ export type YtDlpRelease = {
 }
 
 /**
- * 選択済みの配布ファイル名から，指定版の取得情報を作る．
+ * Builds download metadata for the selected asset of the pinned release.
  *
  * @remarks
- * OS・CPU に適合する配布物の選択と，ダウンロードは行わない．
+ * Platform selection and downloading are handled separately.
+ *
+ * @param fileName - Name of an asset with a registered digest.
+ * @returns The pinned version, asset name, expected digest, and download URL.
  */
 export const getYtDlpRelease = (fileName: YtDlpAssetName): YtDlpRelease => ({
   version: YT_DLP_VERSION,

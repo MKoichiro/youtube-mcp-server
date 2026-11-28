@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 端末のチャンネル候補表示・番号入力と，中断時の入力待ち終了を検証するケース． */
+/** Cover terminal channel choices, numeric input and cancellation while awaiting input. */
 export const authTerminalSuite = {
   testFile: 'test/unit/cli/authTerminal.test.ts',
   cases: {

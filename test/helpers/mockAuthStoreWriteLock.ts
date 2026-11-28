@@ -2,10 +2,22 @@ import { vi } from 'vitest'
 
 import type { WithAuthStoreWriteLock } from '#src/auth/store/authStore'
 
-/** 操作ごとの成功型を保持し，ロックの呼び出し・差し替えを Vitest で検証できるようにする． */
+/**
+ * Track lock calls with Vitest while preserving each operation's generic success type.
+ *
+ * @param implementation - Lock implementation invoked by the spy.
+ * @returns A separately tracked mock that tests can inspect or replace.
+ */
 export const mockAuthStoreWriteLock = (implementation: WithAuthStoreWriteLock) => {
-  // 既存のモックを渡す場合も，今回のロック呼び出しを別の関数として追跡する．
+  // Track calls separately even if the supplied implementation is already a mock.
   const holder: { withWriteLock: WithAuthStoreWriteLock } = {
+    /**
+     * Delegate the operation to the supplied lock.
+     *
+     * @param operation - Operation to run while the lock is held.
+     * @returns The result of the supplied implementation.
+     * @throws Propagates an exception from the implementation.
+     */
     withWriteLock: (operation) => implementation(operation),
   }
   vi.spyOn(holder, 'withWriteLock').mockImplementation(implementation)

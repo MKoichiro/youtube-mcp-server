@@ -1,23 +1,24 @@
 import { spawn } from 'node:child_process'
 
 /**
- * 準備済みの yt-dlp を起動し，字幕取得処理が出力と終了を監視できるようにする．
+ * Starts the prepared yt-dlp executable so subtitle fetching can observe its output and exit.
  *
- * @param binaryPath - prepareBinary が返した実行ファイルの絶対パス．
- * @param args - 字幕一覧の取得や，選んだ字幕の保存に使う引数．1 要素が 1 引数に対応する．
- * @returns 標準出力・標準エラーを読み，起動失敗や終了を検知するための子プロセス．
+ * @param binaryPath - Absolute executable path returned by prepareBinary.
+ * @param args - Arguments for listing tracks or saving subtitles, with one entry per argument.
+ * @returns Child handle for reading stdout and stderr and observing startup failure or closure.
+ * @throws Propagates synchronous errors from spawn, such as an invalid executable path or argument.
  */
 export const startYtDlpProcess = (binaryPath: string, args: readonly string[]) => {
   const commandArgs = [
     '--ignore-config',
     '--no-cache-dir',
-    // YouTube の処理で JavaScript が必要なときは，MCP サーバー自身を動かしている Node.js を使う．
+    // Use the MCP server's Node.js executable when YouTube extraction needs JavaScript.
     '--no-js-runtimes',
     '--js-runtimes',
     `node:${process.execPath}`,
     '--no-playlist',
     '--skip-download',
-    // 手順 0 の実測と同じく，通信と動画情報の取得は各 1 回まで再試行し，その前に 1 秒待つ．
+    // Allow one retry after a one-second delay for network and extraction failures, matching the initial measurements.
     '--retries',
     '1',
     '--extractor-retries',
@@ -29,13 +30,13 @@ export const startYtDlpProcess = (binaryPath: string, args: readonly string[]) =
     ...args,
   ]
 
-  // 子プロセスで yt-dlp を起動する．
+  // Start yt-dlp in a child process.
   return spawn(binaryPath, commandArgs, {
     shell: false,
     windowsHide: true,
-    // WSL・Linux・macOS では，後でこの要求のプロセス群にまとめて終了を通知できるようにする．
+    // Create a process group on WSL, Linux, and macOS so this request can terminate its descendants.
     detached: process.platform !== 'win32',
-    // 標準入力は使わず，標準出力と標準エラーは MCP サーバーが別々に読み取る．
+    // Ignore stdin and let the MCP server drain stdout and stderr separately.
     stdio: ['ignore', 'pipe', 'pipe'],
   })
 }

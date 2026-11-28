@@ -10,7 +10,7 @@ import { caseCatalogSuite } from '#test/cases/unit/cases/catalog'
 
 const cases = caseCatalogSuite.cases
 
-// 実際の定義を流用せず，対応付けと説明の展開を確認するための小さな入力を用意する．
+// Use a small independent input to test how pattern descriptions expand and match data.
 const group = {
   id: 'example.conversion',
   title: 'converts a value',
@@ -32,7 +32,7 @@ const singleGroup = {
 } as const satisfies CaseGroup
 
 describe('case catalog', () => {
-  // 並び順を逆転し，位置による誤結合を防ぐ．元のデータ・説明も変更しない．
+  // Reverse the input order to catch positional joins and verify data and definitions remain intact.
   it(caseTitle(cases.joinsByKey), () => {
     const first = Object.freeze({ input: 'first', expected: 1 })
     const second = Object.freeze({ input: 'second', expected: 2 })
@@ -64,38 +64,50 @@ describe('case catalog', () => {
     expect(Object.keys(data)).toEqual(['second', 'first'])
   })
 
-  // undefined は正当なテスト入力になり得るため，値ではなくキーの有無で判定する．
+  // Undefined is a valid test input, so check key presence independently of its value.
   it(caseTitle(cases.preservesUndefined), () => {
     const rows = caseRows(singleGroup, { first: undefined })
     expect(rows).toHaveLength(1)
     expect(rows[0]).toHaveProperty('data', undefined)
   })
 
-  // 型の不一致を検出するとともに，型チェック外の入力にも同じ不一致を報告する．
+  // Check that both TypeScript and runtime validation detect the unmatched keys.
   it(caseTitle(cases.rejectsMissingKeys), () => {
+    /**
+     * Invokes caseRows with the mandatory data key omitted.
+     *
+     * @returns Never returns.
+     * @throws The missing-key validation error.
+     */
     const invalidCall = () => {
-      // @ts-expect-error -- 宣言済みの first が欠落していることを型でも検出する．
+      // @ts-expect-error -- The required first pattern is missing.
       return caseRows(singleGroup, {})
     }
     expect(invalidCall).toThrow('missing [first]; extra []')
   })
 
-  // 余分な行を黙って捨てると，検証したつもりのパターンが実行されないため拒否する．
+  // Reject extra rows so data for an unregistered pattern cannot be silently discarded.
   it(caseTitle(cases.rejectsExtraKeys), () => {
+    /**
+     * Invokes caseRows with data for an unregistered pattern.
+     *
+     * @returns Never returns.
+     * @throws The unexpected-key validation error.
+     */
     const invalidCall = () => {
-      // @ts-expect-error -- 未定義の extra をパターンとして追加することはできない．
+      // @ts-expect-error -- The extra key does not name a defined pattern.
       return caseRows(singleGroup, { first: 1, extra: 2 })
     }
     expect(invalidCall).toThrow('missing []; extra [extra]')
   })
 
-  // 継承プロパティがあっても，実行データの明示的な定義漏れを補完しない．
+  // An inherited property cannot supply a missing own data entry.
   it(caseTitle(cases.rejectsInheritedKeys), () => {
     const data = Object.create({ first: 1 }) as { first: number }
     expect(() => caseRows(singleGroup, data)).toThrow('missing [first]; extra []')
   })
 
-  // describe.each に対応する階層があっても，パターン単位の一覧として取り出せる．
+  // Expand individual patterns even inside a hierarchy representing describe.each.
   it(caseTitle(cases.listsNestedCases), () => {
     const standalone = {
       id: 'example.standalone',
@@ -129,8 +141,8 @@ describe('case catalog', () => {
     expect(rows.every((row) => !Object.hasOwn(row, 'data'))).toBe(true)
   })
 
-  // ヘルパーの戻り値だけでなく，Vitest に登録された名前の省略も検出する．
-  // it.each の置換値が途中で切られると，結果を固定 ID で照合できなくなる．
+  // Check the names registered by Vitest as well as the helper's return values.
+  // Truncated it.each substitutions would prevent matching test results to stable IDs.
   it.each(caseRows(cases.fullParameterizedTitle, { longNamedPattern: undefined }))(
     '$name',
     ({ name, definition }) => {
@@ -139,7 +151,7 @@ describe('case catalog', () => {
     },
   )
 
-  // 一覧と実行結果の対応に使う ID，説明の欠落，参照先の移動忘れを検出する．
+  // Check catalog IDs, missing descriptions and test file references left behind by moves.
   it(caseTitle(cases.validatesCatalog), () => {
     const ids: string[] = []
     for (const [category, catalog] of Object.entries(testCases)) {

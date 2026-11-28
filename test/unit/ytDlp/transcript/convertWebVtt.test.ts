@@ -10,11 +10,24 @@ import { convertWebVttSuite } from '#test/cases/unit/ytDlp/transcript/convertWeb
 import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = convertWebVttSuite.cases
+/**
+ * Build a WebVTT document around a fixture body.
+ *
+ * @param body - Text following the WebVTT header.
+ * @returns The complete document with a blank line after its header.
+ */
 const document = (body: string) => 'WEBVTT\n\n' + body
 
 const cancellation = { message: 'transcript conversion cancelled' }
 
-/** 期限確認から投げられた理由が，同じオブジェクトのまま変換処理の外へ届くことを確認する． */
+/**
+ * Verify that conversion propagates the deadline check's original reason object.
+ *
+ * @param input - WebVTT source text.
+ * @param signal - Aborted signal whose reason the converter must propagate.
+ * @returns No value. Checks the original reason by identity.
+ * @throws If conversion fails to propagate the expected reason.
+ */
 const expectCancelledConversion = (input: string, signal: AbortSignal) => {
   let thrown: unknown
   try {
@@ -25,12 +38,27 @@ const expectCancelledConversion = (input: string, signal: AbortSignal) => {
   expect(thrown).toBe(cancellation)
 }
 
+/**
+ * Extract segments from a valid WebVTT document.
+ *
+ * @param webVtt - Complete WebVTT source.
+ * @returns The converted transcript data.
+ * @throws If conversion fails.
+ */
 const convertSuccessfully = (webVtt: string) => {
   const result = convertWebVtt(webVtt)
   assert(result.ok)
   return result.data
 }
 
+/**
+ * Check that conversion propagates the formatter's error.
+ *
+ * @param webVtt - WebVTT document that exercises the failing formatter.
+ * @param cause - Original exception raised by the formatter.
+ * @returns No value. Checks error identity.
+ * @throws If conversion does not throw the expected error.
+ */
 const expectFormatterFailure = (webVtt: string, cause: TypeError) => {
   let thrown: unknown
   try {

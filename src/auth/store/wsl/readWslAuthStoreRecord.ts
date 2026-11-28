@@ -18,7 +18,13 @@ def read_item(session):
 with_session(read_item)
 `
 
-/** 既定のコレクションと固定属性を再確認し，確認できた 1 項目の秘密値をバイト列で返す． */
+/**
+ * Verify the collection and lookup attributes before reading the matched item's bytes.
+ *
+ * @param collectionPath - Expected default collection path.
+ * @param itemPath - Previously located item path.
+ * @returns The secret bytes, or a lock or store failure.
+ */
 const readItemSecret: ReadWslItemSecret = async (collectionPath, itemPath) => {
   try {
     const child = spawn(
@@ -48,5 +54,10 @@ const readItemSecret: ReadWslItemSecret = async (collectionPath, itemPath) => {
   }
 }
 
-/** WSL2 の既定の保管庫から，このアプリの Google 連携記録を非対話で読み出す． */
+/**
+ * Read the WSL2 authorization record without prompting.
+ *
+ * @param expected - Location found under the write lock. Omit to search the default store.
+ * @returns UTF-8 JSON, `null` if the record is absent, or a store failure.
+ */
 export const readWslAuthStoreRecord = createWslAuthStoreReader(readItemSecret)

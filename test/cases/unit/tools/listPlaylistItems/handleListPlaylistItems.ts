@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 再生リストの収録項目の取得について，認可・ページ・最終照合の受け渡しを検証する． */
+/** Trace authorization, page retrieval and final channel validation for playlist items. */
 export const handleListPlaylistItemsSuite = {
   testFile: 'test/unit/tools/listPlaylistItems/handleListPlaylistItems.test.ts',
   cases: {

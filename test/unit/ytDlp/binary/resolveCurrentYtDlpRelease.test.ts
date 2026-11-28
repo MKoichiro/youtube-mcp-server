@@ -13,12 +13,23 @@ const cases = resolveCurrentYtDlpReleaseSuite.cases
 const originalPlatform = process.platform
 const originalArch = process.arch
 
-// 値だけを置換し，元のプロパティの属性を維持する．
+/**
+ * Replace only the value and preserve the original property attributes.
+ *
+ * @param platform - Operating system exposed through process.platform.
+ * @param arch - Architecture exposed through process.arch.
+ * @returns No value. Replaces the two process property values.
+ */
 const setRuntime = (platform: NodeJS.Platform, arch: NodeJS.Architecture): void => {
   Object.defineProperties(process, { platform: { value: platform }, arch: { value: arch } })
 }
 
-// ローダーが先頭行・最終行のどちらにあっても，実際の maps と同様にパスを行末に置く．
+/**
+ * Place the path at line end as in real maps, whether the loader appears on the first or last line.
+ *
+ * @param path - Mapped file path to place at the end of the line.
+ * @returns A maps record with a fixed address range and device.
+ */
 const mapsLine = (path: string): string => `1000-2000 r-xp 00000000 08:01 1234 ${path}`
 const glibc = mapsLine('/lib/ld-linux-x86-64.so.2')
 const musl = mapsLine('/lib/ld-musl-aarch64.so.1')

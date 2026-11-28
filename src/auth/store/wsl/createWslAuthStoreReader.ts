@@ -4,19 +4,24 @@ import { failure, type Result, success } from '#src/result/index'
 
 import { findWslAuthStoreItem, type WslAuthStoreItemLocation } from './findWslAuthStoreItem.ts'
 
-/** 指定したコレクションと項目を確認し，連携記録の秘密値をバイト列で読み出す関数． */
+/**
+ * Read a secret after verifying the expected collection and item.
+ *
+ * @param collectionPath - Expected default collection.
+ * @param itemPath - Expected item with the application's fixed attributes.
+ * @returns Secret bytes, or a failure if the item disappears or the store becomes unavailable or locked.
+ */
 export type ReadWslItemSecret = (
   collectionPath: string,
   itemPath: string,
 ) => Promise<Result<Uint8Array>>
 
 /**
- * WSL2 の保管庫から，このアプリの連携記録を UTF-8 の文字列として読み出す関数を作る．
+ * Create a reader for this application's UTF-8 authorization record in WSL2.
  *
- * @param readItemSecret - 指定したコレクションでアプリの固定属性に一致する項目を確認し，
- * その項目の秘密値をバイト列で返す関数．読み出し時の再施錠は `AUTH_STORE_LOCKED`，項目の消失は `AUTH_STORE_UNAVAILABLE` を返す．
- * @returns 通常は呼び出すたびに検索する．更新中は，ロック取得後に検索した場所を渡して読み出せる．
- * 記録が未作成の場合だけ成功値を `null` にする．
+ * @param readItemSecret - Rechecks the collection and item before reading the secret bytes.
+ * @returns A reader that searches on each call unless given a location obtained under the write lock.
+ * It returns `null` when the item is absent and a failure when lookup, reading or decoding fails.
  */
 export const createWslAuthStoreReader = (readItemSecret: ReadWslItemSecret) => {
   return async (expected?: WslAuthStoreItemLocation): ReturnType<ReadAuthStoreRecord> => {

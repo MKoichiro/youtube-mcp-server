@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 字幕のページ分割に使う文字数と文字境界の検証条件． */
+/** Check the character counts and boundaries used when splitting transcript pages. */
 export const countTranscriptJsonCharactersSuite = {
   testFile: 'test/unit/tools/getVideoTranscript/countTranscriptJsonCharacters.test.ts',
   cases: {

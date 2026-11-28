@@ -13,7 +13,13 @@ const interruptedErrorByCommand = {
   logout: EN.AUTH_LOGOUT_ABORTED,
 } as const
 
-/** 端末への書き込みが失敗した場合も，例外や出力しようとした内容を外に出さず終了する． */
+/**
+ * Suppress terminal write failures so diagnostics cannot expose the original text.
+ *
+ * @param message - Text to print with a trailing newline.
+ * @param exitCode - Status to return when the write succeeds.
+ * @returns The supplied status, or one if writing fails.
+ */
 const report = (message: string, exitCode: number): number => {
   try {
     writeAuthTerminal(`${message}\n`)
@@ -24,10 +30,10 @@ const report = (message: string, exitCode: number): number => {
 }
 
 /**
- * 認証コマンドにプロセスの中断を伝え，処理が確定した後で結果を端末に表示する．
+ * Forwards process cancellation to the authentication command and prints its final result.
  *
- * @param command - 引数解析で選ばれた認証操作．auth に続く引数が不正な場合は null．
- * @returns 成功は 0，通常の失敗は 1．シグナルで操作を中断した場合は最初のシグナルの終了コード．
+ * @param command - Parsed authentication action, or null when the arguments following auth are invalid.
+ * @returns Zero on success, one on failure, or the exit code of the first signal that interrupted the command.
  */
 export const runAuthCli = async (
   command: Exclude<CliCommand, { kind: 'server' }> | null,
@@ -42,6 +48,12 @@ export const runAuthCli = async (
 
   const controller = new AbortController()
   let interruptedExitCode = 1
+  /**
+   * Cancels the current operation using the first received process signal.
+   *
+   * @param signal - Interrupt or termination signal received by the process.
+   * @returns No value.
+   */
   const onSignal = (signal: 'SIGINT' | 'SIGTERM'): void => {
     if (!controller.signal.aborted) {
       interruptedExitCode = EXIT_CODES[signal]
@@ -70,7 +82,7 @@ export const runAuthCli = async (
     const error = new AppError(EN.UNEXPECTED_ERROR)
     return report(`${error.message} [${error.code}]`, 1)
   } finally {
-    // チャンネル照合で受け付けた診断ログの終了だけに期限を設ける．
+    // Bound the wait for diagnostic logs accepted during channel verification.
     const deadline = setTimeout(abortLogging, LOG_DRAIN_TIMEOUT_MS)
     try {
       await shutdownLogging()

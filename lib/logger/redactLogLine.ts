@@ -1,16 +1,17 @@
 /**
- * ログの JSON 内にある文字列値から，指定された秘密値を伏せる．
+ * Redacts configured secrets in the string values of a JSON log record.
  *
  * @remarks
- * JSON を解析してから置換するため，引用符やバックスラッシュも扱える．
- * プロパティ名や文字列以外の値は置換しない．
- * 元のエラーや params のオブジェクトは変更しない．
- * 変換時の例外は呼び出し元へ伝える．
+ * Parsing JSON before replacement handles quotes and backslashes in secrets.
+ * Object keys and non-string values are preserved.
+ * The original error and params objects remain untouched.
+ * Conversion exceptions propagate to the caller.
  *
- * @param line - Pino が生成した，ログ一件分の JSON 文字列．
- * @param redactValues - 空文字列を除外済みの秘密値一覧．
- * @returns 伏字化した JSON に改行を一つ付けた文字列．
- * 秘密値一覧が空なら，入力をそのまま返す．
+ * @param line - One JSON log record produced by Pino.
+ * @param redactValues - Secrets to redact, with empty strings already removed.
+ * @returns The redacted JSON followed by a newline.
+ * An empty secret list returns the input unchanged.
+ * @throws A SyntaxError if redaction is requested and the input is invalid JSON.
  */
 export const redactLogLine = (line: string, redactValues: readonly string[]): string => {
   if (redactValues.length === 0) {

@@ -15,7 +15,14 @@ const interrupted =
   'Channel selection was interrupted. Run auth use again to choose a channel. [3230]\n'
 type PromptInput = '2\n' | '' | 'SIGINT' | 'SIGTERM'
 
-/** メニューが届いてから番号・EOF・シグナルを送り，端末出力と保管庫に保存された ID を回収する． */
+/**
+ * Wait for the menu before sending a number, EOF or a signal. Capture terminal output and the persisted ID.
+ *
+ * @param args - Arguments following the auth subcommand.
+ * @param input - Terminal response or signal to send after the menu appears. Omit to close stdin immediately.
+ * @returns Resolves with the exit status, captured output and messages written over IPC.
+ * @throws Rejects if the child process emits a startup error.
+ */
 const runAuth = async (args: string[], input?: PromptInput) => {
   const child = fork(entry, ['auth', ...args], {
     execArgv: ['--import', fixture.href],

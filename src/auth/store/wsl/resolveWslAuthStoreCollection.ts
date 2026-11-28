@@ -9,17 +9,28 @@ import {
   wslAuthStoreObjectPath,
 } from './wslAuthStoreMetadata.ts'
 
-// ReadAlias は既定のコレクションが未設定なら "/" を返す．保存先として受理するのは名前のあるパスだけ．
+/**
+ * Validates the default collection alias reply. Secret Service uses `/` for an unset alias, which cannot store a record.
+ *
+ * @example
+ * ```json
+ * {
+ *   "type": "o",
+ *   "data": [
+ *     "/collection/default"
+ *   ]
+ * }
+ * ```
+ */
 const collectionReply = z.object({
   type: z.literal('o'),
   data: z.tuple([wslAuthStoreObjectPath]),
 })
 
 /**
- * WSL2 の Secret Service で，既定のコレクションと現在のロック状態を確認する．
+ * Resolve the WSL2 user's default Secret Service collection and check its lock state.
  *
- * @returns 解錠済みなら記録の検索に使う D-Bus オブジェクトパス．ロック中は `AUTH_STORE_LOCKED`，
- * 保存先が未設定，または状態を確認できない場合は `AUTH_STORE_UNAVAILABLE`．
+ * @returns The unlocked collection's D-Bus path, or a failure if locked, unset or unavailable.
  */
 export const resolveWslAuthStoreCollection = async (): Promise<Result<string>> => {
   if (process.platform !== 'linux') {

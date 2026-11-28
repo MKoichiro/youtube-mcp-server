@@ -20,12 +20,17 @@ const tokens = { token_type: 'Bearer', access_token: 'renewed-access' }
 const scoped = { ...tokens, scope }
 const send = vi.hoisted(() => vi.fn<typeof fetch>())
 
-// SDK のトークン応答の変換とイベントを通し，HTTP 送信だけを差し替える．
+// Exercise SDK token conversion and events with only HTTP requests stubbed.
 vi.mock('google-auth-library', async (importOriginal) => {
   const sdk = await importOriginal<typeof import('google-auth-library')>()
   return {
     ...sdk,
     OAuth2Client: class extends sdk.OAuth2Client {
+      /**
+       * Configure the OAuth client to issue requests through the test's fetch mock.
+       *
+       * @param options - OAuth client options supplied by the application.
+       */
       constructor(options: OAuth2ClientOptions) {
         super(options)
         this.transporter.defaults.fetchImplementation = send
@@ -34,11 +39,25 @@ vi.mock('google-auth-library', async (importOriginal) => {
   }
 })
 
+/**
+ * Refresh the stored token with the fixture's client credentials.
+ *
+ * @param signal - Request cancellation signal. Defaults to a fresh signal.
+ * @param save - Optional writer for a rotated token. Omit to exercise refresh without persistence.
+ * @returns Refreshed credentials or a refresh, validation or save failure.
+ * @throws The signal's abort reason if canceled.
+ */
 const refresh = (
   signal = new AbortController().signal,
   save?: (replacement: string) => Promise<Result<void>>,
 ) => refreshGoogleAccessToken(clientConfig, storedToken, signal, save)
 
+/**
+ * Queue successful JSON responses on the Google fetch mock.
+ *
+ * @param bodies - Response bodies in request order.
+ * @returns No value.
+ */
 const respond = (bodies: readonly unknown[]) => {
   for (const body of bodies) {
     send.mockResolvedValueOnce(Response.json(body))

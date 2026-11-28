@@ -1,4 +1,4 @@
-/** WebVTT の表示区間 1 件を本文変換した結果．時刻の単位は動画の先頭からの秒． */
+/** One WebVTT cue converted into transcript text, with timestamps in seconds from the start of the video. */
 export type TranscriptSegment =
   | {
       readonly startSeconds: number

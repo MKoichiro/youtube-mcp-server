@@ -8,22 +8,28 @@ import { requireSelectableChannelState } from './requireSelectableChannelState.t
 import { saveActiveChannel } from './saveActiveChannel.ts'
 
 export interface ChannelSelectionOptions {
-  /** 候補を端末に表示し，選ばれた ID を返す．中断時は入力待ちを終了し，3230 を返す． */
+  /**
+   * Prompt the user to select a registered channel.
+   *
+   * @param choices - Registered channels in display order.
+   * @param signal - Stops the terminal prompt when aborted.
+   * @returns The selected ID, or error 3230 if canceled.
+   */
   readonly chooseChannel: (
     choices: readonly ChannelChoice[],
     signal: AbortSignal,
   ) => Promise<Result<string>>
-  /** 端末での中断を，入力待ちと保存処理の両方に伝える． */
+  /** Carries cancellation from the terminal prompt through the store update. */
   readonly signal: AbortSignal
 }
 
 /**
- * 登録済みのチャンネルを端末に提示し，選んだ ID をこの環境の使用先にする．
+ * Prompt for a registered channel and save the selection in this environment.
  *
- * @param store - 候補の読み出しと，選択後の排他更新に使う保管庫．
- * @param options - 端末での選択処理と中断シグナル．
- * @returns 保存に成功したチャンネル ID，または読み出し・選択・保存の失敗結果．
- * @throws 選択処理が提示していない ID を成功として返した場合．
+ * @param store - Reads the choices and locks the store when saving the selected channel.
+ * @param options - Terminal prompt and cancellation signal.
+ * @returns The saved channel ID, or a read, selection or write failure.
+ * @throws A RangeError if the prompt returns an ID outside the displayed choices.
  */
 export const runChannelSelection = async (
   store: AuthStore,

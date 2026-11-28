@@ -13,6 +13,12 @@ import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const cases = runChannelLogoutSuite.cases
 const clientConfig = { clientId: 'example-id', clientSecret: 'example-secret' }
+/**
+ * Build the ready state for a logout scenario.
+ *
+ * @param tokens - Refresh tokens in registration order.
+ * @returns A ready record with the first channel selected, or an empty record for no tokens.
+ */
 const ready = (...tokens: string[]): AuthStoreState => ({
   version: 1,
   clientConfig,
@@ -24,6 +30,12 @@ const ready = (...tokens: string[]): AuthStoreState => ({
     refreshToken,
   })),
 })
+/**
+ * Build the revoking state used to resume logout.
+ *
+ * @param tokens - Tokens still awaiting confirmation from Google.
+ * @returns A revoking record with no active channel.
+ */
 const pending = (...tokens: string[]): AuthStoreState => ({
   version: 1,
   clientConfig,
@@ -44,6 +56,12 @@ beforeEach(() => {
 
 type LockOperations = { reads: number; requests: string[]; writes: unknown[] }
 
+/**
+ * Create a mutable store and track revocation requests under each write lock.
+ *
+ * @param initial - Starting state, or `null` if the record is absent.
+ * @returns The store, read and write spies, response controls, saved state and logout runner.
+ */
 const createEnvironment = (initial: AuthStoreState | null) => {
   let record = initial === null ? null : JSON.stringify(initial)
   const read = vi.fn<ReadAuthStoreRecord>(() => Promise.resolve(success(record)))
@@ -96,8 +114,20 @@ const createEnvironment = (initial: AuthStoreState | null) => {
     active.requests.push(token)
     return respond()
   })
+  /**
+   * @returns The decoded record after the most recent write, or `null` if absent.
+   */
   const saved = (): unknown => (record === null ? null : JSON.parse(record))
+  /**
+   * Run logout against the fixture store.
+   *
+   * @param signal - Logout cancellation signal. Defaults to a fresh signal.
+   * @returns The result of revoking and saving the pending tokens.
+   */
   const run = (signal = new AbortController().signal) => runChannelLogout(store, signal)
+  /**
+   * @returns All captured revocation requests in lock acquisition order.
+   */
   const requests = () => locks.flatMap((lock) => lock.requests)
   return { store, read, write, respond, saved, locks, requests, run }
 }
@@ -225,7 +255,7 @@ describe('runChannelLogout', () => {
   it(caseTitle(cases.newLogin), async () => {
     const env = createEnvironment(ready('token-a'))
     const newLogin = ready('new-token')
-    // 最初の解除が使用停止を保存してロックを解放した直後に，もう一方の端末が解除と再登録を終える．
+    // The second terminal disconnects and registers again just after the first saves the suspension and unlocks.
     const olderLock = mockAuthStoreWriteLock(env.store.withWriteLock)
     olderLock.mockImplementationOnce(async (operation) => {
       const started = await env.store.withWriteLock(operation)

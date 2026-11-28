@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** サーバーの接続方式と端末の認証操作を選ぶ CLI 引数を検証するケース． */
+/** Validate CLI arguments for server transport and terminal authorization commands. */
 export const parseCliArgsSuite = {
   testFile: 'test/unit/cli/parseCliArgs.test.ts',
   cases: {

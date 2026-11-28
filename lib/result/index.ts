@@ -1,12 +1,12 @@
 /**
- * 成功時の値 T，または失敗時の値 E を保持する結果．
+ * A successful value of type T or a failure of type E.
  *
  * @remarks
- * E を AppError に固定しないことで，利用するアプリが失敗の表現を選べる．
- * この型は値を検証せず，例外の送出やログの記録も行わない．
+ * Applications choose their own error representation through E.
+ * Constructing a result performs no validation, throwing, or logging.
  *
- * readonly は TypeScript 上でプロパティへの代入を制限する．
- * 内部の data・error を複製したり，実行時に凍結したりはしない．
+ * Readonly properties restrict assignment in TypeScript.
+ * The data and error values retain their identity and mutability at runtime.
  */
 export type Result<T, E> =
   | {
@@ -19,10 +19,10 @@ export type Result<T, E> =
     }
 
 /**
- * 受け取った値を成功結果として包む．
+ * Wraps a value in a success result.
  *
- * @param data - 成功時の値．オブジェクトの場合も同じ参照を保持する．
- * @returns ok が true の結果．
+ * @param data - The success value. Objects are retained by reference.
+ * @returns A result whose ok property is true.
  */
 export const success = <T>(data: T): { readonly ok: true; readonly data: T } => ({
   ok: true,
@@ -30,14 +30,14 @@ export const success = <T>(data: T): { readonly ok: true; readonly data: T } => 
 })
 
 /**
- * 受け取った失敗の値を，失敗結果として包む．
+ * Wraps a failure value in an error result.
  *
  * @remarks
- * エラーの生成は利用側の責務とする．
- * Error 以外の値も扱え，受け取ったエラーの stack も変更しない．
+ * The caller constructs the failure value.
+ * Values of any type are accepted, and an Error retains its original stack.
  *
- * @param error - 失敗を表す値．同じ参照を保持する．
- * @returns ok が false の結果．
+ * @param error - The failure value, retained by reference.
+ * @returns A result whose ok property is false.
  */
 export const failure = <E>(error: E): { readonly ok: false; readonly error: E } => ({
   ok: false,

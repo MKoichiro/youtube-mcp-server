@@ -6,7 +6,7 @@ const pageSizes = {
   maximum: { label: 'maximum size', condition: 'The requested size is 50.' },
 } as const
 
-/** 2 種類の一覧について，初回・続きの要求が SDK に渡す引数を確認する． */
+/** Verify SDK arguments for initial and continuation requests for each list type. */
 export const createPlaylistListParamsSuite = {
   testFile: 'test/unit/youtubeDataApi/playlists/createPlaylistListParams.test.ts',
   cases: {

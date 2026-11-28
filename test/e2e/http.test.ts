@@ -20,14 +20,14 @@ import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
 const cases = httpSuite.cases
 const entrypoint = fileURLToPath(new URL('../../dist/src/index.js', import.meta.url))
 const requestOptions = { timeout: 3_000 }
-// 起動直後の子プロセスへ接続して呼び出す試験の上限．API の性能要件ではない．
+// Allow time to connect to and call a newly started child process. This is a test timeout.
 const startupRequestOptions = { timeout: 15_000 }
 
 /**
- * 両接続方式で，未連携の公開，入力の境界，連携直後の取得を照合する．
- * @param client - 構築済みの CLI に接続した MCP クライアント．
- * @param recordPath - 親のテストだけが作成する，子プロセスのダミー保管記録のパス．
- * @returns 照合を終えた時点で，最初の一覧取得で公開された Tool を返す．
+ * Check both transports for tool discovery before linking, input limits and retrieval immediately after linking.
+ * @param client - MCP client connected to the built CLI.
+ * @param recordPath - Path to the child process's dummy store record, created by the parent test.
+ * @returns The tools advertised by the initial list request, after all checks finish.
  */
 const expectPlaylistToolContract = async (client: Client, recordPath: string) => {
   const result = await client.listTools(undefined, requestOptions)
@@ -129,7 +129,13 @@ const expectPlaylistToolContract = async (client: Client, recordPath: string) =>
   return result.tools
 }
 
-/** 実際の共通入口を起動し，設定検証だけで終了するケースの出力を回収する． */
+/**
+ * Run the common entry point and collect output for cases that stop at configuration validation.
+ *
+ * @param args - Arguments passed after the server entry point.
+ * @param env - Environment overrides for this child process. Defaults to none.
+ * @returns The spawn result with status, signal and captured output.
+ */
 const runEntrypoint = (args: string[], env: NodeJS.ProcessEnv = {}) =>
   spawnSync(process.execPath, ['--enable-source-maps', entrypoint, ...args], {
     env: {
@@ -144,7 +150,7 @@ const runEntrypoint = (args: string[], env: NodeJS.ProcessEnv = {}) =>
   })
 
 describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
-  // CLI の誤りは設定読み取りやサーバー起動より前に拒否し，stdout を汚さない．
+  // Reject invalid CLI arguments before reading configuration or starting the server and keep stdout clear.
   it.each(
     caseRows(cases.invalidArguments, {
       unknown: ['--unknown'],
@@ -167,7 +173,7 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
     expect(result.stderr).not.toContain(YTF.API_KEY.DUMMY)
   })
 
-  // HTTP の設定エラーは番号を維持し，待受を始めずにログを終了する．
+  // Preserve the HTTP configuration error code and close the logger before opening a listener.
   it.each(
     caseRows(cases.invalidConfiguration, {
       apiKey: { env: { YOUTUBE_API_KEY: undefined }, code: 1001, fieldName: undefined },
@@ -202,7 +208,7 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
     expect(result.stderr).not.toContain(YTF.API_KEY.DUMMY)
   })
 
-  // 占有中の実ポートへ通常 CLI を起動し，Node の開始失敗が runner の 9003 に届く．
+  // Run the CLI on an occupied port and check that the runner reports Node's listen failure as error 9003.
   it(caseTitle(cases.occupiedPort), async () => {
     const listener = await createYoutubeVideoHttpServer()
     try {
@@ -235,7 +241,7 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
     }
   })
 
-  // 既定の stdio 回帰は既存 server.test.ts が担当し，ここでは明示選択を確認する．
+  // server.test.ts covers the default stdio transport. Exercise explicit selection here.
   it(caseTitle(cases.explicitStdio), async () => {
     await using directory = await mkdtempDisposable(join(tmpdir(), 'youtube-mcp-playlists-'))
     const recordPath = join(directory.path, 'record.json')
@@ -271,7 +277,7 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
     }
   })
 
-  // 通常入口の CLI 選択と HTTP runner の配線を，実際の MCP 接続で確認する．
+  // Verify CLI selection and HTTP runner wiring over an actual MCP connection.
   it(caseTitle(cases.commonEntrypoint), async () => {
     await using directory = await mkdtempDisposable(join(tmpdir(), 'youtube-mcp-playlists-'))
     const recordPath = join(directory.path, 'record.json')
@@ -310,7 +316,7 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
     }
   })
 
-  // データ取得では実 SDK をローカル HTTP へ向け，外部 YouTube には接続しない．
+  // Point the SDK at a local HTTP server for data retrieval.
   it(caseTitle(cases.videoInformation), async () => {
     const youtubeServer = await createYoutubeVideoHttpServer()
     const server = startHttpProcess({ mode: 'youtube', rootUrl: youtubeServer.rootUrl })
@@ -339,7 +345,7 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
         durationSeconds: 90,
         thumbnails: [{ url: 'https://example.com/default.jpg', width: 120, height: 90 }],
         normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
-        // fixture の動画は配信ではない通常の動画で，統計・字幕・既定言語の値を返す．
+        // The fixture represents a regular video and includes statistics, captions and a default language.
         statistics: { viewCount: '12345', likeCount: '678', commentCount: '90' },
         hasManualCaptions: false,
         defaultLanguage: 'en',
@@ -350,7 +356,7 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
           actualStartTime: null,
           actualEndTime: null,
         },
-        // 別プロセスの現在時刻は固定できないので，文字列であることだけを確認する．
+        // The child process has its own clock, so check only the timestamp's string type.
         retrievedAt: expect.any(String) as unknown,
       }
       const expected = [{ input: video, result: expectedVideoInfo, error: null }]
@@ -379,7 +385,7 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
     }
   })
 
-  // オプション：新旧のプロトコルで，入力ごとの設定と言語の指定が HTTP のサーバーまで届く．
+  // Check that per-input options and language reach the HTTP server under both protocol versions.
   it.each(
     caseRows(cases.appliedOptions, {
       legacy: 'legacy' as const,
@@ -399,7 +405,7 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
           new StreamableHTTPClientTransport(await server.endpoint()),
           startupRequestOptions,
         )
-        // 一覧取得で，クライアントにも出力スキーマを認識させる．
+        // List tools first so the client learns the output schema.
         await client.listTools(undefined, startupRequestOptions)
         const result = await client.callTool(
           {
@@ -427,7 +433,7 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
           durationSeconds: 90,
           thumbnails: [{ url: 'https://example.com/default.jpg', width: 120, height: 90 }],
           normalizedVideoUrl: `https://www.youtube.com/watch?v=${YTF.VIDEO_ID.DEFAULT}`,
-          // fixture の動画は配信ではない通常の動画で，統計・字幕・既定言語の値を返す．
+          // The fixture represents a regular video and includes statistics, captions and a default language.
           statistics: { viewCount: '12345', likeCount: '678', commentCount: '90' },
           hasManualCaptions: false,
           defaultLanguage: 'en',
@@ -438,10 +444,10 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
             actualStartTime: null,
             actualEndTime: null,
           },
-          // 別プロセスの現在時刻は固定できないので，文字列であることだけを確認する．
+          // The child process has its own clock, so check only the timestamp's string type.
           retrievedAt: expect.any(String) as unknown,
         }
-        // 旧プロトコルでは，SDK が配列の構造化データを result キーで包む．
+        // For the older protocol the SDK wraps structured arrays in a result property.
         const items =
           mode === 'legacy'
             ? (result.structuredContent as { result: unknown }).result

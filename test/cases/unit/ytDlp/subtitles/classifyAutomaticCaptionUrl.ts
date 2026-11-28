@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 自動生成側の字幕 URL から判別できる字幕の種類と言語． */
+/** Identify subtitle type and language from auto-generated subtitle URLs. */
 export const classifyAutomaticCaptionUrlSuite = {
   testFile: 'test/unit/ytDlp/subtitles/classifyAutomaticCaptionUrl.test.ts',
   cases: {

@@ -17,7 +17,7 @@ type RunCommand = (
   callback: (error: Error | null) => void,
 ) => void
 
-// execFile のコールバックだけを模擬し，本体の promisify を通す．OS コマンドは起動しない．
+// Stub only execFile's callback and exercise the real promisify wrapper without running an OS command.
 const run = vi.hoisted(() => vi.fn<RunCommand>())
 vi.mock('node:child_process', async (loadOriginal) => {
   const { ChildProcess } = await loadOriginal<typeof import('node:child_process')>()
@@ -28,6 +28,12 @@ const originalPlatform = process.platform
 const cases = terminateWindowsYtDlpTreeSuite.cases
 const systemRoot = 'C:\\Windows'
 
+/**
+ * Construct a child handle for Windows tree termination tests.
+ *
+ * @param pid - Child PID. Omit to represent a child that never started.
+ * @returns A child handle with empty readable streams.
+ */
 const handle = (pid?: number): Child => {
   const stdout = Readable.from([])
   const stderr = Readable.from([])
@@ -137,7 +143,7 @@ describe('terminateWindowsYtDlpTree', () => {
       timedOut: Object.assign(new Error('command timed out'), { killed: true, signal: 'SIGTERM' }),
     }),
   )('$name', async ({ data: error }) => {
-    // 完了通知を保留し，PID の親が終了した後にコマンドの結果を返す．
+    // Withhold completion and deliver the command result after the PID's parent exits.
     run.mockImplementationOnce(() => undefined)
     const child = handle(512)
     const result = terminateWindowsYtDlpTree(child, 1000)

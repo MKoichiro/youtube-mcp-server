@@ -8,34 +8,35 @@ import { formatRecord, type LogContext, type LogFields } from './formatRecord.ts
 
 export type { LogFields } from './formatRecord.ts'
 
-// Tool 名や処理 ID は，MCP アプリの診断方針なのでアプリ側で管理する．
-// lib/logger は，このコンテキストの存在や構造を知る必要がない．
+// Tool names and invocation IDs belong to the MCP application's diagnostics.
+// The logging library can operate independently of this context.
 const logContext = new AsyncLocalStorage<LogContext>()
 
 /**
- * Tool の一回の処理に対応するログコンテキストを作り，処理を実行する．
+ * Runs a callback with logging context for one tool invocation.
  *
  * @remarks
- * callback 内で開始した非同期処理にも，同じコンテキストを引き継ぐ．
- * callback の戻り値をそのまま返すため，Promise の場合もその参照を保持する．
- * callback の例外を捕捉したり，ログを自動記録したりはしない．
+ * Asynchronous work started by the callback inherits its context.
+ * The callback's result is returned directly, preserving promise identity.
+ * Exceptions propagate to the caller. Logging is explicit.
  *
- * @param toolName - 実行する Tool の名前．
- * @param callback - コンテキスト内で実行する処理．
- * @returns callback の戻り値．
+ * @param toolName - Name of the tool being invoked.
+ * @param callback - Operation to execute within the context.
+ * @returns The value returned by the callback.
+ * @throws Propagates synchronous exceptions from the callback.
  */
 export const withLogContext = <T>(toolName: string, callback: () => T): T =>
   logContext.run({ logContextId: randomUUID(), toolName }, callback)
 
 /**
- * このアプリ全体で共有するロギング基盤．
+ * Shared logging facility for this application.
  *
  * @remarks
- * メソッドと管理状態だけをここで生成する．
- * 環境変数の読み取りと出力先の生成は，初回のログ呼び出しまで行わない．
+ * Construct the methods and manager here.
+ * Defer reading the environment and creating the destination until the first log call.
  *
- * 返されたメソッドをそのまま公開し，
- * logger.info などの呼び出し位置が余分なラッパーに置き換わることを防ぐ．
+ * Expose the returned methods directly so the stack records the application
+ * call site of logger.info and the other logging methods.
  */
 export const { logger, abortLogging, shutdownLogging } = createLogging({
   levels: LOG_LEVELS,

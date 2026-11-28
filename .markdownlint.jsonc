@@ -1,12 +1,12 @@
 {
-  // 一行の字数
+  // Maximum line length
   "MD013": {
     "line_length": 120,
     "code_blocks": false,
     "tables": false,
   },
   "MD033": {
-    // 許容する HTML タグ
+    // Allowed HTML elements
     "allowed_elements": ["details", "summary", "pre", "code"],
   },
 }

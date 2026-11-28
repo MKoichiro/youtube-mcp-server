@@ -9,19 +9,17 @@ import type { TranscriptData } from './transcriptData.ts'
 import type { TranscriptPageResult } from './transcriptPageResult.ts'
 
 /**
- * 新しい取得結果の先頭ページを作り，字幕全体の保存に成功してから返す．
+ * Builds the first page and saves the complete transcript under a new ID before returning the page.
  *
  * @remarks
- * 取得ごとに別の ID を発行し，同じ動画の過去の取得結果へ上書きしない．
- * ページ生成に失敗した場合は save を呼ばず，既存結果の容量整理を起こさない．
- * 続きがないページや空の字幕も，初回の取得結果として同じ保存制限を適用する．
- * YouTube からの取得と WebVTT の変換は，この関数を呼ぶ前に完了させる．
+ * A failed page build does not evict existing results. The same storage limits apply to empty and
+ * single-page transcripts.
  *
- * @param transcript - 取得・変換を終えた，ページ分割前の字幕データ．
- * @param store - サーバーで共有する字幕保持領域．この関数内では新しく作らない．
- * @param checkDeadline - 字幕要求が期限切れまたは中止済みなら，その理由を投げる関数．
- * @returns 保存済み字幕の先頭ページ，またはページ・保存容量の超過を示す失敗結果．
- * @throws checkDeadline が投げた理由や，想定外の例外をそのまま伝える．
+ * @param transcript - Retrieved and parsed transcript before pagination.
+ * @param store - Store shared by this server.
+ * @param checkDeadline - Optional cancellation or timeout check.
+ * @returns The first page or a failure when the page or transcript exceeds its limit.
+ * @throws Propagates exceptions from the deadline check and storage operations.
  */
 export const createFirstTranscriptPage = (
   transcript: TranscriptData,

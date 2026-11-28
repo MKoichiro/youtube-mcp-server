@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 保管済みの更新トークンを使い，読み取り権限と登録先チャンネルを再確認する条件． */
+/** Recheck read access and the registered channel using the stored refresh token. */
 export const resolveLoginRefreshTokenSuite = {
   testFile: 'test/integration/auth/login/resolveLoginRefreshToken.test.ts',
   cases: {

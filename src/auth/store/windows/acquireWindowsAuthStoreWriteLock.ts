@@ -11,10 +11,16 @@ import { resolveWindowsAuthStorePath } from './createWindowsAuthStoreReader.ts'
 const retryIntervalMs = 100
 const lockWaitMs = 30_000
 
-/** 名前付きパイプを確保する．同じパイプを別の更新が保持している間だけ null を返す． */
+/**
+ * Claim the named pipe for one writer.
+ *
+ * @param path - Pipe name derived from the store directory.
+ * @returns The listening server, or `null` if the name is already in use.
+ * @throws Rejects with the listen error if it is unrelated to an occupied pipe.
+ */
 const tryAcquirePipe = (path: string): Promise<Server | null> =>
   new Promise((resolve, reject) => {
-    // パイプ名の確保だけに使うため，接続が来てもデータは受け渡さない．
+    // Owning the pipe name is sufficient. Close incoming sockets immediately.
     const server = createServer((socket) => socket.destroy())
     server.once('error', (cause: NodeJS.ErrnoException) => {
       if (cause.code === 'EADDRINUSE') {
@@ -27,11 +33,10 @@ const tryAcquirePipe = (path: string): Promise<Server | null> =>
   })
 
 /**
- * 同じ Windows 保管庫を更新するプロセスのうち，1 つにだけ書き込みロックを渡す．
+ * Acquire the write lock shared by processes updating the same Windows store.
  *
- * @param localAppData - 読み書きに使うローカルアプリデータの絶対パス．
- * @returns 成功時はロックの所有権．受け取った側は，状態の読み直しから保存完了まで
- * `await using` で保持する．保管庫に到達できない場合と競合が期限まで続いた場合は AUTH_STORE_UNAVAILABLE．
+ * @param localAppData - Absolute path to the local application data directory used for reads and writes.
+ * @returns A disposable lock to hold from rereading through saving, or a failure for an inaccessible store or timeout.
  */
 export const acquireWindowsAuthStoreWriteLock = async (
   localAppData: string,
@@ -48,7 +53,7 @@ export const acquireWindowsAuthStoreWriteLock = async (
     const directory = win32.dirname(recordPath)
     await mkdir(directory, { recursive: true })
     const entry = await stat(directory, { bigint: true })
-    // 同じ保存先に別表記のパスから到達しても，同じパイプ名を使う．
+    // Use the same pipe name even if multiple path spellings identify this directory.
     const pipePath = `\\\\.\\pipe\\youtube-mcp-server-auth-${entry.dev}-${entry.ino}`
     const deadline = performance.now() + lockWaitMs
     do {

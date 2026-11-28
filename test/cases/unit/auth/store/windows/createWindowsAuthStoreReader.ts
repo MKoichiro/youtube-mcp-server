@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Windows の暗号化ファイル読み出しと共通の連携状態への受け渡しを検証する． */
+/** Read the encrypted Windows file and pass the record to the shared connection state parser. */
 export const createWindowsAuthStoreReaderSuite = {
   testFile: 'test/unit/auth/store/windows/createWindowsAuthStoreReader.test.ts',
   cases: {

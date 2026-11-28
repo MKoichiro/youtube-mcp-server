@@ -6,17 +6,23 @@ import { projectVideoInfo } from './projectVideoInfo.ts'
 import type { ResolvedVideoOptions } from './resolveVideoOptions.ts'
 import type { VideoResultItem } from './schema/structuredContentSchema.ts'
 
-/** 動画 ID の正規化と設定の確定を終えた，一つの入力． */
+/** One video input after ID normalization and option resolution. */
 export type NormalizedVideoInput = {
-  /** 正規化前の入力文字列． */
+  /** Original input string. */
   readonly input: string
-  /** 動画 ID の正規化結果．形式不正の入力は失敗を持つ． */
+  /** Normalized ID or the validation failure for this input. */
   readonly normalizedIdResult: Result<string>
-  /** この入力に適用する，確定済みの設定． */
+  /** Effective options for this input. */
   readonly options: ResolvedVideoOptions
 }
 
-/** 入力単位の失敗を，公開用の番号とメッセージだけを持つ結果の要素へ変換する． */
+/**
+ * Builds a public error item from an input-specific failure.
+ *
+ * @param input - Original video reference.
+ * @param error - Application error containing the public code and message.
+ * @returns The input with a null result and the public error.
+ */
 const createFailedItem = (input: string, { code, message }: AppError): VideoResultItem => ({
   input,
   result: null,
@@ -24,21 +30,17 @@ const createFailedItem = (input: string, { code, message }: AppError): VideoResu
 })
 
 /**
- * 正規化済みの入力と取得結果から，入力ごとの結果の配列を組み立てる．
+ * Builds one public result for each input, preserving order and duplicates.
  *
  * @remarks
- * 元の入力の順序・件数・重複を保ち，API 応答の順序に依存しない．
- * 形式不正の入力と項目が不正な動画は，公開用の番号とメッセージを error に持つ要素にする．
- * API 応答に含まれない動画は，入力単位の失敗と区別して result と error を null にする．
- * 正常な動画は，入力ごとの設定を適用した projectVideoInfo の結果を result に持つ要素にする．
+ * An invalid reference or malformed video produces an error for that input. A video omitted by the
+ * API has both result and error set to null.
  *
- * 全件が形式不正なら，videoResults は空で retrievedAt は使われない．
- * 入力を変更せず，通信・ログ出力は行わない．
- *
- * @param inputs - 元の入力の順序を保った，正規化済みの入力．
- * @param videoResults - 動画 ID ごとの取得結果．API 応答に含まれない動画は持たない．
- * @param retrievedAt - API の応答を取得した日時を表す UTC の ISO 8601 文字列．
- * @returns 入力と同じ順序・件数の結果の配列．
+ * @param inputs - Normalized inputs in request order.
+ * @param videoResults - Metadata or a parsing failure for each ID returned by the API.
+ * @param retrievedAt - UTC ISO 8601 timestamp shared by videos from this response. Unused when no
+ * input succeeds.
+ * @returns Results in the same order and quantity as the inputs.
  */
 export const buildVideoResultItems = (
   inputs: readonly NormalizedVideoInput[],
@@ -50,7 +52,7 @@ export const buildVideoResultItems = (
       return createFailedItem(input, normalizedIdResult.error)
     }
 
-    // API が返さなかった動画は，入力単位の失敗と区別して error を null にする．
+    // A missing video has no per-input error.
     const videoResult = videoResults.get(normalizedIdResult.data)
     if (videoResult === undefined) {
       return { input, result: null, error: null }
@@ -60,7 +62,7 @@ export const buildVideoResultItems = (
 
     return {
       input,
-      // API から取得した動画情報を，指定オプションに従って整形．
+      // Apply this input's options to the retrieved metadata.
       result: projectVideoInfo(videoResult.data, options, retrievedAt),
       error: null,
     }

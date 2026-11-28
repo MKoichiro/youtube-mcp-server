@@ -5,7 +5,7 @@ import { readAuthStoreState } from '#src/auth/store/readAuthStoreState'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
 
-/** 再生リストの読み取りに使う，選択中のチャンネルの保存済み認可． */
+/** Stored credentials for reading playlists from the selected channel. */
 export interface ActiveChannelAuthorization {
   readonly channelId: string
   readonly clientConfig: OAuthClientConfig
@@ -13,11 +13,10 @@ export interface ActiveChannelAuthorization {
 }
 
 /**
- * 保管庫を読み直し，現在選択されているチャンネルの認可を取り出す．
+ * Read the authorization for the channel currently selected in the store.
  *
- * @param readRecord - この環境の暗号化保管庫から連携記録を読み出す関数．
- * @returns 選択中のチャンネル ID，OAuth クライアント設定，更新トークン．
- * 読み出しに失敗した場合，または使用できる登録がない場合は，対応する失敗結果を返す．
+ * @param readRecord - Reads the encrypted store for this environment.
+ * @returns The selected channel ID, client configuration and refresh token, or a store or selection failure.
  */
 export const readActiveChannelAuthorization = async (
   readRecord: ReadAuthStoreRecord,

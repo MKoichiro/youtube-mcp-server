@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 実行中の POSIX プロセスグループにシグナルを送る条件と期待結果． */
+/** Cover sending signals to an active POSIX process group. */
 export const signalRunningYtDlpGroupSuite = {
   testFile: 'test/unit/ytDlp/process/signalRunningYtDlpGroup.test.ts',
   cases: {

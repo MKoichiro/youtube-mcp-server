@@ -117,7 +117,7 @@ const invalidHostnamePatterns = {
   },
 } as const
 
-/** 設定の公開契約を検証するケース定義． */
+/** Case definitions covering the public configuration contract. */
 export const configSuite = {
   testFile: 'test/unit/config.test.ts',
   cases: {

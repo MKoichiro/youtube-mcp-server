@@ -15,6 +15,13 @@ const config = { clientId: 'example-client', clientSecret: 'example-secret' }
 const redirectUri = 'http://127.0.0.1:49152/'
 const state = 'example-state'
 
+/**
+ * Checks the public error returned when preparing a login request fails.
+ *
+ * @param result - Result of attempting to prepare the request.
+ * @returns No value.
+ * @throws An assertion error for an unexpected result or exposed private information.
+ */
 const expectPreparationFailure = (result: Result<unknown>) => {
   const error = expectFailureResult(result)
   expect(error).toBeInstanceOf(AppError)
@@ -29,6 +36,13 @@ const expectPreparationFailure = (result: Result<unknown>) => {
   expect(error.message).not.toContain('private diagnostic')
 }
 
+/**
+ * Creates a login request from the test client configuration.
+ *
+ * @param expectedState - Expected OAuth state, defaulting to the test state.
+ * @returns The prepared Google login request.
+ * @throws Rejects with the application error if preparation fails.
+ */
 const createRequest = async (expectedState = state) => {
   const result = await createGoogleLoginRequest(config, redirectUri, expectedState)
   if (!result.ok) {

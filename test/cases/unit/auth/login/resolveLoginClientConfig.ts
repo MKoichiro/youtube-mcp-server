@@ -5,7 +5,7 @@ const readyStates = {
   registered: { label: 'registered channel', condition: 'The ready state has an active channel.' },
 } as const
 
-/** ブラウザーの同意に使う設定と，初回連携でだけ設定ファイルを読む条件． */
+/** Cover browser consent configuration and reading the client file only on the first connection. */
 export const resolveLoginClientConfigSuite = {
   testFile: 'test/unit/auth/login/resolveLoginClientConfig.test.ts',
   cases: {

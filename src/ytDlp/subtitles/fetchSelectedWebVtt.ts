@@ -14,13 +14,21 @@ import type {
   SubtitleInfo,
 } from '#src/ytDlp/subtitles/collectSubtitleCandidates'
 
-// 生の WebVTT をメモリに読み込む際の暫定上限．
+// Initial maximum size of a raw WebVTT file read into memory.
 const MAX_VTT_BYTES = 64 * 1024 * 1024
 const LOG_LIMIT_BYTES = 1024 * 1024
 
+/**
+ * Reads at most one byte beyond the subtitle size limit and checks the WebVTT signature.
+ *
+ * @param path - Downloaded subtitle file.
+ * @param signal - Signal that interrupts the read.
+ * @returns Decoded text, a size failure, or an invalid signature failure.
+ * @throws Rejects if the file cannot be read or the signal aborts the read.
+ */
 const readWebVtt = async (path: string, signal: AbortSignal): Promise<Result<string>> => {
-  // end の位置も読むので，上限を 1 バイト超えた時点で検出できる．
-  // 終了・エラー時のクローズは ReadStream に任せ，元の読み取りエラーを伝える．
+  // The end offset is inclusive, so read one extra byte to detect overflow.
+  // Let ReadStream close on completion or error and propagate the original read error.
   const input = createReadStream(path, { start: 0, end: MAX_VTT_BYTES, signal })
   const bytes = await buffer(input)
   if (bytes.length > MAX_VTT_BYTES) {
@@ -34,15 +42,16 @@ const readWebVtt = async (path: string, signal: AbortSignal): Promise<Result<str
 }
 
 /**
- * 選んだ字幕の WebVTT を取得する．同じ候補に複数の VTT 形式があれば元順の末尾を使う．
+ * Fetches the selected subtitle's WebVTT, using the last VTT format in source order if multiple exist.
  *
- * @param binaryPath - prepareBinary が返した実行ファイルの絶対パス．
- * @param info - この動画の字幕一覧．動画 ID と共通 HTTP ヘッダーを使う．
- * @param candidate - この一覧から selectSubtitleCandidate が選んだ候補．
- * @param signal - 字幕要求全体の中止・期限のシグナル．
- * @returns result は WebVTT 全文を持つ成功，またはコマンドの異常終了，本文の上限超過，署名不正に対応する失敗を返す．
- * cleanup は子プロセスの終了と一時ディレクトリの削除結果を返す．
- * @throws 開始前に中止されていればその理由．開始後の中止や，ファイル操作などで生じた例外は result の拒否で伝える．
+ * @param binaryPath - Absolute executable path returned by prepareBinary.
+ * @param info - Subtitle metadata supplying the video ID and shared HTTP headers.
+ * @param candidate - Candidate chosen by selectSubtitleCandidate from this list.
+ * @param signal - Signal for cancellation or deadline expiry of the whole request.
+ * @returns The result contains the full WebVTT text or a failure for abnormal exit, excess size, or an invalid signature.
+ * The cleanup promise reports child termination and temporary directory removal.
+ * Later cancellation, an unusable candidate, and process or filesystem errors reject result.
+ * @throws The abort reason if the request is already cancelled.
  */
 export const fetchSelectedWebVtt = (
   binaryPath: string,
@@ -54,6 +63,12 @@ export const fetchSelectedWebVtt = (
   let directory: string | undefined
   let processCleanup: ReturnType<typeof runYtDlp>['cleanup'] | undefined
 
+  /**
+   * Downloads the selected format into this request's temporary directory.
+   *
+   * @returns Validated subtitle text or a failure from the command or file validation.
+   * @throws Rejects for an unusable candidate, cancellation, or a process or filesystem error.
+   */
   const download = async () => {
     const format = candidate.vttFormats.at(-1)
     if (format?.ext !== 'vtt' || !format.url) {
@@ -61,7 +76,7 @@ export const fetchSelectedWebVtt = (
     }
 
     const manual = candidate.subtitleType === 'manual'
-    // selected は保存用の固定タグ．元のタグや署名付き URL をファイル名に含めない．
+    // Use a fixed tag in filenames to avoid including source tags or signed URLs.
     const downloadInfo = {
       id: info.id,
       title: info.id,
@@ -79,7 +94,7 @@ export const fetchSelectedWebVtt = (
       [
         '--load-info-json',
         infoPath,
-        // 入力 JSON には動画形式を含めず，選んだ字幕だけを保存する．
+        // Keep only the selected subtitles in the input JSON, excluding video formats.
         '--ignore-no-formats-error',
         manual ? '--write-subs' : '--write-auto-subs',
         '--sub-langs',
@@ -110,11 +125,16 @@ export const fetchSelectedWebVtt = (
     return readWebVtt(join(directory, 'subtitle.selected.vtt'), signal)
   }
 
+  /**
+   * Removes temporary files when child termination is confirmed.
+   *
+   * @returns A closed status or an unconfirmed status with the cause and any retained directory.
+   */
   const cleanUp = async () => {
     try {
       const state = await processCleanup
       if (state?.status === 'unconfirmed') {
-        // 終了未確認の子が書き込んでいる可能性があるため，作業場所を残す．
+        // Preserve the workspace if a child whose exit is unconfirmed could still be writing.
         return { ...state, directory }
       }
       if (directory !== undefined) {

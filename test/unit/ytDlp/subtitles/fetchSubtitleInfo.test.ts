@@ -26,6 +26,13 @@ const success = {
   stderr: 'warning',
 }
 
+/**
+ * Exercise a malformed subtitle listing.
+ *
+ * @param stdout - Raw standard output from the listing command.
+ * @returns Resolves to the checked subtitle list error.
+ * @throws Rejects if the result or cleanup handle differs from the expectation.
+ */
 const expectInvalidList = async (stdout: string) => {
   vi.mocked(runYtDlp).mockReturnValue({
     result: Promise.resolve({ ...success, stdout }),

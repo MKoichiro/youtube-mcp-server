@@ -16,7 +16,14 @@ const serverUrl = new URL('../../dist/src/index.js', import.meta.url)
 const fixtureUrl = new URL('../fixtures/shutdownBootstrap.ts', import.meta.url).href
 type Trigger = 'eof' | 'SIGINT' | 'SIGTERM'
 
-/** 実 SDK と logger を起動し，終了要求後の stderr と終了コードを回収する． */
+/**
+ * Start the SDK and logger and collect stderr and the exit code after requesting shutdown.
+ *
+ * @param trigger - EOF or the signal that requests shutdown.
+ * @param options - Overrides for pending SDK work, exit state and shutdown behavior. Defaults to the ordinary server fixture.
+ * @returns Resolves with the exit status, logs, timing and observations about repeated signals and HTTP disconnection.
+ * @throws Rejects on a fixture or child error, premature exit, or startup or shutdown timeout.
+ */
 const runServer = async (
   trigger: Trigger,
   options: {
@@ -35,7 +42,7 @@ const runServer = async (
   const httpServer =
     options.pendingSdk === 'http'
       ? await createYoutubeHttpServer((_request, response) => {
-          // 応答ヘッダーを保留し，SDK の signal による接続切断を親側で観測する．
+          // Withhold response headers so the parent can observe disconnection when the SDK signal fires.
           response.once('close', () => {
             httpConnectionClosed = true
             onHttpClose?.()
@@ -58,7 +65,7 @@ const runServer = async (
           NODE_OPTIONS: '',
           LOG_LEVEL: options.pendingSdk ? 'debug' : 'info',
           YOUTUBE_API_KEY: 'test-api-key',
-          // 親環境の試験条件を引き継がず，各ケースの指定で必ず上書きする．
+          // Override the parent environment with the settings for each test.
           SHUTDOWN_TEST_EXIT_CODE: options.exitCode?.toString() ?? '',
           SHUTDOWN_TEST_KEEP_ALIVE: options.keepAlive ? '1' : '0',
           SHUTDOWN_TEST_DELAYED_CLOSE_FAILURE: options.delayedCloseFailure ? '1' : '0',
@@ -73,7 +80,7 @@ const runServer = async (
     throw cause
   }
   const closed = new Promise<void>((resolve) => child.once('close', () => resolve()))
-  // IPC を加えた stdio は型定義上 nullable になるため，pipe を確認した参照を以後使う．
+  // Adding IPC makes the stdio types nullable. Keep the verified pipe references for subsequent use.
   const { stdin, stdout: serverStdout, stderr: serverStderr } = child
   if (stdin === null || serverStdout === null || serverStderr === null) {
     child.kill('SIGKILL')
@@ -90,12 +97,17 @@ const runServer = async (
   let startedRequests = 0
   let requestedTools = false
   let onTimeout: (() => void) | undefined
+  /**
+   * Request shutdown once and start the shutdown timer.
+   *
+   * @returns No value. Sends the chosen signal or closes stdin.
+   */
   const stop = (): void => {
     if (stoppedAt !== undefined) {
       return
     }
     stoppedAt = performance.now()
-    // 起動の待機時間を終了処理へ持ち込まず，停止要求後の上限は別に計測する．
+    // Measure the shutdown timeout from the stop request, independently of the startup wait.
     clearTimeout(timer)
     timer = setTimeout(() => onTimeout?.(), 4_000)
     if (trigger === 'eof') {
@@ -117,8 +129,13 @@ const runServer = async (
       httpConnectionClosed: boolean
     }>((resolve, reject) => {
       let exit: { code: number | null; signal: NodeJS.Signals | null } | undefined
+      /**
+       * Settle the observation when all required shutdown events have arrived.
+       *
+       * @returns No value. Resolves the test result after exit and any required HTTP disconnect.
+       */
       const complete = (): void => {
-        // HTTP 接続の終了を，fixture.close による後始末より前に確認する．
+        // Verify HTTP disconnection before fixture.close performs cleanup.
         if (exit === undefined || (httpServer !== undefined && !httpConnectionClosed)) {
           return
         }
@@ -186,7 +203,7 @@ const runServer = async (
             )
           }
         } else if (options.delayedCloseFailure) {
-          // initialize の応答で，close を差し替えた server の生成完了を確認する．
+          // Wait for initialization to confirm creation of the server with the replacement close method.
           stop()
         }
       })
@@ -224,6 +241,13 @@ const runServer = async (
   }
 }
 
+/**
+ * Parse the server's complete log output.
+ *
+ * @param output - Captured newline-delimited JSON text.
+ * @returns The log records in emission order.
+ * @throws SyntaxError if a line is not valid JSON.
+ */
 const parseRecords = (output: string): Record<string, unknown>[] =>
   output
     .trim()
@@ -231,7 +255,7 @@ const parseRecords = (output: string): Record<string, unknown>[] =>
     .map((line) => JSON.parse(line) as Record<string, unknown>)
 
 describe('server shutdown', { timeout: 20_000 }, () => {
-  // 正常終了：EOF と各シグナルを同じ終了経路へ接続し，最後のログを欠損させない．
+  // Route EOF and each signal through the same shutdown path and preserve the final log record.
   it.each(
     caseRows(cases.normalShutdown, {
       eof: { trigger: 'eof', reason: 'CONNECTION_CLOSED', code: 0 },
@@ -250,7 +274,7 @@ describe('server shutdown', { timeout: 20_000 }, () => {
     ])
   })
 
-  // 回帰：SDK が EOF で先に close を開始した場合も，非同期の失敗を logger の終了前に記録する．
+  // When the SDK begins closing on EOF, log an asynchronous failure before logger shutdown.
   it.each(
     caseRows(cases.delayedCloseFailure, {
       eof: 'eof',
@@ -283,7 +307,7 @@ describe('server shutdown', { timeout: 20_000 }, () => {
     expect(result.stderr).not.toContain('Delayed close failure')
   })
 
-  // 実通信：ローカル HTTP に到達した SDK 要求を，接続終了に伴う中止で切断する．
+  // Abort the SDK's active request to the local HTTP server when the connection closes.
   it.each(
     caseRows(cases.sdkRequestCancellation, {
       eof: { trigger: 'eof', code: 0 },
@@ -316,7 +340,7 @@ describe('server shutdown', { timeout: 20_000 }, () => {
     )
   })
 
-  // 待機制御：中止後の拒否を遅らせ，すべての Tool が中止を記録するまで終了処理が待つ．
+  // Delay rejection after cancellation and verify shutdown waits for every tool to log cancellation.
   it.each(
     caseRows(cases.delayedToolCancellation, {
       eof: { trigger: 'eof', code: 0 },
@@ -333,7 +357,7 @@ describe('server shutdown', { timeout: 20_000 }, () => {
     expect(result.code).toBe(code)
     expect(result.signal).toBeNull()
     expect(result.stderr.endsWith('\n')).toBe(true)
-    // 接続終了後の Tool 応答は送られず，initialize の応答だけが残る．
+    // After disconnection only the initialization response remains. The tool response cannot be sent.
     expect(parseRecords(result.stdout).map((record) => record.id)).toEqual([1])
     expect(stoppingIndex).toBeGreaterThanOrEqual(0)
     expect(records.filter((record) => record.event === 'mcp.runtime_failed')).toEqual([])
@@ -350,7 +374,7 @@ describe('server shutdown', { timeout: 20_000 }, () => {
     }
   })
 
-  // 終了期限：中止に応じない Tool と他の I/O が残っていても，待機を打ち切る．
+  // Stop waiting at the deadline even when a tool ignores cancellation and other I/O remains active.
   it(caseTitle(cases.pendingToolDeadline), async () => {
     const result = await runServer('eof', { pendingSdk: 'stalled', keepAlive: true })
     const records = parseRecords(result.stderr)
@@ -367,7 +391,7 @@ describe('server shutdown', { timeout: 20_000 }, () => {
     ])
   })
 
-  // 終了期限：他の I/O が残っていても，共通の 1 秒期限で終了する．
+  // Enforce the shared one-second shutdown deadline while other I/O remains active.
   it(caseTitle(cases.shutdownDeadline), async () => {
     const result = await runServer('eof', { keepAlive: true })
     expect(result.code).toBe(0)
@@ -376,7 +400,7 @@ describe('server shutdown', { timeout: 20_000 }, () => {
     expect(result.elapsedMs).toBeLessThan(3_000)
   })
 
-  // 終了コード：通常終了やシグナルの既定値より，既に設定されている異常終了コードを優先する．
+  // Give an existing failure exit code precedence over normal and signal defaults.
   it.each(
     caseRows(cases.existingExitCode, {
       eof: 'eof',
@@ -394,7 +418,7 @@ describe('server shutdown', { timeout: 20_000 }, () => {
     })
   })
 
-  // 重複通知：EOF の後始末を SIGINT の受信まで保留し，受信確認後も最初の終了理由とコードを保つ．
+  // Delay EOF cleanup until SIGINT arrives and preserve the first shutdown reason and exit code.
   it(caseTitle(cases.firstShutdownReason), async () => {
     const result = await runServer('eof', { delayedCloseFailure: true, repeatShutdown: true })
     const stopping = parseRecords(result.stderr).filter(
@@ -409,7 +433,7 @@ describe('server shutdown', { timeout: 20_000 }, () => {
     ])
   })
 
-  // 起動失敗：接続方式によらず，クライアント生成の失敗を構造化ログへ記録して停止する．
+  // Log client creation failure as a structured startup error and stop on either transport.
   it.each(
     caseRows(cases.clientCreationFailure, {
       stdio: 'stdio',
@@ -450,7 +474,7 @@ describe('server shutdown', { timeout: 20_000 }, () => {
     expect(stderr).not.toContain('private-client-failure')
   })
 
-  // 未捕捉の失敗：原因の詳細を出力せずに構造化ログへ記録し，共通の終了処理で停止する．
+  // Record an uncaught failure without exposing cause details and use the common shutdown path.
   it.each(
     caseRows(cases.uncaughtFailure, {
       exception: 'exception',
@@ -477,7 +501,7 @@ describe('server shutdown', { timeout: 20_000 }, () => {
     let signaled = false
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
       stderr += chunk
-      // 起動ログの出力後は，未捕捉の失敗を記録する処理が登録済み．
+      // The uncaught-failure handler is installed by the time startup emits its log.
       if (!signaled && stderr.includes('"event":"server.starting"')) {
         signaled = true
         child.kill('SIGUSR2')

@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** ログインで取得したチャンネル一覧から登録先を一意に特定する条件． */
+/** Identify a single channel to register from the list returned during login. */
 export const parseLoginChannelSuite = {
   testFile: 'test/unit/auth/login/parseLoginChannel.test.ts',
   cases: {

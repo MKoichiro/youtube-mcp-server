@@ -11,13 +11,18 @@ import { runWithTranscriptDeadlineSuite } from '#test/cases/unit/tools/getVideoT
 const cases = runWithTranscriptDeadlineSuite.cases
 const timeoutMs = 50_000
 const reason = { message: 'client cancelled' }
+/**
+ * Simulates work that remains pending across a deadline.
+ *
+ * @returns A promise that never settles.
+ */
 const pending = () => new Promise<never>(() => {})
 const unexpected = new DOMException('Foreign timeout.', 'TimeoutError')
 const page = success('page')
 
 let now: number
 beforeEach(() => {
-  // タイマーを発火させずに，同期処理中の経過時間だけを進められるようにする．
+  // Advance elapsed synchronous time without firing timers.
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   now = 120
   vi.spyOn(performance, 'now').mockImplementation(() => now)
@@ -32,11 +37,24 @@ afterEach(() => {
   }
 })
 
+/**
+ * Advances both the monotonic test clock and its timers.
+ *
+ * @param elapsed - Elapsed time in milliseconds.
+ * @returns No value.
+ */
 const advanceTimers = (elapsed: number) => {
   now += elapsed
   vi.advanceTimersByTime(elapsed)
 }
 
+/**
+ * Checks the classified transcript deadline failure.
+ *
+ * @param result - Result from the deadline wrapper.
+ * @returns No value.
+ * @throws Fails if the error name, code, or timeout differs.
+ */
 const expectTimeout = (result: Result<unknown>) => {
   expect(result).toMatchObject({
     ok: false,
@@ -68,9 +86,21 @@ describe('runWithTranscriptDeadline', () => {
 
   it.each(
     caseRows(cases.exception, {
+      /**
+       * Simulates an exception unrelated to the request deadline.
+       *
+       * @returns Never returns normally.
+       * @throws Throws the test's unrelated timeout exception.
+       */
       synchronous: () => {
         throw unexpected
       },
+      /**
+       * Simulates an asynchronous exception unrelated to the deadline.
+       *
+       * @returns A promise rejecting with the unrelated timeout exception.
+       * @throws Rejects with the test's unrelated exception.
+       */
       asynchronous: () => Promise.reject(unexpected),
     }),
   )('$name', async ({ data }) => {
@@ -116,7 +146,7 @@ describe('runWithTranscriptDeadline', () => {
     const signal = run.mock.calls[0]?.[0]
     assert.isDefined(signal)
 
-    // タイマー通知は届いたが，単調時計では元の期限までまだ 0.5 ms 残っている．
+    // The timer has fired while the monotonic clock still shows 0.5 ms until the original deadline.
     now += timeoutMs - 0.5
     vi.advanceTimersByTime(timeoutMs)
     expect(signal.aborted).toBe(false)
@@ -169,7 +199,7 @@ describe('runWithTranscriptDeadline', () => {
   it(caseTitle(cases.cancellationWins), async () => {
     const controller = new AbortController()
     const response = runWithTranscriptDeadline(controller.signal, pending)
-    // 期限はすでに通知済みだが，応答は次のマイクロタスクで確定する．
+    // The deadline has fired and the response settles on the next microtask.
     advanceTimers(timeoutMs)
     controller.abort(reason)
     await expect(response).rejects.toBe(reason)

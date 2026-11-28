@@ -14,6 +14,11 @@ vi.mock('#src/cli/runAuthCommand', () => ({ runAuthCommand: vi.fn() }))
 vi.mock('#src/logging/index', () => ({ abortLogging: vi.fn(), shutdownLogging: vi.fn() }))
 
 const cases = runAuthCliSuite.cases
+/**
+ * Snapshots the current interrupt and termination signal listeners.
+ *
+ * @returns The listener arrays for SIGINT and SIGTERM.
+ */
 const signalListeners = () => ({
   SIGINT: process.listeners('SIGINT'),
   SIGTERM: process.listeners('SIGTERM'),
@@ -91,7 +96,7 @@ describe('runAuthCli', () => {
     vi.mocked(runAuthCommand).mockImplementationOnce((_command, signal) => {
       signal.addEventListener('abort', aborted, { once: true })
       const second = data.first === 'SIGINT' ? 'SIGTERM' : 'SIGINT'
-      // この CLI が追加したリスナーだけを呼ぶ．テストランナーにはシグナルを送らない．
+      // Invoke only listeners installed by this CLI and leave the test runner's process signals alone.
       for (const name of [data.first, second] as const) {
         const listeners = process
           .listeners(name)

@@ -21,7 +21,7 @@ describe('formatIssuePath', () => {
     expect(formatIssuePath(path)).toBe(expected)
   })
 
-  // 表示用の表記であり，キーを JSONPath としてエスケープする契約ではない．
+  // The display format does not promise JSONPath escaping for keys.
   it(caseTitle(cases.pathImmutability), () => {
     const field = Symbol('field')
     const path = Object.freeze(['key.with.dot', field, 0])
@@ -32,7 +32,7 @@ describe('formatIssuePath', () => {
 })
 
 describe('formatValidationIssues', () => {
-  // 実装の整形関数から期待値を作らず，表示契約を固定値で確認する．
+  // Use fixed display expectations independent of the implementation formatter.
   it(caseTitle(cases.orderedDetails), () => {
     const error = new z.ZodError([
       { code: 'custom', path: ['items', 0, 'width'], message: 'Expected an integer' },

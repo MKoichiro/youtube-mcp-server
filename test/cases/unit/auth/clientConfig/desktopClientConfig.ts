@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Google のデスクトップ用設定と保管用設定の検証条件． */
+/** Validate the desktop Google client configuration and its stored representation. */
 export const desktopClientConfigSuite = {
   testFile: 'test/unit/auth/clientConfig/desktopClientConfig.test.ts',
   cases: {

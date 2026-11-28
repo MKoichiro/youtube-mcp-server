@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Linux の実際の flock を使い，別プロセスとの競合と継承した FD の所有期間を検証する． */
+/** Exercise Linux flock across processes and check ownership of inherited file descriptors. */
 export const wslAuthStoreLockSuite = {
   testFile: 'test/integration/auth/store/wsl/acquireWslAuthStoreWriteLock.test.ts',
   cases: {

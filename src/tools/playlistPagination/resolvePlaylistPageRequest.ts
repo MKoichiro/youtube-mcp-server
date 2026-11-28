@@ -14,12 +14,12 @@ import { decodePlaylistCursor } from './playlistCursorCodec.ts'
 export type { PlaylistItemsPageRequest, PlaylistPageRequest }
 
 /**
- * 自分の再生リストを 1 ページ取得する条件を決める．
+ * Resolves the API request for a page of owned playlists.
  *
- * @param input - 入力スキーマで検証済みの引数．初回は任意の `pageSize`，続きは `cursor` のみを受け取る．
- * @param activeChannelId - 今回の要求で使用する認可に対応するチャンネル ID．
- * @returns 初回はページサイズ（省略時は 50 件），続きは元のページサイズとページトークンを含む成功結果．
- * カーソルの形式が不正な場合や，Tool 名またはチャンネル ID が一致しない場合はエラー 2008 の失敗結果．
+ * @param input - Validated first-page settings or continuation cursor.
+ * @param activeChannelId - Channel authorized for this request.
+ * @returns Page size (default 50) and any continuation token, or error 2008 for an invalid cursor or
+ * a tool or channel mismatch.
  */
 export const resolveMyPlaylistsPageRequest = (
   input: ListMyPlaylistsInput,
@@ -37,13 +37,14 @@ export const resolveMyPlaylistsPageRequest = (
 }
 
 /**
- * 指定した再生リストの収録項目を 1 ページ取得する条件を決める．
+ * Resolves the API request for a page of playlist items.
  *
- * @param input - 入力スキーマで検証済みの引数．初回は `playlist` と任意の `pageSize`，続きは `cursor` のみを受け取る．
- * @param activeChannelId - 今回の要求で使用する認可に対応するチャンネル ID．
- * @returns 初回は正規化したリスト ID とページサイズ（省略時は 50 件）を含む成功結果．
- * 続きは元のリスト ID・ページサイズ・ページトークンを含む成功結果．
- * 初回の `playlist` が不正なら 2007，カーソルの形式が不正か Tool 名・チャンネル ID のいずれかが一致しなければ 2008 の失敗結果．
+ * @param input - Validated initial playlist reference and optional page size, or a continuation
+ * cursor.
+ *
+ * @param activeChannelId - Channel authorized for this request.
+ * @returns The normalized playlist ID, page size (default 50), and any continuation token. An
+ * invalid playlist fails with 2007 and an invalid or mismatched cursor with 2008.
  */
 export const resolvePlaylistItemsPageRequest = (
   input: ListPlaylistItemsInput,

@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** テスト用の保管庫に対して並行更新し，ロック取得から再読込・保存までを検証する． */
+/** Run concurrent store updates and verify locking, reloading and persistence. */
 export const wslAuthStoreSuite = {
   testFile: 'test/integration/auth/store/wsl/wslAuthStore.test.ts',
   cases: {

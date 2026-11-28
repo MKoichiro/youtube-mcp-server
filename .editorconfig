@@ -1,16 +1,16 @@
-# このファイルより上のフォルダーにある EditorConfig を継承しない．
+# Stop looking for EditorConfig files in parent directories.
 root = true
 
 [*]
-# テキストは UTF-8，改行は LF，インデントは半角スペース 2 個に揃える．
+# Use UTF-8, LF line endings, and two spaces per indentation level.
 charset = utf-8
 end_of_line = lf
 indent_style = space
 indent_size = 2
-# ファイル末尾に改行を入れ，行末の不要な空白を取り除く．
+# End files with a newline and remove trailing whitespace.
 insert_final_newline = true
 trim_trailing_whitespace = true
 
 [*.md]
-# Markdown では行末の半角スペース 2 個に意味があるため，機械的に削除しない．
+# Preserve trailing spaces in Markdown because two spaces at the end of a line mark a hard line break.
 trim_trailing_whitespace = false

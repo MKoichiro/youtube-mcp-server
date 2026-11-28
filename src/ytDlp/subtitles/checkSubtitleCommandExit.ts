@@ -6,12 +6,12 @@ import type { runYtDlp } from '#src/ytDlp/process/runYtDlp'
 type YtDlpResult = Awaited<ReturnType<typeof runYtDlp>['result']>
 
 /**
- * 字幕取得に使った yt-dlp の終了状態を確認する．
+ * Checks the exit status of the yt-dlp subtitle command.
  *
- * @param stage - 一覧取得なら list，選択した字幕の本文取得なら download．
- * @param output - runYtDlp の result が返した終了状態と出力．
- * @returns 終了コードが 0 で終了シグナルがなければ成功．
- * それ以外は取得段階に対応する失敗を返し，終了コード・終了シグナル・標準エラーを cause に保持する．
+ * @param stage - Use list for track discovery or download for fetching the selected subtitle file.
+ * @param output - Exit status and output from runYtDlp's result.
+ * @returns Success for exit code zero with no exit signal.
+ * Otherwise, a stage-specific failure with exit code, signal, and stderr in the cause.
  */
 export const checkSubtitleCommandExit = (
   stage: 'list' | 'download',

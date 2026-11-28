@@ -7,18 +7,22 @@ import { failure, type Result, success } from '#src/result/index'
 import { VIDEO_ID_REGEX } from '#src/videoId'
 
 /**
- * YouTube が返す続きのトークン．省略または null は最終ページを表す．
+ * Validates a nonempty YouTube page token. Null or omission denotes the last page.
  *
- * @example `"page-2"`
+ * @example
+ * ```ts
+ * nextPageTokenSchema.parse('page-2')
+ * ```
  */
 const nextPageTokenSchema = z.string().min(1).nullish()
 
 /**
- * playlists.list の応答を，取得順のリストと次のページトークンに変換する．
+ * Converts a playlists.list response to ordered playlists and the next token.
  *
  * @example
- * ```json
- * {"items":[{"id":"PL123","snippet":{"title":"演習"},"contentDetails":{"itemCount":0}}]}
+ * ```ts
+ * myPlaylistsResponseSchema.parse({ items: [{ id: 'PL123', contentDetails: { itemCount: 0 } }] })
+ * // { playlists: [{ playlistId: 'PL123', title: null, itemCount: 0 }], nextPageToken: null }
  * ```
  */
 const myPlaylistsResponseSchema = z
@@ -42,11 +46,12 @@ const myPlaylistsResponseSchema = z
   }))
 
 /**
- * playlistItems.list の応答を，収録順の動画と次のページトークンに変換する．
+ * Converts a playlistItems.list response to ordered items and the next token.
  *
  * @example
- * ```json
- * {"items":[{"snippet":{"title":"演習","resourceId":{"videoId":"01234567890"}}},{}],"nextPageToken":"page-2"}
+ * ```ts
+ * playlistItemsResponseSchema.parse({ items: [{ snippet: { title: 'Practice' } }], nextPageToken: 'page-2' })
+ * // { items: [{ videoId: null, title: 'Practice' }], nextPageToken: 'page-2' }
  * ```
  */
 const playlistItemsResponseSchema = z
@@ -72,27 +77,27 @@ const playlistItemsResponseSchema = z
   }))
 
 /**
- * playlists.list の成功応答を検証・変換した 1 ページ．
+ * Validated and transformed page from playlists.list.
  *
  * @useDeclaredType
  */
 export type MyPlaylistsApiPage = z.output<typeof myPlaylistsResponseSchema>
 
 /**
- * playlistItems.list の成功応答を検証・変換した 1 ページ．
+ * Validated and transformed page from playlistItems.list.
  *
  * @useDeclaredType
  */
 export type PlaylistItemsApiPage = z.output<typeof playlistItemsResponseSchema>
 
 /**
- * 一覧の応答を検証し，不正な値の位置を応答形式エラーに記録する．
+ * Validates one listing response and records the location of any malformed value.
  *
- * @typeParam Page - スキーマで変換した後の 1 ページの型．
- * @param schema - 今回の一覧 API に対応する応答スキーマ．
- * @param data - JSON として読み取った API 応答．
- * @returns 変換済みのページ，または検証エラーの位置と説明を持つ 3006 の失敗結果．
- * @throws 入力オブジェクトの getter などが投げた例外をそのまま伝える．
+ * @typeParam Page - Parsed page produced by the schema.
+ * @param schema - Response schema for the requested API method.
+ * @param data - Unvalidated JSON response.
+ * @returns The parsed page or error 3006 with the validation issue's location and description.
+ * @throws Propagates exceptions thrown by property access on the supplied input.
  */
 const parsePlaylistPage = <Page>(schema: z.ZodType<Page>, data: unknown): Result<Page> => {
   const parsed = schema.safeParse(data)
@@ -105,21 +110,21 @@ const parsePlaylistPage = <Page>(schema: z.ZodType<Page>, data: unknown): Result
 }
 
 /**
- * 自分の再生リスト一覧を 1 ページ読み取る．
+ * Reads one page of playlists owned by the active channel.
  *
- * @param data - playlists.list が返した，構造未検証の JSON 本体．
- * @returns リスト ID・タイトル・本数と次のページトークンを含む成功結果，または応答形式エラー．
- * @throws 入力オブジェクトの getter などが投げた例外をそのまま伝える．
+ * @param data - Unvalidated playlists.list response body.
+ * @returns Playlist IDs, titles, counts, and the next token, or a response validation failure.
+ * @throws Propagates exceptions thrown by property access on the supplied input.
  */
 export const parseMyPlaylistsResponse = (data: unknown) =>
   parsePlaylistPage(myPlaylistsResponseSchema, data)
 
 /**
- * 指定リストの収録項目を，順序と重複を保って 1 ページ読み取る．
+ * Reads one page of playlist items, preserving order and duplicates.
  *
- * @param data - playlistItems.list が返した，構造未検証の JSON 本体．
- * @returns 動画 ID・タイトルと次のページトークンを含む成功結果，または応答形式エラー．
- * @throws 入力オブジェクトの getter などが投げた例外をそのまま伝える．
+ * @param data - Unvalidated playlistItems.list response body.
+ * @returns Video IDs, titles, and the next token, or a response validation failure.
+ * @throws Propagates exceptions thrown by property access on the supplied input.
  */
 export const parsePlaylistItemsResponse = (data: unknown) =>
   parsePlaylistPage(playlistItemsResponseSchema, data)

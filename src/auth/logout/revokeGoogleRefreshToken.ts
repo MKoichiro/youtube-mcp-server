@@ -5,14 +5,24 @@ import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
 
 const REVOCATION_TIMEOUT_MS = 10_000
+/**
+ * Identifies Google's response for a refresh token that is already invalid.
+ *
+ * @example
+ * ```json
+ * {
+ *   "error": "invalid_token"
+ * }
+ * ```
+ */
 const invalidTokenSchema = z.object({ error: z.literal('invalid_token') })
 
 /**
- * 保管庫の取り消し待ち更新トークン 1 件を Google に送信し，進捗を保存できるか判定する．
+ * Revoke one pending refresh token with Google before recording progress.
  *
- * @param refreshToken - この環境の解除中記録から取得した Google の更新トークン．
- * @param signal - 端末からの一括解除の中断を伝えるシグナル．
- * @returns 取り消し成功または対象トークンの失効を確認したら成功．未確認は 3231，中断は 3232．
+ * @param refreshToken - Token from the store's revocation queue.
+ * @param signal - Cancels the terminal logout operation.
+ * @returns Success without a value if revoked or already invalid, error 3231 if unconfirmed, or error 3232 if canceled.
  */
 export const revokeGoogleRefreshToken = async (
   refreshToken: string,

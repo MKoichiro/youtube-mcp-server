@@ -15,6 +15,13 @@ import { expectFailureResult } from '#test/helpers/resultAssertions'
 const cases = startLoginCallbackListenerSuite.cases
 const state = 'example'
 const callback = '/?state=example&code=sample'
+/**
+ * Start a loopback callback listener with the test state.
+ *
+ * @param signal - Login cancellation signal. Defaults to a fresh signal.
+ * @returns The disposable listener.
+ * @throws The application error if startup fails.
+ */
 const open = async (signal = new AbortController().signal) => {
   const started = await startLoginCallbackListener(state, signal)
   if (!started.ok) {
@@ -23,6 +30,14 @@ const open = async (signal = new AbortController().signal) => {
   return started.data
 }
 
+/**
+ * Request a path on the loopback listener.
+ *
+ * @param uri - Listener's base URI.
+ * @param path - Path and query to send.
+ * @returns The HTTP status and body.
+ * @throws Rejects if the request or response read fails.
+ */
 const send = async (uri: string, path: string) => {
   const response = await new Promise<IncomingMessage>((resolve, reject) => {
     get(new URL(path, uri), { agent: false }, resolve).once('error', reject)
@@ -30,6 +45,13 @@ const send = async (uri: string, path: string) => {
   return { status: response.statusCode, body: await text(response) }
 }
 
+/**
+ * Verify the listener's address and rebind its port with a temporary server.
+ *
+ * @param uri - Callback URI returned by the listener.
+ * @returns Resolves after the probe binds and closes.
+ * @throws If the address is unexpected or the port cannot be rebound.
+ */
 const expectPortReleased = async (uri: string) => {
   const address = new URL(uri)
   expect(address.protocol).toBe('http:')
@@ -46,6 +68,14 @@ const expectPortReleased = async (uri: string) => {
   }
 }
 
+/**
+ * Assert a callback listener failure.
+ *
+ * @param result - Outcome from listener startup or callback handling.
+ * @param expected - Expected name, numeric code and optional reason.
+ * @returns No value.
+ * @throws If the result succeeds or its error fields differ from the expectation.
+ */
 const expectListenerFailure = (
   result: Result<unknown>,
   expected: { name: ErrorName; code: number; params?: { reason: string } },
@@ -197,6 +227,11 @@ describe('startLoginCallbackListener', () => {
     if (!(server instanceof Server)) {
       throw new Error('Expected the HTTP listener.')
     }
+    /**
+     * Abort login while testing the callback listener.
+     *
+     * @returns No value.
+     */
     const abort = () => controller.abort()
     if (data.abortFirst) {
       server.prependOnceListener('request', abort)

@@ -1,15 +1,19 @@
 import type { YtDlpAssetName } from '#src/ytDlp/binary/release'
 
-/** Linux 向け配布物を区別する C ライブラリの種類． */
+/**
+ * C library families used to select Linux release assets.
+ *
+ * @inline
+ */
 export type LinuxCLibrary = 'glibc' | 'musl'
 
 /**
- * 実行環境に対応する，指定版の yt-dlp の配布ファイル名を返す．
+ * Selects the pinned yt-dlp asset name for the execution environment.
  *
- * @param platform - `process.platform` が示す OS．
- * @param arch - `process.arch` が示す Node.js の CPU アーキテクチャ．
- * @param cLibrary - Linux で使う C ライブラリの種類．判別できない場合は省略する．
- * @returns 配布ファイル名．対応するものを特定できない場合は `undefined`．
+ * @param platform - Operating system reported by process.platform.
+ * @param arch - Node.js CPU architecture reported by process.arch.
+ * @param cLibrary - C library used on Linux. Omit when unknown.
+ * @returns Asset name, or undefined if the platform cannot be matched.
  *
  * @example
  * ```ts

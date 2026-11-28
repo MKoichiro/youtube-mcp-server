@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** WSL2 の既定保管庫での連携記録の検索，件数と再施錠の扱いを検証する． */
+/** Check item lookup, match counts and locking the default WSL2 store again. */
 export const findWslAuthStoreItemSuite = {
   testFile: 'test/unit/auth/store/wsl/findWslAuthStoreItem.test.ts',
   cases: {

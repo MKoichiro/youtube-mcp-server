@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Windows の停止コマンド呼び出しに関する条件と期待結果． */
+/** Cover the Windows command used to stop a process. */
 export const terminateWindowsYtDlpTreeSuite = {
   testFile: 'test/unit/ytDlp/process/terminateWindowsYtDlpTree.test.ts',
   cases: {

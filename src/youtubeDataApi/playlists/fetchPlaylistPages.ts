@@ -8,26 +8,26 @@ import {
 } from './createPlaylistListParams.ts'
 import { parseMyPlaylistsResponse, parsePlaylistItemsResponse } from './parsePlaylistResponses.ts'
 
-/** 一覧を 1 ページ取得する条件．pageToken は続きのページにだけ含める． */
+/** Playlist listing parameters. Only continuation requests include a page token. */
 export interface PlaylistPageRequest {
   readonly pageSize: number
   readonly pageToken?: string
 }
 
-/** 収録項目を 1 ページ取得する条件．playlistId は初回・続きともに正規化済みの ID． */
+/** Playlist item request parameters. Every page uses the normalized playlist ID. */
 export interface PlaylistItemsPageRequest extends PlaylistPageRequest {
   readonly playlistId: string
 }
 
 /**
- * 使用中のチャンネルが所有する再生リストを，playlists.list で 1 ページ取得する．
+ * Fetches one page of playlists owned by the active channel using playlists.list.
  *
- * @param request - 初回はページサイズ，続きは同じサイズと復元済みのページトークン．
- * @param youtubeClient - 今回の要求で選択中のチャンネルの認可を設定した YouTube クライアント．
- * @param signal - 一覧要求の中止を知らせるシグナル．
- * @returns 成功時はリストの配列と次のページトークン（最終ページは null）を持つ結果．
- * 取得が失敗した場合はその失敗結果，応答の構造が不正な場合は 3006 の失敗結果．
- * @throws 要求が中止された場合，signal.reason で Promise が拒否される．
+ * @param request - Page size and optional continuation token.
+ * @param youtubeClient - Client authorized for the channel selected for this request.
+ * @param signal - Request cancellation signal.
+ * @returns A promise resolving to playlists and the next token (null on the last page), a retrieval
+ * failure, or error 3006 for a malformed response.
+ * @throws Rejects with the signal's reason on cancellation.
  */
 export const fetchMyPlaylistsPage = async (
   request: PlaylistPageRequest,
@@ -48,14 +48,15 @@ export const fetchMyPlaylistsPage = async (
 }
 
 /**
- * 指定した再生リストの収録項目を，playlistItems.list で 1 ページ取得する．
+ * Fetches one page of playlist items using playlistItems.list.
  *
- * @param request - 正規化済みのリスト ID，ページサイズ，続きの場合は復元済みのページトークン．
- * @param youtubeClient - 今回の要求で選択中のチャンネルの認可を設定した YouTube クライアント．
- * @param signal - 一覧要求の中止を知らせるシグナル．
- * @returns 成功時は収録順の項目と次のページトークン（最終ページは null）を持つ結果．
- * 閲覧できた空のリストは空配列で成功する．取得の失敗はそのまま返し，応答の構造が不正なら 3006 を返す．
- * @throws 要求が中止された場合，signal.reason で Promise が拒否される．
+ * @param request - Normalized playlist ID, page size, and optional continuation token.
+ * @param youtubeClient - Client authorized for the channel selected for this request.
+ * @param signal - Request cancellation signal.
+ * @returns A promise resolving to the ordered items and next token (null on the last page), a
+ * retrieval failure, or error 3006 for a malformed response. An accessible empty playlist succeeds
+ * with an empty array.
+ * @throws Rejects with the signal's reason on cancellation.
  */
 export const fetchPlaylistItemsPage = async (
   request: PlaylistItemsPageRequest,

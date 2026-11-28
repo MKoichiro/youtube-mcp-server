@@ -9,7 +9,7 @@ import { resultSuite } from '#test/cases/unit/result/result'
 const cases = resultSuite.cases
 
 describe('success', () => {
-  // falsy な値も有効な成功値であり，欠損扱いへ変換したり error を加えたりしない．
+  // Preserve falsy success values without marking them missing or adding an error.
   it.each(
     caseRows(cases.successfulValue, {
       zero: 0,
@@ -22,7 +22,7 @@ describe('success', () => {
     expect(success(data)).toStrictEqual({ ok: true, data })
   })
 
-  // 呼び出し元が持つオブジェクトを複製しない契約を，参照の同一性で確認する．
+  // Compare references to verify that the caller's object is retained.
   it(caseTitle(cases.successReference), () => {
     const data = Object.freeze({ videoId: 'dQw4w9WgXcQ', thumbnails: Object.freeze([]) })
     const result = success(data)
@@ -33,11 +33,16 @@ describe('success', () => {
 })
 
 describe('failure', () => {
-  // 失敗を検出した場所と元例外の情報を保ち，結果生成ヘルパーのフレームを診断位置にしない．
+  // Keep the detection site and original exception visible above the result helper in diagnostics.
   it(caseTitle(cases.classifiedFailure), () => {
     const cause = new Error('original connection failure')
     const causeStack = cause.stack
     const params = { timeoutMs: 10_000 }
+    /**
+     * Creates a timeout failure at a predictable call site.
+     *
+     * @returns The failure result containing the supplied parameters and cause.
+     */
     const detectFailure = () => failure('YOUTUBE_TIMEOUT', { params, cause })
     const result = detectFailure()
 
@@ -56,7 +61,7 @@ describe('failure', () => {
     expect(result.error.stack).not.toContain('at new AppError')
   })
 
-  // 固定文言の失敗では options が不要で，省略した cause のプロパティも作らない．
+  // Fixed messages require no options and an omitted cause produces no property.
   it(caseTitle(cases.fixedFailure), () => {
     const result = failure('INPUT_INVALID_VIDEO')
 
@@ -66,7 +71,7 @@ describe('failure', () => {
     expect(Object.hasOwn(result.error, 'cause')).toBe(false)
   })
 
-  // 任意の診断情報は，直接の AppError 生成と同じ条件で受け取り，参照を維持する．
+  // Accept optional diagnostics on the same terms as direct AppError construction and preserve references.
   const cause = new Error('original validation failure')
   const params = {
     details: [{ path: '$.items.0.snippet.title', message: 'Expected a string or null' }],
@@ -116,7 +121,7 @@ describe('failure', () => {
     expect(Object.hasOwn(result.error, 'cause')).toBe(expectedCause !== undefined)
   })
 
-  // JavaScript は Error 以外も投げられるため，null・undefined・任意のオブジェクトも変換しない．
+  // Preserve null, undefined and arbitrary objects because JavaScript can throw any value.
   it.each(
     caseRows(cases.explicitFailureCause, {
       null: null,

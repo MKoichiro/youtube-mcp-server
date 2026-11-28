@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** OS の保管庫へ保存する通常時と一括解除中の状態の検証条件． */
+/** Validate OS store records in normal operation and during bulk disconnection. */
 export const authStoreStateSuite = {
   testFile: 'test/unit/auth/store/authStoreState.test.ts',
   cases: {

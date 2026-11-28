@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Google 側が確認した取り消し・失効と，保管庫に残して再試行する失敗を区別するケース． */
+/** Distinguish confirmed revocation or expiry from failures retained in the store for retry. */
 export const revokeGoogleRefreshTokenSuite = {
   testFile: 'test/unit/auth/logout/revokeGoogleRefreshToken.test.ts',
   cases: {

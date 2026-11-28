@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 字幕一覧・本文取得コマンドの終了判定と診断情報の検証条件． */
+/** Check exit classification and diagnostics for subtitle listing and download commands. */
 export const checkSubtitleCommandExitSuite = {
   testFile: 'test/unit/ytDlp/subtitles/checkSubtitleCommandExit.test.ts',
   cases: {

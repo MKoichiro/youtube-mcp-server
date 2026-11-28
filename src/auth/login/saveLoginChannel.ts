@@ -9,22 +9,22 @@ import { failure, type Result, success } from '#src/result/index'
 
 import type { LoginChannel } from './parseLoginChannel.ts'
 
-/** ブラウザーでの同意開始時の状態と，Google で照合した登録内容． */
+/** State captured before consent and registration verified with Google. */
 export interface SaveLoginChannelInput {
   readonly initialState: AuthStoreState | null
   readonly clientConfig: OAuthClientConfig
   readonly channel: LoginChannel
-  /** 今回発行された値か，更新に使用して同じチャンネル ID を再確認できた保管済みの値． */
+  /** Newly issued token or stored token verified against the same channel after refresh. */
   readonly refreshToken: { readonly source: 'issued' | 'verified-existing'; readonly value: string }
 }
 
 /**
- * 照合したチャンネルの認可を保管庫に保存し，最初の登録だけを自動で使用中にする．
+ * Save the verified authorization and automatically select the channel on first registration.
  *
- * @param withWriteLock - この環境の保管庫が提供する排他更新処理．
- * @param input - ログイン開始時に読んだ状態，使用したクライアント設定，照合済みのチャンネルと更新トークン．
- * @param signal - 待機中の中断を，保存内容を決める時点で確認するためのシグナル．
- * @returns 保存済み，または同じ内容が登録済みなら成功．中断，競合，保管庫の失敗は AppError を返す．
+ * @param withWriteLock - Serializes updates to this environment's store.
+ * @param input - Initial state, client credentials, verified channel and refresh token.
+ * @param signal - Checked inside the lock before deciding what to save.
+ * @returns Success without a value when saved or already present, or a cancellation, conflict or store failure.
  */
 export const saveLoginChannel = async (
   withWriteLock: WithAuthStoreWriteLock,

@@ -17,7 +17,7 @@ describe('getYtDlpRelease', () => {
       },
     } as const),
   )('$name', ({ data: { fileName, sha256 } }) => {
-    // 公開された配布情報を基準に，指定版の切り替えや照合値の取り違えを検出する．
+    // Check the pinned version and verification values against published distribution information.
     expect(getYtDlpRelease(fileName)).toEqual({
       version: '2026.10.26',
       fileName,

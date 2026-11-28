@@ -19,6 +19,13 @@ const cases = resolveWslAuthStoreCollectionSuite.cases
 const originalPlatform = process.platform
 const collection = '/org/freedesktop/secrets/collection/Example_2'
 const service = 'org.freedesktop.secrets'
+/**
+ * Encodes a D-Bus response for the mocked command.
+ *
+ * @param type - Signature of the returned value.
+ * @param data - Payload to encode.
+ * @returns A command result with a JSON stdout string.
+ */
 const reply = (type: string, data: unknown) => ({ stdout: JSON.stringify({ type, data }) })
 
 beforeEach(() => {

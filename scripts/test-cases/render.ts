@@ -1,7 +1,7 @@
 import type { ListedCase } from '#test/cases/types'
 
-// 列の順序とフィールドの対応を一か所で管理し，両形式で同じ表を生成する．
-// Expected result は説明文であり，テストが比較する値や実行時の合否ではない．
+// Share the column order and field mapping between the two output formats.
+// The Expected result column describes behavior independently of assertion values and runtime status.
 const columns = [
   { key: 'id', label: 'ID' },
   { key: 'title', label: 'Name' },
@@ -10,35 +10,51 @@ const columns = [
   { key: 'testFile', label: 'Test file' },
 ] as const satisfies readonly { key: keyof ListedCase; label: string }[]
 
-// 表の区切り・HTML・強調・コードなどとして解釈される記号を，数値文字参照にする．
-// 元の文字列に含まれる & も同時に処理するため，既存の文字参照も文字として表示できる．
-// 改行用の <br> は最後に挿入し，入力の文字列 "<br>" と区別する．
+/**
+ * Encode Markdown and HTML metacharacters as numeric character references.
+ * Encode ampersands in the same pass so existing character references display literally.
+ * Insert line breaks last to preserve literal "<br>" strings in the input.
+ *
+ * @param value - Original cell text, possibly containing markup or line breaks.
+ * @returns Escaped Markdown with embedded line breaks represented by HTML breaks.
+ */
 const markdownCell = (value: string): string =>
   value
     .replace(/[&<>\\|`*_[\]~]/g, (character) => `&#${character.charCodeAt(0)};`)
     .replace(/\r\n|\r|\n/g, '<br>')
 
-// 全セルを引用符で囲むことで，空文字・カンマ・セル内改行も同じ規則で扱う．
-// 値そのものは補正せず，CSV の構文として必要な引用符の二重化だけを行う．
+/**
+ * Quote every cell to handle empty strings, commas and embedded line breaks uniformly.
+ * Preserve cell values and double embedded quotes as required by CSV.
+ *
+ * @param value - Original text, including any quotes, commas or line breaks.
+ * @returns The quoted cell with embedded double quotes escaped.
+ */
 const csvCell = (value: string): string => `"${value.replaceAll('"', '""')}"`
 
 /**
- * 展開済みのケース説明から，同じ列・同じ行順の Markdown 表と CSV を生成する．
+ * Render expanded case descriptions as a Markdown table and CSV with identical columns and row order.
  *
  * @remarks
- * ファイル出力やテストの起動は行わず，入力の値・配列を変更しない．
- * Markdown ではセル内改行を br 要素へ変換し，CSV では元の改行を保持する．
- * レコード区切りは Markdown が LF，CSV が CRLF．空の一覧にも見出しを付ける．
- * 生成日時を含めないため，同じ説明定義からは同じ文字列を得られる．
+ * Render in memory and preserve the input values and array.
+ * Convert cell line breaks to br elements in Markdown and preserve them in CSV.
+ * Separate Markdown rows with LF and CSV records with CRLF. Include headers for an empty list.
+ * Omit timestamps to produce deterministic output for identical definitions.
  *
- * @param cases - listCases で取得した，パターンごとの説明一覧．
- * @returns BOM を付けず UTF-8 で保存するための，終端改行付きの二つの文字列．
+ * @param cases - Per-pattern case descriptions returned by listCases.
+ * @returns Markdown and CSV strings with final line breaks, ready to save as UTF-8 without a BOM.
  */
 export const renderCaseTables = (
   cases: readonly ListedCase[],
 ): { markdown: string; csv: string } => {
   const header = columns.map(({ label }) => label)
   const rows = cases.map((row) => columns.map(({ key }) => row[key]))
+  /**
+   * Render one Markdown table row.
+   *
+   * @param cells - Cell values in column order.
+   * @returns A pipe-delimited row containing the escaped cells.
+   */
   const markdownRow = (cells: readonly string[]): string =>
     `| ${cells.map(markdownCell).join(' | ')} |`
 

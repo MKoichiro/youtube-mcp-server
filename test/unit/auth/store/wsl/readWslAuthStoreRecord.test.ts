@@ -34,6 +34,12 @@ const location = {
 }
 const text = '日本語🎬\n'
 
+/**
+ * Configures a helper whose output and termination are controlled by the test.
+ *
+ * @param complete - Callback scheduled after spawn to emit output and completion.
+ * @returns No value.
+ */
 const prepareProcess = (complete: (child: EventEmitter & { stdout: PassThrough }) => void) => {
   const child = Object.assign(new EventEmitter(), { stdout: new PassThrough() })
   spawn.mockImplementationOnce(() => {

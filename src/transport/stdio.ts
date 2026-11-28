@@ -8,12 +8,12 @@ import {
 import type { ReportError } from '#src/server/lifecycle'
 
 /**
- * stdio 接続を開始し，接続終了をプロセスの起動処理へ通知する．
+ * Starts a stdio connection and reports its closure to the process runner.
  *
- * @param factory - 接続に対応する MCP インスタンスを生成する関数．
- * @param onConnectionClose - SDK の close 通知の後に呼ぶ接続終了の通知先．
- * @param reportError - 接続処理の障害を記録する関数．
- * @returns stdio 接続の終了を要求できる handle．
+ * @param factory - Factory for the MCP instance serving the connection.
+ * @param onConnectionClose - Callback invoked after the SDK reports the connection closed.
+ * @param reportError - Reports connection failures.
+ * @returns A handle for requesting closure of the stdio connection.
  */
 export const startStdioServer = (
   factory: McpServerFactory,

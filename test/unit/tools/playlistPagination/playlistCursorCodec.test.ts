@@ -19,15 +19,27 @@ const playlists = {
 } as const
 const items = { ...playlists, tool: 'list-playlist-items', playlistId: 'PL123' } as const
 
-// 期待する表現は実装の encoder を使わず，既知の JSON から作る．
+// Build the expected representation from known JSON independently of the production encoder.
 const commonJson = '{"version":1,"channelId":"UC123","pageSize":3,"pageToken":"next-page",'
 const playlistsJson = commonJson + '"tool":"list-my-playlists"}'
 const itemsJson = commonJson + '"tool":"list-playlist-items","playlistId":"PL123"}'
+/**
+ * Encodes test input without validating its contents.
+ *
+ * @param text - Text or bytes to encode.
+ * @returns The base64url representation without padding.
+ */
 const base64url = (text: string | Buffer): string => Buffer.from(text).toString('base64url')
 const playlistsCursor = base64url(playlistsJson)
 const itemsCursor = base64url(itemsJson)
 
-// 内部の呼び出し元が不正な値を渡した場合にも encode が検証することを確認する．
+/**
+ * Verify encode validates invalid runtime values from internal callers.
+ *
+ * @param value - Untyped candidate cursor fields.
+ * @returns No value.
+ * @throws Fails if encoding accepts the value or decoding produces a payload.
+ */
 const expectInvalidPayload = (value: unknown): void => {
   expect(() => encodePlaylistCursor(value as PlaylistCursorPayload)).toThrow(ZodError)
   expect(decodePlaylistCursor(base64url(JSON.stringify(value)))).toBeNull()
@@ -123,7 +135,7 @@ describe('playlistCursorCodec', () => {
       empty: '',
       alphabet: '/' + playlistsCursor,
       padding: playlistsCursor + '==',
-      // 最終文字 Q を R に替えると，同じバイト列を表すが未使用ビットが 0 にならない．
+      // Replacing the final Q with R preserves the decoded bytes but leaves the unused bits nonzero.
       tailBits: playlistsCursor.slice(0, -1) + 'R',
       newline: playlistsCursor + '\n',
       truncated: base64url(playlistsJson.slice(0, -1)),

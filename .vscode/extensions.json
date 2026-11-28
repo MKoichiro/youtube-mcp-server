@@ -1,5 +1,5 @@
 {
-  // リポジトリを開いた人に提案する拡張機能．自動インストールするわけではない．
+  // Recommend these extensions when the repository is opened. Installation is optional.
   "recommendations": [
     "dbaeumer.vscode-eslint",
     "esbenp.prettier-vscode",

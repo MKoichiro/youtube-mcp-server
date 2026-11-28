@@ -1,8 +1,10 @@
 # 実装構成とエラー・ログ API
 
+[English](../architecture.md)
+
 この文書は，機能を追加・修正する開発者向けに，基盤とアプリの分担，結果型，エラー生成，ログ記録の使い方を説明します．
 現在の実装を対象とし，将来機能の設計案は含めません．
-導入・起動手順は [README](../README.ja.md)，Tool のエラー応答の読み方は [エラー番号と対処](./guides/ja/errors.md) を参照してください．
+導入・起動手順は [README](../../../README.ja.md)，Tool のエラー応答の読み方は [エラー番号と対処](../../guides/ja/errors.md) を参照してください．
 出力されたログの読み方は [ログの仕様](./logging.md) を参照してください．
 ファイルパスはリポジトリルートからの相対パスです．
 コード例では，リポジトリ内の各ソースファイルから使える import エイリアスを使用します．
@@ -123,8 +125,8 @@ stdio では期限時の HTTP 接続切断は行いません．
 起動後の未捕捉の例外と Promise の拒否は，`runApplication` が `server.runtime_failed` を記録し，同じ終了処理へ進みます．
 `lifecycle` や transport は独自の終了期限を追加せず，共通の終了方針は `createProcessShutdown` が管理します．
 通常の HTTP 要求の拒否・切断はその要求だけを終了し，待受自体の障害とは区別します．
-待受ポート・許可ホスト・接続元の設定は，接続ガイドの [ポートや接続元を変更するとき](./guides/ja/connections.md#ポートや接続元を変更するとき) を参照してください．
-HTTP 要求のサイズ上限と受信期限は [README の HTTP 起動](../README.ja.md#streamable-http-で起動する場合) を参照してください．
+待受ポート・許可ホスト・接続元の設定は，接続ガイドの [ポートや接続元を変更するとき](../../guides/ja/connections.md#ポートや接続元を変更するとき) を参照してください．
+HTTP 要求のサイズ上限と受信期限は [README の HTTP 起動](../../../README.ja.md#streamable-http-で起動する場合) を参照してください．
 
 ## import と実行時の解決
 
@@ -160,7 +162,7 @@ E2E で試験用 TypeScript を事前に読み込む場合も，サーバー本�
 
 コンパイル後にもエイリアスは残るため，実行用の配置には `dist/` と依存パッケージに加え，`imports` を定義した `package.json` が必要です．
 `./` で始まる相対 import の `.ts` 拡張子は，TypeScript の `rewriteRelativeImportExtensions` で `.js` に書き換えます．
-禁止対象と整形の分担は，[開発手順のコード規約](./development.md#コードの規約と整形) を参照してください．
+禁止対象と整形の分担は，[開発手順のコード規約](./workflow.md#コードの規約と整形) を参照してください．
 
 ## 結果型とエラー
 

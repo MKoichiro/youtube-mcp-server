@@ -36,7 +36,7 @@ afterEach(() => {
 })
 
 describe('countTranscriptJsonCharacters', () => {
-  // 空の本文を持つ区間の JSON は 43 文字．期待値は製品の計数処理から作らない．
+  // An empty-text segment occupies 43 JSON characters. Keep this expectation independent of production counting.
   it.each(
     caseRows(cases.limits, {
       emptyText: { value: segment, maxChars: 100, expected: 43 },
@@ -112,6 +112,11 @@ describe('countTranscriptJsonCharacters', () => {
     const readText = vi.fn(() => '')
     const value = {
       ...segment,
+      /**
+       * Records whether serialization reads the segment text.
+       *
+       * @returns The text supplied by the read spy.
+       */
       get text() {
         return readText()
       },
@@ -144,11 +149,16 @@ describe('countTranscriptJsonCharacters', () => {
     const readText = vi.fn(() => text)
     const value = {
       ...segment,
+      /**
+       * Observes text access during JSON character counting.
+       *
+       * @returns The text supplied by the read spy.
+       */
       get text() {
         return readText()
       },
     }
-    // 本物の書記素イテレーターを使い，実時間ではなく next の呼び出しで期限を進める．
+    // Use the real grapheme iterator and advance the deadline on next calls independently of elapsed wall time.
     const segments = new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(
       JSON.stringify({ ...segment, text }),
     )

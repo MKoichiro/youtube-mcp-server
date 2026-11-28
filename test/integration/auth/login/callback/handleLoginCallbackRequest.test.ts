@@ -31,6 +31,14 @@ describe('handleLoginCallbackRequest', () => {
     return server.close
   })
 
+  /**
+   * Send a callback to the test server and inspect its response and handler outcome.
+   *
+   * @param path - Callback path and query relative to the server.
+   * @param options - Optional Node.js request settings. Defaults to the standard GET request.
+   * @returns The status, headers, body and handler result.
+   * @throws If the request fails or the response headers or handler count fail validation.
+   */
   const send = async (path: string, options: RequestOptions = {}) => {
     const received = await new Promise<IncomingMessage>((resolve, reject) => {
       const outgoing = request(new URL(path, server.rootUrl), options, resolve)

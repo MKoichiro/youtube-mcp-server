@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 一覧 API の各応答が持つ項目とトークンを読み取り，不正な値を診断する． */
+/** Read items and page tokens from list API responses and diagnose invalid values. */
 export const parsePlaylistResponsesSuite = {
   testFile: 'test/unit/youtubeDataApi/playlists/parsePlaylistResponses.test.ts',
   cases: {

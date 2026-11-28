@@ -10,7 +10,7 @@ import { failure, type Result, success } from '#src/result/index'
 
 import type { ActiveChannelAuthorization } from './readActiveChannelAuthorization.ts'
 
-/** 一覧要求に使うアクセストークンと，次の要求で同じ認可か照合するための保管情報． */
+/** Access token and corresponding stored credentials used to check subsequent list requests. */
 export interface ActiveChannelAccessToken {
   readonly authorization: ActiveChannelAuthorization
   readonly accessToken: string
@@ -18,13 +18,13 @@ export interface ActiveChannelAccessToken {
 }
 
 /**
- * 要求開始時の認可をロック内で再確認し，Google が新しい更新トークンを発行したら同じロック内で保存する．
+ * Recheck the authorization under the store lock and save any replacement refresh token before releasing it.
  *
- * @param withWriteLock - ログイン・選択・解除と同じ保管庫の排他操作．
- * @param expected - 一覧要求の開始時に読み出した使用中の認可．
- * @param signal - 一覧要求の中止シグナル．開始済みの更新要求と新しい更新トークンの保存を終えてから中止を伝える．
- * @returns 権限を確認したアクセストークンと保存後の認可，または保管庫・競合・Google 更新の失敗結果．
- * @throws 要求が中止された場合はその中止理由．
+ * @param withWriteLock - Serializes changes with login, selection and logout.
+ * @param expected - Authorization read at the start of the request.
+ * @param signal - Signals cancellation after an in-flight refresh and any required token write finish.
+ * @returns The verified access token and updated authorization, or a store, conflict or refresh failure.
+ * @throws The abort reason if the request is canceled.
  */
 export const refreshActiveChannelAuthorization = async (
   withWriteLock: WithAuthStoreWriteLock,

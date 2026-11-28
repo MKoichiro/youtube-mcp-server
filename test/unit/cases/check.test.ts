@@ -10,7 +10,7 @@ const definition = { id: 'example.first', testFile }
 const registration = { name: '[example.first] first case', testFile }
 
 describe('case registration check', () => {
-  // 定義側と登録側の順序や説明文が異なっても，ID と配置が同じなら一致する．
+  // Match IDs and paths independently of registration order or description wording.
   it(caseTitle(cases.matchesIdentifiers), () => {
     const definitions = [definition, { id: 'example.second', testFile: 'test/second.test.ts' }]
     const registrations = [
@@ -21,7 +21,7 @@ describe('case registration check', () => {
     expect(checkCaseRegistrations(definitions, registrations)).toEqual([])
   })
 
-  // グループ単位の存在確認ではなく，一部のパターンだけが欠けた場合を検出する．
+  // Detect a missing individual pattern even when its group still has registrations.
   it(caseTitle(cases.missingPattern), () => {
     const definitions = [
       { id: 'example.conversion.boolean', testFile },
@@ -43,7 +43,7 @@ describe('case registration check', () => {
     ).toEqual([`Unknown case ID: example.unknown (${testFile})`])
   })
 
-  // 登録側が一件でも，定義側の重複を Map の上書きで隠してはいけない．
+  // Detect duplicate definitions even if only one test registered and a Map would overwrite the duplicate.
   it(caseTitle(cases.duplicateDefinitions), () => {
     expect(checkCaseRegistrations([definition, { ...definition }], [registration])).toEqual([
       'Duplicate definition ID: example.first',
@@ -73,7 +73,7 @@ describe('case registration check', () => {
     ).toEqual(expected)
   })
 
-  // ID が見つかった場合も，宣言されたファイルとの対応を確認する．
+  // Check the declared file path even after matching an ID.
   it(caseTitle(cases.wrongFile), () => {
     expect(
       checkCaseRegistrations([definition], [{ ...registration, testFile: 'test/other.test.ts' }]),
@@ -89,14 +89,14 @@ describe('case registration check', () => {
       missingSeparator: '[example.first]description without a separator',
     }),
   )('$name', ({ data: name }) => {
-    // 不正なタイトルを黙って除外せず，定義側の登録漏れと合わせて報告する．
+    // Report malformed titles alongside the corresponding missing registrations.
     expect(checkCaseRegistrations([definition], [{ name, testFile }])).toEqual([
       `Missing case ID: ${testFile}: ${name}`,
       `Missing registered test: example.first (${testFile})`,
     ])
   })
 
-  // 最初の不整合で止めず，独立した問題をまとめて返す．
+  // Return independent discrepancies together.
   it(caseTitle(cases.collectsProblems), () => {
     expect(
       checkCaseRegistrations(
@@ -130,7 +130,7 @@ describe('case registration check', () => {
     expect(checkCaseRegistrations(definitions, registrations)).toEqual(problems)
   })
 
-  // 収集 0 件を失敗にする判断は CLI が担当し，ここでは二つの一覧を比較する．
+  // The CLI rejects empty collections. The comparison itself only compares the two lists.
   it(caseTitle(cases.emptyLists), () => {
     expect(checkCaseRegistrations([], [])).toEqual([])
   })

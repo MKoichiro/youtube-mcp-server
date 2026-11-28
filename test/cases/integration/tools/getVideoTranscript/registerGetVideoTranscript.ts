@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 字幕 Tool 登録の結合テストに対応するケース定義． */
+/** Integration cases for registering the transcript tool. */
 export const registerGetVideoTranscriptSuite = {
   testFile: 'test/integration/tools/getVideoTranscript/registerGetVideoTranscript.test.ts',
   cases: {

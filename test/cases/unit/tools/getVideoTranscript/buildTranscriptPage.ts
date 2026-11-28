@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 字幕ページの上限，分割，再読，入力保護の検証条件． */
+/** Check transcript page limits, splitting, rereading and protection against input mutation. */
 export const buildTranscriptPageSuite = {
   testFile: 'test/unit/tools/getVideoTranscript/buildTranscriptPage.test.ts',
   cases: {

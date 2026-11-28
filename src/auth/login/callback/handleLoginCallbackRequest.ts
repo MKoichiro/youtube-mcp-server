@@ -6,13 +6,13 @@ import type { Result } from '#src/result/index'
 import { parseLoginCallback } from './parseLoginCallback.ts'
 
 /**
- * 端末の一時 HTTP サーバーに届いた要求を処理し，ブラウザーに案内を返す．
+ * Handle an HTTP request at the temporary loopback listener and reply to the browser.
  *
- * @param request - ブラウザーから届いた HTTP 要求．
- * @param response - 同じ要求への HTTP 応答．
- * @param redirectUri - 同意リクエストに指定する，待受ポートを含むループバックの戻り先 URL．
- * @param expectedState - 今回のログイン開始時に生成した state．
- * @returns 戻り先への GET なら認証コードまたは AppError．別の宛先やメソッドなら `undefined` を返し，待受を続ける．
+ * @param request - Incoming browser request.
+ * @param response - Response stream for this request.
+ * @param redirectUri - Loopback redirect URL including the listener's port.
+ * @param expectedState - State generated for this login.
+ * @returns The code or callback failure for a matching GET, or `undefined` to keep listening for the correct request.
  */
 export const handleLoginCallbackRequest = (
   request: IncomingMessage,

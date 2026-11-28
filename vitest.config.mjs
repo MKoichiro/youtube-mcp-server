@@ -1,18 +1,18 @@
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
-  // Node 環境のテストでは，package.json の imports を TypeScript ソースへ解決する．
-  // サーバーを起動する E2E の子プロセスには，この開発条件を渡さない．
+  // Resolve package imports to TypeScript sources for tests running in Node.js.
+  // Start the end-to-end server child process without the development condition.
   ssr: {
     resolve: {
       conditions: ['node', 'development'],
     },
   },
   test: {
-    // 文書生成先などにコピーされたテストを実行しない．
+    // Exclude copies of tests in generated documentation and other output directories.
     include: ['test/**/*.test.ts'],
-    // it.each の $name へ渡す固定 ID と説明を，省略せず実行結果へ残す．
-    // 途中で切られると，分類別の説明定義と結果を ID で照合できなくなる．
+    // Preserve the full stable ID and description supplied to it.each via $name in test results.
+    // Truncation would prevent matching test results to their category definitions by ID.
     taskTitleValueFormatTruncate: Number.POSITIVE_INFINITY,
   },
 })

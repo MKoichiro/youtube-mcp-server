@@ -12,13 +12,18 @@ const LOGIN_TIMEOUT_MS = 10 * 60_000
 const RESPONSE_GRACE_MS = 1_000
 
 export interface LoginCallbackListener extends AsyncDisposable {
-  /** Google への同意リクエストと，その後のトークン交換で使う同じ戻り先． */
+  /** Redirect URI shared by the consent request and subsequent token exchange. */
   readonly redirectUri: string
-  /** 待受を閉じた後，最初に確定した認証コードまたは AppError を返す． */
+  /** First code or failure, delivered after the listener closes. */
   readonly result: Promise<Result<string>>
 }
 
-/** 新しい接続を止め，ブラウザーへの応答を送る猶予の後も残る接続を閉じる． */
+/**
+ * Stop accepting connections and close any still open after the browser response grace period.
+ *
+ * @param server - Loopback callback server to close.
+ * @returns Resolves once the server has closed.
+ */
 const closeListener = (server: Server): Promise<void> =>
   new Promise((resolve) => {
     const timer = setTimeout(() => server.closeAllConnections(), RESPONSE_GRACE_MS).unref()
@@ -29,12 +34,11 @@ const closeListener = (server: Server): Promise<void> =>
   })
 
 /**
- * Google の同意画面からの応答を，端末内の空きポートで 1 回待つ．
+ * Wait for one Google consent callback on an available loopback port.
  *
- * @param expectedState - 同意リクエストに含める，今回のログイン用の state．
- * @param signal - 端末での操作中断を伝えるシグナル．
- * @returns 待受開始後に戻り先と結果待ちを返す．開始できなければ AppError を返す．
- * 同意 URL の準備中に処理を抜ける場合も，取得した待受を `await using` で閉じられる．
+ * @param expectedState - State sent in the consent request for this login.
+ * @param signal - Cancels the login from the terminal.
+ * @returns A disposable listener exposing the redirect URI and eventual result, or a failure if startup fails.
  */
 export const startLoginCallbackListener = async (
   expectedState: string,
@@ -48,6 +52,11 @@ export const startLoginCallbackListener = async (
   const deadline = AbortSignal.timeout(LOGIN_TIMEOUT_MS)
   const stop = AbortSignal.any([signal, lifetime.signal, deadline])
   const serverFailure = Symbol(EN.AUTH_CALLBACK_LISTENER_FAILED)
+  /**
+   * Determine why the callback listener stopped.
+   *
+   * @returns The failure for a listener error, timeout or cancellation.
+   */
   const stopFailure = () => {
     if (stop.reason === serverFailure) {
       return failure(EN.AUTH_CALLBACK_LISTENER_FAILED)
@@ -79,6 +88,12 @@ export const startLoginCallbackListener = async (
   let abortListener: Disposable | undefined
   const result = new Promise<Result<string>>((resolve) => {
     let settled = false
+    /**
+     * Settle the listener with the first callback or cancellation outcome.
+     *
+     * @param outcome - Authorization code or failure to deliver.
+     * @returns No value.
+     */
     const finish = (outcome: Result<string>): void => {
       if (!settled) {
         settled = true
@@ -105,6 +120,11 @@ export const startLoginCallbackListener = async (
   return success({
     redirectUri: redirectUri.href,
     result,
+    /**
+     * Cancel the listener and wait for its connections to close.
+     *
+     * @returns Resolves after the listener has finished closing.
+     */
     async [Symbol.asyncDispose]() {
       lifetime.abort()
       await result

@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 認証 CLI の公開メッセージと，中断・保存・ログ終了後の結果を検証するケース． */
+/** Check public authorization CLI messages and results after cancellation, persistence and log shutdown. */
 export const runAuthCliSuite = {
   testFile: 'test/unit/cli/runAuthCli.test.ts',
   cases: {

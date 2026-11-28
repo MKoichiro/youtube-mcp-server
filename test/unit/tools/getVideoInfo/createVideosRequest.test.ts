@@ -44,7 +44,7 @@ describe('createVideosRequest', () => {
       },
     }),
   )('$name', ({ data }) => {
-    // 説明文・タグのどちらも，必要とする入力が 1 件でもあれば API へ要求する．
+    // Request descriptions or tags from the API if any input needs the corresponding field.
     expect(createVideosRequest([YTF.VIDEO_ID.DEFAULT, 'abcdefghijk'], data.options)).toEqual({
       videoIds: [YTF.VIDEO_ID.DEFAULT, 'abcdefghijk'],
       includeDescription: data.includeDescription,
@@ -64,7 +64,7 @@ describe('createVideosRequest', () => {
       language,
     )
 
-    // 言語は書き換えず，省略時は undefined のキー自体も作らない．
+    // Preserve the supplied language and omit the key entirely when no language is set.
     if (language === undefined) {
       expect(request).not.toHaveProperty('language')
     } else {
@@ -81,7 +81,7 @@ describe('createVideosRequest', () => {
 
     const request = createVideosRequest(videoIds, options)
 
-    // 一意な ID の順序を保ち，API 要求用には元配列のコピーを渡す．
+    // Preserve the order of distinct IDs and pass a copy of the array to the API request.
     expect(request.videoIds).toEqual(['abcdefghijk', YTF.VIDEO_ID.DEFAULT])
     expect(request.videoIds).not.toBe(videoIds)
     expect(videoIds).toEqual(['abcdefghijk', YTF.VIDEO_ID.DEFAULT])
@@ -97,7 +97,7 @@ describe('createVideosRequest', () => {
       Object.freeze({ descriptionMaxChars: -1, tags: true }),
     ])
 
-    // 同じ動画の 2 入力は個別設定を残し，重複除去済み ID 1 件へ必要な取得条件を集約する．
+    // Keep per-input options for duplicate videos and combine retrieval requirements for the unique ID.
     const request = createVideosRequest([YTF.VIDEO_ID.DEFAULT], options)
 
     expect(request).toEqual({
@@ -112,7 +112,7 @@ describe('createVideosRequest', () => {
   })
 
   it(caseTitle(cases.emptyInput), () => {
-    // 空の ID 配列を送信するかの判断は，この集計処理では行わない．
+    // Deciding whether to send an empty ID array occurs outside this aggregation.
     expect(createVideosRequest([], [])).toEqual({
       videoIds: [],
       includeDescription: false,

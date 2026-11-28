@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 取得した実行ファイルを検証して正式保存する処理の条件と期待結果． */
+/** Conditions and expectations for verifying and installing a downloaded executable. */
 export const downloadVerifiedBinarySuite = {
   testFile: 'test/unit/ytDlp/binary/downloadVerifiedBinary.test.ts',
   cases: {

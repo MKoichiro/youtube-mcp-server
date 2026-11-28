@@ -1,18 +1,18 @@
-/** 自動生成側の一覧にある 1 形式の取得 URL から判別できた内容． */
+/** Classification inferred from a format URL in the automatic captions list. */
 export type AutomaticCaptionSource =
   | { readonly kind: 'original'; readonly language: string | null }
   | { readonly kind: 'translated' }
   | { readonly kind: 'unknown' }
 
 /**
- * yt-dlp の automatic_captions にある 1 形式の URL を調べる．
+ * Inspects one format URL from yt-dlp's automatic_captions list.
  *
  * @remarks
- * YouTube の timedtext URL では，tlang は翻訳先，kind=asr は音声認識による字幕を示す．
- * 原字幕の言語には lang を使う．en-orig などの一覧タグとは別の値である．
+ * In YouTube timedtext URLs, tlang gives the translation target and kind=asr denotes speech recognition.
+ * The original language comes from lang, independently of list tags such as en-orig.
  *
- * @param formatUrl - 形式の url フィールド．省略または null の場合も受け付ける．
- * @returns 原字幕ならその言語（不明なら null），自動翻訳なら translated，判別できなければ unknown．
+ * @param formatUrl - The format's url field, which may be omitted or null.
+ * @returns An original track's language (null if unknown), translated for machine translation, or unknown if inconclusive.
  */
 export const classifyAutomaticCaptionUrl = (
   formatUrl: string | null | undefined,

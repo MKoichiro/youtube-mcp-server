@@ -1,31 +1,28 @@
 import { truncateText } from '#lib/text/truncateText'
 
-// 切出し開始位置が，元の本文の書記素境界にあることを確認する．
+// Check slice offsets against grapheme boundaries in the original text.
 const segmenter = new Intl.Segmenter('en', { granularity: 'grapheme' })
 
-/** 字幕本文から切り出した文字列と，同じ区間の本文内で次に読む位置． */
+/** A slice of subtitle text and the offset at which to resume within the same segment. */
 export type TranscriptTextSlice = {
-  /** 元の本文をそのまま切り出した文字列． */
+  /** Text copied verbatim from the original segment. */
   readonly text: string
-  /** 元の本文内の UTF-16 オフセット．本文を最後まで返した場合は null． */
+  /** UTF-16 offset in the original text, or null when the end was reached. */
   readonly nextTextOffset: number | null
 }
 
 /**
- * 字幕本文の指定位置から，指定した書記素数以内の文字列を切り出す．
+ * Slices subtitle text at grapheme boundaries without changing whitespace, punctuation, or encoding.
  *
  * @remarks
- * maxChars は元の本文の書記素数であり，JSON 化後の文字数上限ではない．
- * 本文の空白・改行・文字の表現を保ち，省略記号を追加しない．
- * textOffset が本文の長さと等しい場合は，空文字と nextTextOffset: null を返す．
- * 本文が残っていて maxChars が 0 の場合は，空文字と開始位置を返す．
- * 返却ページの上限判定や partial の付与は，ページ生成処理が担当する．
+ * An offset at the end returns empty text and a null next offset. A zero limit with remaining text
+ * returns the original offset.
  *
- * @param text - ページ分割前の，整形済みの本文全体．
- * @param textOffset - 切出し開始位置．元の本文の書記素境界，または末尾を指す UTF-16 オフセット．
- * @param maxChars - 切り出す書記素数の上限．非負の安全な整数．
- * @returns 切り出した本文と，続きがある場合の元の本文内の位置．
- * @throws 開始位置や上限が不正，または開始位置が書記素の途中の場合の RangeError．
+ * @param text - Entire formatted segment text before pagination.
+ * @param textOffset - UTF-16 offset at a grapheme boundary or the end of the text.
+ * @param maxChars - Maximum number of original graphemes, as a nonnegative safe integer.
+ * @returns The text slice and next offset, or a null next offset at the end.
+ * @throws A RangeError for an invalid limit or an offset outside the text or inside a grapheme.
  */
 export const sliceTranscriptText = (
   text: string,

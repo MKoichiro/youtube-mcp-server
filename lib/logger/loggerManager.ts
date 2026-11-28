@@ -4,17 +4,17 @@ import { redactLogLine } from './redactLogLine.ts'
 import type { LoggingOptions } from './types.ts'
 
 /**
- * 一つのロギング基盤に属する Pino と出力先の管理処理を生成する．
+ * Manages Pino and its destination for one logging facility.
  *
  * @remarks
- * この関数を呼んだだけでは Pino や出力先を作らない．
- * 初回の getPinoLogger で設定を取得し，stderr への非同期出力を開始する．
+ * Construction leaves both the logger and the destination uninitialized.
+ * The first getPinoLogger call reads the options and starts asynchronous output to stderr.
  *
- * 状態はこの関数の呼び出しごとに独立する．
- * 一つのロガーを停止しても，別に生成したロガーは停止しない．
+ * Each manager maintains independent state.
+ * Stopping one manager leaves other loggers running.
  *
- * @param readOptions - 初期化時に一度取得する，検証済みのログ設定．
- * @returns Pino の取得，出力の中断，正常終了のための関数．
+ * @param readOptions - Reads validated logging options once at initialization.
+ * @returns Functions for accessing Pino, aborting output, and shutting down.
  */
 export const createLoggerManager = <L extends Level>(readOptions: () => LoggingOptions<L>) => {
   let pinoLogger: Logger | undefined
@@ -26,11 +26,13 @@ export const createLoggerManager = <L extends Level>(readOptions: () => LoggingO
   let resolveClose: (() => void) | undefined
 
   /**
-   * 出力先への参照を外し，終了待ちを解消する．
+   * Release the destination reference and resolve any shutdown waiters.
    *
    * @remarks
-   * 終了後の記録と再初期化を防ぐ．
-   * 出力先自体の破棄は，この関数では実行しない．
+   * Disable further logging and initialization.
+   * Destination destruction is handled separately.
+   *
+   * @returns No value.
    */
   const complete = (): void => {
     accepting = false
@@ -42,11 +44,13 @@ export const createLoggerManager = <L extends Level>(readOptions: () => LoggingO
   }
 
   /**
-   * 新規受付を止め，未出力ログの破棄を試みる．
+   * Stops accepting records and attempts to discard buffered output.
    *
    * @remarks
-   * 出力障害時や，アプリ側の終了期限を超えた場合に使用する．
-   * 未初期化なら出力先を作らず，繰り返し呼んでも再開しない．
+   * Used after an output failure or when the shutdown deadline expires.
+   * Repeated calls are safe, including before initialization.
+   *
+   * @returns No value.
    */
   const abortLogging = (): void => {
     const destroy = destroyDestination
@@ -56,18 +60,22 @@ export const createLoggerManager = <L extends Level>(readOptions: () => LoggingO
     try {
       destroy?.()
     } catch {
-      // ログ出力先の障害を，再び同じ出力先へ記録しようとしない．
+      // Avoid logging destination failures to the same destination.
     }
   }
 
-  /** 設定を取得し，stderr の出力先と Pino を初期化する． */
+  /**
+   * Reads the options and initializes the stderr destination and Pino.
+   *
+   * @returns No value.
+   */
   const initialize = (): void => {
     try {
-      // 環境変数の名前や取得方法はアプリが決める．
-      // このモジュールは，渡された設定だけを使う．
+      // The application determines how to obtain configuration from the environment.
+      // This module consumes the supplied options.
       const options = readOptions()
 
-      // 空文字列を replaceAll の対象にすると各文字の間にも置換が入るため，除外する．
+      // Exclude empty strings because replaceAll would insert replacements between characters.
       const redactValues = options.redactValues.filter((value) => value.length > 0)
 
       destination = pino.destination({
@@ -76,11 +84,11 @@ export const createLoggerManager = <L extends Level>(readOptions: () => LoggingO
         minLength: 0,
         maxLength: options.maxBufferBytes,
 
-        // 出力先が生存している間だけ，指定された回数まで再試行する．
+        // Retry only while the destination is live and the retry budget remains.
         retryEAGAIN: () => destroyDestination !== undefined && retries++ < options.maxRetries,
       })
 
-      // Pino による EPIPE 対応の差し替え前に，元の destroy を保持する．
+      // Save the original destroy method before Pino installs its EPIPE handler.
       destroyDestination = destination.destroy.bind(destination)
 
       destination.on('error', abortLogging)
@@ -101,7 +109,7 @@ export const createLoggerManager = <L extends Level>(readOptions: () => LoggingO
         destination,
       )
 
-      // 初期化中に出力障害が通知された場合は，再び有効にしない．
+      // An output error during initialization must leave the logger disabled.
       if (accepting) {
         pinoLogger = created
       }
@@ -111,11 +119,13 @@ export const createLoggerManager = <L extends Level>(readOptions: () => LoggingO
   }
 
   /**
-   * 記録を受け付けている間だけ Pino を返す．
+   * Provides the Pino instance while the logger accepts records.
    *
    * @remarks
-   * 初期化失敗，出力障害，終了開始後は undefined を返す．
-   * 停止後に新しい Pino を作り直すことはない．
+   * Initialization failure, output failure, or shutdown yields undefined.
+   * Stopping the manager permanently disables initialization.
+   *
+   * @returns The active logger, or undefined when logging is disabled.
    */
   const getPinoLogger = (): Logger | undefined => {
     if (!accepting) {
@@ -130,17 +140,19 @@ export const createLoggerManager = <L extends Level>(readOptions: () => LoggingO
   }
 
   /**
-   * 新規受付を止め，受付済みログの出力先が終了するまで待つ．
+   * Stops accepting records and waits for the destination to finish.
    *
    * @remarks
-   * 繰り返し呼ぶと同じ Promise を返す．
-   * 未初期化なら出力先を作らずに解決する．
+   * Repeated calls return the same promise.
+   * Calling this before initialization resolves without creating a destination.
    *
-   * 出力障害や abortLogging でも解決するため，
-   * すべてのログが書き出されたことまで保証するものではない．
+   * An output failure or abortLogging also resolves the promise,
+   * so some buffered records may be lost.
    *
-   * stderr のファイル記述子自体は閉じない．
-   * 待機期限とプロセス終了は，アプリの起動・終了処理が管理する．
+   * The stderr file descriptor stays open.
+   * The application manages the shutdown deadline and process exit.
+   *
+   * @returns A shared promise settled when the destination finishes, fails, or is aborted.
    */
   const shutdownLogging = (): Promise<void> => {
     if (closePromise !== undefined) {
@@ -158,7 +170,7 @@ export const createLoggerManager = <L extends Level>(readOptions: () => LoggingO
       resolveClose = resolve
 
       try {
-        // flush の呼び出しだけで済ませず，end に対する完了通知を待つ．
+        // Wait for end to complete so buffered writes can finish.
         destination.end()
       } catch {
         abortLogging()

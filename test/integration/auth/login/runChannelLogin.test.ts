@@ -37,12 +37,17 @@ const ready: Extract<AuthStoreState, { status: 'ready' }> = {
 const changed = { ...ready, channels: [{ ...other, refreshToken: 'replacement' }] }
 const send = vi.hoisted(() => vi.fn<typeof fetch>())
 
-// 端末内の待受と SDK は実際に使い，Google への HTTP 送信を置き換える．
+// Use a local listener and the SDK and replace outbound Google HTTP requests.
 vi.mock('google-auth-library', async (importOriginal) => {
   const sdk = await importOriginal<typeof import('google-auth-library')>()
   return {
     ...sdk,
     OAuth2Client: class extends sdk.OAuth2Client {
+      /**
+       * Configure the OAuth client to issue requests through the test's fetch mock.
+       *
+       * @param options - OAuth client options supplied by the application.
+       */
       constructor(options: OAuth2ClientOptions) {
         super(options)
         this.transporter.defaults.fetchImplementation = send
@@ -55,6 +60,13 @@ beforeEach(() => {
   send.mockReset()
 })
 
+/**
+ * Create distinct pre-consent and locked reads for the login operation.
+ *
+ * @param initial - Initial state or `null` for first login.
+ * @param current - State under the lock, defaulting to the initial state.
+ * @returns Read, lock and write mocks and a reader for the saved state.
+ */
 const createStore = (initial: AuthStoreState | null, current = initial) => {
   const readRecord = vi.fn<AuthStore['readRecord']>(() =>
     Promise.resolve(success(initial === null ? null : JSON.stringify(initial))),
@@ -65,6 +77,13 @@ const createStore = (initial: AuthStoreState | null, current = initial) => {
     return Promise.resolve(success(undefined))
   })
   const lockedRead = vi.fn(() => Promise.resolve(success(record)))
+  /**
+   * Pass the locked reader and writer to the login operation.
+   *
+   * @param operation - Store update to execute.
+   * @returns The result of the update.
+   * @throws Propagates an exception from the operation.
+   */
   const withWriteLock: AuthStore['withWriteLock'] = (operation) => operation(lockedRead, write)
   return {
     readRecord,
@@ -75,6 +94,12 @@ const createStore = (initial: AuthStoreState | null, current = initial) => {
   }
 }
 
+/**
+ * Write a disposable desktop OAuth client configuration for first login.
+ *
+ * @returns The temporary configuration file path.
+ * @throws Rejects if the directory or file cannot be created.
+ */
 const createClientFile = async () => {
   const dir = await mkdtemp(join(tmpdir(), 'youtube-mcp-login-'))
   onTestFinished(() => rm(dir, { recursive: true, force: true }))
@@ -88,6 +113,14 @@ const createClientFile = async () => {
   return path
 }
 
+/**
+ * Start a terminal login while observing consent and controlling cancellation.
+ *
+ * @param store - Authorization store supplied to login.
+ * @param clientFilePath - Optional client configuration path for first login. Omit for a registered client.
+ * @param onShow - Optional hook invoked when the consent URL is displayed.
+ * @returns A controller, the login result, a consent URL waiter and a display spy.
+ */
 const begin = (store: AuthStore, clientFilePath?: string, onShow?: () => void) => {
   const controller = new AbortController()
   const showAuthorizationUrl = vi.fn<(url: string) => undefined>()
@@ -106,6 +139,12 @@ const begin = (store: AuthStore, clientFilePath?: string, onShow?: () => void) =
     controller.abort()
     await result
   })
+  /**
+   * Wait for the consent URL while watching for premature login completion.
+   *
+   * @returns The displayed consent URL.
+   * @throws Rejects if login ends before a URL is displayed.
+   */
   const consent = () =>
     Promise.race([
       shown,
@@ -116,6 +155,13 @@ const begin = (store: AuthStore, clientFilePath?: string, onShow?: () => void) =
   return { controller, result, consent, showAuthorizationUrl }
 }
 
+/**
+ * Check and extract the loopback callback address from the consent request.
+ *
+ * @param consent - Google authorization URL presented by login.
+ * @returns The verified loopback redirect URL.
+ * @throws If the redirect is invalid or its host, protocol or port is unexpected.
+ */
 const callbackUrl = (consent: URL) => {
   const redirect = new URL(consent.searchParams.get('redirect_uri') ?? '')
   expect(redirect.protocol).toBe('http:')
@@ -124,6 +170,14 @@ const callbackUrl = (consent: URL) => {
   return redirect
 }
 
+/**
+ * Send callback query parameters to the login listener.
+ *
+ * @param redirect - Loopback address advertised by the login request.
+ * @param params - Callback query parameters.
+ * @returns The HTTP status after reading the response body.
+ * @throws Rejects if the HTTP request or response read fails.
+ */
 const sendCallback = async (redirect: URL, params: Record<string, string>) => {
   const callback = new URL(redirect)
   callback.search = new URLSearchParams(params).toString()
@@ -132,11 +186,26 @@ const sendCallback = async (redirect: URL, params: Record<string, string>) => {
   return response.status
 }
 
+/**
+ * Verify that the login listener released its port by binding a new server.
+ *
+ * @param redirect - Callback address previously used for login.
+ * @returns Resolves after the probe binds and closes.
+ * @throws Rejects if the port cannot be rebound.
+ */
 const expectPortReleased = async (redirect: URL) => {
   await using probe = createServer()
   await once(probe.listen(Number(redirect.port), redirect.hostname), 'listening')
 }
 
+/**
+ * Check the public failure returned by login.
+ *
+ * @param result - Login outcome under test.
+ * @param expected - Expected name, code and optional diagnostic reason.
+ * @returns No value.
+ * @throws If the result succeeds or its error fields differ from the expectation.
+ */
 const expectLoginFailure = (
   result: Result<unknown>,
   expected: { name: ErrorName; code: number; reason?: string },

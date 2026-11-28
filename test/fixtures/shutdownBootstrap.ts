@@ -2,7 +2,7 @@ import type { Readable } from 'node:stream'
 
 import type { StreamMethodOptions, youtube_v3 } from '@googleapis/youtube'
 
-// 通常終了では --import で起動条件を設定し，要求保留ではこの fixture からビルド済み起動処理を呼ぶ．
+// Normal exits use --import to configure startup. Pending requests start the compiled application from this fixture.
 const exitCode = process.env.SHUTDOWN_TEST_EXIT_CODE
 if (exitCode !== undefined && exitCode !== '') {
   process.exitCode = Number(exitCode)
@@ -12,7 +12,7 @@ if (process.env.SHUTDOWN_TEST_KEEP_ALIVE === '1') {
   setInterval(() => {}, 10_000)
 }
 
-// 親プロセスが起動を確認してから signal を送り，起動後の未捕捉の失敗を発生させる．
+// The parent first confirms startup, then sends a signal to trigger the uncaught failure.
 const uncaughtFailure = process.env.SHUTDOWN_TEST_UNCAUGHT_FAILURE
 if (uncaughtFailure === 'exception' || uncaughtFailure === 'rejection') {
   process.once('SIGUSR2', () => {
@@ -27,6 +27,12 @@ if (uncaughtFailure === 'exception' || uncaughtFailure === 'rejection') {
 if (process.env.SHUTDOWN_TEST_DELAYED_CLOSE_FAILURE === '1') {
   const { McpServer } = await import('@modelcontextprotocol/server')
   const repeatShutdown = process.env.SHUTDOWN_TEST_REPEAT_SHUTDOWN === '1'
+  /**
+   * Delay closure until the signal or timer, then inject a shutdown failure.
+   *
+   * @returns A promise that rejects after the configured delay.
+   * @throws The injected close error, or a missing IPC channel error in repeated shutdown mode.
+   */
   McpServer.prototype.close = async () => {
     await new Promise<void>((resolve) => {
       if (repeatShutdown) {
@@ -34,7 +40,7 @@ if (process.env.SHUTDOWN_TEST_DELAYED_CLOSE_FAILURE === '1') {
         if (send === undefined) {
           throw new Error('Expected an IPC channel for repeated shutdown.')
         }
-        // SIGINT の受信通知が届くまで close を保留し，固定時間による競合を避ける．
+        // Hold close until SIGINT arrives so the test does not depend on a fixed delay.
         const keepAlive = setInterval(() => {}, 10_000)
         process.once('SIGINT', () => {
           send('SIGINT', () => {
@@ -51,7 +57,7 @@ if (process.env.SHUTDOWN_TEST_DELAYED_CLOSE_FAILURE === '1') {
   }
 }
 
-// クライアント生成の失敗を，接続方式ごとに同じ起動処理で確認する．
+// Exercise client creation failures through the same startup path for each transport.
 const clientFailure = process.env.SHUTDOWN_TEST_CLIENT_FAILURE
 if (clientFailure === 'stdio' || clientFailure === 'http') {
   const { runApplication } = await import('#src/runtime/runApplication')
@@ -67,7 +73,7 @@ if (sdkMode === 'http') {
     throw new Error('Expected a local HTTP fixture URL.')
   }
   const { youtube } = await import('@googleapis/youtube')
-  // 子プロセスに development 条件は付けず，同じビルド済み起動処理を使う．
+  // Start the same compiled application without the development condition in the child.
   const { runApplication } = await import('#src/runtime/runApplication')
   runApplication('stdio', (apiKey) => youtube({ version: 'v3', auth: apiKey, rootUrl }))
 } else if (sdkMode === 'delayed' || sdkMode === 'stalled') {
@@ -80,6 +86,13 @@ if (sdkMode === 'http') {
   const expectedRequests = sdkMode === 'delayed' ? 2 : 1
   let requestCount = 0
 
+  /**
+   * Video list SDK signature used by the shutdown test.
+   *
+   * @param params - Video lookup parameters.
+   * @param options - SDK stream options containing the request's abort signal.
+   * @returns The status and stream or text of a completed request.
+   */
   type StreamList = (
     params: youtube_v3.Params$Resource$Videos$List,
     options: StreamMethodOptions,
@@ -87,9 +100,17 @@ if (sdkMode === 'http') {
 
   runApplication('stdio', (apiKey) => {
     const client = createYoutubeClient(apiKey)
-    // 同じ client の stream 呼出しだけを制御する型の参照．SDK 内部の設定は変更しない．
+    // Override only this client's streaming list method while preserving the SDK configuration.
     const videos: { list: StreamList } = client.videos
-    // これはアプリの終了待機を試す保留であり，実 HTTP の中止試験とは分ける．
+    // Hold the request open to exercise the application's shutdown wait.
+    /**
+     * Simulate a delayed or stalled dependency during shutdown.
+     *
+     * @param _params - Lookup parameters prepared by the application.
+     * @param options - Supplies the cancellation signal observed by the fixture.
+     * @returns A pending promise in stalled mode or until cancellation in delayed mode.
+     * @throws Rejects for a missing or already aborted signal, or after the simulated cancellation delay.
+     */
     videos.list = (_params, options) => {
       const signal = options.signal
       if (!signal) {
@@ -105,13 +126,13 @@ if (sdkMode === 'http') {
           signal.addEventListener(
             'abort',
             () => {
-              // 1 件目の拒否後も，遅れて終了する 2 件目を待つ必要がある．
+              // The second request finishes later and must still be awaited after the first rejects.
               setTimeout(() => reject(new DOMException('I/O was aborted', 'AbortError')), delayMs)
             },
             { once: true },
           )
         }
-        // API 開始ログの後に list が呼ばれるため，待機開始は IPC で確実に確認できる．
+        // list runs after the API start log. IPC confirms that the request has actually started waiting.
         send('sdk-request-started', () => {
           if (requestNumber === expectedRequests) {
             process.disconnect()

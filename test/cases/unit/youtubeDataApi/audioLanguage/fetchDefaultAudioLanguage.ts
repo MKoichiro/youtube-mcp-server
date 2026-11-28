@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 既定音声言語の部分応答と，通信失敗・要求中止を検証する条件． */
+/** Check partial responses for the default audio language, network errors and cancellation. */
 export const fetchDefaultAudioLanguageSuite = {
   testFile: 'test/unit/youtubeDataApi/audioLanguage/fetchDefaultAudioLanguage.test.ts',
   cases: {

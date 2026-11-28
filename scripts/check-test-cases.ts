@@ -1,12 +1,12 @@
 /*
- * ケース定義と Vitest に登録されたテストの ID・配置を照合する．
+ * Compare test case IDs and file paths with the tests registered by Vitest.
  *
- * 実行: npm run test:cases:check
- * 引数: なし
- * 終了コード: 一致すれば 0，収集失敗や不整合があれば 1．
+ * Run with npm run test:cases:check.
+ * Accepts no command-line arguments.
+ * Exit with zero on a match or one on a collection error or mismatch.
  *
- * import・setupFiles・テスト登録処理は評価するが，検証用の関数や beforeAll などの関数は実行しない．
- * skip・todo も登録済みのテストとして照合する．
+ * Evaluate imports, setup files and test registration. Leave test bodies and hooks unexecuted.
+ * Include skipped and pending tests in the registration check.
  */
 
 import { relative, resolve, sep } from 'node:path'
@@ -19,20 +19,31 @@ import { testCases } from '#test/cases/index'
 
 import { type CaseRegistration, checkCaseRegistrations } from './test-cases/check.ts'
 
+/**
+ * Compare Vitest registrations with the case catalogs.
+ *
+ * @returns Resolves after checking registrations and closing Vitest.
+ * @throws Rejects for invalid arguments, collection or shutdown failure, an empty suite or a catalog mismatch.
+ */
 const main = async (): Promise<void> => {
-  // このスクリプトは引数を受け付けない．指定された引数を黙って無視せず，誤用として知らせる．
+  // Report unexpected arguments as usage errors.
   if (process.argv.length > 2) {
     throw new Error('This command accepts no arguments. Usage: npm run test:cases:check')
   }
 
   const root = fileURLToPath(new URL('../', import.meta.url))
 
-  // 起動したディレクトリや OS によって，パスの比較結果が変わらないようにする．
+  /**
+   * Normalize paths consistently across working directories and operating systems.
+   *
+   * @param file - Absolute or repository-relative test module path.
+   * @returns The repository-relative path with forward slashes.
+   */
   const relativePath = (file: string): string =>
     relative(root, resolve(root, file)).split(sep).join('/')
 
-  // 1. ケース定義ファイルから収集
-  // 単体・結合・E2E の全分類を，each の各パターンまで展開する．
+  // 1. Collect case definitions.
+  // Expand unit, integration and end-to-end definitions into individual pattern rows.
   const definitions = Object.values(testCases).flatMap((catalog) =>
     listCases(catalog).map(({ id, testFile }) => ({
       id,
@@ -40,22 +51,22 @@ const main = async (): Promise<void> => {
     })),
   )
 
-  // 2. テストコードから登録されるテストを収集
-  // テストの収集（・実行）を操作するための Vitest インスタンスを生成．
-  // 既存の include・exclude などを読み，通常実行と同じ対象を収集する．
+  // 2. Collect the tests registered by Vitest.
+  // Create a Vitest instance to control collection.
+  // Use the project's include and exclude rules to match a normal test run.
   const vitest = await createVitest({
     root,
     config: resolve(root, 'vitest.config.mjs'),
-    // ファイル変更を監視して再実行するモードを無効にする．
+    // Disable watch mode.
     watch: false,
-    // it.only や describe.only があれば失敗にする．
+    // Reject it.only and describe.only.
     allowOnly: false,
   })
 
   try {
-    // テスト一覧を取得：
-    // 静的解析では caseRows の戻り値を展開できないため，`staticParse: false` とし登録処理を実行する．
-    // import・describe・setupFiles は評価するが，it や beforeAll などに渡した関数は実行しない．
+    // Collect the registered tests.
+    // Execute registration with staticParse disabled so Vitest can expand the rows from caseRows.
+    // Evaluate imports, describe blocks and setup files. Leave test bodies and lifecycle hooks unexecuted.
     const { testModules, unhandledErrors } = await vitest.collect(undefined, {
       staticParse: false,
     })
@@ -64,44 +75,44 @@ const main = async (): Promise<void> => {
     const registrations: CaseRegistration[] = []
 
     for (const testModule of testModules) {
-      // モジュール単位：ファイル単位の読み込みエラーを収集する．
+      // Collect module load errors for each file.
       collectionErrors.push(...testModule.errors())
 
-      // テストスイート単位：describe 内の登録処理が失敗した場合も拾う．
+      // Catch registration failures inside describe blocks.
       for (const suite of testModule.children.allSuites()) {
         collectionErrors.push(...suite.errors())
       }
 
-      // テストケース単位：
-      // 入れ子や each の各行も含む．skip・todo も「登録済み」として照合する．
+      // Inspect each test case.
+      // Include nested tests, parameterized rows, skipped tests and pending tests.
       for (const testCase of testModule.children.allTests()) {
         const result = testCase.result()
 
-        // 個別テストに付く収集時エラーも拾う．c.f.) allowOnly: false
+        // Collect errors attached to individual tests, including focused tests when allowOnly is false.
         if (result.state === 'failed') {
           collectionErrors.push(...result.errors)
         }
 
-        // 登録されたテストの名前と配置を記録する．
+        // Record the registered test's name and location.
         registrations.push({
-          // it に付けた name を取得する（id を逆引きするため）．
+          // Read the name passed to it so the check can extract its ID.
           name: testCase.name,
           testFile: relativePath(testModule.moduleId),
         })
       }
     }
 
-    // 収集中のエラー
+    // Report errors encountered during collection.
     if (collectionErrors.length > 0) {
       throw new AggregateError(collectionErrors, 'Failed to collect test cases')
     }
-    // テスト登録 0 件
+    // Report an empty test suite.
     if (registrations.length === 0) {
       throw new Error('No tests were collected')
     }
 
-    // 3. ケース定義ファイルとテストコード（登録済みテスト）の照合
-    // ケース定義側・テストコード側それぞれ id の重複チェックも行う．
+    // 3. Compare case definitions with registered tests.
+    // Check both collections for duplicate IDs.
     const problems = checkCaseRegistrations(definitions, registrations)
     if (problems.length > 0) {
       throw new Error(`Test case registration check failed:\n${problems.join('\n')}`)
@@ -109,7 +120,7 @@ const main = async (): Promise<void> => {
 
     console.log(`Test case registrations match: ${registrations.length} cases`)
   } finally {
-    // 成功・失敗のどちらでも，ワーカーなどの資源を解放する．
+    // Release workers and other resources even if collection fails.
     await vitest.close()
   }
 }

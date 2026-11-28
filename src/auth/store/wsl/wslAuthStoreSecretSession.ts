@@ -1,7 +1,7 @@
-/** Secret Service が施錠を報告した場合に，Python 子プロセスが返す終了コード． */
+/** Python child exit code when Secret Service reports a locked object. */
 export const lockedExitCode = 3
 
-/** WSL2 の読み書きで，検索済みの対象を再確認し，同じ D-Bus 接続で秘密値を扱う Python コード． */
+/** Shared Python code that rechecks the located item and handles its secret on the same D-Bus connection. */
 export const wslAuthStoreSecretSession = `
 import json
 import sys
@@ -28,7 +28,7 @@ def with_session(operation):
         matches = call(collection, prefix + "Collection", "SearchItems", "a{ss}", attributes)
         if locked(collection, "Collection"):
             sys.exit(${lockedExitCode})
-        # 「/」は TS から渡す未作成の印．その場合は一致する項目が今も 0 件かを確認する．
+        # TypeScript sends "/" for an absent item. Confirm that the collection still has no match.
         if matches != ([] if item == "/" else [item]):
             sys.exit(1)
         if item != "/" and locked(item, "Item"):

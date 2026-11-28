@@ -1,24 +1,24 @@
 {
-  // 保存時に Prettier で整形する．
+  // Format files with Prettier on save.
   "editor.defaultFormatter": "esbenp.prettier-vscode",
   "editor.formatOnSave": true,
-  // 手動保存時に，ESLint の自動修正も実行する．
+  // Also apply ESLint fixes on an explicit save.
   "editor.codeActionsOnSave": {
     "source.fixAll.eslint": "explicit",
   },
-  // 新規ファイルの改行コードを LF にする．
+  // Use LF line endings for new files.
   "files.eol": "\n",
-  // コマンド等による型チェックやビルド以外，エディター機能でも，プロジェクトに入れた TypeScript を使う．
+  // Use the project's TypeScript installation for editor features as well as for type checks and builds.
   "js/ts.tsdk.path": "node_modules/typescript/lib",
-  // .ts を開いた際に，上記のバージョンを利用するか確認できるようにする．
+  // Offer to use the workspace TypeScript version when a .ts file is opened.
   "js/ts.tsdk.promptToUseWorkspaceVersion": true,
-  // JavaScript の設定ファイルと TypeScript のソースで，ESLint を動かす．
+  // Run ESLint on JavaScript configuration files and TypeScript sources.
   "eslint.validate": ["javascript", "typescript"],
-  // C Spell Checker 用 JSON スキーマを信頼．
+  // Trust the source of the CSpell JSON schema.
   "json.schemaDownload.trustedDomains": {
     "https://raw.githubusercontent.com/streetsidesoftware/cspell/": true,
   },
-  // Prettier を尊重し JSONC では末尾カンマを許容する．
+  // Allow trailing commas in JSONC to match Prettier.
   "json.schemas": [
     {
       "fileMatch": ["*.jsonc"],
@@ -28,9 +28,9 @@
     },
   ],
   "files.associations": {
-    // sh として解釈／実行されるのでシンタックスハイライトがあたるように．
+    // Use shell syntax highlighting for the pre-commit hook executed by sh.
     ".husky/pre-commit": "shellscript",
-    // 文書に添付されたソースのコピーは，閲覧用テキストとして扱う．
+    // Treat source copies attached to the generated documentation as plain text.
     "**/docs/api/media/**/*.ts": "plaintext",
     "**/docs/api/media/**/*.mjs": "plaintext",
   },

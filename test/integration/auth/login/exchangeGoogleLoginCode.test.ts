@@ -19,6 +19,15 @@ const tokens = {
   refresh_token: 'example-refresh',
 }
 
+/**
+ * Assert the public details of a code exchange error.
+ *
+ * @param result - Exchange outcome under test.
+ * @param name - Expected error name.
+ * @param expectedCode - Expected numeric code.
+ * @returns No value.
+ * @throws If the result succeeds or its error fields differ from the expectation.
+ */
 const expectExchangeFailure = (result: Result<unknown>, name: ErrorName, expectedCode: number) => {
   const error = expectFailureResult(result)
   expect(error).toBeInstanceOf(AppError)
@@ -28,6 +37,14 @@ const expectExchangeFailure = (result: Result<unknown>, name: ErrorName, expecte
   expect(error).not.toHaveProperty('cause')
 }
 
+/**
+ * Build a login request and replace the SDK transport for code exchange.
+ *
+ * @param fetchImplementation - Fetch implementation used for Google's response.
+ * @param signal - Optional signal passed to the login request. Omit to exercise uncanceled requests.
+ * @returns The prepared login request.
+ * @throws The application error when request creation fails.
+ */
 const prepare = async (fetchImplementation: typeof fetch, signal?: AbortSignal) => {
   const result = await createGoogleLoginRequest(config, redirectUri, 'example-state', signal)
   if (!result.ok) {

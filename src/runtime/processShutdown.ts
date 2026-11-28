@@ -2,7 +2,7 @@ import { abortLogging, logger, shutdownLogging } from '#src/logging/index'
 
 const SHUTDOWN_DEADLINE_MS = 1_000
 
-/** アプリが扱う終了理由と，既存の終了コードがない場合の既定値． */
+/** Shutdown reasons and default exit codes when the process has no existing exit code. */
 export const EXIT_CODES = {
   INVALID_ARGUMENTS: 1,
   CONFIGURATION_ERROR: 1,
@@ -14,55 +14,87 @@ export const EXIT_CODES = {
   SIGTERM: 143,
 } as const
 
-/** 終了コード表に定義された，プロセス停止の理由． */
+/**
+ * Process shutdown reason defined by the exit code table.
+ *
+ * @useDeclaredType
+ */
 export type ShutdownReason = keyof typeof EXIT_CODES
 
-/** プロセスの停止状態と停止要求． */
+/** Process shutdown state and stop operation. */
 export interface ProcessShutdown<Reason extends ShutdownReason> {
-  /** 最初の停止要求を受け付けた時点から true になる． */
+  /** True once the first stop request is accepted. */
   readonly stopping: boolean
   /**
-   * 後始末を同期的に開始し，その完了とログ終了を待つ．
-   * 重複要求は最初の理由を保持し，同じ Promise を返す．
+   * Starts cleanup synchronously and waits for it and the logging destination to finish.
+   * Repeated calls retain the first reason and return the same promise.
+   *
+   * @param reason - Shutdown reason used by the first call.
+   * @returns A shared promise that settles after cleanup and logging finish.
    */
   readonly stop: (reason: Reason) => Promise<void>
 }
 
-/** 接続方式ごとの後始末と，プロセス終了時の通知先． */
+/** Transport-specific cleanup and process shutdown callbacks. */
 export interface ProcessShutdownOptions<Reason extends ShutdownReason> {
-  /** 後始末を同期的に開始し，完了待ちの Promise を返す． */
+  /**
+   * Starts the transport's cleanup operations synchronously.
+   *
+   * @returns The promises for all cleanup operations started by the callback.
+   */
   readonly beginCleanup: () => readonly Promise<void>[]
-  /** 後始末の拒否を記録する．例外を送出しない． */
+  /**
+   * Reports a cleanup rejection. This callback must return normally.
+   *
+   * @param cause - Failure reported by a cleanup operation.
+   * @returns No value.
+   */
   readonly reportError: (cause: unknown) => void
-  /** 省略時は `server.stopping` を記録する．指定時は代わりに呼び，例外を送出しない． */
+  /**
+   * Overrides the default server.stopping log when supplied. This callback must return normally.
+   *
+   * @param reason - Reason for the first stop request.
+   * @param exitCode - Exit code selected for shutdown.
+   * @returns No value.
+   */
   readonly onStopping?: (reason: Reason, exitCode: number) => void
-  /** 期限切れ時にログの中断とプロセス終了より先に実行する． */
+  /**
+   * Runs on timeout before logging is aborted and the process exits.
+   *
+   * @returns No value.
+   */
   readonly onDeadline?: () => void
 }
 
 /**
- * 停止要求を一度だけ受け付け，後始末とログ終了を共通の期限内で進める．
+ * Accepts the first stop request and gives cleanup and logging a shared deadline.
  *
  * @remarks
- * 最初の要求の理由と，既存の非ゼロ終了コードを保持する．
- * beginCleanup は同期的に呼び，返された Promise の完了と失敗の記録後にログを終了する．
- * 期限タイマーは unref し，期限までプロセスが残ればログを中断して終了する．
- * 接続方式固有の起動中止や強制切断は callback が担当する．
+ * Preserves the first request's reason and any existing nonzero exit code.
+ * Calls beginCleanup synchronously, reports cleanup failures, and then shuts down logging.
+ * The unreferenced timer aborts logging and exits if the process is still running at the deadline.
+ * Transport callbacks handle startup cancellation and forced disconnection.
  *
- * @param options - 後始末，通知先と期限切れ時の処理．
- * @returns 停止中かを参照する getter と，終了完了まで待てる stop 関数．
+ * @param options - Cleanup, reporting, and timeout callbacks.
+ * @returns A shutdown state getter and a stop function that waits for shutdown to finish.
  */
 export const createProcessShutdown = <Reason extends ShutdownReason = ShutdownReason>(
   options: ProcessShutdownOptions<Reason>,
 ): ProcessShutdown<Reason> => {
   let completion: Promise<void> | undefined
 
+  /**
+   * Initiates shutdown for the first request and shares its completion with later callers.
+   *
+   * @param reason - Reason determining the default exit code and shutdown diagnostics.
+   * @returns The shared promise for cleanup and log shutdown.
+   */
   const stop = (reason: Reason): Promise<void> => {
     if (completion !== undefined) {
       return completion
     }
 
-    // 後始末中の同期的な再入も同じ Promise を受け取るよう，先に登録する．
+    // Publish the promise first so a synchronous reentrant call can share it.
     let resolveCompletion!: () => void
     let rejectCompletion!: (cause: unknown) => void
     const pending = new Promise<void>((resolve, reject) => {
@@ -87,7 +119,7 @@ export const createProcessShutdown = <Reason extends ShutdownReason = ShutdownRe
       options.onStopping(reason, exitCode)
     }
 
-    // 後始末の開始を遅らせず，新規 MCP 生成を同期的に停止する．
+    // Start cleanup immediately so new MCP instances are rejected synchronously.
     const pendingCleanup = options.beginCleanup()
 
     void (async () => {
@@ -107,6 +139,11 @@ export const createProcessShutdown = <Reason extends ShutdownReason = ShutdownRe
   }
 
   return {
+    /**
+     * Reports whether the first stop request has begun.
+     *
+     * @returns True once the shutdown promise has been registered.
+     */
     get stopping() {
       return completion !== undefined
     },

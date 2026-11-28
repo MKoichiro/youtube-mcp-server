@@ -28,7 +28,7 @@ import { YTF } from '#test/fixtures/youtube'
 
 const cases = createMcpServerSuite.cases
 
-// 実際の Tool と SDK の中止処理を使い，完了ログから後始末の終了を確認する．
+// Exercise tool and SDK cancellation and use the completion log to confirm cleanup.
 vi.mock('#src/logging/index', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#src/logging/index')>()),
   logger: {
@@ -39,7 +39,7 @@ vi.mock('#src/logging/index', async (importOriginal) => ({
   },
 }))
 
-// 字幕の外部取得だけを固定し，変換・保持・ページ生成と終了待機は実装を通す．
+// Stub external transcript retrieval and exercise conversion, storage, paging and shutdown.
 vi.mock('#src/tools/getVideoTranscript/fetchVideoSubtitles', () => ({
   fetchVideoSubtitles: vi.fn(),
 }))
@@ -83,6 +83,12 @@ let videos: { list: StreamList }
 let dependencies: ToolDependencies
 let lifecycle: McpServerLifecycle
 
+/**
+ * Connect an in-memory MCP client to the server built with the test's dependencies.
+ *
+ * @returns The connected server and client.
+ * @throws Rejects if either end cannot connect.
+ */
 const connectServer = async () => {
   const server = createMcpServer(dependencies, lifecycle, reportError)
   const client = new Client({ name: 'server-factory-test', version: '1.0.0' })
@@ -95,7 +101,7 @@ const connectServer = async () => {
 beforeEach(() => {
   vi.resetAllMocks()
   youtubeClient = createYoutubeClient(YTF.API_KEY.DUMMY)
-  // 同じ SDK クライアントの stream 呼出しだけを制御し，外部 API への通信を防ぐ．
+  // Control the SDK client's stream call to prevent external API traffic.
   videos = youtubeClient.videos
   vi.spyOn(videos, 'list').mockImplementation(() => {
     throw new Error('Unexpected SDK request')
@@ -112,7 +118,7 @@ beforeEach(() => {
 afterEach(async () => {
   try {
     const closing = lifecycle.close()
-    // 途中で assertion が失敗しても，保留した SDK 要求と MCP 接続を解放する．
+    // Release pending SDK requests and MCP connections even after an assertion failure.
     for (const release of releaseRequests) {
       release()
     }
@@ -127,7 +133,7 @@ afterEach(async () => {
 })
 
 describe('createMcpServer', () => {
-  // factory が登録した公開契約を，接続した実クライアントから確認する．
+  // Check the factory's public contract using a connected client.
   it(caseTitle(cases.publishedTools), async () => {
     const { client } = await connectServer()
     const { tools } = await client.listTools()
@@ -148,7 +154,7 @@ describe('createMcpServer', () => {
         required: ['videos'],
         properties: { videos: { type: 'array' } },
       },
-      // 旧プロトコルでは，SDK が配列の出力スキーマを result キーのオブジェクトへ包む．
+      // For the older protocol the SDK wraps array output schemas in an object with a result property.
       outputSchema: {
         type: 'object',
         required: ['result'],
@@ -281,7 +287,7 @@ describe('createMcpServer', () => {
     expect(trackCleanup).toHaveBeenCalledTimes(1)
     expect(trackCleanup.mock.calls[0]?.[0]).toBe(cleanup)
 
-    // 接続は両方とも閉じた．残っている待機対象は初回取得の後片付けだけ．
+    // Both connections have closed. Only cleanup of the initial request remains.
     await second.server.close()
     const completed = vi.fn()
     const shutdown = lifecycle.close().then(completed)
@@ -329,7 +335,7 @@ describe('createMcpServer', () => {
     expect(reportError).not.toHaveBeenCalled()
   })
 
-  // close の完了前でも，新たなインスタンスを生成して終了管理へ追加できない．
+  // Reject new instances and their registration for shutdown as soon as close starts.
   it(caseTitle(cases.rejectsCreationDuringShutdown), async () => {
     const closing = lifecycle.close()
 
@@ -342,7 +348,7 @@ describe('createMcpServer', () => {
     expect(reportError).not.toHaveBeenCalled()
   })
 
-  // インスタンスごとの接続終了と，全体停止による Tool の中止・終了待機を区別する．
+  // Distinguish closing one instance from aborting and awaiting tools during global shutdown.
   it(caseTitle(cases.isolatedShutdown), async () => {
     const first = await connectServer()
     const second = await connectServer()
@@ -370,7 +376,7 @@ describe('createMcpServer', () => {
       signal.throwIfAborted()
       signal.addEventListener('abort', markAborted, { once: true })
       markStarted(signal)
-      // 中止通知と SDK の後始末完了を分け，close が両方を待つことを確認する．
+      // Separate cancellation notification from SDK cleanup and verify that close waits for both.
       await released
       throw new DOMException('I/O was aborted', 'AbortError')
     })
@@ -396,7 +402,7 @@ describe('createMcpServer', () => {
       closed = true
     })
     await aborted
-    // Promise の継続処理を進めても，SDK の後始末を解放するまでは終了できない．
+    // Advance promise continuations and verify shutdown still waits for SDK cleanup to be released.
     await new Promise<void>((resolve) => setImmediate(resolve))
     expect(signal.aborted).toBe(true)
     expect(closed).toBe(false)

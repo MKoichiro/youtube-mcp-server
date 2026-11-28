@@ -8,15 +8,18 @@ import type { ListMyPlaylistsInput } from './schema/inputSchema.ts'
 import type { ListMyPlaylistsPage } from './schema/structuredContentSchema.ts'
 
 /**
- * 選択中のチャンネルが所有する再生リストを 1 ページ取得する．
+ * Retrieves one page of playlists owned by the selected channel.
  *
- * @param input - 検証済みの入力．初回は任意の pageSize，続きは前のページの nextCursor を cursor に指定する．
- * @param getActiveChannelClient - 要求ごとに，使用中のチャンネル ID，専用の YouTube クライアント，
- * 応答直前に選択を照合する関数を返す認可取得関数．
- * @param signal - この一覧要求の中止を知らせるシグナル．
- * @returns 成功時は再生リストの配列と nextCursor を含むページ．最終ページの nextCursor は null．
- * 認可取得・カーソル検証・一覧取得・選択の再照合が失敗した場合は，その失敗結果を返す．
- * @throws 要求が中止された場合はその中止理由で，想定外の例外が発生した場合はその例外で Promise が拒否される．
+ * @param input - Validated first request with an optional page size or continuation with the
+ * previous cursor.
+ *
+ * @param getActiveChannelClient - Resolves the active channel, its authorized client, and a final
+ * selection check for this request.
+ *
+ * @param signal - Cancellation signal for the playlist request.
+ * @returns A promise resolving to playlists in API order and a cursor, null on the final page, or an
+ * authorization, cursor, retrieval, or channel-selection failure.
+ * @throws Rejects with the abort reason on cancellation or with an unexpected processing error.
  */
 export const handleListMyPlaylists = async (
   input: ListMyPlaylistsInput,

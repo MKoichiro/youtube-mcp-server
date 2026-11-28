@@ -9,11 +9,11 @@ import { requestYoutubeApi } from '#src/youtubeDataApi/requestYoutubeApi'
 import { type LoginChannel, parseLoginChannel } from './parseLoginChannel.ts'
 
 /**
- * 今回のアクセストークンで channels.list の先頭ページを取得し，登録先のチャンネルを照合する．
+ * Use the access token to identify the channel on the first page of `channels.list`.
  *
- * @param accessToken - 認証コードの交換，または保管済みの更新トークンで再取得した，検証済みのアクセストークン．
- * @param signal - 端末でのログイン操作の中断を伝えるシグナル．
- * @returns 照合できたチャンネル．操作中断を優先し，API の失敗結果とチャンネル解析の結果はそのまま返す．
+ * @param accessToken - Validated access token from the code exchange or a verified refresh.
+ * @param signal - Cancels the login request.
+ * @returns The verified channel, or a cancellation, API or response validation failure.
  */
 export const fetchLoginChannel = async (
   accessToken: string,

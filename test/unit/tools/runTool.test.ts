@@ -12,7 +12,7 @@ import { runToolSuite } from '#test/cases/unit/tools/runTool'
 
 const cases = runToolSuite.cases
 
-// ログの記録先だけを mock にし，withLogContext は実物を呼んだうえで呼び出しを記録する．
+// Mock only the log destination and record calls through the real withLogContext implementation.
 vi.mock('#src/logging/index', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#src/logging/index')>()
   return {
@@ -28,15 +28,29 @@ const reason = 'private-cancellation-reason'
 const unexpectedErrorText = 'An unexpected error occurred while processing the request. [9001]'
 const unexpectedCause = new Error('Private handler details')
 
-/** 想定外の例外を，拒否された Promise として返す handler． */
+/**
+ * Handler returning an unexpected exception as a rejected promise.
+ *
+ * @returns A promise that always rejects.
+ * @throws Rejects with the fixture's unexpected failure.
+ */
 const rejectingHandler: ToolHandler = () => Promise.reject(unexpectedCause)
 
-/** 想定外の例外を，Promise を返す前に同期的に投げる handler． */
+/**
+ * Handler throwing an unexpected exception synchronously before returning a promise.
+ *
+ * @returns Never returns normally.
+ * @throws Throws the fixture's unexpected failure.
+ */
 const throwingHandler: ToolHandler = () => {
   throw unexpectedCause
 }
 
-/** handler の結果を，テストから明示的に確定させる． */
+/**
+ * Give the test control over when the handler's result settles.
+ *
+ * @returns The pending result promise and its resolving function.
+ */
 const createDeferred = () => {
   let resolve!: (result: Result<unknown>) => void
   const promise = new Promise<Result<unknown>>((settle) => {
@@ -45,7 +59,13 @@ const createDeferred = () => {
   return { promise, resolve }
 }
 
-/** 中止されるまで待ち，中止を知ると別の Error で拒否する handler． */
+/**
+ * Handler that waits for cancellation and then rejects with a different error.
+ *
+ * @param requestSignal - Signal that triggers the simulated handler rejection.
+ * @returns A promise pending until cancellation.
+ * @throws Rejects with a private handler error when cancellation occurs.
+ */
 const waitUntilAborted: ToolHandler = (requestSignal) =>
   new Promise((_resolve, reject) => {
     requestSignal.addEventListener('abort', () => reject(new Error('private-handler-rejection')), {
@@ -53,7 +73,13 @@ const waitUntilAborted: ToolHandler = (requestSignal) =>
     })
   })
 
-/** 現在実行可能な microtask が終わる次のターンで，Promise が確定していないことを確認する． */
+/**
+ * Check on the next turn that the promise remains pending after runnable microtasks finish.
+ *
+ * @param promises - Promises expected to remain unsettled.
+ * @returns A promise resolving after checking every supplied promise.
+ * @throws Rejects if any promise settles before the check.
+ */
 const expectPending = async (...promises: Promise<unknown>[]): Promise<void> => {
   const settlements = promises.map((promise) => {
     const settled = vi.fn()
@@ -66,7 +92,12 @@ const expectPending = async (...promises: Promise<unknown>[]): Promise<void> => 
   }
 }
 
-/** 中止は一度だけ info で記録し，エラーや理由をログ項目へ渡さない． */
+/**
+ * Log cancellation once at info level and omit the error and reason from log fields.
+ *
+ * @returns No value.
+ * @throws Fails if the cancellation log count, level, or fields differ.
+ */
 const expectCancelled = (): void => {
   expect(vi.mocked(logger.debug).mock.calls).toEqual([['tool.started']])
   expect(vi.mocked(logger.info).mock.calls).toEqual([
@@ -83,7 +114,7 @@ const expectCancelled = (): void => {
 }
 
 beforeEach(() => {
-  // withLogContext の実装は残し，記録だけを消す．
+  // Clear call records while retaining the withLogContext implementation.
   vi.clearAllMocks()
 })
 
@@ -92,7 +123,7 @@ afterEach(() => {
 })
 
 describe('runTool', () => {
-  // 正常：handler の成功を，構造化データと JSON テキストの両方で返す．
+  // Return successful handler data as both structured content and JSON text.
   it(caseTitle(cases.successResult), async () => {
     const controller = new AbortController()
     const handler = vi.fn<ToolHandler>().mockResolvedValue(success(data))
@@ -118,7 +149,7 @@ describe('runTool', () => {
     expect(logger.error).not.toHaveBeenCalled()
   })
 
-  // 異常：handler の失敗を，公開用の説明とコードだけの失敗応答にし，分類の重大度で記録する．
+  // Expose only the public code and explanation for a handler failure and log at its category's level.
   it(caseTitle(cases.failureResult), async () => {
     const error = new AppError('YOUTUBE_NETWORK_ERROR')
     const failed: Result<unknown> = { ok: false, error }
@@ -142,7 +173,7 @@ describe('runTool', () => {
     expect(logger.error).not.toHaveBeenCalled()
   })
 
-  // 異常：handler の想定外の例外は，内部情報を応答へ出さず，元の例外をログへ渡す．
+  // Pass the original unexpected exception to logging and withhold internal details from the response.
   it.each(
     caseRows(cases.unexpectedError, {
       rejection: rejectingHandler,
@@ -167,10 +198,16 @@ describe('runTool', () => {
     expect(logger.info).not.toHaveBeenCalled()
   })
 
-  // 異常：JSON テキスト生成までが成功の条件であり，直列化できなければ失敗を一度だけ返す．
+  // Require successful serialization for a successful response and report a serialization failure once.
   it(caseTitle(cases.jsonSerializationFailure), async () => {
     const cause = new Error('Private serialization details')
     const unserializable = {
+      /**
+       * Simulates a failure while serializing successful handler data.
+       *
+       * @returns Never returns normally.
+       * @throws Throws the fixture's serialization error.
+       */
       toJSON: () => {
         throw cause
       },
@@ -190,7 +227,7 @@ describe('runTool', () => {
     expect(logger.info).not.toHaveBeenCalled()
   })
 
-  // 計測：開始・完了を一回ずつ記録し，結果と経過時間以外の項目をログ引数へ追加しない．
+  // Log start and completion once each and check that only the result and elapsed time are added.
   it(caseTitle(cases.timingAndLifecycle), async () => {
     vi.spyOn(performance, 'now').mockReturnValueOnce(100).mockReturnValueOnce(125)
     const { runTool } = createToolRunner()
@@ -206,7 +243,7 @@ describe('runTool', () => {
     expect(logger.error).not.toHaveBeenCalled()
   })
 
-  // 中止：開始前に中止済みなら，handler を呼ばず，ログも記録しない．
+  // If already canceled, skip both the handler and logging.
   it(caseTitle(cases.preCancelled), async () => {
     const controller = new AbortController()
     controller.abort(reason)
@@ -222,7 +259,7 @@ describe('runTool', () => {
     }
   })
 
-  // 中止：handler の待機中に中止された場合は，handler の例外より中止を優先する．
+  // Give cancellation during a pending handler precedence over a handler exception.
   it(caseTitle(cases.pendingHandler), async () => {
     const controller = new AbortController()
     const { runTool } = createToolRunner()
@@ -235,7 +272,7 @@ describe('runTool', () => {
     expectCancelled()
   })
 
-  // 中止：handler の完了後に中止を確認した場合は，結果を捨てて中止を伝える．
+  // Discard the handler result and propagate cancellation observed after completion.
   it(caseTitle(cases.completedHandler), async () => {
     const controller = new AbortController()
     const { runTool } = createToolRunner()
@@ -250,7 +287,7 @@ describe('runTool', () => {
     expectCancelled()
   })
 
-  // 終了待ち：実行中の呼び出しが，成功・中止のどちらで終わっても，すべて終わるまで待つ．
+  // Await all active calls, whether they ultimately succeed or are canceled.
   it(caseTitle(cases.waitForRunningCalls), async () => {
     const { runTool, waitForTools } = createToolRunner()
     const succeeding = createDeferred()
@@ -271,7 +308,7 @@ describe('runTool', () => {
     await expect(waiting).resolves.toBeUndefined()
   })
 
-  // 終了待ち：呼び出した時点の，同じ runner の実行だけを待つ．
+  // Wait only for calls active on this runner when the wait began.
   it(caseTitle(cases.waitScope), async () => {
     const runner = createToolRunner()
     const otherRunner = createToolRunner()
@@ -290,7 +327,7 @@ describe('runTool', () => {
     await expect(firstCall).resolves.toMatchObject({ isError: false })
     await expectPending(laterCall, otherCall)
 
-    // 残りの実行を終え，テストの外へ未完了の Promise を残さない．
+    // Finish the remaining call to settle all promises created by the test.
     later.resolve(success(data))
     other.resolve(success(data))
     await Promise.all([laterCall, otherCall])

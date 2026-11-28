@@ -11,7 +11,13 @@ if (send === undefined) {
   throw new Error('Expected an IPC channel for the HTTP fixture.')
 }
 
-/** stdout と製品ログへ混入させず，fixture の状態を親プロセスへ渡す． */
+/**
+ * Report fixture state over IPC, keeping it separate from stdout and application logs.
+ *
+ * @param message - State update to send to the parent.
+ * @param disconnect - Close the IPC channel after sending. Defaults to keeping it open.
+ * @returns No value.
+ */
 const notify = (message: object, disconnect = false): void => {
   send(message, () => {
     if (disconnect && process.connected) {
@@ -20,9 +26,9 @@ const notify = (message: object, disconnect = false): void => {
   })
 }
 
-// 公開 API だけを差し替え，予約・解放を挟まず OS に空きポートを割り当てさせる．
-// 製品の HTTP_PORT 検証と listen の完了・中止処理はそのまま実行する．
-// call(this, ...) で，待受を開始する実インスタンスを明示して呼ぶ．
+// Let the OS assign a free port at listen time, avoiding a reserve-and-release race.
+// Exercise production port validation, startup and cancellation through the public listen API.
+// Bind the saved method to the server instance that is actually listening.
 // eslint-disable-next-line @typescript-eslint/unbound-method
 const originalListen = Server.prototype.listen
 Server.prototype.listen = function (this: Server): Server {
@@ -43,12 +49,12 @@ if (exitCode !== undefined && exitCode !== '') {
 }
 
 if (stalled) {
-  // 非協力的な依存処理があっても，共通期限でプロセスを終了できるか確認する．
+  // Keep a dependency alive to exercise the shared process shutdown deadline.
   setInterval(() => {}, 10_000)
 }
 
 if (mode !== 'entrypoint') {
-  // development 条件なしの #src はビルド済みのコードを参照する．
+  // Without the development condition, #src resolves to the compiled application.
   const { runApplication } = await import('#src/runtime/runApplication')
   if (mode === 'youtube') {
     const rootUrl = process.env.HTTP_FIXTURE_ROOT_URL
@@ -85,6 +91,13 @@ if (mode !== 'entrypoint') {
       })
     }
 
+    /**
+     * Streaming video list operation replaced by the HTTP fixture.
+     *
+     * @param params - SDK parameters prepared by the application.
+     * @param options - SDK stream options carrying the request's abort signal.
+     * @returns The HTTP status and stream or text of a completed request.
+     */
     type StreamList = (
       params: youtube_v3.Params$Resource$Videos$List,
       options: StreamMethodOptions,
@@ -93,6 +106,14 @@ if (mode !== 'entrypoint') {
     runApplication('http', (apiKey) => {
       const client = createYoutubeClient(apiKey)
       const videos: { list: StreamList } = client.videos
+      /**
+       * Hold an SDK request until released by the test or the process exits.
+       *
+       * @param _params - Video request parameters from the application.
+       * @param options - Supplies the signal used to observe cancellation.
+       * @returns A pending promise while the request is held.
+       * @throws Rejects on explicit release, a missing signal or a signal already aborted.
+       */
       videos.list = (_params, options) => {
         const signal = options.signal
         if (!signal) {

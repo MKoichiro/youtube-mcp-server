@@ -3,76 +3,77 @@ import type { LogRecord } from '#lib/logger/types'
 import { formatMessage, type MessageParams } from '#lib/message'
 import type { AppError } from '#src/errors/index'
 
-/** Tool の一回の処理を識別する情報． */
+/** Identifies one tool invocation. */
 export type LogContext = {
   readonly logContextId: string
   readonly toolName: string
 }
 
-/** このアプリが一件のログへ渡す項目． */
+/** Application fields accepted for a single log record. */
 export type LogFields = {
   /**
-   * 処理の完了状態．error の有無からは補完しない．
+   * Explicit completion status, independent of the presence of an error.
    *
    * @remarks
-   * cancelled は，要求の中止を確認して処理を終了したことを表す．
-   * 中止理由や AppError を記録することは必須としない．
+   * Cancelled means processing ended after a cancellation was observed.
+   * A cancellation reason and AppError are optional.
    */
   readonly outcome?: 'success' | 'failure' | 'cancelled'
 
-  /** 所要時間のミリ秒数．有限な負数は 0 にし，非有限値は記録しない． */
+  /** Elapsed milliseconds. Negative finite values become zero, and nonfinite values are omitted. */
   readonly durationMs?: number
 
-  /** 終了理由など，利用箇所が選んだ説明用の識別子． */
+  /** Diagnostic identifier selected at the call site, such as a shutdown reason. */
   readonly reason?: string
 
-  /** 起動・終了処理が選んだ終了コード．ロガー自体は終了コードを設定しない． */
+  /** Exit code selected by the application lifecycle and recorded here as metadata. */
   readonly exitCode?: number
 
   /**
-   * msg に出すテンプレート．
+   * Template for the msg field.
    *
    * @remarks
-   * 指定時は params の補完後の値を使って変数を展開する．
-   * 省略時は error.message，error もなければ event を使う．
-   * 生成済みの error.message は再展開しない．
+   * When provided, it is interpolated after the parameter values have been resolved.
+   * Defaults to error.message or, in the absence of an error, the event name.
+   * A previously constructed error.message is used verbatim.
    */
   readonly message?: string
 
   /**
-   * メッセージの変数として使い，variables にも記録する値．
+   * Values interpolated in the message and recorded under variables.
    *
    * @remarks
-   * 指定時はこのオブジェクトを使い，AppError.params とマージしない．
-   * 省略時は AppError.params を使う．
-   * 元のオブジェクトを変更せず，公開可能な値だけを受け取る想定とする．
+   * Explicit values replace AppError.params in their entirety.
+   * Defaults to AppError.params when omitted.
+   * Supply values suitable for publication. The original object is preserved.
    */
   readonly params?: MessageParams
 
   /**
-   * 診断するアプリのエラー．
+   * Application error to include in diagnostics.
    *
    * @remarks
-   * name・code・message・stack を記録する．
-   * cause が自身のプロパティとして存在する場合は，要約を externalCause に記録する．
-   * 原因の message・stack・その他の追加属性は記録しない．
+   * The record includes its name, code, message, and stack.
+   * An own cause property is summarized under externalCause.
+   * The cause's message, stack, and extra attributes are excluded.
    *
-   * このエラーの level は，明示的に呼んだログメソッドのレベルを変更しない．
+   * The invoked logger method determines severity independently of this error's level.
    */
   readonly error?: AppError
 }
 
 /**
- * アプリ固有の入力を，ロギング基盤へ渡す一件分のデータに変換する．
+ * Converts application input into one record for the logging facility.
  *
  * @remarks
- * 記録する項目をここで選び，LogFields 全体をそのまま展開しない．
- * event・source・最上位の stack は基盤側が追加する．
+ * Select fields explicitly to control what appears in the log.
+ * The logging facility adds the event, source, and top-level stack.
  *
- * @param event - ログの出来事を示す識別子．message と error がない場合の本文にも使う．
- * @param fields - 記録するアプリ固有の情報．省略時は空のオブジェクト．
- * @param context - Tool 呼び出しを識別する情報．省略時は関連項目を付けない．
- * @returns 本文と，基盤へ渡すフィールドを持つ一件分のデータ．
+ * @param event - Event identifier, also used as the message when message and error are absent.
+ * @param fields - Application fields to record. Defaults to an empty object.
+ * @param context - Optional context identifying the tool invocation.
+ * @returns A message and structured fields for one record.
+ * @throws Propagates exceptions from message interpolation or reading error properties.
  */
 export const formatRecord = (
   event: string,
@@ -107,10 +108,10 @@ export const formatRecord = (
               code: appError.code,
               message: appError.message,
 
-              // エラーの発生位置．ログを記録した位置とは分けて保持する．
+              // Keep the origin of the error separate from the location where it was logged.
               stack: appError.stack,
 
-              // cause の省略と，cause: undefined の明示を区別する．
+              // Distinguish an omitted cause from an explicit undefined.
               externalCause: Object.hasOwn(appError, 'cause')
                 ? summarizeCause(appError.cause)
                 : undefined,

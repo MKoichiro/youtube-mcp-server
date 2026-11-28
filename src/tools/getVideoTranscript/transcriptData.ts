@@ -1,23 +1,26 @@
 import type { TranscriptSegment } from '#src/ytDlp/transcript/transcriptSegment'
 
-/** 取得した字幕と，各返却ページに共通する動画・字幕の情報．すべてのキーを必須とする． */
+/** Required video and subtitle metadata shared by the stored transcript and every page. */
 export type TranscriptMetadata = {
-  /** 正規化済みの動画 ID． */
+  /** Normalized video ID. */
   readonly videoId: string
-  /** 選んだ字幕の正規化済み言語コード．言語不明なら null． */
+  /** Normalized language of the selected track, or null when unknown. */
   readonly language: string | null
-  /** 投稿者字幕は manual，自動生成字幕は automatic． */
+  /** Manual for uploader-provided subtitles and automatic for generated subtitles. */
   readonly subtitleType: 'manual' | 'automatic'
 }
 
 /**
- * 取得結果 1 件として保持する，ページ分割前の字幕データ．
+ * Complete transcript stored for one retrieval before pagination.
  *
  * @remarks
- * 取得結果 ID，最終利用時刻，容量の計数値は，保持処理が別に管理する．
- * readonly は型による変更の制限であり，実行時のコピーや凍結は行わない．
+ * The store separately tracks its ID, last use, and byte size. The readonly fields alone do not copy
+ * or freeze the data.
  */
 export type TranscriptData = TranscriptMetadata & {
-  /** convertWebVtt が返した順序の字幕区間．部分エラーも保持し，0 件なら空配列． */
+  /**
+   * Segments in conversion order, including per-segment errors. Empty for a transcript with no
+   * segments.
+   */
   readonly segments: readonly TranscriptSegment[]
 }

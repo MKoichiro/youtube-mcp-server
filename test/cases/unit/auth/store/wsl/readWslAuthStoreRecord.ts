@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** WSL2 の連携記録を読み出す子プロセスへの引数と終了時の結果を検証する． */
+/** Verify child process arguments and exit results when reading WSL2 records. */
 export const readWslAuthStoreRecordSuite = {
   testFile: 'test/unit/auth/store/wsl/readWslAuthStoreRecord.test.ts',
   cases: {

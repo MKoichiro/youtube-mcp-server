@@ -21,6 +21,12 @@ const ready = {
   activeChannelId: first.channelId,
 } satisfies AuthStoreState
 
+/**
+ * Creates a mock store for channel selection.
+ *
+ * @param state - State returned by reads, or null for an empty store.
+ * @returns Mock read, write, and lock operations.
+ */
 const createStore = (state: AuthStoreState | null) => {
   const read = vi
     .fn<ReadAuthStoreRecord>()

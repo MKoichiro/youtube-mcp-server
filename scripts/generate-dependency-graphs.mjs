@@ -20,11 +20,11 @@ await mkdir(partsDirectory, { recursive: true })
 const all = await format(graph, { outputType: 'mermaid' })
 await writeFile(join(outputDirectory, 'all.mmd'), all.output)
 
-// dependency-cruiser のモジュールパスは，OS にかかわらず / 区切り．
+// dependency-cruiser uses forward slashes for module paths on every platform.
 const directories = new Set(graph.modules.map(({ source }) => posix.dirname(source)))
 const generatedParts = new Set()
 for (const directory of directories) {
-  // 直下のファイルを強調し，それを参照する側・される側を 1 段だけ含める．
+  // Highlight direct children and include one level of incoming and outgoing dependencies.
   const focus = { path: `^${RegExp.escape(directory)}/[^/]+$`, depth: 1 }
   const part = await format(graph, { outputType: 'mermaid', focus })
   const file = join(partsDirectory, `${directory}.mmd`)
@@ -33,7 +33,7 @@ for (const directory of directories) {
   generatedParts.add(file)
 }
 
-// ブランチ切り替えやディレクトリの改名で不要になった分割図を片付ける．
+// Remove obsolete subgraphs left by branch changes or directory renames.
 for await (const name of glob('**/*.mmd', { cwd: partsDirectory })) {
   const file = join(partsDirectory, name)
   if (!generatedParts.has(file)) {

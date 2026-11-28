@@ -20,6 +20,14 @@ import { expectFailureResult } from '#test/helpers/resultAssertions'
 const cases = readNextTranscriptPageSuite.cases
 const transcriptId = 'dc48acd6-925c-4f2b-841c-53c4a159ba82'
 const metadata = { videoId: 'dQw4w9WgXcQ', language: 'ja', subtitleType: 'manual' } as const
+/**
+ * Encodes a position in the fixture transcript.
+ *
+ * @param segmentIndex - Zero-based segment index, defaulting to zero.
+ * @param textOffset - UTF-16 offset in the segment, defaulting to zero.
+ * @returns The continuation cursor.
+ * @throws A ZodError for an invalid index or offset.
+ */
 const cursor = (segmentIndex = 0, textOffset = 0): string =>
   cursorCodec.encodeTranscriptCursor({
     version: 1,
@@ -27,6 +35,12 @@ const cursor = (segmentIndex = 0, textOffset = 0): string =>
     position: { segmentIndex, textOffset },
   })
 
+/**
+ * Builds a transcript containing one segment.
+ *
+ * @param text - Text of the segment. Null creates a segment with a missing-text error.
+ * @returns The complete transcript fixture.
+ */
 const transcript = (text: string | null): TranscriptData => ({
   ...metadata,
   segments: [
@@ -36,16 +50,40 @@ const transcript = (text: string | null): TranscriptData => ({
   ],
 })
 
+/**
+ * Creates a store that records continuation operations in order.
+ *
+ * @param data - Transcript to return, or null for an unavailable result.
+ * @returns The observed store and its operation history.
+ */
 const observeStore = (data: TranscriptData | null) => {
   const operations: [string, string][] = []
   const store: TranscriptStore = {
+    /**
+     * Detects an unexpected write during a continuation.
+     *
+     * @returns Never returns normally.
+     * @throws Throws when a continuation attempts to save.
+     */
     save: () => {
       throw new Error('Unexpected save during a continued read.')
     },
+    /**
+     * Records the lookup without updating recency.
+     *
+     * @param id - ID passed by the continuation reader.
+     * @returns The arranged transcript or null.
+     */
     peek: (id) => {
       operations.push(['peek', id])
       return data
     },
+    /**
+     * Records successful use of the transcript.
+     *
+     * @param id - ID passed by the continuation reader.
+     * @returns True to simulate a successful update.
+     */
     touch: (id) => {
       operations.push(['touch', id])
       return true
@@ -54,6 +92,14 @@ const observeStore = (data: TranscriptData | null) => {
   return { store, operations }
 }
 
+/**
+ * Checks the error returned for a failed continuation.
+ *
+ * @param result - Actual continuation result.
+ * @param expected - Expected error name, code, and parameters.
+ * @returns No value.
+ * @throws Fails if the result has the wrong failure or error details.
+ */
 const expectPageFailure = (
   result: TranscriptPageResult,
   expected: Pick<AppError, 'name' | 'code' | 'params'>,
@@ -65,12 +111,34 @@ const expectPageFailure = (
   expect(error.cause).toBeUndefined()
 }
 
+/**
+ * Creates a test-controlled deadline and distinct abort reason.
+ *
+ * @returns Controls for expiring and checking the deadline and recognizing its reason.
+ */
 const requestDeadline = () => {
   const controller = new AbortController()
   const reason = new Error('Request deadline reached.')
   return {
+    /**
+     * Expires this test deadline.
+     *
+     * @returns No value.
+     */
     expire: () => controller.abort(reason),
+    /**
+     * Checks whether the test deadline has expired.
+     *
+     * @returns No value.
+     * @throws Throws the original abort reason after expiration.
+     */
     check: () => controller.signal.throwIfAborted(),
+    /**
+     * Tests whether an exception came from this deadline.
+     *
+     * @param cause - Exception to compare by identity.
+     * @returns True only for this deadline's abort reason.
+     */
     isReason: (cause: unknown) => cause === reason,
   }
 }
@@ -240,6 +308,11 @@ describe('readNextTranscriptPage', () => {
     const deadline = requestDeadline()
     const { store, operations } = observeStore({
       ...metadata,
+      /**
+       * Expires the deadline during position validation.
+       *
+       * @returns An empty segment array.
+       */
       get segments() {
         deadline.expire()
         return []
@@ -256,6 +329,11 @@ describe('readNextTranscriptPage', () => {
     const deadline = requestDeadline()
     const data = {
       ...transcript('abc'),
+      /**
+       * Expires the deadline while building the page.
+       *
+       * @returns The fixture language after expiration.
+       */
       get language() {
         deadline.expire()
         return 'ja'
@@ -298,6 +376,12 @@ describe('readNextTranscriptPage', () => {
     const error = new Error('Unexpected update failure.')
     const failingStore = {
       ...store,
+      /**
+       * Simulates an unexpected storage failure after page generation.
+       *
+       * @returns Never returns normally.
+       * @throws Throws the fixture's storage error.
+       */
       touch: () => {
         throw error
       },

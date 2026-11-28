@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 指定版を準備するときのキャッシュと，複数の要求による共有の検証条件． */
+/** Check the version cache and sharing of preparation work across concurrent requests. */
 export const prepareBinarySuite = {
   testFile: 'test/unit/ytDlp/binary/prepareBinary.test.ts',
   cases: {

@@ -11,23 +11,34 @@ import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
 
 const TOKEN_REFRESH_TIMEOUT_MS = 10_000
+/**
+ * Identifies Google's refresh error for a rejected grant.
+ *
+ * @example
+ * ```json
+ * {
+ *   "error": "invalid_grant"
+ * }
+ * ```
+ */
 const invalidGrantSchema = z.object({ error: z.literal('invalid_grant') })
 
-/** Google の更新応答から取得したトークンと，アクセストークンの有効期限． */
+/** Tokens returned by Google's refresh endpoint and the access token's expiration time. */
 export interface RefreshedGoogleTokens extends GoogleLoginTokens {
-  /** Unix 時刻のミリ秒．期限が省略された場合は `null` で，次の要求には再利用しない． */
+  /** Expiration in Unix milliseconds, or `null` when omitted. Tokens without an expiration are never cached. */
   readonly expiresAt: number | null
 }
 
 /**
- * 保存済みの更新トークンでアクセストークンを取得し，YouTube の読み取り権限を確認する．
+ * Refresh the access token and verify the YouTube read grant.
  *
- * @param clientConfig - 更新トークンを発行した OAuth アプリの設定．
- * @param refreshToken - 対象チャンネルの保存済み更新トークン．
- * @param signal - トークンの更新と権限照会に伝える中止シグナル．
- * @param saveRotatedToken - 新しい更新トークンを保存する操作．指定時は更新要求からその保存まで要求者の中止を保留する．
- * @returns アクセストークン，有効期限，今回発行された更新トークン（省略時は `null`），または失敗結果．
- * @throws 呼び出し元が中止した場合は，そのシグナルの中止理由．
+ * @param clientConfig - Credentials of the OAuth application that issued the refresh token.
+ * @param refreshToken - Saved refresh token for the channel.
+ * @param signal - Cancels refresh and scope lookup.
+ * @param saveRotatedToken - Optional writer for a replacement token. When provided, cancellation waits for the refresh
+ * and required write. When omitted, the signal also applies to the refresh request itself.
+ * @returns Access token, expiration and newly issued refresh token (`null` if absent), or a refresh, grant or store failure.
+ * @throws The signal's abort reason when canceled.
  */
 export const refreshGoogleAccessToken = async (
   clientConfig: OAuthClientConfig,
@@ -44,14 +55,14 @@ export const refreshGoogleAccessToken = async (
       credentials: { refresh_token: refreshToken },
       useAuthRequestParameters: false,
       transporterOptions: {
-        // Google が元の更新トークンを無効にした場合に備え，保存を伴う更新要求は通信期限まで待つ．
+        // Finish the refresh before observing cancellation if Google's replacement may invalidate the stored token.
         signal: saveRotatedToken ? null : signal,
         timeout: TOKEN_REFRESH_TIMEOUT_MS,
         retryConfig: { retry: 0 },
         redirect: 'error',
       },
     })
-    // SDK が refresh_token を元の値で上書きする前に，Google が発行した値を取得する．
+    // Copy Google's replacement before the SDK overwrites refresh_token with the old value.
     client.on('tokens', (tokens) => {
       refreshResponse = { ...tokens }
     })
@@ -77,7 +88,7 @@ export const refreshGoogleAccessToken = async (
 
     signal.throwIfAborted()
     if (refreshResponse?.scope === undefined) {
-      // 更新トークンの保存が済んだ後の権限照会には，要求者の中止を伝える．
+      // After saving the replacement token, allow cancellation to interrupt the scope lookup.
       client.transporter.defaults.signal = signal
       const info = await client.getTokenInfo(tokens.data.accessToken)
       signal.throwIfAborted()
@@ -87,7 +98,7 @@ export const refreshGoogleAccessToken = async (
     }
 
     const expiresAt = refreshResponse?.expiry_date ?? null
-    // SDK は有効な expires_in を expiry_date に変換する．0 などが残った場合も不正な期限とする．
+    // The SDK converts valid expires_in to expiry_date. A leftover value such as zero is invalid.
     if (
       (refreshResponse && Object.hasOwn(refreshResponse, 'expires_in')) ||
       (expiresAt !== null && (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()))
@@ -98,7 +109,7 @@ export const refreshGoogleAccessToken = async (
   } catch (cause) {
     signal.throwIfAborted()
     if (!refreshCompleted && refreshResponse !== undefined) {
-      // 応答イベントの後で，SDK 自身が不正なトークン応答を処理できなかった場合．
+      // The response event fired, but the SDK could not finish processing the invalid token response.
       return failure(EN.AUTH_TOKEN_RESPONSE_INVALID)
     }
     if (cause instanceof gaxios.GaxiosError) {

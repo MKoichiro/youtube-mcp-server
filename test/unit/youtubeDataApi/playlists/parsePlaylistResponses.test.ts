@@ -15,12 +15,12 @@ const pageToken = ' +/次=\n'
 const videoId = YTF.VIDEO_ID.DEFAULT
 
 /**
- * 応答の検証失敗が，問題の位置と説明を持つエラー 3006 であることを確認する．
+ * Check that response validation produces error 3006 with the issue's location and description.
  *
- * @param result - 一覧のパーサーへ不正な応答を渡して得た結果．
- * @param path - 応答のルートを表す `$` から問題のフィールドまでの表示用パス．
- * @returns 値を返さない．
- * @throws 成功結果の場合，またはエラーの分類・位置・説明が期待と異なる場合．
+ * @param result - Result from passing a malformed response to a list parser.
+ * @param path - Display path from the response root ($) to the invalid field.
+ * @returns Nothing.
+ * @throws If the result succeeds or the error category, path or description differs from the expectation.
  */
 const expectInvalidResponse = (result: Result<unknown>, path: string) => {
   const error = expectFailureResult(result)
@@ -194,6 +194,12 @@ describe('playlist response pages', () => {
   )('$name', ({ data: parse }) => {
     const failure = new Error('Cannot read the items.')
     const input = {
+      /**
+       * Simulates an unexpected exception when the response items are read.
+       *
+       * @returns Never returns normally.
+       * @throws Throws the fixture's parsing exception.
+       */
       get items(): never {
         throw failure
       },

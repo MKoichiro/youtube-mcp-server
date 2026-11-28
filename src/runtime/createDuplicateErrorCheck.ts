@@ -1,12 +1,12 @@
 /**
- * 同じ Error の重複通知を判定する関数を生成する．
+ * Creates a predicate for detecting repeated notifications of the same Error.
  *
  * @remarks
- * transport と server の両方へ通知された同一の Error を，一度だけ記録するために使う．
- * Error 以外の値は同一性を追跡せず，常に初回として扱う．
- * WeakSet で保持するため，判定のために Error の解放を妨げない．
+ * Use it to log an error reported by both the transport and server only once.
+ * Non-Error values are always treated as new.
+ * A WeakSet tracks errors without extending their lifetimes.
  *
- * @returns 記録済みの Error なら true，初回の Error と Error 以外の値なら false を返す関数．
+ * @returns A predicate returning true for a previously seen Error and false for all other inputs.
  */
 export const createDuplicateErrorCheck = (): ((cause: unknown) => boolean) => {
   const handledErrors = new WeakSet<Error>()

@@ -24,7 +24,13 @@ vi.mock('#src/logging/index', () => ({
   logger: { debug: vi.fn() },
 }))
 
-// API を呼ぶ関数が実行時に返す値の型．SDK は HTTP 204 の本文を空文字列にする．
+/**
+ * Runtime return type of the API call. The SDK represents an HTTP 204 body as an empty string.
+ *
+ * @param options - Streaming and cancellation options supplied by the request wrapper.
+ * @returns A promise resolving to the SDK response status and body.
+ * @throws Rejects if the SDK call fails.
+ */
 type SdkCall = (
   options: StreamMethodOptions,
 ) => Promise<{ status: number; data: Readable | string }>
@@ -34,7 +40,14 @@ let timeoutController: AbortController
 let timeoutSpy: MockInstance<typeof AbortSignal.timeout>
 const responseBodies: Readable[] = []
 
-/** 本文の型だけを SDK の実行時の値に広げて，API を呼ぶ関数として渡す． */
+/**
+ * Pass the SDK call with only its body type widened to match runtime values.
+ *
+ * @param requestSignal - Optional request cancellation signal. Without it, only the timeout
+ * applies.
+ * @returns A promise resolving to the mocked request's JSON value or a classified failure.
+ * @throws Rejects with the request signal's reason on cancellation.
+ */
 const request = (requestSignal?: AbortSignal): ReturnType<typeof requestYoutubeApi> =>
   requestYoutubeApi(
     (options) => callMock(options) as Promise<YoutubeApiStreamResponse>,
@@ -42,7 +55,7 @@ const request = (requestSignal?: AbortSignal): ReturnType<typeof requestYoutubeA
   )
 
 beforeEach(() => {
-  // 応答を準備し忘れた場合も，実際の API へ通信しない．
+  // Prevent real API traffic even if a test omitted its response setup.
   callMock = vi.fn<SdkCall>().mockRejectedValue(new Error('Unexpected SDK request'))
   timeoutController = new AbortController()
   timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeoutController.signal)
@@ -50,7 +63,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  // destroy の差し替えを戻してから，試験途中に残った I/O と本文を後始末する．
+  // Restore destroy before cleaning up pending I/O and bodies left by a failed test.
   vi.restoreAllMocks()
   timeoutController.abort()
   for (const body of responseBodies) {
@@ -62,15 +75,15 @@ afterEach(() => {
 })
 
 /**
- * SDK の応答待ち，または本文の読み取りを中止されるまで保留する．
+ * Hold response delivery or body reading until cancellation.
  *
  * @remarks
- * request は signal の監視開始後，body は Readable の最初の read 後に準備完了を返す．
- * sleep を使わず，I/O の待機を確認してからテスト側が中止できる．
+ * In the request phase report readiness after attaching the signal listener. For the body, wait for the first read.
+ * Use this synchronization to cancel only when I/O is pending, independently of sleeps.
  *
- * @param phase - 応答ヘッダー待ち，または本文読み取り．
- * @param status - 本文読み取りの試験で返す HTTP ステータス．
- * @returns SDK に渡された signal，I/O の例外，本文がある場合はそのストリーム．
+ * @param phase - Whether to wait for response headers or body reads.
+ * @param status - HTTP status to return for a body-read test.
+ * @returns The SDK signal, I/O exception and body stream when one exists.
  */
 const arrangePendingSdk = (
   phase: 'request' | 'body',
@@ -82,7 +95,7 @@ const arrangePendingSdk = (
       if (!signal) {
         return Promise.reject(new Error('Expected an SDK signal'))
       }
-      // I/O の例外と要求の中止理由を分け，例外名からの誤分類を検出する．
+      // Distinguish the I/O exception from the cancellation reason to catch classification based only on error names.
       const cause = new DOMException('I/O was aborted', 'AbortError')
 
       if (phase === 'request') {
@@ -94,6 +107,11 @@ const arrangePendingSdk = (
 
       let reading = false
       const body = new Readable({
+        /**
+         * Starts an incomplete JSON body and signals that the read is pending.
+         *
+         * @returns No value.
+         */
         read() {
           if (!reading) {
             reading = true
@@ -103,25 +121,41 @@ const arrangePendingSdk = (
         },
       })
       responseBodies.push(body)
+      /**
+       * Destroys the pending response stream with the arranged cause.
+       *
+       * @returns No value.
+       */
       const abortBody = (): void => {
         body.destroy(cause)
       }
       signal.addEventListener('abort', abortBody, { once: true })
       body.once('close', () => signal.removeEventListener('abort', abortBody))
-      // 試験が途中で失敗し，consumer が未接続でも後始末の error を未処理にしない．
+      // Handle cleanup errors even if a test fails before attaching the consumer.
       body.on('error', () => {})
       return Promise.resolve({ status, data: body })
     })
   })
 
-/** finally の destroy を観測するため，自動破棄しない完了可能な本文を作る． */
+/**
+ * Create a body that can finish without automatic destruction so the test can observe destroy in
+ * finally.
+ *
+ * @returns A tracked stream whose destruction the test can observe.
+ */
 const createCleanupBody = (): Readable => {
   const body = Readable.from(['{"items":[]}'], { autoDestroy: false })
   responseBodies.push(body)
   return body
 }
 
-/** 記録回数と項目を厳密に比較し，中止理由などが追加されていないことも確認する． */
+/**
+ * Compare log counts and fields exactly to detect accidental inclusion of cancellation reasons.
+ *
+ * @param outcome - Expected completion outcome.
+ * @returns No value.
+ * @throws Fails if the recorded completion events differ.
+ */
 const expectCompletion = (outcome: 'failure' | 'cancelled'): void => {
   expect(vi.mocked(logger.debug).mock.calls).toEqual([
     ['youtube.request.started'],
@@ -157,7 +191,7 @@ describe('requestYoutubeApi cancellation', () => {
     const controller = new AbortController()
     const ready = arrangePendingSdk(phase)
     const pending = request(controller.signal)
-    // 同期点を待つ間の拒否も回収し，成否と理由は中止後の expect で検証する．
+    // Handle rejections while awaiting synchronization and check the outcome and reason after cancellation.
     void pending.catch(() => {})
     const { signal, body } = await ready
 
@@ -220,7 +254,7 @@ describe('requestYoutubeApi cancellation', () => {
     void pending.catch(() => {})
     await ready
 
-    // 同じ同期処理内で両方を中止し，SDK の拒否を処理する前に両 signal を中止済みにする．
+    // Cancel both signals synchronously before the SDK rejection is processed.
     if (timeoutFirst) {
       timeoutController.abort()
       requestController.abort(reason)
@@ -384,7 +418,7 @@ describe('requestYoutubeApi cancellation', () => {
     const closed = new Promise<void>((resolve) => body.once('close', resolve))
     body.destroy()
     await closed
-    // 事前の破棄と close を終えてから，取得関数による追加の destroy だけを監視する．
+    // Finish the initial destroy and close before observing additional destroy calls from retrieval.
     const destroy = vi.spyOn(body, 'destroy')
     callMock.mockResolvedValue({ status: 200, data: body })
 

@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 対応するテストファイルの説明定義．固定 ID と patterns のキーは変更しない． */
+/** Case definitions for the corresponding test file. Keep IDs and pattern keys stable. */
 export const loggerSuite = {
   testFile: 'test/unit/logging/logger.test.ts',
   cases: {

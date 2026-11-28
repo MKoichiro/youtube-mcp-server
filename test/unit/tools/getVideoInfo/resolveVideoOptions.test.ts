@@ -7,7 +7,7 @@ import { resolveVideoOptionsSuite } from '#test/cases/unit/tools/getVideoInfo/re
 const cases = resolveVideoOptionsSuite.cases
 
 describe('resolveVideoOptions', () => {
-  // 個別設定が省略されても，動画 1 件分の確定値を返す．
+  // Resolve options for a single video even when local settings are omitted.
   it.each(
     caseRows(cases.defaults, {
       omitted: undefined,
@@ -17,7 +17,7 @@ describe('resolveVideoOptions', () => {
     expect(resolveVideoOptions(data)).toEqual({ descriptionMaxChars: 500, tags: false })
   })
 
-  // 共通指定は，各入力で省略された項目へ継承する．
+  // Inherit shared options for individual fields omitted by an input.
   it.each(
     caseRows(cases.inheritsGlobal, {
       omitted: undefined,
@@ -30,7 +30,7 @@ describe('resolveVideoOptions', () => {
     })
   })
 
-  // 小さい上限や 0・-1・false も明示指定であり，共通設定より優先する．
+  // Give explicit small limits, zero, -1 and false precedence over shared options.
   it.each(
     caseRows(cases.localOverrides, {
       omittedDescription: 0,
@@ -46,7 +46,7 @@ describe('resolveVideoOptions', () => {
     expect(result).toEqual({ descriptionMaxChars, tags: false })
   })
 
-  // 説明文とタグを，項目ごとに独立して解決する．
+  // Resolve description and tag options independently.
   it.each(
     caseRows(cases.independentFields, {
       localDescription: {
@@ -71,7 +71,7 @@ describe('resolveVideoOptions', () => {
     const first = resolveVideoOptions(localOptions, globalOptions)
     const second = resolveVideoOptions(localOptions, globalOptions)
 
-    // language は要求全体の設定なので，確定値へ含めない．
+    // Keep the request-wide language out of resolved per-video options.
     expect(first).toEqual({ descriptionMaxChars: 0, tags: true })
     expect(first).not.toBe(second)
     expect(localOptions).toEqual({ descriptionMaxChars: 0 })

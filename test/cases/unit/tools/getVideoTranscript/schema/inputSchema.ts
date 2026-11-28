@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 字幕 Tool の入力について，実行時・公開 JSON Schema・検証後の型の契約を確認する． */
+/** Check the runtime, public JSON Schema and parsed TypeScript contracts for transcript tool input. */
 export const getVideoTranscriptInputSchemaSuite = {
   testFile: 'test/unit/tools/getVideoTranscript/schema/inputSchema.test.ts',
   cases: {

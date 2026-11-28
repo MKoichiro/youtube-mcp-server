@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 端末内の HTTP コールバックがブラウザーとログイン処理へ返す応答の検証条件． */
+/** Cover the local HTTP callback responses sent to the browser and the login flow. */
 export const handleLoginCallbackRequestSuite = {
   testFile: 'test/integration/auth/login/callback/handleLoginCallbackRequest.test.ts',
   cases: {

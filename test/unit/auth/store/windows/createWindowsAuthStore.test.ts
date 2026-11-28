@@ -31,6 +31,11 @@ const write = vi.fn<ReturnType<typeof createWindowsAuthStoreWriter>>()
 const release = vi.fn<() => Promise<void>>()
 const acquire = vi.mocked(acquireWindowsAuthStoreWriteLock)
 
+/**
+ * Creates a pending operation that the test can complete explicitly.
+ *
+ * @returns A promise and its completion function.
+ */
 const deferred = () => {
   let resolve!: () => void
   const promise = new Promise<void>((done) => {

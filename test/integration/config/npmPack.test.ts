@@ -9,7 +9,7 @@ describe('npm pack', () => {
   it(
     caseTitle(npmPackSuite.cases.includesUserGuides),
     () => {
-      // 固定のコマンドをシェル経由で呼び，Windows では npm.cmd，WSL2 では npm を使う．
+      // Run the fixed command through the shell with npm.cmd on Windows and npm on WSL2.
       const output = execSync('npm pack --dry-run --ignore-scripts --offline --json', {
         cwd: new URL('../../../', import.meta.url),
         encoding: 'utf8',

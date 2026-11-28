@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** 起動・出力監視・中止と，終了確認の処理を接続するテスト． */
+/** Connect process startup, output monitoring and cancellation with termination checks. */
 export const runYtDlpSuite = {
   testFile: 'test/unit/ytDlp/process/runYtDlp.test.ts',
   cases: {

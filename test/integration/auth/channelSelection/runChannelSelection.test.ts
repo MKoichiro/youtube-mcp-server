@@ -32,6 +32,12 @@ const revoking = {
   pendingRefreshTokens: [chosen.refreshToken],
 } satisfies AuthStoreState
 
+/**
+ * Set up store reads before and during channel selection.
+ *
+ * @param initial - First read result. Defaults to the ready state. Pass `null` to simulate no record.
+ * @returns A store with independently configurable read, locked read and write mocks.
+ */
 const createStore = (initial: AuthStoreState | null = ready) => {
   const readRecord = vi
     .fn<ReadAuthStoreRecord>()
@@ -42,6 +48,11 @@ const createStore = (initial: AuthStoreState | null = ready) => {
   return { readRecord, withWriteLock, lockedRead, write }
 }
 
+/**
+ * Create the terminal selection mock.
+ *
+ * @returns A chooser that resolves with the selected fixture channel ID.
+ */
 const createChooser = () =>
   vi.fn<ChannelSelectionOptions['chooseChannel']>().mockResolvedValue(success(chosen.channelId))
 

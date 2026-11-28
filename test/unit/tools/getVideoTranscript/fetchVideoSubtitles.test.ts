@@ -30,6 +30,13 @@ const client = createYoutubeClient(YTF.API_KEY.DUMMY)
 const binary = '/cache/yt-dlp'
 const body = 'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\n字幕\n'
 const closed = { status: 'closed' as const }
+/**
+ * Builds a WebVTT format for a fixture track.
+ *
+ * @param language - Language used in the timed-text URL.
+ * @param type - Track type, defaulting to manual.
+ * @returns A format with its extension and URL.
+ */
 const format = (language: string, type: 'manual' | 'automatic' = 'manual') => ({
   ext: 'vtt',
   url: `https://www.youtube.com/api/timedtext?lang=${language}${type === 'automatic' ? '&kind=asr' : ''}`,
@@ -47,14 +54,36 @@ const info: SubtitleInfo = {
 const list = vi.mocked(fetchSubtitleInfo)
 const download = vi.mocked(fetchSelectedWebVtt)
 const lookup = vi.mocked(fetchDefaultAudioLanguage)
+/**
+ * Sets up a successful subtitle list command.
+ *
+ * @param data - Subtitle information returned by the command.
+ * @returns The configured list mock, with completed cleanup.
+ */
 const provideList = (data: SubtitleInfo) =>
   list.mockReturnValue({
     result: Promise.resolve(success(data)),
     cleanup: Promise.resolve(closed),
   })
+/**
+ * Starts subtitle acquisition with the fixture client and video.
+ *
+ * @param signal - Cancellation signal, defaulting to an active signal.
+ * @param knownAudioLanguage - Previously retrieved audio language. Omit to permit a lookup and pass
+ * null for confirmed absence.
+ * @returns The acquisition result and cleanup promises.
+ * @throws Throws for an already aborted signal. Later cancellation rejects the result.
+ */
 const start = (signal = new AbortController().signal, knownAudioLanguage?: string | null) =>
   fetchVideoSubtitles(id, client, signal, knownAudioLanguage)
 
+/**
+ * Checks the exact sequence of stage debug events.
+ *
+ * @param outcomes - Expected stage outcomes in execution order.
+ * @returns No value.
+ * @throws Fails if events, order, or timing fields differ.
+ */
 const expectStageLogs = (
   outcomes: Partial<Record<'prepare' | 'list' | 'download', 'success' | 'failure' | 'cancelled'>>,
 ) => {
@@ -69,6 +98,14 @@ const expectStageLogs = (
   )
 }
 
+/**
+ * Checks stage events through a failed or cancelled command.
+ *
+ * @param stage - Command that failed or was cancelled.
+ * @param outcome - Expected outcome of that command.
+ * @returns No value.
+ * @throws Fails if earlier stages or the command report different outcomes.
+ */
 const expectCommandLogs = (stage: 'list' | 'download', outcome: 'failure' | 'cancelled') => {
   expectStageLogs(
     stage === 'list'
@@ -77,12 +114,24 @@ const expectCommandLogs = (stage: 'list' | 'download', outcome: 'failure' | 'can
   )
 }
 
+/**
+ * Checks cleanup warnings in order.
+ *
+ * @param stages - Stages expected to report unconfirmed cleanup.
+ * @returns No value.
+ * @throws Fails if the warning sequence differs.
+ */
 const expectCleanupWarnings = (...stages: ('list' | 'download')[]) => {
   expect(vi.mocked(logger.warn).mock.calls).toStrictEqual(
     stages.map((stage) => ['transcript.cleanup.unconfirmed', { params: { stage } }]),
   )
 }
 
+/**
+ * Creates a promise whose settlement the test controls.
+ *
+ * @returns The pending promise and its resolving function.
+ */
 const deferred = <T>() => {
   let resolve!: (value: T) => void
   const promise = new Promise<T>((done) => {
@@ -439,6 +488,12 @@ describe('fetchVideoSubtitles', () => {
     '$name',
     async ({ data: stage }) => {
       const cause = new Error('command failed to start')
+      /**
+       * Simulates failure before a subtitle command can start.
+       *
+       * @returns Never returns normally.
+       * @throws Throws the configured startup cause.
+       */
       const failToStart = () => {
         throw cause
       }
@@ -508,6 +563,11 @@ describe('fetchVideoSubtitles', () => {
     async ({ data: stage }) => {
       const controller = new AbortController()
       const reason = new Error('request cancelled')
+      /**
+       * Aborts the request while arranging a command output failure.
+       *
+       * @returns A rejected command result and a fulfilled cleanup promise.
+       */
       const fail = () => {
         controller.abort(reason)
         return {
@@ -634,6 +694,12 @@ describe('fetchVideoSubtitles', () => {
   )('$name', async ({ data: stage }) => {
     const controller = new AbortController()
     const reason = new Error('request cancelled')
+    /**
+     * Aborts the request as a stage completes.
+     *
+     * @param value - Stage result to resolve after cancellation.
+     * @returns A promise resolving to the supplied stage result.
+     */
     const abort = <T>(value: T) => {
       controller.abort(reason)
       return Promise.resolve(value)

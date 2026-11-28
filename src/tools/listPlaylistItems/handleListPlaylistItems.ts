@@ -8,17 +8,19 @@ import type { ListPlaylistItemsInput } from './schema/inputSchema.ts'
 import type { ListPlaylistItemsPage } from './schema/structuredContentSchema.ts'
 
 /**
- * 選択中のチャンネルの認可で，指定した再生リストの収録項目を 1 ページ取得する．
+ * Retrieves one page of items in the requested playlist using the active channel's authorization.
  *
- * @param input - 検証済みの入力．初回は playlist に再生リスト ID またはリストページの URL を指定する．
- * pageSize の既定値は 50 件．続きは前のページの nextCursor を cursor に指定する．
- * @param getActiveChannelClient - この要求に使うチャンネル ID と YouTube クライアントを取得する関数．
- * 成功時には，応答直前に同じチャンネルが選択されているかを確認する関数も返す．
- * @param signal - この一覧要求の中止を知らせるシグナル．
- * @returns 正規化済みの playlistId，収録順の items，nextCursor を持つページを包んだ成功結果．
- * 空のリストでは items は空配列になり，最終ページでは nextCursor は null になる．
- * 認可取得，リスト ID やカーソルの検証，一覧取得，選択の再照合に失敗した場合は，その失敗結果を返す．
- * @throws 要求が中止された場合はその中止理由で，想定外の例外が発生した場合はその例外で Promise が拒否される．
+ * @param input - Initial playlist ID or URL and optional page size (default 50), or a continuation
+ * with the previous cursor.
+ *
+ * @param getActiveChannelClient - Resolves the channel, authorized client, and a final selection
+ * check for this request.
+ *
+ * @param signal - Cancellation signal for the playlist request.
+ * @returns A promise resolving to the normalized playlist ID, ordered items, and next cursor, or an
+ * authorization, input, retrieval, or channel-selection failure. Empty playlists have no items and
+ * the final cursor is null.
+ * @throws Rejects with the abort reason on cancellation or with an unexpected processing error.
  */
 export const handleListPlaylistItems = async (
   input: ListPlaylistItemsInput,

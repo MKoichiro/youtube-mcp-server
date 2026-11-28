@@ -1,26 +1,53 @@
 import { z } from 'zod'
 
-/** Google のデスクトップアプリ用 OAuth クライアント ID とクライアントシークレットに，空文字列や前後の空白を許さない． */
+/**
+ * Validates a nonempty client credential without surrounding whitespace.
+ *
+ * @example
+ * ```json
+ * "example-client"
+ * ```
+ */
 const credentialValueSchema = z
   .string()
   .min(1)
   .refine((value) => value === value.trim())
 
 /**
- * YouTube MCP サーバーが Google 連携情報を保存する，利用者の OS アカウントにひも付いた暗号化保管庫で使う形式．
- * Google の OAuth クライアント設定をこの保管庫へ保存するときと，読み戻すときに，クライアント ID とクライアントシークレットを検証する．
+ * Validates the OAuth client ID and secret written to or read from the user's encrypted store.
+ *
+ * @example
+ * ```json
+ * {
+ *   "clientId": "example-client",
+ *   "clientSecret": "example-secret"
+ * }
+ * ```
  */
 export const oauthClientConfigSchema = z.object({
   clientId: credentialValueSchema,
   clientSecret: credentialValueSchema,
 })
 
-/** Google の OAuth クライアントを作成するための検証済み設定． */
+/**
+ * Validated credentials for constructing a Google OAuth client.
+ *
+ * @useDeclaredType
+ */
 export type OAuthClientConfig = z.output<typeof oauthClientConfigSchema>
 
 /**
- * Google のデスクトップアプリ用設定 JSON から OAuth クライアント ID とクライアントシークレットを取り出し，
- * Google 連携情報の暗号化保管庫に保存する形式へ変換する．
+ * Extracts the OAuth credentials from Google's desktop configuration file and maps them to the store's field names.
+ *
+ * @example
+ * ```json
+ * {
+ *   "installed": {
+ *     "client_id": "example-client",
+ *     "client_secret": "example-secret"
+ *   }
+ * }
+ * ```
  */
 export const desktopClientFileSchema = z
   .object({
