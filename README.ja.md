@@ -162,16 +162,19 @@ HTTP 要求本文の上限は 4 MiB，ヘッダーの上限は 16 KiB です．
 `npm run docs:build` は，利用者向けガイド，開発資料，内部 API をまとめた HTML を `docs/api/` に生成します．
 入口は `docs/api/index.html` です．
 
-以下の 5 本は，リポジトリと生成した HTML で読める日本語の開発資料です．
-リポジトリ公開後は [v1.0.0 の開発資料（GitHub）](https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs) からも開けます．
+開発資料は，リポジトリと生成した HTML のどちらでも日本語と英語で読めます．
+GitHub では，[最新の日本語版][github-dev-docs] と [v1.0.0 時点の開発資料][github-dev-docs-v1] を参照できます．
 
-| 文書                                       | 内容                                                 |
-| ------------------------------------------ | ---------------------------------------------------- |
-| [開発手順](docs/development.md)            | テスト，開発コマンド，コードの規約，コミット時の検査 |
-| [構成と内部 API](docs/architecture.md)     | 責務分担と，エラー生成・ログ記録の API               |
-| [テストとケース管理](docs/testing.md)      | ケースの定義，ID の照合，一覧の生成                  |
-| [依存パッケージ一覧](docs/dependencies.md) | 直接依存の用途と更新時の確認事項                     |
-| [ログの仕様](docs/logging.md)              | イベント，出力項目，伏字，終了時の扱い               |
+| 文書                                                      | 内容                                                 |
+| --------------------------------------------------------- | ---------------------------------------------------- |
+| [開発手順](docs/development/ja/workflow.md)               | テスト，開発コマンド，コードの規約，コミット時の検査 |
+| [構成と内部 API](docs/development/ja/architecture.md)     | 責務分担と，エラー生成・ログ記録の API               |
+| [テストとケース管理](docs/development/ja/testing.md)      | ケースの定義，ID の照合，一覧の生成                  |
+| [依存パッケージ一覧](docs/development/ja/dependencies.md) | 直接依存の用途と更新時の確認事項                     |
+| [ログの仕様](docs/development/ja/logging.md)              | イベント，出力項目，伏字，終了時の扱い               |
+
+[github-dev-docs]: https://github.com/MKoichiro/youtube-mcp-server/tree/main/docs/development/ja
+[github-dev-docs-v1]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs
 
 ## 開発を支援
 

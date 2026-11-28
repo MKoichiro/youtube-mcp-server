@@ -1,7 +1,9 @@
 # 開発手順
 
+[English](../workflow.md)
+
 この文書は，リポジトリを変更する開発者向けに，テスト・開発コマンド・コードの規約・コミット時の検査を説明します．
-導入と起動の手順は [README](../README.ja.md) を参照してください．
+導入と起動の手順は [README](../../../README.ja.md) を参照してください．
 ファイルパスはリポジトリルートからの相対パスです．
 
 ## テスト
@@ -63,13 +65,17 @@ TypeDoc が `docs/api/` へコピーしたテストファイルは，実行対�
 | `npm run docs:build`        | TypeDoc で API ドキュメントを生成・検証                                    |
 | `npm run deps:graph`        | `src` の依存を Mermaid の全体図とディレクトリ別の図で出力                  |
 
-`npm run format:diff` は，[差分表示スクリプト](../scripts/format-diff.sh)を Bash で実行します．
+`npm run format:diff` は，[差分表示スクリプト](../../../scripts/format-diff.sh)を Bash で実行します．
 差分の有無にかかわらず正常終了し，整形処理や差分表示の実行エラーでは非ゼロで終了します．
 
 `npm run docs:build` の生成先は `docs/api/` です．
 生成後，`docs/api/index.html` をブラウザーで開いて確認できます．
 生成物は Git の管理対象外です．
 TypeDoc の警告も失敗として扱います．
+
+開発資料は `docs/development/` に英語版を置き，`docs/development/ja/` に同じファイル名の日本語版を置きます．
+説明しているコマンド，適用条件，動作が変わったときは，同じ PR で両方の原稿を更新します．
+生成した HTML で，資料間のリンクと他方の言語版へのリンクを確認してください．
 
 `npm run deps:graph` は，`src/` 内のモジュール間の依存を解析し，Mermaid の図を `.cache/dep-graph/` に生成します．
 図の矢印は，参照するモジュールから参照先へ向かいます．
@@ -176,7 +182,7 @@ CSpell の検査範囲と除外規則は，全体検査と同じ共有設定で�
 `main` への push と `main` 向け Pull Request では，GitHub Actions が `npm ci` と `npm run check` を実行します．
 コミット前フックは変更ファイルを対象とするため，コミット前にも `npm run check` で全体を確認してください．
 
-依存の更新は [Dependabot の設定](../.github/dependabot.yml) に従い，週 1 回 Pull Request を作成します．
+依存の更新は [Dependabot の設定](../../../.github/dependabot.yml) に従い，週 1 回 Pull Request を作成します．
 MCP SDK の各パッケージ（`@modelcontextprotocol/*`）は peer 依存で版をそろえる必要があるため，開発用を含めて 1 件にまとめます．
 それ以外の開発用の依存も 1 件にまとめ，本番用の依存と actions は個別に作成します．
 `@types/node` の 25 以上は，対応する最も古い Node.js 24 に型定義を合わせるため，更新の対象から外します．

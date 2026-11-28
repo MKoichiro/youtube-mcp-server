@@ -10,11 +10,8 @@
     "docs/guides/errors.md",
     "docs/guides/connections.md",
     "docs/guides/ja/*.md",
-    "docs/architecture.md",
-    "docs/development.md",
-    "docs/logging.md",
-    "docs/testing.md",
-    "docs/dependencies.md",
+    "docs/development/*.md",
+    "docs/development/ja/*.md",
   ],
   // lib・src・test を含む型チェック用設定を使う．
   "tsconfig": "tsconfig.json",

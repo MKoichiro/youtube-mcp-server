@@ -162,18 +162,19 @@ You can then run `node dist/src/index.js` from the root with the same server or 
 `npm run docs:build` generates HTML for the user guides, developer guides, and internal API in `docs/api/`.
 Open `docs/api/index.html` to browse it.
 
-The five developer guides below are in Japanese and are available in the repository and the generated HTML.
-Once the repository is public, you can also browse the [v1.0.0 developer guides on GitHub][github-dev-docs].
+Each guide is available in English and Japanese in the repository and the generated HTML.
+On GitHub, browse the [current English guides][github-dev-docs] or the [v1.0.0 guides in Japanese][github-dev-docs-v1].
 
-| Document (Japanese)                                   | Contents                                                         |
-| ----------------------------------------------------- | ---------------------------------------------------------------- |
-| [Development](docs/development.md)                    | Tests, development commands, code conventions, and commit checks |
-| [Architecture and internal API](docs/architecture.md) | Module responsibilities and APIs for errors and logging          |
-| [Testing](docs/testing.md)                            | Test case definitions, ID checks, and the generated inventory    |
-| [Dependencies](docs/dependencies.md)                  | Direct dependencies, their roles, and checks when updating them  |
-| [Logging](docs/logging.md)                            | Events, fields, redaction, and shutdown behavior                 |
+| Document                                                          | Contents                                                         |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------- |
+| [Development workflow](docs/development/workflow.md)              | Tests, development commands, code conventions, and commit checks |
+| [Architecture and internal API](docs/development/architecture.md) | Module responsibilities and APIs for errors and logging          |
+| [Testing](docs/development/testing.md)                            | Test case definitions, ID checks, and the generated inventory    |
+| [Dependencies](docs/development/dependencies.md)                  | Direct dependencies, their roles, and checks when updating them  |
+| [Logging](docs/development/logging.md)                            | Events, fields, redaction, and shutdown behavior                 |
 
-[github-dev-docs]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs
+[github-dev-docs]: https://github.com/MKoichiro/youtube-mcp-server/tree/main/docs/development
+[github-dev-docs-v1]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs
 
 ## Support
 

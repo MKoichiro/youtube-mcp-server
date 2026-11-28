@@ -1,7 +1,9 @@
 # テストとケース管理
 
+[English](../testing.md)
+
 この文書は，テストを追加・変更する開発者向けに，ケースの説明定義，実行登録との照合，一覧の生成を説明します．
-テストの実行方法と単体・結合・E2E の使い分けは [開発手順のテスト](./development.md#テスト) を参照してください．
+テストの実行方法と単体・結合・E2E の使い分けは [開発手順のテスト](./workflow.md#テスト) を参照してください．
 ファイルパスはリポジトリルートからの相対パスです．
 この文書のコマンドも，リポジトリルートで実行します．
 
@@ -31,16 +33,16 @@ E2E ではサーバーの子プロセスへ開発条件を渡さず，`#src`・`
 `npm test` と `npm run test:e2e` は E2E に必要なビルドを先に実行し，`npm run test:watch` は単体・結合テストを実行します．
 
 動画情報を取得する E2E では，親プロセスがローカル HTTP サーバーを起動します．
-子プロセスの [startStdioServer.ts](../test/fixtures/startStdioServer.ts) は，
+子プロセスの [startStdioServer.ts](../../../test/fixtures/startStdioServer.ts) は，
 `#src/runtime/runApplication` からビルド済みの起動関数を読み，その HTTP サーバーへ接続するクライアント生成関数を渡します．
 生成関数は SDK の公開設定 `rootUrl` を指定し，本番と同じ SDK の通信実装を使います．
 API キーの検証，Tool 登録，stdio 接続，終了処理は製品コードが担当します．
-HTTP の取得試験では [httpBootstrap.ts](../test/fixtures/httpBootstrap.ts) から，
+HTTP の取得試験では [httpBootstrap.ts](../../../test/fixtures/httpBootstrap.ts) から，
 ビルド済みの `runApplication` に HTTP を選択して試験用クライアント生成関数を渡し，同じ取得処理を通します．
 
-通常の動画応答は [youtubeVideoHttpServer.ts](../test/fixtures/youtubeVideoHttpServer.ts) が返します．
+通常の動画応答は [youtubeVideoHttpServer.ts](../../../test/fixtures/youtubeVideoHttpServer.ts) が返します．
 `hl` が `ja` の要求には `snippet.localized` へ翻訳を入れ，それ以外は既定言語の内容を入れます．
-[concurrentYoutubeHttpServer.ts](../test/fixtures/concurrentYoutubeHttpServer.ts) は 2 件の要求が届くまで応答を保留し，
+[concurrentYoutubeHttpServer.ts](../../../test/fixtures/concurrentYoutubeHttpServer.ts) は 2 件の要求が届くまで応答を保留し，
 処理の重なりとログ文脈の分離を確認できるようにします．
 これらは `globalThis.fetch` を差し替えず，実際に届いた HTTP 要求へ応答します．
 
@@ -70,7 +72,7 @@ transport の結合テストは `startHttpServer` に内部設定の `port: 0` �
 自動試験のローカル接続は，実 YouTube API・Inspector・外部 proxy 経由の接続成功を示すものではありません．
 
 ESLint の依存方向と構文別の禁止規則は，
-[test/integration/config/eslint.test.ts](../test/integration/config/eslint.test.ts) で検証します．
+[test/integration/config/eslint.test.ts](../../../test/integration/config/eslint.test.ts) で検証します．
 実際の `eslint.config.mjs` を使い，仮想ファイルの配置とソース文字列を `ESLint.lintText` へ渡します．
 `lib/`・`src/` の禁止方向だけでなく，許可する参照と既存の `../` 禁止も確認します．
 この試験では参照規則を検証し，型情報を必要とする検査は通常の `npm run lint` が担当します．
@@ -81,13 +83,13 @@ ESLint の依存方向と構文別の禁止規則は，
 入力値・比較に使う期待値・mock・検証処理は，各 `*.test.ts` に置きます．
 説明定義は `test/cases/` 以下でテスト本体の配置に合わせます．
 例えば `test/unit/lib/message.test.ts` の説明は，
-[test/cases/unit/lib/message.ts](../test/cases/unit/lib/message.ts) に置きます．
+[test/cases/unit/lib/message.ts](../../../test/cases/unit/lib/message.ts) に置きます．
 
-| 分類 | 個別の説明定義            | 分類全体の集約入口                                        |
-| ---- | ------------------------- | --------------------------------------------------------- |
-| 単体 | `test/cases/unit/`        | [test/cases/unit.ts](../test/cases/unit.ts)               |
-| 結合 | `test/cases/integration/` | [test/cases/integration.ts](../test/cases/integration.ts) |
-| E2E  | `test/cases/e2e/`         | [test/cases/e2e.ts](../test/cases/e2e.ts)                 |
+| 分類 | 個別の説明定義            | 分類全体の集約入口                                              |
+| ---- | ------------------------- | --------------------------------------------------------------- |
+| 単体 | `test/cases/unit/`        | [test/cases/unit.ts](../../../test/cases/unit.ts)               |
+| 結合 | `test/cases/integration/` | [test/cases/integration.ts](../../../test/cases/integration.ts) |
+| E2E  | `test/cases/e2e/`         | [test/cases/e2e.ts](../../../test/cases/e2e.ts)                 |
 
 個別ファイルは `testFile` と `cases` を持つ `CaseSuite` を公開します．
 `testFile` は対応するテスト本体のパスであり，説明定義のパスではありません．
@@ -108,13 +110,13 @@ ESLint の依存方向と構文別の禁止規則は，
 `caseRows` は定義とテスト内の実行データを同じキーで結び付け，パターンの欠落・余分なキーを検出します．
 表示順や説明文を変える場合もキーを維持すると，ケースの ID は変わりません．
 テストを別ファイルへ移す場合も ID を維持し，移動先の説明定義へ移して `testFile` を合わせます．
-追加例は [message.test.ts](../test/unit/lib/message.test.ts) と，対応する個別定義を参照してください．
-[vitest.config.mjs](../vitest.config.mjs) では，`it.each` へ渡す名前の省略を無効にし，実行結果へ固定 ID と名称を完全に残します．
+追加例は [message.test.ts](../../../test/unit/lib/message.test.ts) と，対応する個別定義を参照してください．
+[vitest.config.mjs](../../../vitest.config.mjs) では，`it.each` へ渡す名前の省略を無効にし，実行結果へ固定 ID と名称を完全に残します．
 
 分類別の集約入口は個別定義を明示的に import し，オブジェクトの記載順で一覧の順序を定めます．
 新しいテストファイルを追加するときは，対応する個別定義を作り，所属分類の集約入口にも登録します．
-全分類の入口は [test/cases/index.ts](../test/cases/index.ts) です．
-[helpers.ts](../test/cases/helpers.ts) の `listCases` は，テストを起動せず，パターンごとの説明一覧を返します．
+全分類の入口は [test/cases/index.ts](../../../test/cases/index.ts) です．
+[helpers.ts](../../../test/cases/helpers.ts) の `listCases` は，テストを起動せず，パターンごとの説明一覧を返します．
 一覧生成・照合・翻訳と，全件を検査する `catalog.test.ts`・`render.test.ts` は，この集約入口を使用します．
 この 2 テストも自分自身の説明は個別定義から読み，検査対象の全件データを `testCases` から読みます．
 説明文と実際の検証内容の意味が一致することは，テスト変更時に併せてレビューします．
@@ -137,8 +139,8 @@ Vitest は import・`setupFiles` で指定したファイル・`describe` など
 `it` の検証用の関数や，`beforeAll`・`beforeEach` などに登録した前後処理の関数は実行しません．
 `skip`・`todo` は登録済みとして照合し，実行対象を限定する `.only` はエラーにします．
 テスト名の先頭にある `[固定 ID]` は，このリポジトリの規約です．
-[check-test-cases.ts](../scripts/check-test-cases.ts) が登録一覧を取得し，
-[check.ts](../scripts/test-cases/check.ts) の `checkCaseRegistrations` が定義との対応を検査します．
+[check-test-cases.ts](../../../scripts/check-test-cases.ts) が登録一覧を取得し，
+[check.ts](../../../scripts/test-cases/check.ts) の `checkCaseRegistrations` が定義との対応を検査します．
 
 この照合は `npm run check` に含まれ，ローカルと CI の両方で実行されます．
 検証処理の成否は `npm test` で確認し，説明文と検証内容の意味の一致はレビューで確認します．

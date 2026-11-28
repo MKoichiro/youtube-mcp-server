@@ -1,7 +1,9 @@
 # ログの仕様
 
+[English](../logging.md)
+
 この文書は，サーバーが出力するログの読み方と，秘密情報・終了時の扱いを説明します．
-導入と起動の手順は [README](../README.ja.md)，Tool のエラー応答の読み方は [エラー番号と対処](./guides/ja/errors.md) を参照してください．
+導入と起動の手順は [README](../../../README.ja.md)，Tool のエラー応答の読み方は [エラー番号と対処](../../guides/ja/errors.md) を参照してください．
 ログを記録するコードの書き方は [構成と内部 API](./architecture.md) を参照してください．
 
 ## イベント

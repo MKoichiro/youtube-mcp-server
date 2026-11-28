@@ -1,5 +1,7 @@
 # 依存パッケージ一覧
 
+[English](../dependencies.md)
+
 この文書は，依存を追加・更新するときに，各パッケージの役割と本プロジェクトでの利用箇所を確認するための資料です．
 対象は `package.json` の `dependencies` と `devDependencies` に記載された直接依存です．
 他のパッケージを通じて間接的に導入されるだけのパッケージは，この一覧には含めません．
@@ -38,7 +40,7 @@ API キーは `runApplication` が選択した方式の `readStdioConfig`・`rea
 再生リストの読み取りには，選択中のチャンネルのアクセストークンを使います．
 `createActiveChannelClientProvider` が返す関数は，要求ごとに `google-auth-library` の `OAuth2Client` にそのトークンを設定します．
 その認可を `@googleapis/youtube` の `youtube` に渡し，チャンネル ID と要求専用のクライアントを返します．
-[一覧要求用のクライアント生成](../src/auth/channelAccess/createActiveChannelClientProvider.ts)
+[一覧要求用のクライアント生成](../../../src/auth/channelAccess/createActiveChannelClientProvider.ts)
 
 `@modelcontextprotocol/node` は内部で `hono` と `@hono/node-server` を使いますが，アプリはそれらを直接設定しません．
 更新時は Node adapter の peer dependency と，使用中の server SDK の互換範囲も確認します．
@@ -81,7 +83,7 @@ SDK から受け取った応答の検証・変換とエラー分類は，`src/yo
 | `husky`       | Git フックの設定                                              | `prepare` でフックを有効化し，コミット時に `.husky/pre-commit` を実行できるようにする                                                                                                                                                                             | `prepare`，コミット前                                |
 | `lint-staged` | ステージ済みファイルを対象にしたコマンド実行                  | `.husky/pre-commit` から呼び出し，`lint-staged.config.mjs` に従って，ファイル種別ごとに ESLint・Prettier・CSpell を実行する                                                                                                                                       | コミット前                                           |
 | `vitest`      | テスト実行，期待値との比較，処理の置き換え                    | `vitest.config.mjs` で探索対象を `test/**/*.test.ts` に限定し，`ssr.resolve.conditions` でソースを解決する．E2E のサーバーは別プロセスでビルド済み JavaScript を実行する．`scripts/check-test-cases.ts` では `createVitest`・`collect` による登録情報の収集に使う | `test`，`test:watch`，`test:e2e`，`test:cases:check` |
-| `typedoc`     | TypeScript の型・文書コメントと Markdown から HTML 文書を生成 | `typedoc.jsonc` で指定した基盤・アプリ・テスト補助の API，日英の README と利用者向けガイド 3 種，開発資料 5 本を `docs/api/` に HTML として出力する                                                                                                               | `docs:build`                                         |
+| `typedoc`     | TypeScript の型・文書コメントと Markdown から HTML 文書を生成 | `typedoc.jsonc` で指定した基盤・アプリ・テスト補助の API，日英の README・利用者向けガイド 3 種・開発資料 5 本を `docs/api/` に HTML として出力する                                                                                                                | `docs:build`                                         |
 | `cspell`      | 英単語や識別子の綴りの検査                                    | `cspell.jsonc` の共有辞書と対象・除外規則で検査する．日本語の文章校正は行わない                                                                                                                                                                                   | `spellcheck`，コミット前                             |
 
 `npm ci` は通常，インストール後に `prepare` を実行して Git フックを設定します．
@@ -122,5 +124,5 @@ npm 12 以降は，記録のないスクリプトを実行しません．
 3. 利用箇所・関連コマンドが，ソース・設定・`package.json` と一致することを確認します．
 4. `npm run check` を実行し，検査と文書生成が成功することを確認します．
 
-この一覧は `docs/dependencies.md` を編集して管理します．
+この一覧を変更するときは，`docs/development/dependencies.md` と `docs/development/ja/dependencies.md` の両方を更新します．
 `docs/api/` は生成専用なので，生成された HTML を直接編集しません．

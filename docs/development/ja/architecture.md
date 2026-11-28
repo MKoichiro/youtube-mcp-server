@@ -1,0 +1,295 @@
+# 実装構成とエラー・ログ API
+
+[English](../architecture.md)
+
+この文書は，機能を追加・修正する開発者向けに，基盤とアプリの分担，結果型，エラー生成，ログ記録の使い方を説明します．
+現在の実装を対象とし，将来機能の設計案は含めません．
+導入・起動手順は [README](../../../README.ja.md)，Tool のエラー応答の読み方は [エラー番号と対処](../../guides/ja/errors.md) を参照してください．
+出力されたログの読み方は [ログの仕様](./logging.md) を参照してください．
+ファイルパスはリポジトリルートからの相対パスです．
+コード例では，リポジトリ内の各ソースファイルから使える import エイリアスを使用します．
+
+## ディレクトリと処理の分担
+
+再利用する基盤をルート直下の `lib/`，アプリ固有の定義・処理を `src/` に置きます．
+`src/` が `lib/` を利用し，`lib/` は `src/` を import しません．
+基盤は設定・定義を引数で受け取るため，YouTube のエラー名や環境変数名を持ちません．
+一つの npm パッケージとして管理し，`#lib`・`#src` の import エイリアスで基盤とアプリを参照します．
+
+設定は担当する機能の近くへ置きます．
+API キーと HTTP の環境設定は `src/config.ts`，ログの環境設定は `src/logging/config.ts` に置きます．
+終了理由ごとの既定コード，終了コードの決定と 1 秒の共通終了期限は `src/runtime/processShutdown.ts` が管理します．
+`runApplication` は設定とクライアントを用意し，シグナルの登録と接続方式ごとの起動を担当します．
+`src/formatValidationIssues.ts` は，Zod の問題一覧をアプリの表示用パスと詳細の形式へ接続する処理です．
+
+| ファイル                                                   | 担当                                                                    |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `lib/message.ts`                                           | 名前付き変数の展開と，共通型 `MessageParams`                            |
+| `lib/result/index.ts`                                      | 汎用の `Result<T, E>` と，既存の成功値・失敗値を包む関数                |
+| `lib/errors/createAppErrorClass.ts`                        | エラー定義を受け，本文・原因・生成位置を保持するクラスを生成            |
+| `lib/logger/index.ts`・`types.ts`                          | ログレベル一覧からのメソッド生成，型，呼び出し位置・スタックの取得      |
+| `lib/logger/loggerManager.ts`                              | Pino と stderr の初期化・終了管理，伏字処理の接続                       |
+| `lib/logger/redactLogLine.ts`                              | JSON の文字列値に含まれる指定値の伏字化                                 |
+| `lib/logger/summarizeCause.ts`                             | 原因を名前・コード・値の種類に限定して要約                              |
+| `lib/text/truncateText.ts`                                 | 文字列を書記素クラスタ単位で切り詰める                                  |
+| `src/logging/config.ts`                                    | レベル一覧，Zod による環境設定の検証，サーバー情報と出力設定            |
+| `src/logging/index.ts`                                     | 共有ロガーの組立て，Tool の非同期コンテキストの管理・受け渡し           |
+| `src/logging/formatRecord.ts`                              | ログ本文と出力項目の選別・整形                                          |
+| `src/errors/errorConfigs.ts`                               | エラー分類ごとの番号・推奨ログレベル・テンプレートと名前の定数          |
+| `src/errors/index.ts`                                      | アプリ用の `AppError` と分類別の生成引数型，エラー名の定数・型を公開    |
+| `src/result/index.ts`                                      | アプリ用の `Result<T>` と `success`・`failure` を公開                   |
+| `src/formatValidationIssues.ts`                            | Zod の問題を，表示用のパスと説明の一覧へ変換                            |
+| `src/serverInfo.ts`                                        | MCP とログが共有するサーバー名とバージョン                              |
+| `src/videoId.ts`                                           | 動画 URL・ID の検証と正規化，入力と API 応答で共有する ID の正規表現    |
+| `src/tools/registerTools.ts`                               | 全 Tool の登録，全 Tool で共有する `runTool` と終了待ちの関数の作成     |
+| `src/tools/runTool.ts`                                     | Tool の一回の実行の中止の確認，ログ，MCP 応答への変換，実行中の追跡     |
+| `src/tools/getVideoInfo/registerGetVideoInfo.ts`           | get-video-info の定義と，共有する `runTool` を使った登録                |
+| `src/tools/getVideoInfo/handleGetVideoInfo.ts`             | 入力ごとの正規化，一括取得，結果の組立てと `Result` での返却            |
+| `src/tools/getVideoInfo/schema/inputSchema.ts`             | 入力スキーマ，件数の上下限，オプションの既定値，入力の型                |
+| `src/tools/getVideoInfo/schema/structuredContentSchema.ts` | 動画情報と結果の配列の出力スキーマ，`VideoInfo`・`VideoResultItem` 型   |
+| `src/tools/getVideoInfo/resolveVideoOptions.ts`            | 個別設定・共通設定・既定値から，一つの入力の設定を確定                  |
+| `src/tools/getVideoInfo/createVideosRequest.ts`            | 動画 ID と確定済みの設定から，一回の取得条件 `VideosRequest` を作成     |
+| `src/tools/getVideoInfo/buildVideoResultItems.ts`          | 入力の順序・件数・重複を保った結果の配列を組み立てる                    |
+| `src/tools/getVideoInfo/projectVideoInfo.ts`               | 内部の動画情報へ入力の設定を適用し，公開する動画情報を作成              |
+| `src/youtubeDataApi/createYoutubeClient.ts`                | API キーを設定した SDK クライアントの生成                               |
+| `src/youtubeDataApi/videoInfo/fetchVideos.ts`              | `videos.list` の一回の取得と応答の検証，項目が不正な動画の記録          |
+| `src/youtubeDataApi/videoInfo/createVideosListParams.ts`   | 動画 ID と希望言語から `videos.list` のパラメーターを作成               |
+| `src/youtubeDataApi/requestYoutubeApi.ts`                  | メソッド共通の一回の API 要求，期限と中止の管理，本文の読取りと後始末   |
+| `src/youtubeDataApi/mapYoutubeApiError.ts`                 | HTTP 非成功応答を公開用のエラーへ分類                                   |
+| `src/youtubeDataApi/videoInfo/videosResponseSchema.ts`     | API 応答の形と動画 ID の検証，動画ごとの項目の検証                      |
+| `src/youtubeDataApi/videoInfo/videoValueSchemas.ts`        | 日時・サムネイル・動画時間の検証と変換                                  |
+| `src/youtubeDataApi/videoInfo/parseVideosResponse.ts`      | 要求 ID との照合，動画ごとの検証と動画情報への変換                      |
+| `src/youtubeDataApi/videoInfo/types.ts`                    | `VideoMetadata` などの YouTube 関連の型                                 |
+| `src/index.ts`                                             | `--transport stdio\|http` を検証し，対応する起動関数を呼ぶ共通 CLI      |
+| `src/config.ts`                                            | 接続方式ごとの環境変数を検証し，起動設定を `Result` で返す              |
+| `src/server/createMcpServer.ts`                            | 共通 Tool の登録，MCP インスタンスの生成と終了管理への登録              |
+| `src/server/lifecycle.ts`                                  | MCP の接続終了と実行中 Tool の後始末を追跡する                          |
+| `src/runtime/processShutdown.ts`                           | プロセスの終了理由・コード・期限と後始末・ログ終了を管理する            |
+| `src/runtime/createDuplicateErrorCheck.ts`                 | transport と server へ重複して通知された Error の判定                   |
+| `src/runtime/runApplication.ts`                            | 設定とクライアントの生成，シグナル登録，起動処理の選択                  |
+| `src/transport/stdio.ts`                                   | SDK の `serveStdio` へ接続し，EOF を起動関数へ通知する                  |
+| `src/transport/http.ts`                                    | loopback 待受，Host／Origin・path の検査，SDK との接続，HTTP 資源の終了 |
+| `src/runtime/runHttpServer.ts`                             | HTTP 待受開始と HTTP 固有の後始末                                       |
+| `src/runtime/runStdioServer.ts`                            | stdio の起動，障害通知と stdio 固有の後始末                             |
+
+`src/index.ts` は Node.js の `parseArgs` で起動引数を検査します．
+`--transport` の省略時と `stdio` 指定時は stdio，`http` 指定時は HTTP を選択して `runApplication` を呼びます．
+未知のオプション・余分な位置引数・不正な値ではサーバーを生成せず，固定の利用案内を `stderr` へ記録して終了します．
+この引数エラーも `createProcessShutdown` の期限とログ終了を使いますが，`server.stopping` は記録しません．
+
+`runApplication` は接続方式に応じた `readStdioConfig`・`readHttpConfig` と runner を `launch` へ渡します．
+`launch` は API キーを検証してから YouTube クライアントを一度生成し，どの方式でも同じ手順で失敗を記録します．
+生成したクライアントは `createMcpServer` から `registerTools` を経て各 Tool の登録関数へ渡し，各 Tool 呼び出しで共有します．
+`runApplication` は，クライアント生成関数を省略すると `createYoutubeClient` を使います．
+E2E ではローカル HTTP サーバーへ接続する生成関数を渡します．
+この引数による差し替えはテストの組立てに使い，利用者向けの環境設定には通信先の指定を追加しません．
+
+## 接続方式と終了管理
+
+`createMcpServer` は SDK が必要とする接続・要求ごとに新しい `McpServer` を生成します．
+Tool は両方式で同じ定義を登録し，HTTP では個別要求の終了後も待受を続けます．
+`createMcpServerLifecycle` は生成済みインスタンスと，接続・Tool の終了を待つ Promise を保持します．
+SDK の `onclose` が先に呼ばれても，Tool の後始末が完了するまで追跡対象から除外しません．
+
+次の図の矢印は，起動処理の呼び出しとデータの受け渡しを表します．
+`runApplication` は選択した接続方式だけを起動し，transport は接続・要求ごとに `createMcpServer` を呼びます．
+
+```mermaid
+flowchart TD
+  I["index.ts：起動引数"] --> A["runApplication"]
+  A --> C["接続方式の設定の読み取り・YouTube クライアント生成"]
+  A --> S["createStdioRunner"]
+  A --> H["createHttpRunner"]
+  S --> PS["createProcessShutdown：プロセス終了管理"]
+  H --> PS
+  S --> ST["startStdioServer"]
+  H --> HT["startHttpServer"]
+  ST --> F["createMcpServer：共通 Tool を登録"]
+  HT --> F
+  F --> L["lifecycle：接続と Tool の終了を追跡"]
+```
+
+HTTP は Node.js の `http.Server` で `127.0.0.1` に待ち受けます．
+Host／Origin の検査後，`/mcp` の要求を `toNodeHandler` から `createMcpHandler` へ渡します．
+SDK が本文の上限・プロトコル検証・JSON／SSE 応答を扱い，アプリは独自の JSON-RPC parser を持ちません．
+`HttpServerHandle.port` は実際に待ち受けた port を返します．
+内部テストでは `port: 0` により空き port を選べますが，利用者の `HTTP_PORT=0` は設定エラーです．
+
+終了管理には接続方式に応じた後始末を渡し，終了理由ごとの既定コードは共通の定義から選びます．
+停止要求を受けると `createProcessShutdown` が最初の理由を保持し，既存の非ゼロ終了コードを優先して，1 秒の期限を一度設定します．
+後始末を開始する関数は同期的に呼び出し，`lifecycle.close()` と transport の終了を並行して開始します．
+`createProcessShutdown` は，渡されたすべての後始末が完了してから `shutdownLogging()` を呼びます．
+HTTP の後始末は起動中の待機を中止し，停止要求時の起動 Promise が解決または拒否されるまで待ちます．
+期限を超える場合は HTTP の強制切断を試みた後，ログの打切りとプロセス終了へ進みます．
+stdio では期限時の HTTP 接続切断は行いません．
+起動後の未捕捉の例外と Promise の拒否は，`runApplication` が `server.runtime_failed` を記録し，同じ終了処理へ進みます．
+`lifecycle` や transport は独自の終了期限を追加せず，共通の終了方針は `createProcessShutdown` が管理します．
+通常の HTTP 要求の拒否・切断はその要求だけを終了し，待受自体の障害とは区別します．
+待受ポート・許可ホスト・接続元の設定は，接続ガイドの [ポートや接続元を変更するとき](../../guides/ja/connections.md#ポートや接続元を変更するとき) を参照してください．
+HTTP 要求のサイズ上限と受信期限は [README の HTTP 起動](../../../README.ja.md#streamable-http-で起動する場合) を参照してください．
+
+## import と実行時の解決
+
+親ディレクトリをたどる `../` で始まる import は使わず，対象のルートディレクトリに応じたエイリアスで参照します．
+例えば `src/tools/getVideoInfo/handleGetVideoInfo.ts` が共有ロガーを使う場合は，次のように書きます．
+
+```ts
+import { logger } from '#src/logging/index'
+```
+
+`#src/*` は `src/`，`#lib/*` は `lib/`，`#test/*` は `test/`，`#scripts/*` は `scripts/` に対応します．
+エイリアスには拡張子を付けず，同じディレクトリや子ディレクトリへの相対 import では `./constants.ts` のように `.ts` を付けます．
+ESLint は，`lib/` から `#src/*`・`#test/*`・`#scripts/*`，
+`src/` から `#test/*`・`#scripts/*` への参照を禁止します．
+基盤はアプリに依存せず，製品コードはテストや開発用スクリプトに依存しない構成を保ちます．
+
+対応表は Node.js 標準の `package.json` の `imports` に集約します．
+`#src`・`#lib` は `development` 条件が有効なときに `.ts` のソースを選び，それ以外では `dist/` 内の `.js` を選びます．
+例えば `#src/logging/index` の解決先は，開発時には `src/logging/index.ts`，本番実行時には `dist/src/logging/index.js` です．
+`#test`・`#scripts` はビルド対象外のため，どちらの条件でも `.ts` のソースを指します．
+
+| 実行経路                                                                                   | 解決条件                                                                                                  |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| 型チェック・ビルド・TypeDoc                                                                | `tsconfig.json` の `customConditions: ['development']` でソースを解析する                                 |
+| `npm run dev`・`npm run dev:http`・`npm run test:cases:check`・`npm run test:cases:export` | tsx に `--conditions=development` を渡し，ソースを実行する                                                |
+| Vitest のテスト・登録情報の収集                                                            | `vitest.config.mjs` の `ssr.resolve.conditions` で `development` と Node 用の条件を有効にし，ソースを読む |
+| ログの結合テスト用子プロセス                                                               | Node.js に `--conditions=development` を渡し，ソースを実行する                                            |
+| `npm start`・`npm run start:http`・Inspector・E2E のサーバー子プロセス                     | `development` 条件を付けず，ビルド済み JavaScript を実行する                                              |
+
+`--conditions=development` は，`imports` の `development` 分岐を選ぶための Node.js の起動オプションです．
+環境全体の `NODE_OPTIONS` に常設せず，開発用の起動コマンドに限定します．
+E2E で試験用 TypeScript を事前に読み込む場合も，サーバー本体は `dist/` を参照します．
+
+コンパイル後にもエイリアスは残るため，実行用の配置には `dist/` と依存パッケージに加え，`imports` を定義した `package.json` が必要です．
+`./` で始まる相対 import の `.ts` 拡張子は，TypeScript の `rewriteRelativeImportExtensions` で `.js` に書き換えます．
+禁止対象と整形の分担は，[開発手順のコード規約](./workflow.md#コードの規約と整形) を参照してください．
+
+## 結果型とエラー
+
+アプリケーションの失敗は，標準の `Error` を継承する `AppError` で表します．
+`src/errors/errorConfigs.ts` のカタログへ，種類ごとの番号・重大度・メッセージを定義します．
+例えば `YOUTUBE_HTTP_ERROR` のメッセージは `YouTube API returned HTTP {httpStatus}.` です．
+生成時に `params` を渡すと埋め込みを置き換え，捕捉した元例外があれば `cause` に保持します．
+エラーの種類を追加しても，その種類専用の生成関数を追加する必要はありません．
+
+`errorConfigs` のキーから，名前を値に持つ `ERROR_NAMES` をモジュール読み込み時に自動生成します．
+例えば `ERROR_NAMES.YOUTUBE_HTTP_ERROR` の値は文字列 `'YOUTUBE_HTTP_ERROR'` です．
+`ERROR_NAMES` を `EN` という別名で読み込むと，`EN.YOUTUBE_HTTP_ERROR` のように名前を参照できます．
+プロパティ参照を使うことで，エディターの定義への移動や名前変更を利用できます．
+直接名前文字列を指定する場合も，定義されたキーを表す `ErrorName` 型で検査されます．
+
+成功・失敗を値として返す処理では，成功時の値の型を `T` とした `Result<T>` を使います．
+成功は `success(data)` で作り，呼び出し元は `ok: true` と `data` を受け取ります．
+失敗は `failure(name, { params, cause })` で作り，呼び出し元は `ok: false` と `error` を受け取ります．
+`failure()` が内部で `AppError` を生成するため，取得・解析処理でコンストラクターを重ねて呼ぶ必要はありません．
+`params` の必須性と内容は，エラーの分類によって決まります．
+例えば `YOUTUBE_HTTP_ERROR` では，`params.httpStatus` が必須です．
+`cause` は任意で，捕捉した元の例外などを原因として保持する場合に指定します．
+
+```ts
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure } from '#src/result/index'
+
+const result = failure(EN.YOUTUBE_HTTP_ERROR, {
+  params: { httpStatus: 404 },
+})
+// result.error.message は 'YouTube API returned HTTP 404.'．
+// この生成だけでは throw せず，ログも記録しない．
+```
+
+下位の処理から受け取った失敗を上位へ返すだけなら，同じ `Result` をそのまま返します．
+エラーを作り直さないため，検出時のスタックと元例外が保持されます．
+Tool の入口では `result.ok` を判定し，失敗時に `logger[result.error.level]()` でカタログの重大度を選びます．
+この入口で詳細ログを一度記録するため，`failure()` や失敗を伝播するだけの処理ではログを重ねません．
+起動失敗や接続障害など `Result` を返さない処理では，`new AppError(name, { cause })` を使って記録します．
+
+```ts
+import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
+import { logger } from '#src/logging/index'
+
+logger.error('server.startup_failed', { error: new AppError(EN.CONFIG_MISSING_API_KEY) })
+```
+
+エラーの分類は `src/errors/errorConfigs.ts` に置きます．
+`src/errors/index.ts` は `lib/errors/createAppErrorClass.ts` の生成関数へ分類定義を渡し，アプリのクラスを一度生成します．
+`AppError`・`ERROR_NAMES` とエラーの関連型は `src/errors/index.ts` から読み込みます．
+`Result<T>`・`success`・`failure` は `src/result/index.ts` から読み込みます．
+
+`src/result/` は `src/errors/` を利用しますが，`src/errors/` は結果型に依存しません．
+この分離により，結果を返さない起動処理やログ整形も，エラーの定義を直接参照できます．
+汎用のメッセージ変数型 `MessageParams` は `lib/message.ts` から直接読み込みます．
+基盤の `Result<T, E>` は失敗の型を選べますが，アプリには `E` を `AppError` に固定した `Result<T>` を公開します．
+基盤の `failure(error)` は既存の値を包み，アプリの `failure(name, options)` は分類名からエラーを生成して包みます．
+
+詳細設計のエラー一覧には，設計時点で把握した分類を記載します．
+実装中に新しい失敗条件が判明したら，失敗の意味と利用者が復帰するための操作を既存の分類で表せるか確認します．
+両方を表せる場合は，その分類を使います．
+新しい分類が必要な場合は，発生条件，既存分類では不足する理由，利用者の復帰操作を示し，詳細設計とエラーカタログの更新を提案します．
+公開エラー番号が未確定でも，アプリの処理が失敗を値として返すときは，`AppError` を持つ共通の `Result<T>` を使います．
+
+## ログ記録 API
+
+ログを呼ぶ処理は `src/logging/index.ts` の `logger` と `withLogContext` を使います．
+`createLogging` にレベル一覧・設定取得関数・項目の変換関数を渡し，アプリで共有するロガーを一度生成します．
+Pino と出力先の生成は初回のログ呼び出しまで遅延し，終了状態は生成したロガーごとに独立します．
+
+`withLogContext` は，Tool 呼び出しごとの UUID `logContextId` と Tool 名 `toolName` をログに付ける範囲を作ります．
+Node.js 標準の `AsyncLocalStorage` でこれらの情報を非同期処理に関連付けるため，取得関数や解析関数へログ用の引数を渡す必要はありません．
+
+Tool の実行の共通処理 `runTool` が，Tool 呼び出しごとに `withLogContext()` を一度呼びます．
+ログの重大度に応じて，`logger.debug()`・`logger.info()`・`logger.warn()`・`logger.error()` を呼びます．
+重大度は呼び出したメソッドで決まり，通常ログとエラーを同じ形式の引数で記録できます．
+`withLogContext()` は関連付けだけを担当し，開始・完了の記録，所要時間の計測，例外の捕捉は `runTool` が行います．
+ログの `message` には `{name}` 形式の埋め込みを使え，対応する値を `params` へ渡します．
+名前には ASCII 英字または `_` で始まる ASCII 英数字・`_` を使い，対応するキーがない箇所は置き換えずに残します．
+`params` は任意のキーを持つオブジェクトで，埋め込む値は文字列化します．
+整形した説明は JSON の `msg`，使った変数は `variables` に記録します．
+
+```ts
+import { logger, withLogContext } from '#src/logging/index'
+
+withLogContext('get-video-info', async () => {
+  logger.debug('tool.started')
+  // 非同期の取得処理内で使う logger にも，同じ要求 ID が付く．
+  logger.info('tool.completed', {
+    message: 'Completed {operation}.',
+    params: { operation: 'get-video-info' },
+    outcome: 'success',
+    durationMs: 245,
+  })
+})
+```
+
+### エラーと省略時の値
+
+`logger` に渡す追加項目の `error` は，`AppError` を受け付けます．
+標準の `Error` などを原因として記録する場合は，対応する分類の `AppError` を生成し，その `cause` に渡します．
+`message` を省略すると，`AppError.message` を再展開せずに `msg` として使います．
+`error` もなければ，イベント名を `params` で展開して `msg` に使います．
+`params` を省略した場合は `AppError.params` を使い，指定した場合はその値だけを使います．
+両者をマージせず，`AppError.params` 自体も変更しません．
+`params` と `error` が両方とも未指定なら `variables` を省略します．
+`AppError` の生成時とログの記録時の両方で `params` を省略した場合，`variables` は `{}` になります．
+
+### 記録位置と公開可能な情報
+
+通常ログと失敗ログの両方で，ログを記録した位置と呼び出し経路を自動取得します．
+エラーを作成した位置と，そのエラーをログへ記録した位置は，別の項目で確認できます．
+生成用の `failure()` と `AppError`，記録用の logger の内部フレームはスタックの先頭から除外します．
+そのため，検出処理や記録を依頼した処理の位置から確認できます．
+
+`params` には公開可能な値だけを渡し，API キー，入力動画 URL，動画情報，API レスポンス本文を入れません．
+YouTube API の HTTP 成功応答の JSON 構文エラーは，取得処理が元例外を `cause` に保持します．
+HTTP 非成功応答の本文解析が失敗した場合は，元例外を `cause` に付けず，HTTP ステータスによる分類を維持します．
+本文断片を含む可能性がある元例外のメッセージは，ロガーが原因の要約を作る際に出力対象から外します．
+元の `AppError` と `cause` は変更せず，メモリー上に保持する情報とログへ出す情報を分けます．
+出力項目，原因の要約，伏字化の範囲，ログ欠落の条件は [ログの仕様](./logging.md) を参照してください．
+
+## ビルドと API 文書
+
+`tsconfig.build.json` の `rootDir` は `.` とし，`lib/` と `src/` をともにビルドします．
+出力先は `dist/lib/` と `dist/src/` で，起動ファイルは `dist/src/index.js` です．
+型検査・ESLint・TypeDoc も，両方のソースディレクトリを対象とします．
+各 API の引数，戻り値，省略時の動作はソースの TSDoc に記載し，`npm run docs:build` で API ドキュメントを生成できます．
+
+テストケースの説明定義・登録・一覧生成は [テストとケース管理](testing.md) を参照してください．

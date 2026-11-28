@@ -1,0 +1,303 @@
+# Architecture, errors, and logging
+
+[日本語](./ja/architecture.md)
+
+This guide covers the current implementation for developers who add or change features. It describes how the application
+uses the shared library, represents results, creates errors, and writes logs. For installation and startup, see the
+[README](../../README.md). To interpret a tool's error response, see [Error codes and recovery](../guides/errors.md).
+To interpret log output, see the [logging guide](./logging.md). File paths are relative to the repository root.
+The examples use the import aliases available in the project's source files.
+
+## Directories and responsibilities
+
+The `lib/` directory contains reusable code. The application in `src/` imports that code and supplies its configuration
+and definitions as arguments. This keeps the shared library independent of the application's YouTube error names and
+environment variable names. Both directories belong to one npm package and can be referenced through the `#lib` and
+`#src` import aliases.
+
+Configuration lives with the feature that uses it. `src/config.ts` handles the API key and HTTP settings, and
+`src/logging/config.ts` handles logging settings. `src/runtime/processShutdown.ts` defines the default exit code for
+each shutdown reason, determines the final exit code, and enforces a shared one-second shutdown deadline.
+`runApplication` prepares the configuration and client, registers signal handlers, and starts the selected transport.
+`src/formatValidationIssues.ts` converts Zod validation issues into the paths and details the application displays.
+
+| File                                                       | Responsibility                                                                                                        |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `lib/message.ts`                                           | Expand named placeholders and define the shared `MessageParams` type                                                  |
+| `lib/result/index.ts`                                      | Define the generic `Result<T, E>` and wrap existing success or failure values                                         |
+| `lib/errors/createAppErrorClass.ts`                        | Build an error class from error definitions that retains the message, cause, and creation site                        |
+| `lib/logger/index.ts` and `types.ts`                       | Generate methods from the log levels, define logger types, and capture the call site and stack                        |
+| `lib/logger/loggerManager.ts`                              | Initialize Pino and its stderr destination, manage shutdown, and apply redaction                                      |
+| `lib/logger/redactLogLine.ts`                              | Redact configured values from JSON string values                                                                      |
+| `lib/logger/summarizeCause.ts`                             | Summarize a cause using only its name, code, and value type                                                           |
+| `lib/text/truncateText.ts`                                 | Truncate text at grapheme cluster boundaries                                                                          |
+| `src/logging/config.ts`                                    | Define log levels, validate environment settings with Zod, and provide server information and output settings         |
+| `src/logging/index.ts`                                     | Assemble the shared logger and propagate asynchronous context for each tool call                                      |
+| `src/logging/formatRecord.ts`                              | Select and format the log message and output fields                                                                   |
+| `src/errors/errorConfigs.ts`                               | Define each error's code, recommended log level, message template, and name constant                                  |
+| `src/errors/index.ts`                                      | Export the application's `AppError` class, argument types for each error, and error name constants and types          |
+| `src/result/index.ts`                                      | Export the application's `Result<T>`, `success`, and `failure`                                                        |
+| `src/formatValidationIssues.ts`                            | Convert Zod issues into a list of display paths and descriptions                                                      |
+| `src/serverInfo.ts`                                        | Provide the server name and version for MCP and logging                                                               |
+| `src/videoId.ts`                                           | Validate and normalize video URLs and IDs, and share the ID pattern between input and API response validation         |
+| `src/tools/registerTools.ts`                               | Register all tools and create the shared `runTool` and the function that waits for active calls to finish             |
+| `src/tools/runTool.ts`                                     | Check for cancellation, log and track each tool execution, and convert the result into an MCP response                |
+| `src/tools/getVideoInfo/registerGetVideoInfo.ts`           | Define `get-video-info` and register it with the shared `runTool`                                                     |
+| `src/tools/getVideoInfo/handleGetVideoInfo.ts`             | Normalize inputs, fetch videos in batches, assemble the results, and return a `Result`                                |
+| `src/tools/getVideoInfo/schema/inputSchema.ts`             | Define the input schema, minimum and maximum counts, option defaults, and input types                                 |
+| `src/tools/getVideoInfo/schema/structuredContentSchema.ts` | Define the output schema for video information and the results array, and the `VideoInfo` and `VideoResultItem` types |
+| `src/tools/getVideoInfo/resolveVideoOptions.ts`            | Resolve options for one input using its individual settings, shared settings, and defaults                            |
+| `src/tools/getVideoInfo/createVideosRequest.ts`            | Build a `VideosRequest` for one fetch from the video IDs and resolved options                                         |
+| `src/tools/getVideoInfo/buildVideoResultItems.ts`          | Assemble results while preserving input order, count, and duplicates                                                  |
+| `src/tools/getVideoInfo/projectVideoInfo.ts`               | Apply the input options to internal video metadata to produce the public video information                            |
+| `src/youtubeDataApi/createYoutubeClient.ts`                | Create the SDK client with the API key                                                                                |
+| `src/youtubeDataApi/videoInfo/fetchVideos.ts`              | Fetch and validate one `videos.list` response and record videos with invalid fields                                   |
+| `src/youtubeDataApi/videoInfo/createVideosListParams.ts`   | Build the `videos.list` parameters from the video IDs and preferred language                                          |
+| `src/youtubeDataApi/requestYoutubeApi.ts`                  | Make one API request for any supported method, handle deadlines and cancellation, read the body, and clean up         |
+| `src/youtubeDataApi/mapYoutubeApiError.ts`                 | Map unsuccessful HTTP responses to public errors                                                                      |
+| `src/youtubeDataApi/videoInfo/videosResponseSchema.ts`     | Validate the API response structure, video IDs, and fields of each video                                              |
+| `src/youtubeDataApi/videoInfo/videoValueSchemas.ts`        | Validate and convert dates, thumbnails, and durations                                                                 |
+| `src/youtubeDataApi/videoInfo/parseVideosResponse.ts`      | Match results to requested IDs, validate each video, and convert it to video metadata                                 |
+| `src/youtubeDataApi/videoInfo/types.ts`                    | Define YouTube-related types such as `VideoMetadata`                                                                  |
+| `src/index.ts`                                             | Validate the CLI option `--transport stdio\|http` and call the corresponding startup function                         |
+| `src/config.ts`                                            | Validate environment variables for each transport and return startup settings as a `Result`                           |
+| `src/server/createMcpServer.ts`                            | Create the MCP instance, register the shared tools, and register the instance for shutdown                            |
+| `src/server/lifecycle.ts`                                  | Track MCP connection closure and cleanup of active tool calls                                                         |
+| `src/runtime/processShutdown.ts`                           | Manage the process shutdown reason, exit code, deadline, cleanup, and logging shutdown                                |
+| `src/runtime/createDuplicateErrorCheck.ts`                 | Detect duplicate notifications of the same `Error` from the transport and server                                      |
+| `src/runtime/runApplication.ts`                            | Prepare the configuration and client, register signal handlers, and select the startup procedure                      |
+| `src/transport/stdio.ts`                                   | Connect through the SDK's `serveStdio` and notify the startup function on EOF                                         |
+| `src/transport/http.ts`                                    | Listen on the loopback interface, check Host, Origin, and path, connect to the SDK, and close HTTP resources          |
+| `src/runtime/runHttpServer.ts`                             | Start the HTTP listener and manage HTTP-specific cleanup                                                              |
+| `src/runtime/runStdioServer.ts`                            | Start stdio, report failures, and manage stdio-specific cleanup                                                       |
+
+`src/index.ts` uses the Node.js `parseArgs` function to check the startup arguments. It selects stdio when
+`--transport` is omitted or set to `stdio`, and HTTP when set to `http`, then calls `runApplication`. An unknown
+option, extra positional argument, or invalid value stops startup before server creation. The CLI writes a fixed usage
+message to `stderr` and exits. This path uses the deadline and logging shutdown from `createProcessShutdown` and skips
+the `server.stopping` event.
+
+`runApplication` selects `readStdioConfig` or `readHttpConfig` and passes its result and the corresponding runner to
+`launch`. Once the API key passes validation, `launch` creates the YouTube client once. Both transports use the same
+startup failure reporting. `createMcpServer` passes the client to `registerTools`, which passes it to each tool's
+registration function so calls can share the client. `runApplication` uses `createYoutubeClient` by default. End-to-end
+tests supply a factory that connects to a local HTTP server. Only the test setup selects this endpoint. It is not
+a user-facing environment setting.
+
+## Transports and shutdown
+
+`createMcpServer` creates a fresh `McpServer` for each connection or request that requires one in the SDK.
+Both transports register the same tool definitions. The HTTP listener remains available after an individual request
+finishes. `createMcpServerLifecycle` tracks the instances and promises for connection closure and tool completion.
+Even when the SDK calls `onclose` first, the lifecycle continues tracking the instance until its tools finish cleanup.
+
+The arrows below show startup calls and the data they pass. `runApplication` starts only the selected transport.
+The transport calls `createMcpServer` for each connection or request.
+
+```mermaid
+flowchart TD
+  I["index.ts reads startup arguments"] --> A["runApplication"]
+  A --> C["Read transport settings and create the YouTube client"]
+  A --> S["createStdioRunner"]
+  A --> H["createHttpRunner"]
+  S --> PS["createProcessShutdown manages process shutdown"]
+  H --> PS
+  S --> ST["startStdioServer"]
+  H --> HT["startHttpServer"]
+  ST --> F["createMcpServer registers the shared tools"]
+  HT --> F
+  F --> L["lifecycle tracks connections and tool completion"]
+```
+
+The HTTP transport uses a Node.js `http.Server` to listen on `127.0.0.1`. After checking Host and Origin, it forwards
+requests for `/mcp` through `toNodeHandler` to `createMcpHandler`. The SDK handles the request body limit, protocol
+validation, JSON-RPC parsing, and JSON or SSE responses. `HttpServerHandle.port` reports the actual listening port.
+Internal tests can request an available port using `port: 0`. A user setting of `HTTP_PORT=0` is a configuration error.
+
+Each transport supplies its own cleanup operations. The default exit codes for shutdown reasons come from a shared
+definition. On a stop request, `createProcessShutdown` retains the first reason, gives an existing nonzero exit code
+precedence, and sets a single one-second deadline. It invokes the cleanup starters synchronously so `lifecycle.close()`
+and transport shutdown begin in parallel. When all supplied cleanup operations finish, `createProcessShutdown` calls
+`shutdownLogging()`.
+
+HTTP cleanup cancels any pending startup wait and waits for the startup promise that was active at the stop request to
+resolve or reject. If the deadline expires, shutdown attempts to force-close HTTP connections, cuts off logging, and
+exits the process. The stdio shutdown path skips the HTTP disconnection step. After startup, `runApplication` logs
+uncaught exceptions and unhandled promise rejections as `server.runtime_failed` and starts the same shutdown sequence.
+`createProcessShutdown` owns the deadline for both the lifecycle and the transport. An ordinary rejected or disconnected
+HTTP request ends only that request. A failure of the listener itself follows the server failure path.
+
+For the listening port and permitted hosts and origins, see
+[Change the port or allowed hosts and origins](../guides/connections.md#change-the-port-or-allowed-hosts-and-origins).
+For the HTTP body size limit and receive deadline, see
+[Run the server over Streamable HTTP](../../README.md#run-the-server-over-streamable-http).
+
+## Imports and runtime resolution
+
+Use an alias for the target root directory when an import would otherwise start with `../`. For example,
+`src/tools/getVideoInfo/handleGetVideoInfo.ts` imports the shared logger as follows.
+
+```ts
+import { logger } from '#src/logging/index'
+```
+
+`#src/*` maps to `src/`, `#lib/*` to `lib/`, `#test/*` to `test/`, and `#scripts/*` to `scripts/`.
+Omit the extension on alias imports. For relative imports from the same directory or a child directory, include the
+`.ts` extension, as in `./constants.ts`. ESLint disallows imports from `lib/` to `#src/*`, `#test/*`, and `#scripts/*`,
+and from `src/` to `#test/*` and `#scripts/*`. This keeps the library independent of the application and keeps test
+code and development scripts out of production dependencies.
+
+The Node.js `imports` field in `package.json` defines the mappings. For `#src` and `#lib`, the `development` condition
+selects the `.ts` source. The default selects the compiled `.js` file under `dist/`. For example,
+`#src/logging/index` resolves to `src/logging/index.ts` during development and `dist/src/logging/index.js` at runtime.
+`#test` and `#scripts` point to `.ts` files in both cases because the build excludes those directories.
+
+| Command or execution path                                                                        | Resolution                                                                                                           |
+| ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Type checking, build, and TypeDoc                                                                | Read the source using `customConditions: ['development']` from `tsconfig.json`                                       |
+| `npm run dev`, `npm run dev:http`, `npm run test:cases:check`, and `npm run test:cases:export`   | Pass `--conditions=development` to tsx to run the source                                                             |
+| Vitest tests and test registration collection                                                    | Read the source with `development` and Node.js conditions enabled by `ssr.resolve.conditions` in `vitest.config.mjs` |
+| Child processes for logging integration tests                                                    | Pass `--conditions=development` to Node.js to run the source                                                         |
+| `npm start`, `npm run start:http`, the Inspector, and server child processes in end-to-end tests | Run the compiled JavaScript with the default conditions                                                              |
+
+`--conditions=development` is the Node.js startup option that selects the `development` branch of `imports`. Scope it
+to the development commands. A global `NODE_OPTIONS` setting would affect other executions. When an end-to-end test
+preloads TypeScript for the test itself, the server still uses `dist/`.
+
+Aliases remain in the compiled files. A runtime installation therefore needs `package.json` with its `imports` map,
+along with `dist/` and the dependencies. TypeScript's `rewriteRelativeImportExtensions` rewrites `.ts` to `.js` in
+relative imports starting with `./`. For disallowed imports and the division of work between linting and formatting,
+see [Code conventions and formatting](./workflow.md#code-conventions-and-formatting).
+
+## Results and errors
+
+`AppError` represents an application failure and extends the standard `Error` class. The catalog in
+`src/errors/errorConfigs.ts` defines each error's code, severity, and message. For example, the message for
+`YOUTUBE_HTTP_ERROR` is `YouTube API returned HTTP {httpStatus}.`. At creation time, `params` supplies the placeholder
+values and `cause` can retain the original exception. The same factory works for new entries in the catalog.
+
+At module load time, the application generates `ERROR_NAMES` from the keys in `errorConfigs`. Each value is the name
+itself. For example, `ERROR_NAMES.YOUTUBE_HTTP_ERROR` is the string `'YOUTUBE_HTTP_ERROR'`. Importing `ERROR_NAMES`
+as `EN` allows `EN.YOUTUBE_HTTP_ERROR`. A property reference supports the editor's go-to-definition and rename
+operations. Direct string names are also checked against `ErrorName`, the type of the defined keys.
+
+Operations that return success or failure as a value use `Result<T>`, where `T` is the type of the success value.
+`success(data)` returns `ok: true` and `data`. `failure(name, { params, cause })` returns `ok: false` and `error`.
+`failure()` constructs the `AppError` internally, so fetch and parsing functions can return a failure in one call.
+Each error definition determines whether `params` is required and which fields it accepts. For example,
+`YOUTUBE_HTTP_ERROR` requires `params.httpStatus`. Supply the optional `cause` to retain the underlying cause, such as
+a caught exception.
+
+```ts
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure } from '#src/result/index'
+
+const result = failure(EN.YOUTUBE_HTTP_ERROR, {
+  params: { httpStatus: 404 },
+})
+// result.error.message is 'YouTube API returned HTTP 404.'.
+// Creating this result neither throws nor writes a log entry.
+```
+
+When propagating a failure, return the same `Result` to preserve the original exception and the stack at the point of
+detection. The tool entry point checks `result.ok`. On failure it uses `logger[result.error.level]()` to select the
+severity from the catalog and writes the detailed record once. `failure()` and functions that propagate an existing
+failure leave logging to the entry point. Code paths such as startup or transport failures that log without returning
+a `Result` can construct an error with `new AppError(name, { cause })`.
+
+```ts
+import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
+import { logger } from '#src/logging/index'
+
+logger.error('server.startup_failed', { error: new AppError(EN.CONFIG_MISSING_API_KEY) })
+```
+
+Keep error definitions in `src/errors/errorConfigs.ts`. `src/errors/index.ts` passes them to the factory in
+`lib/errors/createAppErrorClass.ts` and creates the application class once. Import `AppError`, `ERROR_NAMES`, and the
+associated error types from `src/errors/index.ts`.
+Import `Result<T>`, `success`, and `failure` from `src/result/index.ts`.
+
+`src/result/` depends on `src/errors/`. The error module is independent of the result type, so startup and log
+formatting code can reference the definitions directly. Import the generic `MessageParams` type from `lib/message.ts`.
+The shared library's `Result<T, E>` accepts an error type `E`.
+The application's `Result<T>` fixes that type to `AppError`.
+The library's `failure(error)` wraps an existing value. The application's `failure(name, options)` creates the
+corresponding error from its name and wraps it.
+
+The detailed design lists the error categories known at design time. When implementation uncovers another failure
+condition, check whether an existing category describes both its meaning and the action a user can take to recover.
+Reuse the category when it covers both. When proposing a new one, describe what triggers it, why the existing
+categories fall short, and how the user can recover. Propose the corresponding changes to the detailed design and
+error catalog together. Even while a public error code is being decided, application code that returns a failure as a
+value uses the shared application `Result<T>` with an `AppError`.
+
+## Logging API
+
+Use `logger` and `withLogContext` from `src/logging/index.ts`. The application creates the shared logger once by
+passing the log levels, a configuration getter, and a record formatter to `createLogging`. It creates Pino and the
+destination lazily on the first log call. Each logger maintains its own shutdown state.
+
+`withLogContext` establishes a scope that adds the tool call's UUID (`logContextId`) and tool name (`toolName`) to log
+records. Node.js `AsyncLocalStorage` propagates these values across asynchronous operations. Fetch and parsing
+functions can use the shared logger without extra logging parameters.
+
+The shared tool runner, `runTool`, calls `withLogContext()` once per invocation. Call `logger.debug()`, `logger.info()`,
+`logger.warn()`, or `logger.error()` to select the severity. All methods accept the same argument format for ordinary
+and error records. `withLogContext()` associates the context with the call. `runTool` records the start and completion,
+measures the duration, and catches exceptions.
+
+A log `message` can contain `{name}` placeholders. Supply their values in the `params` object. Names begin with an
+ASCII letter or `_` and can contain ASCII letters, digits, and `_`. Missing keys leave the corresponding placeholder
+in the text. `params` accepts arbitrary keys, and the formatter converts values to strings for substitution. The JSON
+record stores the resulting message in `msg` and the variables in `variables`.
+
+```ts
+import { logger, withLogContext } from '#src/logging/index'
+
+withLogContext('get-video-info', async () => {
+  logger.debug('tool.started')
+  // Logs from asynchronous fetch operations also carry this request's ID.
+  logger.info('tool.completed', {
+    message: 'Completed {operation}.',
+    params: { operation: 'get-video-info' },
+    outcome: 'success',
+    durationMs: 245,
+  })
+})
+```
+
+### Errors and omitted fields
+
+The optional `error` field passed to a logger method accepts an `AppError`. To record a standard `Error` or another
+value as the cause, construct the appropriate `AppError` and pass the underlying value as its `cause`. When `message`
+is omitted and an `AppError` is present, the logger uses `AppError.message` as `msg` without expanding it again. If
+`error` is also absent, the logger expands the event name using `params` to obtain `msg`.
+
+When a call omits `params`, the logger uses `AppError.params` if available. Explicit `params` supplies the entire set
+of values for that log call. `AppError.params` stays unchanged. When both `params` and `error` are absent, the record
+omits `variables`. When an `AppError` is present and neither the error constructor nor the logger call received
+`params`, `variables` is `{}`.
+
+### Call sites and what can be logged
+
+For both ordinary and failure records, the logger captures the call site and stack automatically. Separate fields
+identify where an error was created and where it was logged. Stack traces omit leading internal frames from
+`failure()`, `AppError`, and the logger so the first visible location identifies the code that detected or reported the
+event.
+
+Pass only values suitable for disclosure in `params`. Keep API keys, input video URLs, video information, and API
+response bodies out of it. If a successful YouTube API HTTP response contains invalid JSON, the fetch code retains the
+original syntax error as `cause`. If parsing the body of an unsuccessful HTTP response fails, the code preserves the
+HTTP status classification and leaves that parsing exception out of `cause`. When summarizing a cause, the logger
+omits its message because it might contain fragments of the response body. The original `AppError` and `cause` remain
+available in memory. See the [logging guide](./logging.md) for output fields, cause summaries, redaction, and the
+conditions under which records may be lost.
+
+## Build and API documentation
+
+`tsconfig.build.json` sets `rootDir` to `.` and builds both `lib/` and `src/`. Their output directories are
+`dist/lib/` and `dist/src/`. The startup file is `dist/src/index.js`. Type checking, ESLint, and TypeDoc also cover
+both source directories. TSDoc comments in the source describe each API's parameters, return value, and behavior when
+arguments are omitted. Run `npm run docs:build` to generate the API documentation.
+
+For test case descriptions, registration, and catalog generation, see [Testing and test case management](./testing.md).
