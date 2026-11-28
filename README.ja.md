@@ -1,0 +1,192 @@
+# youtube-mcp-server
+
+[English](./README.md) · 日本語
+
+YouTube の公開動画の情報，時刻付き字幕，再生リストを AI クライアントから読み取るための MCP サーバーです．
+たとえば「勉強用の再生リストから動画を 2 本選び，お湯の温度について話している箇所を時刻付きで教えて」と頼めます．
+クライアントはリストから動画 ID を取り出し，動画情報と既存の字幕を使って回答できます．
+
+| したいこと                                             | 使う Tool              | Google 連携 |
+| ------------------------------------------------------ | ---------------------- | ----------- |
+| 公開動画のタイトル・説明・長さなどを調べる             | `get-video-info`       | 不要        |
+| 公開動画の既存字幕を発言時刻と一緒に読む               | `get-video-transcript` | 不要        |
+| 自分のチャンネルの再生リストを非公開のものも含めて探す | `list-my-playlists`    | 必要        |
+| 閲覧できる再生リストから収録順に動画を取得する         | `list-playlist-items`  | 必要        |
+
+## npm 配布版を npx で登録する場合
+
+### 1. API キーを準備する
+
+サーバーを動かす環境に Node.js 24 系または 26 以降と npm が必要です．
+Windows で起動する場合は Windows の端末で，WSL2 なら WSL2 内の端末で `node --version` と `npm --version` を確認します．
+
+Google Cloud でプロジェクトを選び，YouTube Data API v3 を有効にして，そのプロジェクトの API キーを作成します．
+このキーはサーバーの起動に使います．
+公開動画の情報と字幕は，この段階で用意したキーだけで取得できます．
+[Google の YouTube Data API 設定手順][youtube-api]
+
+### 2. MCP クライアントに登録する
+
+クライアントのローカル MCP サーバー設定で `stdio`（標準入出力）を選びます．
+登録名は `youtube` とし，コマンドと引数はサーバーを起動する環境に合わせて指定します．
+
+| 環境           | コマンド  | 引数（左から 1 項目ずつ）                                             |
+| -------------- | --------- | --------------------------------------------------------------------- |
+| Windows        | `cmd.exe` | `/d`，`/c`，`npx.cmd`，`-y`，`@bird-at-nemo/youtube-mcp-server@1.0.0` |
+| WSL2（Ubuntu） | `npx`     | `-y`，`@bird-at-nemo/youtube-mcp-server@1.0.0`                        |
+
+どちらもサーバー用の環境変数 `YOUTUBE_API_KEY` に，先ほど作成したキーを設定します．
+`mcpServers` 形式の設定ファイルを使う場合は，次の WSL2 用の例の `replace_with_your_api_key` を置き換えてください．
+Windows では，同じ例の `command` と `args` を表の Windows の値に置き換えます．
+
+```json
+{
+  "mcpServers": {
+    "youtube": {
+      "command": "npx",
+      "args": ["-y", "@bird-at-nemo/youtube-mcp-server@1.0.0"],
+      "env": { "YOUTUBE_API_KEY": "replace_with_your_api_key" }
+    }
+  }
+}
+```
+
+`npx` は指定版のパッケージを初回に取得して起動し，`-y` は取得時の確認を省きます．
+Windows の `/d` はコマンドプロンプトの自動実行設定を無効にし，`/c` は後続のコマンドを実行して終了します．
+設定を保存し，クライアントから接続すると，Google 連携前でも 4 本の Tool が表示されます．
+起動時に `1001` が出たら，クライアントのサーバー用環境変数に API キーが設定されているかを確認してください．
+
+### 3. 公開動画のタイトルを取得する
+
+クライアントに「`https://youtu.be/dQw4w9WgXcQ` のタイトルを YouTube の Tool で調べて」と頼んでください．
+Tool を直接呼べる画面では，`get-video-info` に次の JSON を渡します．
+動画が 1 本でも `videos` は配列です．
+
+```json
+{ "videos": [{ "video": "dQw4w9WgXcQ" }] }
+```
+
+取得できると，返った配列の先頭要素の `result.title` が動画のタイトルです．
+MCP の生の応答を確認する場合は，`content[0].text` を JSON として読むと同じ配列を得られます．
+字幕も読むには，`get-video-transcript` に `{ "video": "dQw4w9WgXcQ" }` を渡します．
+初回は字幕取得用の `yt-dlp` を準備するため，GitHub Releases への接続とキャッシュへの書き込み・実行権限が必要です．
+対象の字幕があれば，最初のページに字幕本文と時刻が入ります．
+
+## 自分の再生リストを読む（任意）
+
+再生リストを使うときは，サーバーと同じ OS・ユーザーの端末で Google と連携します．
+Windows と WSL2 の両方から使う場合は，それぞれの環境で登録してください．
+
+1. Google Cloud で OAuth 同意画面を設定します．
+   外部向けでテスト中の場合は，自分の Google アカウントをテストユーザーに追加します．
+   アプリの種類に「デスクトップ アプリ」を選んで OAuth クライアントを作成し，設定 JSON を自分だけが読める場所に保存します．
+   [Google の同意画面の設定][google-consent]・[デスクトップアプリ用の設定手順][google-desktop]
+2. Windows では，ログイン中のユーザーの暗号化機能 DPAPI が登録を保護します．
+   WSL2 では，ユーザーの D-Bus セッションに Secret Service の既定の保管庫を用意して解錠します．
+   WSL2 では `/usr/bin/busctl`，`/usr/bin/flock`，`/usr/bin/python3` の `dbus` モジュールを使用します．
+3. 使っている環境の例に合わせて，端末で初回ログインを実行します．
+   `--client-file` の後ろは保存した設定 JSON のパスです．
+
+Windows（PowerShell）で初回連携する例です．
+
+```text
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.0.0' auth login --client-file 'C:\path\to\desktop-client.json'
+```
+
+WSL2（Bash）で初回連携する例です．
+
+```bash
+npx -y '@bird-at-nemo/youtube-mcp-server@1.0.0' auth login --client-file '/path/to/desktop-client.json'
+```
+
+端末に表示された URL を同じ PC のブラウザーで開き，対象の YouTube チャンネルを選び，読み取りに同意します．
+端末にチャンネル ID が表示されたら，最初の登録は完了です．
+元の MCP 接続で `list-my-playlists` に `{}` を渡すと，使用中のチャンネルのリストが `playlists` に返ります．
+リストが 0 件なら `playlists` は空の配列です．
+リストがあれば，その `playlistId` を `list-playlist-items` の `playlist` に渡すと，収録動画を順に読めます．
+
+## 利用者向けガイド
+
+リポジトリの公開後は，各項目の「GitHub で読む」から v1.0.0 の日本語ガイドをブラウザーで開けます．
+
+- [Tool リファレンス](docs/guides/ja/tools.md) — 対応 URL，4 本の Tool の入出力例，字幕や再生リストの続きを取得する方法．
+  [GitHub で読む][github-tools]
+- [エラー番号と対処](docs/guides/ja/errors.md) — 呼び出し全体の失敗と動画ごとの失敗の読み方，番号別の復旧操作．
+  [GitHub で読む][github-errors]
+- [Windows・WSL2 での接続と Google 連携](docs/guides/ja/connections.md) — ローカル接続，チャンネルの追加・切り替え・一括解除．
+  [GitHub で読む][github-connections]
+
+日英両方の README と，各言語のガイド 3 本を npm パッケージにも同梱しています．
+同梱のガイドを手元で読むには，空の作業用ディレクトリで次のコマンドを実行してください．
+Windows の PowerShell では，先頭の `npm` を `npm.cmd` に置き換えます．
+
+```bash
+npm pack '@bird-at-nemo/youtube-mcp-server@1.0.0'
+tar -xf bird-at-nemo-youtube-mcp-server-1.0.0.tgz
+```
+
+`npm pack` は指定版の配布ファイルをダウンロードします．
+`tar -xf` の `-x` は展開，`-f` は展開するファイルの指定です．
+展開後は `package/README.ja.md` を Markdown ビューアーで開くと，日本語の 3 本のガイドをたどれます．
+英語で読む場合は `package/README.md` を開いてください．
+各ガイドを直接開く場合は `package/docs/guides/ja/` にあります．
+
+### Streamable HTTP で起動する場合
+
+HTTP で使う場合は，`YOUTUBE_API_KEY` を設定した端末で次のコマンドを実行し，サーバーを先に起動します．
+Windows の PowerShell では，先頭の `npx` を `npx.cmd` に置き換えます．
+
+```bash
+npx -y '@bird-at-nemo/youtube-mcp-server@1.0.0' --transport http
+```
+
+`--transport http` が Streamable HTTP を選ぶ指定です．
+クライアントには Streamable HTTP の接続先として `http://127.0.0.1:3000/mcp` を指定します．
+ポートや許可するホスト名を変更する手順は，接続ガイドの [ポートや接続元を変更するとき](docs/guides/ja/connections.md#ポートや接続元を変更するとき) を参照してください．
+
+HTTP 要求本文の上限は 4 MiB，ヘッダーの上限は 16 KiB です．
+ヘッダーの受信期限は 60 秒，要求全体の受信期限は 300 秒，応答後に接続を維持する待機時間は 5 秒です．
+
+[github-tools]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.0.0/docs/guides/ja/tools.md
+[github-errors]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.0.0/docs/guides/ja/errors.md
+[github-connections]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.0.0/docs/guides/ja/connections.md
+[youtube-api]: https://developers.google.com/youtube/data/getting-started
+[google-consent]: https://developers.google.com/workspace/guides/configure-oauth-consent
+[google-desktop]: https://developers.google.com/identity/protocols/oauth2/native-app
+
+## 開発
+
+リポジトリで開発する場合は，ルートで `npm ci` を実行して依存パッケージを導入します．
+`npm run build` の後は，リポジトリのルートで `node dist/src/index.js` に上と同じ引数を渡して，手元のビルドを試せます．
+`npm run check` で型検査，テスト，文書生成を含む全体検査を実行できます．
+`npm run docs:build` は，利用者向けガイド，開発資料，内部 API をまとめた HTML を `docs/api/` に生成します．
+入口は `docs/api/index.html` です．
+
+以下の 5 本は，リポジトリと生成した HTML で読める日本語の開発資料です．
+リポジトリ公開後は [v1.0.0 の開発資料（GitHub）](https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs) からも開けます．
+
+| 文書                                       | 内容                                                 |
+| ------------------------------------------ | ---------------------------------------------------- |
+| [開発手順](docs/development.md)            | テスト，開発コマンド，コードの規約，コミット時の検査 |
+| [構成と内部 API](docs/architecture.md)     | 責務分担と，エラー生成・ログ記録の API               |
+| [テストとケース管理](docs/testing.md)      | ケースの定義，ID の照合，一覧の生成                  |
+| [依存パッケージ一覧](docs/dependencies.md) | 直接依存の用途と更新時の確認事項                     |
+| [ログの仕様](docs/logging.md)              | イベント，出力項目，伏字，終了時の扱い               |
+
+## 開発を支援
+
+YouTube MCP Server が役に立ったら，[Ko-fi で開発を応援](https://ko-fi.com/birdatnemo)していただけるとうれしいです．
+
+## ライセンス
+
+YouTube MCP Server 本体は [MIT License](LICENSE) で配布します．
+
+### 字幕取得用の yt-dlp
+
+字幕機能は，npm パッケージとは別に，利用者の環境で `yt-dlp` の公式実行ファイル（固定版 `2026.10.26`）を GitHub Releases から取得します．
+`yt-dlp` 自体のソースコードには `Unlicense` が適用されます．
+第三者のコードを含む公式実行ファイル全体には `GPL-3.0-or-later`（GNU GPL 第 3 版以降）が適用されます．
+詳細は [公式のライセンス説明][yt-dlp-license] と [同梱部品のライセンス一覧][yt-dlp-third-party-licenses] を参照してください．
+
+[yt-dlp-license]: https://github.com/yt-dlp/yt-dlp/blob/2026.10.26/README.md#licensing
+[yt-dlp-third-party-licenses]: https://github.com/yt-dlp/yt-dlp/blob/2026.10.26/THIRD_PARTY_LICENSES.txt
