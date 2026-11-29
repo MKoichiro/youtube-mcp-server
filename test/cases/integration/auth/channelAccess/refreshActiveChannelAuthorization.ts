@@ -9,15 +9,21 @@ export const refreshActiveChannelAuthorizationSuite = {
       title: 'retains the saved grant without rewriting the store',
       condition: 'Google returns a new access token without changing the refresh token.',
       expectedResult:
-        'Reads the record once and returns the original authorization and an unknown expiry without a write.',
+        'Reads the record once and returns the original authorization, verified access and an unknown expiry without a write.',
       patterns: {
         omitted: {
           label: 'omitted token',
-          condition: 'The response omits refresh_token.',
+          condition: 'The response omits refresh_token and grants read-only access.',
         },
         unchanged: {
           label: 'unchanged token',
-          condition: 'The response contains the stored token.',
+          condition: 'The response contains the stored token and grants read-only access.',
+        },
+        writeAccess: {
+          label: 'write access with unchanged token',
+          condition: 'The response contains the stored refresh token and grants read-write access.',
+          expectedResult:
+            'Returns readWrite with the original authorization and makes no store write.',
         },
       },
     },
@@ -27,7 +33,7 @@ export const refreshActiveChannelAuthorizationSuite = {
       condition:
         'The other channel was renamed, moved and authorized again before the lock was acquired.',
       expectedResult:
-        'Returns the new authorization and expiry, replaces only the active token and preserves the other registration.',
+        'Returns the new authorization, readOnly access and expiry, replaces only the active token and preserves the other registration.',
     },
     changedGrant: {
       id: 'integration.refreshActiveChannelAuthorization.changedGrant',
@@ -114,7 +120,7 @@ export const refreshActiveChannelAuthorizationSuite = {
       condition:
         'A refresh holds the lock while waiting for Google. A second operation joins the queue.',
       expectedResult:
-        'Only the first request reaches Google and the next operation reads the committed token.',
+        'The refresh returns readOnly access. Only the first request reaches Google and the next operation reads the committed token.',
       patterns: {
         refresh: {
           label: 'another refresh',

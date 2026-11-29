@@ -162,6 +162,10 @@ HTTP 要求本文の上限は 4 MiB，ヘッダーの上限は 16 KiB です．
 `npm run docs:build` は，利用者向けガイド，開発資料，内部 API をまとめた HTML を `docs/api/` に生成します．
 入口は `docs/api/index.html` です．
 
+v1.1 の開発ビルドで `auth login` を実行すると，YouTube の読み書き権限（`youtube.force-ssl`）を求めます．
+v1.0.0 の読み取り専用の連携が有効な間は，再生リストとその収録項目を引き続き取得できます．
+そのチャンネルに書き込み権限を追加するには，`node dist/src/index.js auth login` を実行し，同じチャンネルを選んで同意します．
+
 開発資料は，リポジトリと生成した HTML のどちらでも日本語と英語で読めます．
 GitHub では，[最新の日本語版][github-dev-docs] と [v1.0.0 時点の開発資料][github-dev-docs-v1] を参照できます．
 

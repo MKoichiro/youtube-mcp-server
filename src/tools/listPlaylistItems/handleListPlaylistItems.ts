@@ -28,7 +28,7 @@ export const handleListPlaylistItems = async (
   signal: AbortSignal,
 ): Promise<Result<ListPlaylistItemsPage>> => {
   signal.throwIfAborted()
-  const active = await getActiveChannelClient(signal)
+  const active = await getActiveChannelClient('read', signal)
   signal.throwIfAborted()
   if (!active.ok) {
     return active

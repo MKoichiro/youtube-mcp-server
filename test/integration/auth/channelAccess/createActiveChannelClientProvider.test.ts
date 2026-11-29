@@ -6,10 +6,16 @@ import {
   createActiveChannelClientProvider,
   type GetActiveChannelClient,
 } from '#src/auth/channelAccess/createActiveChannelClientProvider'
-import type { ReadAuthStoreRecord, WriteAuthStoreRecord } from '#src/auth/store/authStore'
+import { completeChannelLogin } from '#src/auth/login/completeChannelLogin'
+import { createGoogleLoginRequest } from '#src/auth/login/createGoogleLoginRequest'
+import type {
+  ReadAuthStoreRecord,
+  WithAuthStoreWriteLock,
+  WriteAuthStoreRecord,
+} from '#src/auth/store/authStore'
 import type { AuthStoreState } from '#src/auth/store/authStoreState'
 import { resolveAuthStore } from '#src/auth/store/resolveAuthStore'
-import { YOUTUBE_READONLY_SCOPE } from '#src/auth/youtubeAccess'
+import { YOUTUBE_FORCE_SSL_SCOPE, YOUTUBE_READONLY_SCOPE } from '#src/auth/youtubeAccess'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
@@ -31,7 +37,7 @@ const ready = {
 const send = vi.hoisted(() => vi.fn<typeof fetch>())
 vi.mock('#src/auth/store/resolveAuthStore', () => ({ resolveAuthStore: vi.fn() }))
 
-// Capture the refresh and list HTTP requests built by OAuth2Client and the YouTube client.
+// Capture Google HTTP requests built by OAuth2Client and the YouTube client.
 vi.mock('google-auth-library', async (importOriginal) => {
   const sdk = await importOriginal<typeof import('google-auth-library')>()
   return {
@@ -75,13 +81,16 @@ const prepareStore = () => {
 }
 
 /**
- * Queue a successful Google token refresh.
+ * Queue a successful Google token exchange or refresh.
  *
  * @param access - Access token to issue.
- * @param extra - Optional expiry and replacement refresh token fields for this response.
+ * @param extra - Optional granted scope, expiry and replacement refresh token for this response.
  * @returns No value.
  */
-const queueToken = (access: string, extra: { expires_in?: number; refresh_token?: string }) => {
+const queueToken = (
+  access: string,
+  extra: { expires_in?: number; refresh_token?: string; scope?: string },
+) => {
   send.mockResolvedValueOnce(
     Response.json({
       token_type: 'Bearer',
@@ -96,12 +105,17 @@ const queueToken = (access: string, extra: { expires_in?: number; refresh_token?
  * Get a usable client from the provider or fail the test.
  *
  * @param get - Active-channel client provider under test.
+ * @param operation - Requested operation. Defaults to reading.
  * @param signal - Request signal. Defaults to a fresh signal.
  * @returns The selected channel client.
  * @throws The provider error or cancellation reason if acquisition fails.
  */
-const getChannel = async (get: GetActiveChannelClient, signal = new AbortController().signal) => {
-  const result = await get(signal)
+const getChannel = async (
+  get: GetActiveChannelClient,
+  operation: 'read' | 'write' = 'read',
+  signal = new AbortController().signal,
+) => {
+  const result = await get(operation, signal)
   if (!result.ok) {
     throw result.error
   }
@@ -123,6 +137,80 @@ const readPage = async (channel: ActiveChannelClient) => {
   expect(url.origin).toBe('https://youtube.googleapis.com')
   expect(url.pathname).toBe('/youtube/v3/playlists')
   expect(options?.method).toBe('GET')
+  return new Headers(options?.headers).get('authorization')
+}
+
+/**
+ * Complete consent for the active channel from its original version 1 record.
+ *
+ * @param lock - The same store lock used by the active provider.
+ * @param signal - Signal shared by request preparation and login.
+ * @returns The login result after code exchange and channel verification.
+ * @throws If the consent request cannot be prepared.
+ */
+const reauthorize = async (lock: WithAuthStoreWriteLock, signal: AbortSignal) => {
+  const request = await createGoogleLoginRequest(
+    ready.clientConfig,
+    'http://127.0.0.1:34567/',
+    'test-state',
+    signal,
+  )
+  if (!request.ok) {
+    throw request.error
+  }
+  return completeChannelLogin(
+    lock,
+    { initialState: ready, clientConfig: ready.clientConfig, request: request.data, code: 'code' },
+    signal,
+  )
+}
+
+/**
+ * Check that the latest Google call refreshed the expected stored grant.
+ *
+ * @param token - Expected refresh token in the submitted form.
+ * @returns No value.
+ * @throws If the latest request differs from the expected token refresh.
+ */
+const expectRefresh = (token: string) => {
+  const [input, options] = send.mock.lastCall!
+  expect(new URL(input instanceof Request ? input.url : input).href).toBe(
+    'https://oauth2.googleapis.com/token',
+  )
+  expect(options?.method).toBe('POST')
+  if (!(options?.body instanceof URLSearchParams)) {
+    throw new Error('Expected a token request.')
+  }
+  expect(options.body.get('grant_type')).toBe('refresh_token')
+  expect(options.body.get('refresh_token')).toBe(token)
+}
+
+/**
+ * Exercise an authorized client with an insert against the mocked Google transport.
+ *
+ * @param channel - Prepared client whose access token authorizes the request.
+ * @returns The bearer header on the outgoing playlist item insert.
+ * @throws If the SDK request fails or its method or destination is unexpected.
+ */
+const insertItem = async (channel: ActiveChannelClient) => {
+  send.mockResolvedValueOnce(Response.json({ id: 'added-item' }))
+  await channel.youtubeClient.playlistItems.insert(
+    {
+      part: ['snippet'],
+      requestBody: {
+        snippet: {
+          playlistId: 'playlist-a',
+          resourceId: { kind: 'youtube#video', videoId: 'video-a' },
+        },
+      },
+    },
+    { retry: false },
+  )
+  const [input, options] = send.mock.lastCall!
+  const url = new URL(input instanceof Request ? input.url : input)
+  expect(url.origin).toBe('https://youtube.googleapis.com')
+  expect(url.pathname).toBe('/youtube/v3/playlistItems')
+  expect(options?.method).toBe('POST')
   return new Headers(options?.headers).get('authorization')
 }
 
@@ -164,6 +252,123 @@ describe('createActiveChannelClientProvider', () => {
     expect(await readPage(one)).toBe('Bearer access-a')
     expect(await readPage(two)).toBe('Bearer access-a')
     expect(send).toHaveBeenCalledTimes(3)
+  })
+
+  it(caseTitle(cases.writeAfterConsent), async () => {
+    const store = prepareStore()
+    const get = createActiveChannelClientProvider()
+    const signal = new AbortController().signal
+    queueToken('read-access', { expires_in: 600 })
+    expect(await readPage(await getChannel(get))).toBe('Bearer read-access')
+    queueToken('still-read-only', { expires_in: 600 })
+    expectAuthFailure(await get('write', signal), EN.AUTH_WRITE_SCOPE_NOT_GRANTED, 3233)
+    expectRefresh(first.refreshToken)
+    expect(send).toHaveBeenCalledTimes(3)
+
+    const channel = { items: [{ id: first.channelId, snippet: { title: first.displayName } }] }
+    queueToken('code-access', { scope: YOUTUBE_FORCE_SSL_SCOPE })
+    send.mockResolvedValueOnce(Response.json(channel))
+    queueToken('verified-access', { scope: YOUTUBE_FORCE_SSL_SCOPE })
+    send.mockResolvedValueOnce(Response.json(channel))
+    expect(await reauthorize(store.lock, signal)).toStrictEqual(
+      success({ channelId: first.channelId, displayName: first.displayName }),
+    )
+
+    queueToken('write-access', { expires_in: 600, scope: YOUTUBE_FORCE_SSL_SCOPE })
+    const upgraded = await getChannel(get, 'write')
+    expectRefresh(first.refreshToken)
+    expect(await insertItem(upgraded)).toBe('Bearer write-access')
+    const nextWrite = await getChannel(get, 'write')
+    const nextRead = await getChannel(get, 'read')
+    expect(send).toHaveBeenCalledTimes(9)
+    expect(await readPage(nextWrite)).toBe('Bearer write-access')
+    expect(await readPage(nextRead)).toBe('Bearer write-access')
+
+    const restarted = createActiveChannelClientProvider()
+    queueToken('restart-access', { expires_in: 600, scope: YOUTUBE_FORCE_SSL_SCOPE })
+    const afterRestart = await getChannel(restarted, 'write')
+    expectRefresh(first.refreshToken)
+    expect(await insertItem(afterRestart)).toBe('Bearer restart-access')
+    expect(store.write).not.toHaveBeenCalled()
+  })
+
+  it.each(
+    caseRows(cases.readAfterFailedConsent, {
+      cancelled: { abort: true, error: EN.AUTH_LOGIN_ABORTED, code: 3208 },
+      denied: { abort: false, error: EN.AUTH_WRITE_SCOPE_NOT_GRANTED, code: 3233 },
+    }),
+  )('$name', async ({ data }) => {
+    const store = prepareStore()
+    const get = createActiveChannelClientProvider()
+    queueToken('cached-access', { expires_in: 600 })
+    expect(await readPage(await getChannel(get))).toBe('Bearer cached-access')
+
+    const controller = new AbortController()
+    const channel = { items: [{ id: first.channelId, snippet: { title: 'Name from consent' } }] }
+    queueToken('code-access', { scope: YOUTUBE_FORCE_SSL_SCOPE })
+    send.mockResolvedValueOnce(Response.json(channel))
+    send.mockImplementationOnce(() => {
+      if (data.abort) {
+        controller.abort()
+      }
+      return Promise.resolve(
+        Response.json({
+          token_type: 'Bearer',
+          access_token: 'verified-access',
+          refresh_token: 'rotated-a',
+          scope: data.abort ? YOUTUBE_FORCE_SSL_SCOPE : YOUTUBE_READONLY_SCOPE,
+        }),
+      )
+    })
+    send.mockResolvedValueOnce(Response.json(channel))
+    expectAuthFailure(await reauthorize(store.lock, controller.signal), data.error, data.code)
+    expect(store.write).toHaveBeenCalledOnce()
+    expect(JSON.parse(store.write.mock.calls[0]![0])).toStrictEqual({
+      ...ready,
+      channels: [{ ...first, refreshToken: 'rotated-a' }, second],
+    })
+
+    queueToken('continued-read', { expires_in: 600 })
+    const nextRead = await getChannel(get)
+    expectRefresh('rotated-a')
+    expect(await readPage(nextRead)).toBe('Bearer continued-read')
+  })
+
+  it(caseTitle(cases.writeDeniedAfterRotation), async () => {
+    const store = prepareStore()
+    const get = createActiveChannelClientProvider()
+    queueToken('first-access', { expires_in: 600 })
+    await getChannel(get, 'read')
+
+    queueToken('next-access', { expires_in: 600, refresh_token: 'rotated-a' })
+    const result = await get('write', new AbortController().signal)
+    expectAuthFailure(result, EN.AUTH_WRITE_SCOPE_NOT_GRANTED, 3233)
+    expect(store.write).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(store.write.mock.calls[0]![0])).toStrictEqual({
+      ...ready,
+      channels: [{ ...first, refreshToken: 'rotated-a' }, second],
+    })
+    expect(send).toHaveBeenCalledTimes(2)
+    const nextRead = await getChannel(get, 'read')
+    expect(store.lock).toHaveBeenCalledTimes(2)
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(await readPage(nextRead)).toBe('Bearer next-access')
+  })
+
+  it(caseTitle(cases.writeWithoutYoutubeAccess), async () => {
+    const store = prepareStore()
+    const get = createActiveChannelClientProvider()
+    queueToken('first-access', { expires_in: 600 })
+    await getChannel(get, 'read')
+
+    queueToken('unrelated-access', { expires_in: 600, scope: 'openid' })
+    expectAuthFailure(
+      await get('write', new AbortController().signal),
+      EN.AUTH_SCOPE_NOT_GRANTED,
+      3227,
+    )
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(store.write).not.toHaveBeenCalled()
   })
 
   it.each(
@@ -238,7 +443,7 @@ describe('createActiveChannelClientProvider', () => {
     const controller = new AbortController()
     queueToken('access-a', { expires_in: 600 })
     const earlier = await getChannel(get)
-    const later = await getChannel(get, controller.signal)
+    const later = await getChannel(get, 'read', controller.signal)
     const reason = new Error('request cancelled')
     controller.abort(reason)
     store.read.mockClear()

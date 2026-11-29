@@ -7,8 +7,9 @@ import { completeChannelLogin } from '#src/auth/login/completeChannelLogin'
 import { createGoogleLoginRequest } from '#src/auth/login/createGoogleLoginRequest'
 import * as loginChannel from '#src/auth/login/fetchLoginChannel'
 import * as loginRegistration from '#src/auth/login/saveLoginChannel'
-import type { WithAuthStoreWriteLock } from '#src/auth/store/authStore'
+import type { WithAuthStoreWriteLock, WriteAuthStoreRecord } from '#src/auth/store/authStore'
 import type { AuthStoreState } from '#src/auth/store/authStoreState'
+import { YOUTUBE_FORCE_SSL_SCOPE, YOUTUBE_READONLY_SCOPE } from '#src/auth/youtubeAccess'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
@@ -40,7 +41,7 @@ const revoking: AuthStoreState = {
 const tokens = {
   token_type: 'Bearer',
   access_token: 'access-from-code',
-  scope: 'https://www.googleapis.com/auth/youtube.readonly',
+  scope: YOUTUBE_FORCE_SSL_SCOPE,
 }
 const issued = { ...tokens, refresh_token: incoming.refreshToken }
 const channel = { items: [{ id: incoming.channelId, snippet: { title: incoming.displayName } }] }
@@ -99,7 +100,7 @@ const prepare = async (signal: AbortSignal) => {
 const createStore = (current: AuthStoreState | null, onLock?: () => void) => {
   let state = current
   const read = vi.fn(() => Promise.resolve(success(state === null ? null : JSON.stringify(state))))
-  const write = vi.fn((value: string) => {
+  const write = vi.fn<WriteAuthStoreRecord>((value) => {
     state = JSON.parse(value) as AuthStoreState
     return Promise.resolve(success(undefined))
   })
@@ -114,7 +115,15 @@ const createStore = (current: AuthStoreState | null, onLock?: () => void) => {
     onLock?.()
     return operation(read, write)
   }
-  return { lock, read, write, saved: () => state }
+  return {
+    lock,
+    read,
+    write,
+    saved: () => state,
+    replace: (updated: AuthStoreState) => {
+      state = updated
+    },
+  }
 }
 
 /**
@@ -126,6 +135,39 @@ const createStore = (current: AuthStoreState | null, onLock?: () => void) => {
 const respond = (...bodies: unknown[]) => {
   for (const body of bodies) {
     send.mockResolvedValueOnce(Response.json(body))
+  }
+}
+
+const renamed = { channelId: target.channelId, displayName: 'Name from consent' }
+const rotated = { ...target, refreshToken: 'replacement-b' }
+const preserved = { ...ready, channels: [first, rotated] }
+const registered = { ...ready, channels: [first, { ...rotated, displayName: renamed.displayName }] }
+const replacement = {
+  ...tokens,
+  access_token: 'renewed-access',
+  refresh_token: rotated.refreshToken,
+}
+const verifiedChannel = {
+  items: [{ id: target.channelId, snippet: { title: 'Verification name' } }],
+}
+
+/**
+ * Prepare reauthorization of a registered channel that is not selected.
+ *
+ * @param current - Current store record to compare with the snapshot taken before consent.
+ * @returns The mutable store, login controller and operation using the prepared consent request.
+ */
+const prepareRotation = async (current: Ready = ready) => {
+  const store = createStore(current)
+  const controller = new AbortController()
+  const signal = controller.signal
+  const request = await prepare(signal)
+  respond(tokens, { items: [{ id: target.channelId, snippet: { title: renamed.displayName } }] })
+  return {
+    store,
+    controller,
+    run: (lock: WithAuthStoreWriteLock = store.lock) =>
+      completeChannelLogin(lock, { initialState: ready, clientConfig, request, code }, signal),
   }
 }
 
@@ -178,17 +220,117 @@ describe('completeChannelLogin', () => {
     },
   )
 
+  it.each(
+    caseRows(cases.exchangeAccess, {
+      firstReported: {
+        initial: null,
+        issued: true,
+        lookup: false,
+        scope: YOUTUBE_READONLY_SCOPE,
+        name: EN.AUTH_WRITE_SCOPE_NOT_GRANTED,
+        code: 3233,
+      },
+      firstLookup: {
+        initial: null,
+        issued: true,
+        lookup: true,
+        scope: YOUTUBE_READONLY_SCOPE,
+        name: EN.AUTH_WRITE_SCOPE_NOT_GRANTED,
+        code: 3233,
+      },
+      existingReported: {
+        initial: ready,
+        issued: true,
+        lookup: false,
+        scope: YOUTUBE_READONLY_SCOPE,
+        name: EN.AUTH_WRITE_SCOPE_NOT_GRANTED,
+        code: 3233,
+      },
+      existingLookup: {
+        initial: ready,
+        issued: false,
+        lookup: true,
+        scope: YOUTUBE_READONLY_SCOPE,
+        name: EN.AUTH_WRITE_SCOPE_NOT_GRANTED,
+        code: 3233,
+      },
+      unsupportedLookup: {
+        initial: ready,
+        issued: false,
+        lookup: true,
+        scope: 'email',
+        name: EN.AUTH_SCOPE_NOT_GRANTED,
+        code: 3227,
+      },
+    }),
+  )('$name', async ({ data }) => {
+    const signal = new AbortController().signal
+    const request = await prepare(signal)
+    const onLock = vi.fn()
+    const store = createStore(data.initial, onLock)
+    respond({
+      token_type: tokens.token_type,
+      access_token: tokens.access_token,
+      ...(data.issued ? { refresh_token: 'new-grant' } : {}),
+      ...(data.lookup ? {} : { scope: data.scope }),
+    })
+    const urls = ['https://oauth2.googleapis.com/token']
+    if (data.lookup) {
+      respond({ scope: data.scope, expires_in: 600 })
+      urls.push('https://oauth2.googleapis.com/tokeninfo')
+    }
+
+    const result = await completeChannelLogin(
+      store.lock,
+      { initialState: data.initial, clientConfig, request, code },
+      signal,
+    )
+    expectAuthFailure(result, data.name, data.code)
+    expect(
+      send.mock.calls.map(([input]) => new URL(input instanceof Request ? input.url : input).href),
+    ).toStrictEqual(urls)
+    expect(onLock).not.toHaveBeenCalled()
+    expect(store.read).not.toHaveBeenCalled()
+    expect(store.write).not.toHaveBeenCalled()
+    expect(store.saved()).toStrictEqual(data.initial)
+  })
+
+  it.each(caseRows(cases.storedGrantReadOnly, { unchanged: false, rotated: true }))(
+    '$name',
+    async ({ data: rotates }) => {
+      const { store, run } = await prepareRotation()
+      respond(
+        {
+          ...tokens,
+          access_token: 'renewed-access',
+          scope: YOUTUBE_READONLY_SCOPE,
+          ...(rotates ? { refresh_token: rotated.refreshToken } : {}),
+        },
+        verifiedChannel,
+      )
+      const result = await run()
+      expectAuthFailure(result, EN.AUTH_WRITE_SCOPE_NOT_GRANTED, 3233)
+      expect(send).toHaveBeenCalledTimes(4)
+      expect(store.read).toHaveBeenCalledOnce()
+      expect(store.write).toHaveBeenCalledTimes(rotates ? 1 : 0)
+      expect(store.saved()).toStrictEqual(rotates ? preserved : ready)
+    },
+  )
+
   it(caseTitle(cases.reauthorize), async () => {
     const signal = new AbortController().signal
     const request = await prepare(signal)
-    const store = createStore(ready, () => expect(send).toHaveBeenCalledTimes(4))
+    const lockAfterRequests: number[] = []
+    const store = createStore(ready, () => {
+      lockAfterRequests.push(send.mock.calls.length)
+    })
     respond(
       tokens,
       { items: [{ id: target.channelId }] },
       {
         token_type: 'Bearer',
         access_token: 'renewed-access',
-        scope: 'https://www.googleapis.com/auth/youtube.readonly',
+        scope: YOUTUBE_FORCE_SSL_SCOPE,
       },
       { items: [{ id: target.channelId, snippet: { title: 'Verification name' } }] },
     )
@@ -207,10 +349,137 @@ describe('completeChannelLogin', () => {
     expect(new Headers(send.mock.calls[3]![1]?.headers).get('authorization')).toBe(
       'Bearer renewed-access',
     )
-    expect(store.read).toHaveBeenCalledOnce()
+    expect(lockAfterRequests).toStrictEqual([2, 4])
+    expect(store.read).toHaveBeenCalledTimes(2)
     expect(store.write).not.toHaveBeenCalled()
     expect(store.saved()).toStrictEqual(ready)
   })
+
+  it(caseTitle(cases.rotate), async () => {
+    const { store, run } = await prepareRotation()
+    respond(replacement, verifiedChannel)
+    expect(await run()).toStrictEqual(success(renamed))
+    expect(store.write.mock.calls.map(([record]): unknown => JSON.parse(record))).toStrictEqual([
+      preserved,
+      registered,
+    ])
+    expect(store.saved()).toStrictEqual(registered)
+    expect(store.write.mock.invocationCallOrder[0]!).toBeGreaterThan(
+      send.mock.invocationCallOrder[3]!,
+    )
+  })
+
+  it.each(caseRows(cases.cancelRotation, { refresh: 'refresh', verify: 'verify' } as const))(
+    '$name',
+    async ({ data }) => {
+      const { store, controller, run } = await prepareRotation()
+      if (data === 'verify') {
+        respond(replacement)
+      }
+      send.mockImplementationOnce(() => {
+        controller.abort()
+        return Promise.resolve(Response.json(data === 'refresh' ? replacement : verifiedChannel))
+      })
+      if (data === 'refresh') {
+        respond(verifiedChannel)
+      }
+
+      expectAuthFailure(await run(), EN.AUTH_LOGIN_ABORTED, 3208)
+      expect(send).toHaveBeenCalledTimes(4)
+      expect(store.write).toHaveBeenCalledOnce()
+      expect(store.write.mock.invocationCallOrder[0]!).toBeGreaterThan(
+        send.mock.invocationCallOrder[3]!,
+      )
+      expect(store.saved()).toStrictEqual(preserved)
+    },
+  )
+
+  it.each(
+    caseRows(cases.unverifiedRotation, {
+      mismatch: {
+        token: replacement,
+        response: { items: [{ id: first.channelId }] },
+        name: EN.AUTH_CHANNEL_TOKEN_MISMATCH,
+        code: 3211,
+      },
+      collision: {
+        token: { ...replacement, refresh_token: first.refreshToken },
+        response: verifiedChannel,
+        name: EN.AUTH_CHANNEL_TOKEN_MISMATCH,
+        code: 3211,
+      },
+      missing: {
+        token: replacement,
+        response: { items: [] },
+        name: EN.AUTH_CHANNEL_UNCONFIRMED,
+        code: 3205,
+      },
+    }),
+  )('$name', async ({ data }) => {
+    const { store, run } = await prepareRotation()
+    respond(data.token, data.response)
+    expectAuthFailure(await run(), data.name, data.code)
+    expect(send).toHaveBeenCalledTimes(4)
+    expect(store.write).not.toHaveBeenCalled()
+    expect(store.saved()).toStrictEqual(ready)
+  })
+
+  it(caseTitle(cases.beforeRefreshConflict), async () => {
+    const changed = { ...ready, channels: [first, { ...target, refreshToken: 'changed' }] }
+    const { store, run } = await prepareRotation(changed)
+    expectAuthFailure(await run(), EN.AUTH_REGISTRATION_CHANGED, 3210)
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(store.read).toHaveBeenCalledOnce()
+    expect(store.write).not.toHaveBeenCalled()
+    expect(store.saved()).toStrictEqual(changed)
+  })
+
+  it.each(caseRows(cases.afterRotation, { conflict: 'conflict', selection: 'selection' } as const))(
+    '$name',
+    async ({ data }) => {
+      const { store, run } = await prepareRotation()
+      respond(replacement, verifiedChannel)
+      const concurrent =
+        data === 'selection'
+          ? { ...preserved, activeChannelId: target.channelId }
+          : { ...preserved, channels: [{ ...first, displayName: 'Concurrent' }, rotated] }
+      let locks = 0
+      const lock: WithAuthStoreWriteLock = (operation) => {
+        if (++locks === 2) {
+          expect(store.saved()).toStrictEqual(preserved)
+          store.replace(concurrent)
+        }
+        return store.lock(operation)
+      }
+      const result = await run(lock)
+      if (data === 'selection') {
+        expect(result).toStrictEqual(success(renamed))
+        expect(store.saved()).toStrictEqual({ ...registered, activeChannelId: target.channelId })
+        expect(store.write).toHaveBeenCalledTimes(2)
+      } else {
+        expectAuthFailure(result, EN.AUTH_REGISTRATION_CHANGED, 3210)
+        expect(store.saved()).toStrictEqual(concurrent)
+        expect(store.write).toHaveBeenCalledOnce()
+      }
+      expect(locks).toBe(2)
+    },
+  )
+
+  it.each(caseRows(cases.rotationWriteFailure, { preservation: 1, registration: 2 }))(
+    '$name',
+    async ({ data: failedWrite }) => {
+      const { store, run } = await prepareRotation()
+      const problem = failure(EN.AUTH_STORE_UNAVAILABLE)
+      respond(replacement, verifiedChannel)
+      if (failedWrite === 2) {
+        store.write.mockImplementationOnce(store.write.getMockImplementation()!)
+      }
+      store.write.mockResolvedValueOnce(problem)
+      expect(await run()).toBe(problem)
+      expect(store.write).toHaveBeenCalledTimes(failedWrite)
+      expect(store.saved()).toStrictEqual(failedWrite === 1 ? ready : preserved)
+    },
+  )
 
   it.each(
     caseRows(cases.stopped, {

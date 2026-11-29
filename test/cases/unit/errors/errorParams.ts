@@ -103,7 +103,7 @@ export const errorParamsSuite = {
         'requires the HTTP status for denied channel access and excludes other token diagnostics',
       condition: 'Options for token and channel verification errors are checked at compile time.',
       expectedResult:
-        'Denied channel access requires a numeric HTTP status. The eight other token and channel classifications accept no params.',
+        'Denied channel access requires a numeric HTTP status. The other token and channel classifications, including missing write access, accept no params.',
     },
     optionalParameters: {
       id: 'unit.error-params.optionalParameters',

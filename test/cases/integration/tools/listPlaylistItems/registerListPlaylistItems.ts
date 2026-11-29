@@ -17,7 +17,7 @@ export const registerListPlaylistItemsSuite = {
       condition:
         'The client requests a playlist with page size three, then passes only the returned cursor.',
       expectedResult:
-        'Both results contain the normalized playlist ID and preserve row order, duplicates and missing values in structured content and JSON text. The runner forwards the request signal and the second request reuses the page size and list ID.',
+        'Both results contain the normalized playlist ID and preserve row order, duplicates and missing values in structured content and JSON text. Both calls request read access with the runner signal and the second request reuses the page size and list ID.',
       patterns: {
         id: { label: 'raw ID', condition: 'The first call specifies the playlist ID.' },
         url: {

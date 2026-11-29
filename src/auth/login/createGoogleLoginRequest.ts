@@ -1,7 +1,7 @@
 import { CodeChallengeMethod, OAuth2Client } from 'google-auth-library'
 
 import type { OAuthClientConfig } from '#src/auth/clientConfig/desktopClientConfig'
-import { YOUTUBE_READONLY_SCOPE } from '#src/auth/youtubeAccess'
+import { YOUTUBE_FORCE_SSL_SCOPE } from '#src/auth/youtubeAccess'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import type { Result } from '#src/result/index'
 import { failure, success } from '#src/result/index'
@@ -20,7 +20,7 @@ export interface GoogleLoginRequest {
 }
 
 /**
- * Generate a PKCE verifier for one login and build a consent URL requesting YouTube read access.
+ * Generate a PKCE verifier for one login and request YouTube read and write access.
  *
  * @param config - OAuth credentials selected for this login.
  * @param redirectUri - Redirect URI provided by the running loopback listener.
@@ -58,7 +58,7 @@ export const createGoogleLoginRequest = async (
     }
 
     const authorizationUrl = client.generateAuthUrl({
-      scope: YOUTUBE_READONLY_SCOPE,
+      scope: YOUTUBE_FORCE_SSL_SCOPE,
       access_type: 'offline',
       prompt: 'select_account consent',
       state,

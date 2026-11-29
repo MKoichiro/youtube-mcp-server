@@ -1,27 +1,37 @@
+import { isDeepStrictEqual } from 'node:util'
+
+import type { WithAuthStoreWriteLock } from '#src/auth/store/authStore'
 import type { AuthStoreState } from '#src/auth/store/authStoreState'
+import { encodeAuthStoreState } from '#src/auth/store/authStoreStateCodec'
+import { readAuthStoreState } from '#src/auth/store/readAuthStoreState'
 import { refreshGoogleAccessToken } from '#src/auth/tokenRefresh/refreshGoogleAccessToken'
 import { ERROR_NAMES as EN } from '#src/errors/index'
-import type { Result } from '#src/result/index'
-import { failure, success } from '#src/result/index'
+import { failure, type Result, success } from '#src/result/index'
 
 import { fetchLoginChannel } from './fetchLoginChannel.ts'
 import type { SaveLoginChannelInput } from './saveLoginChannel.ts'
 
+/** Store state and refresh token for the final registration check. */
+export type ResolvedLoginRefreshToken = Pick<SaveLoginChannelInput, 'initialState' | 'refreshToken'>
+
 /**
- * Choose the refresh token to store. If Google omitted it, verify the saved token against the same channel ID.
+ * Resolve the login refresh token. When reusing a stored grant, verify its channel and preserve
+ * any replacement before checking write access.
  *
+ * @param withWriteLock - Serializes reuse of a stored token with other authorization changes.
  * @param initialState - State at login start, or `null` for the first login.
  * @param channelId - Channel identified with the access token from the code exchange.
  * @param issuedRefreshToken - Refresh token returned by the exchange, or `null` if absent.
- * @param signal - Cancels the refresh request and channel check.
- * @returns The token and its source, or a cancellation, token, state or channel verification failure.
+ * @param signal - Cancels login after any in-flight rotation has been verified and saved.
+ * @returns The token and store state expected at final registration, or the failure that ended login.
  */
 export const resolveLoginRefreshToken = async (
+  withWriteLock: WithAuthStoreWriteLock,
   initialState: AuthStoreState | null,
   channelId: string,
   issuedRefreshToken: string | null,
   signal: AbortSignal,
-): Promise<Result<SaveLoginChannelInput['refreshToken']>> => {
+): Promise<Result<ResolvedLoginRefreshToken>> => {
   if (signal.aborted) {
     return failure(EN.AUTH_LOGIN_ABORTED)
   }
@@ -29,7 +39,7 @@ export const resolveLoginRefreshToken = async (
     return failure(EN.AUTH_REVOCATION_IN_PROGRESS)
   }
   if (issuedRefreshToken !== null) {
-    return success({ source: 'issued', value: issuedRefreshToken })
+    return success({ initialState, refreshToken: { source: 'issued', value: issuedRefreshToken } })
   }
 
   const previous = initialState?.channels.find((entry) => entry.channelId === channelId)
@@ -37,30 +47,82 @@ export const resolveLoginRefreshToken = async (
     return failure(EN.AUTH_REFRESH_TOKEN_REQUIRED)
   }
 
-  try {
-    const tokens = await refreshGoogleAccessToken(
-      initialState.clientConfig,
-      previous.refreshToken,
-      signal,
-    )
-    signal.throwIfAborted()
-    if (!tokens.ok) {
-      return tokens
+  return withWriteLock<ResolvedLoginRefreshToken>(async (readRecord, writeRecord) => {
+    if (signal.aborted) {
+      return failure(EN.AUTH_LOGIN_ABORTED)
+    }
+    const record = await readAuthStoreState(readRecord)
+    if (signal.aborted) {
+      return failure(EN.AUTH_LOGIN_ABORTED)
+    }
+    if (!record.ok) {
+      return record
+    }
+    const state = record.data
+    if (state?.status === 'revoking') {
+      return failure(EN.AUTH_REVOCATION_IN_PROGRESS)
+    }
+    if (
+      !state ||
+      !isDeepStrictEqual(state.clientConfig, initialState.clientConfig) ||
+      !isDeepStrictEqual(state.channels, initialState.channels)
+    ) {
+      return failure(EN.AUTH_REGISTRATION_CHANGED)
     }
 
-    const { accessToken, refreshToken } = tokens.data
-    const confirmed = await fetchLoginChannel(accessToken, signal)
-    signal.throwIfAborted()
+    // Once sent, a refresh may invalidate the old token even if login is canceled.
+    const rotationSignal = new AbortController().signal
+    const tokens = await refreshGoogleAccessToken(
+      state.clientConfig,
+      previous.refreshToken,
+      rotationSignal,
+    )
+    if (!tokens.ok) {
+      return signal.aborted ? failure(EN.AUTH_LOGIN_ABORTED) : tokens
+    }
+    const value = tokens.data.refreshToken ?? previous.refreshToken
+    const rotated = value !== previous.refreshToken
+    const verificationSignal = rotated ? rotationSignal : signal
+    if (verificationSignal.aborted) {
+      return failure(EN.AUTH_LOGIN_ABORTED)
+    }
+    const confirmed = await fetchLoginChannel(tokens.data.accessToken, verificationSignal)
     if (!confirmed.ok) {
       return confirmed
     }
-    if (confirmed.data.channelId !== channelId) {
+    if (
+      confirmed.data.channelId !== channelId ||
+      state.channels.some((entry) => entry.channelId !== channelId && entry.refreshToken === value)
+    ) {
       return failure(EN.AUTH_CHANNEL_TOKEN_MISMATCH)
     }
-    return refreshToken === null
-      ? success({ source: 'verified-existing', value: previous.refreshToken })
-      : success({ source: 'issued', value: refreshToken })
-  } catch {
-    return failure(signal.aborted ? EN.AUTH_LOGIN_ABORTED : EN.AUTH_TOKEN_REFRESH_FAILED)
-  }
+
+    let expectedState = state
+    if (rotated) {
+      expectedState = {
+        ...state,
+        channels: state.channels.map((entry) =>
+          entry.channelId === channelId ? { ...entry, refreshToken: value } : entry,
+        ),
+      }
+      const encoded = encodeAuthStoreState(expectedState)
+      if (!encoded.ok) {
+        return encoded
+      }
+      const saved = await writeRecord(encoded.data)
+      if (!saved.ok) {
+        return saved
+      }
+    }
+    if (signal.aborted) {
+      return failure(EN.AUTH_LOGIN_ABORTED)
+    }
+    if (tokens.data.access !== 'readWrite') {
+      return failure(EN.AUTH_WRITE_SCOPE_NOT_GRANTED)
+    }
+    return success({
+      initialState: expectedState,
+      refreshToken: { source: 'verified-existing', value },
+    })
+  })
 }

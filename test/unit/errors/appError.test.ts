@@ -601,6 +601,19 @@ describe('AppError', () => {
     expect(Object.hasOwn(error, 'cause')).toBe(false)
   })
 
+  it(caseTitle(cases.writeScopeNotGranted), () => {
+    const error = new AppError('AUTH_WRITE_SCOPE_NOT_GRANTED')
+
+    expect(error.name).toBe('AUTH_WRITE_SCOPE_NOT_GRANTED')
+    expect(error.code).toBe(3233)
+    expect(error.level).toBe('warn')
+    expect(error.message).toBe(
+      'YouTube write access was not granted. Run youtube-mcp-server auth login and grant write access for the selected channel.',
+    )
+    expect(error.params).toStrictEqual({})
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+  })
+
   it.each(
     caseRows(cases.revocationUnconfirmed, {
       timeout: 'timeout',

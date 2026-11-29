@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Recheck read access and the registered channel using the stored refresh token. */
+/** Verify the channel, preserve its rotated token and check write access on reauthorization. */
 export const resolveLoginRefreshTokenSuite = {
   testFile: 'test/integration/auth/login/resolveLoginRefreshToken.test.ts',
   cases: {
@@ -9,12 +9,12 @@ export const resolveLoginRefreshTokenSuite = {
       title: 'resolves the login before making a refresh request',
       condition:
         'The code exchange is complete and the login attempts to select a token for the target ID.',
-      expectedResult: 'Completes without sending an HTTP request.',
+      expectedResult: 'Completes without acquiring the lock or sending an HTTP request.',
       patterns: {
         issued: {
           label: 'issued token',
           condition: 'The code exchange supplied a refresh token.',
-          expectedResult: 'Returns the issued value.',
+          expectedResult: 'Returns the initial store snapshot and the issued value.',
         },
         missingStore: {
           label: 'missing store',
@@ -41,25 +41,71 @@ export const resolveLoginRefreshTokenSuite = {
         },
       },
     },
+    lockedRegistration: {
+      id: 'integration.resolveLoginRefreshToken.lockedRegistration',
+      title: 'rejects a changed registration before sending a refresh',
+      condition:
+        'A stored refresh token was found at login start but the locked record has changed.',
+      expectedResult:
+        'Returns 3210 before any Google request or write and preserves the current state.',
+      patterns: {
+        missing: { label: 'missing record', condition: 'The registration was removed.' },
+        revoking: {
+          label: 'revoking record',
+          condition: 'Revocation began.',
+          expectedResult: 'Returns 3209 without refreshing or writing.',
+        },
+        client: { label: 'changed client configuration', condition: 'The client secret changed.' },
+        target: {
+          label: 'changed target registration',
+          condition: 'Another request replaced the target token.',
+        },
+        other: {
+          label: 'changed other registration',
+          condition: 'Another registered channel has a new token.',
+        },
+      },
+    },
+    storeFailure: {
+      id: 'integration.resolveLoginRefreshToken.storeFailure',
+      title: 'propagates the store failure without committing a token replacement',
+      condition: 'A store operation fails while verifying a token for the existing channel.',
+      expectedResult: 'The original failure is returned and the stored record is unchanged.',
+      patterns: {
+        lock: { label: 'lock failed', condition: 'The lock cannot be acquired before the read.' },
+        read: { label: 'read failed', condition: 'The locked reader fails before refresh.' },
+        write: {
+          label: 'write failed',
+          condition: 'The writer fails after verifying a read-only replacement and its channel ID.',
+        },
+      },
+    },
     verified: {
       id: 'integration.resolveLoginRefreshToken.verified',
       title: 'verifies a stored token against the target channel',
       condition:
         'The code exchange omitted its refresh token. The target channel has a stored registration.',
       expectedResult:
-        'Uses the target registration to refresh access, confirms the read scope and checks the returned channel ID.',
+        'Uses the target registration to refresh access, confirms write access and checks the returned channel ID.',
       patterns: {
         existing: {
           label: 'existing value',
           condition:
             'The refresh response includes the requested scope and omits a replacement token.',
-          expectedResult: 'Returns the stored value as verified-existing.',
+          expectedResult:
+            'Returns the locked snapshot and stored value as verified-existing without rewriting the record.',
+        },
+        unchanged: {
+          label: 'same token issued',
+          condition: 'Google explicitly returns the stored refresh token value.',
+          expectedResult: 'Returns the verified token and locked snapshot without writing.',
         },
         rotated: {
           label: 'rotated value',
           condition:
             'The refresh response supplies a replacement token for the verified registration.',
-          expectedResult: 'Returns the replacement value as issued.',
+          expectedResult:
+            'Saves only the target token, keeps the selected channel, and returns the updated snapshot and replacement as verified-existing.',
         },
         omittedScope: {
           label: 'scope omitted',
@@ -69,12 +115,49 @@ export const resolveLoginRefreshTokenSuite = {
         },
       },
     },
+    readOnly: {
+      id: 'integration.resolveLoginRefreshToken.readOnly',
+      title: 'rejects read-only access after verifying the channel and preserving a replacement',
+      condition:
+        'Refreshing the stored token grants only YouTube read access for the target channel.',
+      expectedResult:
+        'Requests the channel identity and returns AUTH_WRITE_SCOPE_NOT_GRANTED (3233).',
+      patterns: {
+        existing: {
+          label: 'existing token',
+          condition: 'The refresh response includes the read scope and omits the replacement.',
+          expectedResult: 'Reports 3233 after verifying the channel without writing to the store.',
+        },
+        rotated: {
+          label: 'rotated token',
+          condition: 'The refresh response includes the read scope and a new refresh token.',
+          expectedResult:
+            'Saves only the target token after confirming the channel ID, then reports 3233.',
+        },
+        omittedScope: {
+          label: 'scope lookup after rotation',
+          condition:
+            'The refresh response omits the scope and issues a replacement. Token information confirms read-only access.',
+          expectedResult:
+            'Looks up the scope, checks the channel, saves the target token and returns 3233.',
+        },
+      },
+    },
+    cancelledReadOnlyRotation: {
+      id: 'integration.resolveLoginRefreshToken.cancelledReadOnlyRotation',
+      title: 'returns cancellation after saving a verified read-only replacement',
+      condition:
+        'The caller cancels during channel lookup after the refresh returns a read-only token and a replacement.',
+      expectedResult:
+        'Completes channel verification, saves the replacement and returns AUTH_LOGIN_ABORTED (3208).',
+    },
     invalidResponse: {
       id: 'integration.resolveLoginRefreshToken.invalidResponse',
       title: 'rejects a token that cannot be verified',
       condition:
         'A registered channel has a stored token, but the refresh or channel information fails validation.',
-      expectedResult: 'Stops verification and returns only the applicable failure.',
+      expectedResult:
+        'Stops verification without writing to the store and returns the applicable failure.',
       patterns: {
         token: {
           label: 'invalid token response',
@@ -90,20 +173,27 @@ export const resolveLoginRefreshTokenSuite = {
         },
         scope: {
           label: 'insufficient refresh scope',
-          condition: 'The scope in the refresh response omits the YouTube read permission.',
+          condition: 'The refresh response contains no supported YouTube scope.',
           expectedResult: 'Returns AUTH_SCOPE_NOT_GRANTED (3227) with empty params and no cause.',
         },
         infoScope: {
           label: 'insufficient token information scope',
           condition:
-            'The refresh response omits scope and the token information does not grant the YouTube read permission.',
+            'The refresh response omits scope and the token information confirms no supported YouTube scope.',
           expectedResult: 'Returns AUTH_SCOPE_NOT_GRANTED (3227) with empty params and no cause.',
         },
         otherChannel: {
           label: 'different channel ID',
-          condition: 'The refreshed access token identifies a different channel.',
+          condition:
+            'The read-only access token identifies a different channel while a replacement is pending.',
           expectedResult:
             'Returns AUTH_CHANNEL_TOKEN_MISMATCH (3211) with empty params and no cause.',
+        },
+        collision: {
+          label: 'token already registered',
+          condition:
+            'The read-only access token identifies the target channel but the replacement belongs to another registration.',
+          expectedResult: 'Returns AUTH_CHANNEL_TOKEN_MISMATCH (3211) without writing.',
         },
         ambiguousChannel: {
           label: 'unconfirmed channel',
@@ -146,10 +236,27 @@ export const resolveLoginRefreshTokenSuite = {
         },
       },
     },
+    abortBeforeRefresh: {
+      id: 'integration.resolveLoginRefreshToken.abortBeforeRefresh',
+      title: 'honors cancellation while acquiring or reading the store',
+      condition: 'The caller cancels before the locked registration can be used.',
+      expectedResult: 'Returns AUTH_LOGIN_ABORTED (3208) and skips refresh and persistence.',
+      patterns: {
+        lock: {
+          label: 'waiting for lock',
+          condition: 'The caller aborts just before acquiring the lock.',
+        },
+        read: {
+          label: 'during the read',
+          condition: 'The caller aborts while the locked reader is running.',
+        },
+      },
+    },
     stopped: {
       id: 'integration.resolveLoginRefreshToken.stopped',
       title: 'stops verification on interruption or deadline',
-      condition: 'An HTTP request is in progress when its signal is aborted.',
+      condition:
+        'An HTTP request with no replacement token is in progress when the caller cancels login or the request reaches its deadline.',
       expectedResult: 'Returns the applicable failure and sends no further requests.',
       patterns: {
         refreshAbort: {

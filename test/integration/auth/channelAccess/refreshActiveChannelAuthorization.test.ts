@@ -6,7 +6,7 @@ import { saveActiveChannel } from '#src/auth/channelSelection/saveActiveChannel'
 import { beginChannelRevocation } from '#src/auth/logout/beginChannelRevocation'
 import type { ReadAuthStoreRecord, WriteAuthStoreRecord } from '#src/auth/store/authStore'
 import type { AuthStoreState } from '#src/auth/store/authStoreState'
-import { YOUTUBE_READONLY_SCOPE } from '#src/auth/youtubeAccess'
+import { YOUTUBE_FORCE_SSL_SCOPE, YOUTUBE_READONLY_SCOPE } from '#src/auth/youtubeAccess'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
@@ -98,15 +98,27 @@ beforeEach(() => {
 
 describe('refreshActiveChannelAuthorization', () => {
   it.each(
-    caseRows(cases.noRotation, { omitted: {}, unchanged: { refresh_token: first.refreshToken } }),
+    caseRows(cases.noRotation, {
+      omitted: { reply: {}, access: 'readOnly' },
+      unchanged: { reply: { refresh_token: first.refreshToken }, access: 'readOnly' },
+      writeAccess: {
+        reply: { refresh_token: first.refreshToken, scope: YOUTUBE_FORCE_SSL_SCOPE },
+        access: 'readWrite',
+      },
+    }),
   )('$name', async ({ data }) => {
     const store = createStore()
-    send.mockResolvedValueOnce(Response.json({ ...response, ...data }))
+    send.mockResolvedValueOnce(Response.json({ ...response, ...data.reply }))
 
     expect(
       await refreshActiveChannelAuthorization(store.lock, expected, new AbortController().signal),
     ).toStrictEqual(
-      success({ authorization: expected, accessToken: response.access_token, expiresAt: null }),
+      success({
+        authorization: expected,
+        accessToken: response.access_token,
+        access: data.access,
+        expiresAt: null,
+      }),
     )
     expect(store.lock).toHaveBeenCalledTimes(1)
     expect(store.read).toHaveBeenCalledTimes(1)
@@ -133,6 +145,7 @@ describe('refreshActiveChannelAuthorization', () => {
 
     expect(result.data.authorization).toStrictEqual({ ...expected, refreshToken: replacement })
     expect(result.data.accessToken).toBe(response.access_token)
+    expect(result.data.access).toBe('readOnly')
     expect(result.data.expiresAt).toBeGreaterThanOrEqual(before + 600_000)
     expect(result.data.expiresAt).toBeLessThanOrEqual(Date.now() + 600_000)
     expect(store.write).toHaveBeenCalledTimes(1)
@@ -287,6 +300,7 @@ describe('refreshActiveChannelAuthorization', () => {
       success({
         authorization: { ...expected, refreshToken: replacement },
         accessToken: response.access_token,
+        access: 'readOnly',
         expiresAt: null,
       }),
     )

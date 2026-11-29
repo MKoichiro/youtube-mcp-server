@@ -145,6 +145,7 @@ export type ErrorParams = {
     readonly reason: 'timeout' | 'request-failed' | 'unexpected-response'
   }
   AUTH_LOGOUT_ABORTED: undefined
+  AUTH_WRITE_SCOPE_NOT_GRANTED: undefined
   UNEXPECTED_ERROR: undefined
   MCP_RUNTIME_ERROR: undefined
   HTTP_SERVER_ERROR: undefined
@@ -567,6 +568,12 @@ export const errorConfigs = {
     code: 3232,
     level: 'info',
     message: 'Google logout was interrupted. Run youtube-mcp-server auth logout again.',
+  },
+  AUTH_WRITE_SCOPE_NOT_GRANTED: {
+    code: 3233,
+    level: 'warn',
+    message:
+      'YouTube write access was not granted. Run youtube-mcp-server auth login and grant write access for the selected channel.',
   },
   UNEXPECTED_ERROR: {
     code: 9001,

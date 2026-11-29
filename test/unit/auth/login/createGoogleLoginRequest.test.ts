@@ -62,7 +62,9 @@ describe('createGoogleLoginRequest', () => {
     expect(url.searchParams.get('state')).toBe(state)
     expect(url.searchParams.get('response_type')).toBe('code')
     expect(url.searchParams.get('access_type')).toBe('offline')
-    expect(url.searchParams.get('scope')).toBe('https://www.googleapis.com/auth/youtube.readonly')
+    expect(url.searchParams.getAll('scope')).toStrictEqual([
+      'https://www.googleapis.com/auth/youtube.force-ssl',
+    ])
     expect(url.searchParams.get('prompt')?.split(' ').sort()).toStrictEqual([
       'consent',
       'select_account',

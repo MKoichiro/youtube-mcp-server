@@ -24,6 +24,7 @@ import { runChannelLoginSuite } from '#test/cases/integration/auth/login/runChan
 import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const cases = runChannelLoginSuite.cases
+const writeScope = 'https://www.googleapis.com/auth/youtube.force-ssl'
 const clientConfig = { clientId: 'example-id', clientSecret: 'example-secret' }
 const other = { channelId: 'a', displayName: 'Existing', refreshToken: 'saved-a' }
 const channel = { channelId: 'b', displayName: 'New' }
@@ -250,6 +251,7 @@ describe('runChannelLogin', () => {
     const state = url.searchParams.get('state') ?? ''
     expect(url.origin).toBe('https://accounts.google.com')
     expect(url.searchParams.get('client_id')).toBe(clientConfig.clientId)
+    expect(url.searchParams.getAll('scope')).toStrictEqual([writeScope])
     expect(url.searchParams.get('code_challenge_method')).toBe('S256')
     expect(state).toMatch(/^[A-Za-z0-9_-]{43}$/u)
     expect(store.lockedRead).not.toHaveBeenCalled()
@@ -263,9 +265,7 @@ describe('runChannelLogin', () => {
           refresh_token: 'issued-refresh',
         })
       })
-      .mockResolvedValueOnce(
-        Response.json({ scope: 'https://www.googleapis.com/auth/youtube.readonly' }),
-      )
+      .mockResolvedValueOnce(Response.json({ scope: writeScope }))
       .mockResolvedValueOnce(
         Response.json({
           items:
@@ -329,7 +329,7 @@ describe('runChannelLogin', () => {
         token_type: 'Bearer',
         access_token: 'issued-access',
         refresh_token: 'issued-refresh',
-        scope: 'https://www.googleapis.com/auth/youtube.readonly',
+        scope: writeScope,
       }),
     )
     expect(
@@ -508,6 +508,7 @@ describe('runChannelLogin', () => {
     expect(send).not.toHaveBeenCalled()
     expect(store.lockedRead).not.toHaveBeenCalled()
     expect(store.write).not.toHaveBeenCalled()
+    expect(store.saved()).toStrictEqual(ready)
   })
 
   it.each([

@@ -36,7 +36,9 @@ describe('createToolDependencies', () => {
     expect(readRecord).not.toHaveBeenCalled()
     expect(withWriteLock).not.toHaveBeenCalled()
 
-    expect(await dependencies.getActiveChannelClient(new AbortController().signal)).toBe(problem)
+    expect(await dependencies.getActiveChannelClient('read', new AbortController().signal)).toBe(
+      problem,
+    )
     expect(readRecord).toHaveBeenCalledExactlyOnceWith()
     expect(withWriteLock).not.toHaveBeenCalled()
   })

@@ -10,7 +10,7 @@ export const handleListPlaylistItemsSuite = {
       condition:
         'The first request omits the page size and the requested playlist contains no items.',
       expectedResult:
-        'Fetches once with the active client, request signal and size 50, then confirms the channel and returns an empty page with the normalized playlist ID and a null cursor.',
+        'Requests read access and fetches once with the active client, request signal and size 50, then confirms the channel and returns an empty page with the normalized playlist ID and a null cursor.',
       patterns: {
         id: { label: 'raw ID', condition: 'The first request contains a playlist ID.' },
         url: {

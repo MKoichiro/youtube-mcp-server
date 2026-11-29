@@ -162,6 +162,10 @@ You can then run `node dist/src/index.js` from the root with the same server or 
 `npm run docs:build` generates HTML for the user guides, developer guides, and internal API in `docs/api/`.
 Open `docs/api/index.html` to browse it.
 
+In the v1.1 development build, `auth login` requests YouTube read and write access (`youtube.force-ssl`).
+An existing v1.0.0 read-only grant can still list playlists and their items while the grant is valid.
+To grant write access, run `node dist/src/index.js auth login`, select the same channel, and approve the request.
+
 Each guide is available in English and Japanese in the repository and the generated HTML.
 On GitHub, browse the [current English guides][github-dev-docs] or the [v1.0.0 guides in Japanese][github-dev-docs-v1].
 

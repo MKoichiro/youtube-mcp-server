@@ -14,13 +14,13 @@ import {
   refreshActiveChannelAuthorization,
 } from './refreshActiveChannelAuthorization.ts'
 
-/** Channel identity, YouTube client and final selection check for a single list request. */
+/** Channel identity, authorized YouTube client and selection check for one request. */
 export interface ActiveChannelClient {
   readonly channelId: string
   readonly youtubeClient: youtube_v3.Youtube
 
   /**
-   * Read the store again before returning the page fetched with this client.
+   * Read the store again to verify that this channel is still selected.
    *
    * @returns Success without a value if the channel is still selected, or a failure if it changed or cannot be read.
    * @throws The request's abort reason if canceled.
@@ -29,17 +29,21 @@ export interface ActiveChannelClient {
 }
 
 /**
- * Prepare a client for the channel currently selected in the store.
+ * Prepare a client for the requested operation on the currently selected channel.
  *
- * @param signal - Cancels preparation and the final selection check.
- * @returns The channel ID, client and selection check, or a store or authorization failure.
+ * @param operation - Reading accepts either grant. Writing requires verified read-write access.
+ * @param signal - Cancels preparation and the selection check.
+ * @returns The channel ID, authorized client and selection check, or a store or authorization failure.
  * @throws The abort reason if the request is canceled.
  */
-export type GetActiveChannelClient = (signal: AbortSignal) => Promise<Result<ActiveChannelClient>>
+export type GetActiveChannelClient = (
+  operation: 'read' | 'write',
+  signal: AbortSignal,
+) => Promise<Result<ActiveChannelClient>>
 
 /**
- * Create a provider that shares cached authorization across list requests in this server process.
- * Each request reads the store, refreshes the access token when needed and can recheck the selection before responding.
+ * Create a provider that shares cached authorization across requests in this server process.
+ * A write request refreshes a read-only token once to pick up permissions granted since it was cached.
  *
  * @returns A function that prepares a YouTube client and selection check for each request.
  */
@@ -48,7 +52,7 @@ export const createActiveChannelClientProvider = (): GetActiveChannelClient => {
   let cached: ActiveChannelAccessToken | undefined
   let latestRefresh: symbol | undefined
 
-  return async (signal) => {
+  return async (operation, signal) => {
     signal.throwIfAborted()
     if (!store.ok) {
       return store
@@ -68,7 +72,8 @@ export const createActiveChannelClientProvider = (): GetActiveChannelClient => {
       !token ||
       token.expiresAt === null ||
       token.expiresAt <= Date.now() ||
-      !isDeepStrictEqual(token.authorization, active.data)
+      !isDeepStrictEqual(token.authorization, active.data) ||
+      (operation === 'write' && token.access !== 'readWrite')
     ) {
       cached = undefined
       // An older request must not overwrite a newer refresh or restore a cache cleared after a failed read.
@@ -93,6 +98,10 @@ export const createActiveChannelClientProvider = (): GetActiveChannelClient => {
           cached = token
         }
       }
+    }
+
+    if (operation === 'write' && token.access !== 'readWrite') {
+      return failure(EN.AUTH_WRITE_SCOPE_NOT_GRANTED)
     }
 
     const auth = new OAuth2Client({

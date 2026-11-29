@@ -45,7 +45,7 @@ describe('handleListMyPlaylists', () => {
     const result = await handleListMyPlaylists({}, getClient, signal)
 
     expect(result).toStrictEqual(success({ playlists: [], nextCursor: null }))
-    expect(getClient).toHaveBeenCalledExactlyOnceWith(signal)
+    expect(getClient).toHaveBeenCalledExactlyOnceWith('read', signal)
     expect(fetchPage).toHaveBeenCalledExactlyOnceWith({ pageSize: 50 }, youtubeClient, signal)
     expect(confirm).toHaveBeenCalledExactlyOnceWith()
     expect(fetchPage).toHaveBeenCalledBefore(confirm)
