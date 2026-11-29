@@ -10,7 +10,7 @@ export const playlistPaginationSuite = {
       condition:
         'The authenticated client receives 120 ordered playlists, including a zero and a missing item count, across three pages. The reported total is zero.',
       expectedResult:
-        'The cursors retrieve 50, 50, and 20 playlists in order before a null cursor. Replaying the first cursor repeats page two. The other tool and another channel reject it with 2008. Each read sends one playlists.list request for the active channel.',
+        'The cursors retrieve 50, 50, and 20 playlists in order before a null cursor. The first cursor matches the fixed v1.0.0 cursor, which retrieves the same second page and next cursor. The other tool and another channel reject it with 2008. Each read sends one playlists.list request for the active channel.',
     },
     playlistItems: {
       id: 'integration.playlistPagination.playlistItems',
@@ -18,7 +18,7 @@ export const playlistPaginationSuite = {
       condition:
         'A playlist URL selects 120 items, including the same video at the first page boundary and missing IDs or titles at the second. The reported total is zero.',
       expectedResult:
-        'The three pages contain 50, 50, and 20 ordered items with duplicates and null fields intact. Every page carries the same playlist ID. The last cursor is null, replay returns page two, and both tool and channel mismatches return 2008. Each read sends only one playlistItems.list request.',
+        'The three pages contain 50, 50, and 20 ordered items with duplicates and null fields intact. Every page carries the same playlist ID. The last cursor is null. The first cursor matches the fixed v1.0.0 cursor, which retrieves the same second page and next cursor. Both tool and channel mismatches return 2008. Each read sends only one playlistItems.list request.',
     },
   },
 } satisfies CaseSuite

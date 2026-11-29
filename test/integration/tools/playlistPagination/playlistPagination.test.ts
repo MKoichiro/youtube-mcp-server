@@ -26,6 +26,16 @@ const channelId = 'UC-active'
 const playlistId = 'PL-test'
 const pageTokens = ['second-page', 'third-page']
 
+// Preserve the exact JSON field order emitted by v1.0.0 independently of the current encoder.
+const legacyCursorPrefix =
+  '{"version":1,"channelId":"UC-active","pageSize":50,"pageToken":"second-page",'
+const legacyMyPlaylistsCursor = Buffer.from(
+  legacyCursorPrefix + '"tool":"list-my-playlists"}',
+).toString('base64url')
+const legacyPlaylistItemsCursor = Buffer.from(
+  legacyCursorPrefix + '"tool":"list-playlist-items","playlistId":"PL-test"}',
+).toString('base64url')
+
 /**
  * @param result - Request conditions or retrieval result expected to succeed.
  * @returns The successful result's data.
@@ -71,6 +81,7 @@ const createPagedClient = (items: unknown[]) => {
  * @param readPage - Operation returning the next page for a cursor or the first page when omitted.
  * @param rows - Function extracting rows from the tool's public page.
  * @param expected - Expected rows concatenated in retrieval order.
+ * @param legacyCursor - Fixed v1.0.0 cursor for the second page.
  * @returns The first page's cursor after verifying all three pages and rereading the second.
  * @throws If a page cannot be read, a required cursor is missing or the page contents fail an assertion.
  */
@@ -78,6 +89,7 @@ const followPages = async <Page extends { nextCursor: string | null }, Row>(
   readPage: (cursor?: string) => Promise<Page>,
   rows: (page: Page) => Row[],
   expected: Row[],
+  legacyCursor: string,
 ): Promise<string> => {
   const first = await readPage()
   const firstCursor = first.nextCursor
@@ -89,7 +101,8 @@ const followPages = async <Page extends { nextCursor: string | null }, Row>(
   expect(last.nextCursor).toBeNull()
   expect([rows(first).length, rows(second).length, rows(last).length]).toEqual([50, 50, 20])
   expect([...rows(first), ...rows(second), ...rows(last)]).toStrictEqual(expected)
-  expect(await readPage(firstCursor)).toStrictEqual(second)
+  expect(firstCursor).toBe(legacyCursor)
+  expect(await readPage(legacyCursor)).toStrictEqual(second)
   return firstCursor
 }
 
@@ -144,7 +157,12 @@ describe('playlist pagination', () => {
       return listMyPlaylistsOutputSchema.parse(buildMyPlaylistsPage(data, request, channelId))
     }
 
-    const cursor = await followPages(readPage, (page) => page.playlists, expected)
+    const cursor = await followPages(
+      readPage,
+      (page) => page.playlists,
+      expected,
+      legacyMyPlaylistsCursor,
+    )
     expect(expectFailureResult(resolvePlaylistItemsPageRequest({ cursor }, channelId)).code).toBe(
       2008,
     )
@@ -190,7 +208,12 @@ describe('playlist pagination', () => {
       return page
     }
 
-    const cursor = await followPages(readPage, (page) => page.items, expected)
+    const cursor = await followPages(
+      readPage,
+      (page) => page.items,
+      expected,
+      legacyPlaylistItemsCursor,
+    )
     expect(expectFailureResult(resolveMyPlaylistsPageRequest({ cursor }, channelId)).code).toBe(
       2008,
     )

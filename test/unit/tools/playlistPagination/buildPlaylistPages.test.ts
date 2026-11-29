@@ -68,16 +68,18 @@ describe('buildMyPlaylistsPage', () => {
 describe('buildPlaylistItemsPage', () => {
   it.each(
     caseRows(cases.items, {
-      continued: { rows: items, nextPageToken: nextToken, pageSize: 8 },
-      emptyContinued: { rows: [], nextPageToken: nextToken, pageSize: 50 },
-      fullFinal: { rows: items, nextPageToken: null, pageSize: items.length },
-      emptyFinal: { rows: [], nextPageToken: null, pageSize: 1 },
+      continued: { rows: items, nextPageToken: nextToken, pageSize: 8, channelId },
+      emptyContinued: { rows: [], nextPageToken: nextToken, pageSize: 50, channelId },
+      fullFinal: { rows: items, nextPageToken: null, pageSize: items.length, channelId },
+      emptyFinal: { rows: [], nextPageToken: null, pageSize: 1, channelId },
+      apiKeyContinued: { rows: items, nextPageToken: nextToken, pageSize: 8, channelId: null },
+      apiKeyFinal: { rows: items, nextPageToken: null, pageSize: items.length, channelId: null },
     }),
-  )('$name', ({ data: { rows, nextPageToken, pageSize } }) => {
+  )('$name', ({ data: { rows, nextPageToken, pageSize, channelId: pageChannelId } }) => {
     const page = buildPlaylistItemsPage(
       { items: structuredClone(rows), nextPageToken },
       { playlistId, pageSize, pageToken: previousToken },
-      channelId,
+      pageChannelId,
     )
 
     expect(listPlaylistItemsOutputSchema.safeParse(page).success).toBe(true)
@@ -90,7 +92,7 @@ describe('buildPlaylistItemsPage', () => {
       expect(decodePlaylistCursor(page.nextCursor)).toStrictEqual({
         version: 1,
         tool: 'list-playlist-items',
-        channelId,
+        channelId: pageChannelId,
         playlistId,
         pageSize,
         pageToken: nextPageToken,

@@ -43,14 +43,14 @@ export const buildMyPlaylistsPage = (
  *
  * @param page - Ordered items and next page token parsed from playlistItems.list.
  * @param request - Normalized playlist ID and page settings for this request.
- * @param activeChannelId - Channel authorized to retrieve this page.
+ * @param channelId - Channel ID for an OAuth request, or null if this page was retrieved with an API key.
  * @returns The playlist ID, ordered items, and a cursor, or a null cursor on the final page.
  * @throws A ZodError if the next cursor's fields fail validation.
  */
 export const buildPlaylistItemsPage = (
   page: PlaylistItemsApiPage,
   request: PlaylistItemsPageRequest,
-  activeChannelId: string,
+  channelId: string | null,
 ): ListPlaylistItemsPage => ({
   playlistId: request.playlistId,
   items: page.items,
@@ -60,7 +60,7 @@ export const buildPlaylistItemsPage = (
       : encodePlaylistCursor({
           version: 1,
           tool: 'list-playlist-items',
-          channelId: activeChannelId,
+          channelId,
           playlistId: request.playlistId,
           pageSize: request.pageSize,
           pageToken: page.nextPageToken,

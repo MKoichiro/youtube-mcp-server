@@ -6,13 +6,23 @@ export const playlistCursorCodecSuite = {
   cases: {
     examples: {
       id: 'unit.playlistCursorCodec.examples',
-      title: 'matches the documented cursor payload',
-      condition: 'The caller passes the version 1 example for this tool.',
+      title: 'matches the fixed version 1 cursor representation',
+      condition: 'The caller encodes a payload or decodes its independently encoded cursor.',
       expectedResult:
         'Encodes to canonical base64url without padding and restores the same fields from the fixed JSON.',
       patterns: {
-        playlists: { label: 'playlist listing', condition: 'The cursor identifies the channel.' },
-        items: { label: 'playlist items', condition: 'The cursor also identifies the playlist.' },
+        playlists: {
+          label: 'v1.0.0 owned playlists',
+          condition: 'The cursor identifies the authorized channel.',
+        },
+        items: {
+          label: 'v1.0.0 playlist items',
+          condition: 'The cursor identifies both the authorized channel and the playlist.',
+        },
+        apiKeyItems: {
+          label: 'API key playlist items',
+          condition: 'The playlist cursor contains an explicit null channel ID.',
+        },
       },
     },
     validValues: {
@@ -71,6 +81,14 @@ export const playlistCursorCodecSuite = {
           condition: 'The channel ID contains a space.',
         },
         channelType: { label: 'numeric channel ID', condition: 'The channel ID is a number.' },
+        nullOwnedChannel: {
+          label: 'null channel for owned playlists',
+          condition: 'The owned playlist listing requires an authorized channel ID.',
+        },
+        undefinedItemsChannel: {
+          label: 'undefined channel for playlist items',
+          condition: 'The items payload contains undefined, which omits the field in JSON.',
+        },
         zero: { label: 'zero page size', condition: 'The page size is zero.' },
         large: { label: 'excessive page size', condition: 'The page size is 51.' },
         fraction: { label: 'fractional page size', condition: 'The page size is fractional.' },

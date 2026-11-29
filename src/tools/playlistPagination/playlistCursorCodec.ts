@@ -11,31 +11,35 @@ const commonFields = {
   pageToken: z.string().min(1),
 }
 
+// cspell:ignore CAMQAA
 /**
- * Validates the fields required to retrieve the next page for each playlist tool. An item listing
- * also requires its playlist ID.
+ * Validates the fields required to retrieve the next page for each playlist tool. A channel ID
+ * identifies the channel used for OAuth. An item listing also requires its playlist ID and uses
+ * a null channel ID for API key access.
  *
  * @example
  * ```json
- * { "version": 1, "channelId": "UC123", "pageSize": 3, "pageToken": "next-page", "tool": "list-my-playlists" }
+ * { "version": 1, "channelId": "UC123", "pageSize": 3, "pageToken": "CAMQAA", "tool": "list-my-playlists" }
  * ```
  *
  * @example
  * ```json
  * {
  *   "version": 1,
- *   "channelId": "UC123",
+ *   "channelId": null,
  *   "pageSize": 3,
- *   "pageToken": "next-page",
+ *   "pageToken": "CAMQAA",
  *   "tool": "list-playlist-items",
  *   "playlistId": "PL123"
  * }
  * ```
+ *
  */
 export const playlistCursorSchema = z.discriminatedUnion('tool', [
   z.strictObject({ ...commonFields, tool: z.literal('list-my-playlists') }),
   z.strictObject({
     ...commonFields,
+    channelId: commonFields.channelId.nullable(),
     tool: z.literal('list-playlist-items'),
     playlistId: z.string().regex(PLAYLIST_ID_REGEX),
   }),
@@ -60,8 +64,8 @@ const serializeCursor = (payload: PlaylistCursorPayload): string =>
 /**
  * Validates and encodes the conditions for the next page.
  *
- * @param payload - Tool name, active channel, page size, and API token, plus the playlist ID for an
- * item listing.
+ * @param payload - Tool name, channel ID (null for API key access), page size, and next page token,
+ * plus the playlist ID for an item listing.
  * @returns The cursor to publish as nextCursor.
  * @throws A ZodError if the fields fail validation.
  */

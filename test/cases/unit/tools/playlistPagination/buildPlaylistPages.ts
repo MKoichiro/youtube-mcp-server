@@ -34,7 +34,21 @@ export const buildPlaylistPagesSuite = {
       condition: 'The request carries a normalized playlist ID and a previous page token.',
       expectedResult:
         'The output schema accepts the playlist ID, ordered rows and nextCursor. The request supplies the outer ID on every page. A continuation also encodes that ID, the tool, channel, original size and new token.',
-      patterns: pageShapes,
+      patterns: {
+        ...pageShapes,
+        apiKeyContinued: {
+          label: 'API key continuation',
+          condition: 'An API key retrieves playlist items and the response has a next page token.',
+          expectedResult:
+            'The public page preserves the playlist ID and ordered items. Its cursor contains an explicit null channel ID, the playlist ID, tool, original size and new token.',
+        },
+        apiKeyFinal: {
+          label: 'API key final page',
+          condition: 'An API key retrieves the final page with items and no next page token.',
+          expectedResult:
+            'The public page preserves the playlist ID and items and has a null nextCursor.',
+        },
+      },
     },
     invalidCursor: {
       id: 'unit.buildPlaylistPages.invalidCursor',
