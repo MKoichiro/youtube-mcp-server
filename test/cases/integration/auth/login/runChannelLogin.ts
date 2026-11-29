@@ -7,9 +7,10 @@ export const runChannelLoginSuite = {
     register: {
       id: 'integration.runChannelLogin.register',
       title: 'uses the original consent request to register the confirmed channel',
-      condition: 'The browser returns a code with the state from the displayed URL.',
+      condition:
+        'The browser returns a code with the state from the displayed URL. The exchange returns tokens and omits scope.',
       expectedResult:
-        'Exchanges the code using the same redirect URI and matching PKCE verifier, then looks up the channel before saving.',
+        'Exchanges the code using the same redirect URI and matching PKCE verifier, verifies the access token scope with Google, then looks up the channel before saving.',
       patterns: {
         first: {
           label: 'first registration',

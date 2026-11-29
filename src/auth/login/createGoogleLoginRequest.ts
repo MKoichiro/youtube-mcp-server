@@ -1,11 +1,11 @@
 import { CodeChallengeMethod, OAuth2Client } from 'google-auth-library'
 
 import type { OAuthClientConfig } from '#src/auth/clientConfig/desktopClientConfig'
+import { YOUTUBE_READONLY_SCOPE } from '#src/auth/youtubeAccess'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import type { Result } from '#src/result/index'
 import { failure, success } from '#src/result/index'
 
-export const YOUTUBE_READONLY_SCOPE = 'https://www.googleapis.com/auth/youtube.readonly'
 const TOKEN_EXCHANGE_TIMEOUT_MS = 10_000
 
 export interface GoogleLoginRequest {

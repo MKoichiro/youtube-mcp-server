@@ -37,7 +37,11 @@ const revoking: AuthStoreState = {
   pendingRefreshTokens: [first.refreshToken],
   activeChannelId: null,
 }
-const tokens = { token_type: 'Bearer', access_token: 'access-from-code' }
+const tokens = {
+  token_type: 'Bearer',
+  access_token: 'access-from-code',
+  scope: 'https://www.googleapis.com/auth/youtube.readonly',
+}
 const issued = { ...tokens, refresh_token: incoming.refreshToken }
 const channel = { items: [{ id: incoming.channelId, snippet: { title: incoming.displayName } }] }
 const send = vi.hoisted(() => vi.fn<typeof fetch>())
@@ -230,6 +234,13 @@ describe('completeChannelLogin', () => {
         bodies: [{}],
         name: EN.AUTH_TOKEN_RESPONSE_INVALID,
         expectedCode: 3226,
+      },
+      scope: {
+        initial: ready,
+        aborted: false,
+        bodies: [{ ...issued, scope: 'email' }],
+        name: EN.AUTH_SCOPE_NOT_GRANTED,
+        expectedCode: 3227,
       },
       channel: {
         initial: ready,

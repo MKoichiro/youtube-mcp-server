@@ -264,6 +264,9 @@ describe('runChannelLogin', () => {
         })
       })
       .mockResolvedValueOnce(
+        Response.json({ scope: 'https://www.googleapis.com/auth/youtube.readonly' }),
+      )
+      .mockResolvedValueOnce(
         Response.json({
           items:
             data.error?.name === EN.AUTH_CHANNEL_UNCONFIRMED
@@ -274,7 +277,10 @@ describe('runChannelLogin', () => {
     expect(await sendCallback(redirect, { state, code: 'example-code' })).toBe(200)
     const result = await login.result
     expect(login.showAuthorizationUrl).toHaveBeenCalledOnce()
-    expect(send).toHaveBeenCalledTimes(2)
+    expect(send).toHaveBeenCalledTimes(3)
+    const [lookupUrl, lookup] = send.mock.calls[1]!
+    expect(lookupUrl).toStrictEqual(new URL('https://oauth2.googleapis.com/tokeninfo'))
+    expect(new Headers(lookup?.headers).get('authorization')).toBe('Bearer issued-access')
     const body = send.mock.calls[0]![1]?.body
     if (!(body instanceof URLSearchParams)) {
       throw new Error('Expected an OAuth code exchange.')
@@ -323,6 +329,7 @@ describe('runChannelLogin', () => {
         token_type: 'Bearer',
         access_token: 'issued-access',
         refresh_token: 'issued-refresh',
+        scope: 'https://www.googleapis.com/auth/youtube.readonly',
       }),
     )
     expect(

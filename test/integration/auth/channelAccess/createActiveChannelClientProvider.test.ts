@@ -6,10 +6,10 @@ import {
   createActiveChannelClientProvider,
   type GetActiveChannelClient,
 } from '#src/auth/channelAccess/createActiveChannelClientProvider'
-import { YOUTUBE_READONLY_SCOPE } from '#src/auth/login/createGoogleLoginRequest'
 import type { ReadAuthStoreRecord, WriteAuthStoreRecord } from '#src/auth/store/authStore'
 import type { AuthStoreState } from '#src/auth/store/authStoreState'
 import { resolveAuthStore } from '#src/auth/store/resolveAuthStore'
+import { YOUTUBE_READONLY_SCOPE } from '#src/auth/youtubeAccess'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'

@@ -12,6 +12,7 @@ import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const cases = refreshGoogleAccessTokenSuite.cases
 const scope = 'https://www.googleapis.com/auth/youtube.readonly'
+const writeScope = 'https://www.googleapis.com/auth/youtube.force-ssl'
 const refreshUrl = 'https://oauth2.googleapis.com/token'
 const infoUrl = 'https://oauth2.googleapis.com/tokeninfo'
 const clientConfig = { clientId: 'example-id', clientSecret: 'example-secret' }
@@ -81,6 +82,7 @@ describe('refreshGoogleAccessToken', () => {
     }
     expect(result.data.accessToken).toBe(tokens.access_token)
     expect(result.data.refreshToken).toBe('replacement')
+    expect(result.data.access).toBe('readOnly')
     expect(result.data.expiresAt).toBeGreaterThanOrEqual(before + 600_000)
     expect(result.data.expiresAt).toBeLessThanOrEqual(after + 600_000)
     expect(send).toHaveBeenCalledTimes(1)
@@ -102,18 +104,30 @@ describe('refreshGoogleAccessToken', () => {
 
   it.each(
     caseRows(cases.noRotation, {
-      explicit: { bodies: [scoped], urls: [refreshUrl] },
+      explicit: { bodies: [scoped], urls: [refreshUrl], access: 'readOnly' },
       omitted: {
         bodies: [tokens, { scope: 'email ' + scope, expires_in: 600 }],
         urls: [refreshUrl, infoUrl],
+        access: 'readOnly',
+      },
+      explicitWrite: {
+        bodies: [{ ...tokens, scope: writeScope }],
+        urls: [refreshUrl],
+        access: 'readWrite',
+      },
+      omittedWrite: {
+        bodies: [tokens, { scope: writeScope }],
+        urls: [refreshUrl, infoUrl],
+        access: 'readWrite',
       },
     }),
-  )('$name', async ({ data: { bodies, urls } }) => {
+  )('$name', async ({ data: { bodies, urls, access } }) => {
     respond(bodies)
     expect(await refresh()).toStrictEqual(
       success({
         accessToken: tokens.access_token,
         refreshToken: null,
+        access,
         expiresAt: null,
       }),
     )
@@ -244,7 +258,12 @@ describe('refreshGoogleAccessToken', () => {
       const save = vi.fn().mockResolvedValue(success(undefined))
 
       expect(await refresh(undefined, save)).toStrictEqual(
-        success({ accessToken: tokens.access_token, refreshToken: data ?? null, expiresAt: null }),
+        success({
+          accessToken: tokens.access_token,
+          refreshToken: data ?? null,
+          access: 'readOnly',
+          expiresAt: null,
+        }),
       )
       expect(save).not.toHaveBeenCalled()
       expect(send).toHaveBeenCalledTimes(1)
@@ -278,13 +297,33 @@ describe('refreshGoogleAccessToken', () => {
     const save = vi.fn().mockResolvedValue(success(undefined))
 
     expect(await refresh(undefined, save)).toStrictEqual(
-      success({ accessToken: tokens.access_token, refreshToken: 'replacement', expiresAt: null }),
+      success({
+        accessToken: tokens.access_token,
+        refreshToken: 'replacement',
+        access: 'readOnly',
+        expiresAt: null,
+      }),
     )
     expect(save).toHaveBeenCalledExactlyOnceWith('replacement')
     expect(send).toHaveBeenCalledTimes(2)
   })
 
-  it(caseTitle(cases.saveBeforeLookup), async () => {
+  it.each(
+    caseRows(cases.saveBeforeLookup, {
+      unavailable: {
+        status: 503,
+        body: {},
+        name: EN.AUTH_TOKEN_REFRESH_FAILED,
+        code: 3224,
+      },
+      denied: {
+        status: 200,
+        body: { scope: 'email' },
+        name: EN.AUTH_SCOPE_NOT_GRANTED,
+        code: 3227,
+      },
+    }),
+  )('$name', async ({ data }) => {
     const events: string[] = []
     respond([{ ...tokens, refresh_token: 'replacement' }])
     const save = vi.fn(async () => {
@@ -294,11 +333,11 @@ describe('refreshGoogleAccessToken', () => {
     })
     send.mockImplementationOnce(() => {
       events.push('lookup')
-      return Promise.resolve(Response.json({}, { status: 503 }))
+      return Promise.resolve(Response.json(data.body, { status: data.status }))
     })
     const result = await refresh(undefined, save)
 
-    expectAuthFailure(result, EN.AUTH_TOKEN_REFRESH_FAILED, 3224)
+    expectAuthFailure(result, data.name, data.code)
     expect(save).toHaveBeenCalledExactlyOnceWith('replacement')
     expect(events).toStrictEqual(['saved', 'lookup'])
     expect(send).toHaveBeenCalledTimes(2)
@@ -332,13 +371,18 @@ describe('refreshGoogleAccessToken', () => {
     expect(send).toHaveBeenCalledTimes(1)
   })
 
-  it(caseTitle(cases.abortDuringRotation), async () => {
+  it.each(
+    caseRows(cases.abortDuringRotation, {
+      omitted: tokens,
+      explicit: { ...tokens, scope: writeScope },
+    }),
+  )('$name', async ({ data }) => {
     const caller = new AbortController()
     const reason = new Error('private interruption')
     send.mockImplementationOnce((_input, options) => {
       caller.abort(reason)
       options?.signal?.throwIfAborted()
-      return Promise.resolve(Response.json({ ...tokens, refresh_token: 'replacement' }))
+      return Promise.resolve(Response.json({ ...data, refresh_token: 'replacement' }))
     })
     let saved = false
     const save = vi.fn(async () => {

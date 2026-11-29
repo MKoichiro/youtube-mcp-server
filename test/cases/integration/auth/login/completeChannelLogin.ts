@@ -48,6 +48,12 @@ export const completeChannelLoginSuite = {
           label: 'invalid code response',
           condition: 'The exchange returns no access token.',
         },
+        scope: {
+          label: 'insufficient scope',
+          condition: 'The exchange issues tokens with only the email scope.',
+          expectedResult:
+            'Returns AUTH_SCOPE_NOT_GRANTED (3227) before requesting a channel or updating the store.',
+        },
         channel: {
           label: 'unconfirmed channel',
           condition: 'The access token identifies no channels.',

@@ -10,23 +10,36 @@ export const refreshGoogleAccessTokenSuite = {
       condition:
         'The refresh endpoint issues a new refresh token, an access token valid for 600 seconds and the requested scope.',
       expectedResult:
-        'Posts the saved credential and client settings once, rejects redirects and returns the replacement and absolute expiry in milliseconds without logging the response.',
+        'Posts the saved credential and client settings once, rejects redirects and returns readOnly access, the replacement and absolute expiry in milliseconds without logging the response.',
     },
     noRotation: {
       id: 'integration.refreshGoogleAccessToken.noRotation',
       title: 'returns a new access token with no replacement or known expiry',
       condition: 'The refresh response has no refresh token or expiry.',
-      expectedResult: 'Returns null for both omitted fields and makes only the required requests.',
+      expectedResult: 'Returns the verified access with null for the replacement and expiry.',
       patterns: {
         explicit: {
-          label: 'explicit scope',
+          label: 'explicit read scope',
           condition: 'The refresh response confirms YouTube read access.',
+          expectedResult: 'Returns readOnly access after one refresh request.',
         },
         omitted: {
-          label: 'omitted scope',
+          label: 'omitted scope with read access',
           condition: 'The token information confirms YouTube read access.',
           expectedResult:
-            'Uses the new bearer token to check its scope, rejects redirects and leaves both omitted fields null.',
+            'Uses the new bearer token for one scope lookup, rejects redirects and returns readOnly access.',
+        },
+        explicitWrite: {
+          label: 'explicit write scope',
+          condition: 'The refresh response grants youtube.force-ssl.',
+          expectedResult: 'Returns readWrite access after one refresh request.',
+        },
+        omittedWrite: {
+          label: 'omitted scope with write access',
+          condition:
+            'The refresh response omits the scope and the token information grants youtube.force-ssl.',
+          expectedResult:
+            'Uses the new bearer token for one scope lookup and returns readWrite access.',
         },
       },
     },
@@ -35,7 +48,7 @@ export const refreshGoogleAccessTokenSuite = {
       title: 'skips storage when Google supplies no replacement',
       condition: 'The response grants the requested scope.',
       expectedResult:
-        'Returns the access token after one request without calling the save operation.',
+        'Returns the access token and readOnly access after one request without calling the save operation.',
       patterns: {
         omitted: { label: 'omitted refresh token', condition: 'Google omits the refresh token.' },
         unchanged: {
@@ -64,15 +77,27 @@ export const refreshGoogleAccessTokenSuite = {
       condition:
         'The replacement is saved and the token information request confirms YouTube read access.',
       expectedResult:
-        'Saves the replacement once and returns both issued tokens with no known expiry.',
+        'Saves the replacement once and returns both issued tokens with readOnly access and no known expiry.',
     },
     saveBeforeLookup: {
       id: 'integration.refreshGoogleAccessToken.saveBeforeLookup',
       title: 'finishes saving a replacement before looking up the scope',
       condition:
-        'Saving takes an event loop turn and the following scope request returns HTTP 503.',
+        'The refresh response omits the scope and saving the replacement takes an event loop turn.',
       expectedResult:
-        'Saves the new refresh token once, then looks up the scope and returns AUTH_TOKEN_REFRESH_FAILED (3224).',
+        'Finishes saving the new refresh token once before sending the single scope request.',
+      patterns: {
+        unavailable: {
+          label: 'unavailable scope lookup',
+          condition: 'The scope lookup returns HTTP 503.',
+          expectedResult: 'Returns AUTH_TOKEN_REFRESH_FAILED (3224) after saving the replacement.',
+        },
+        denied: {
+          label: 'unsupported scope',
+          condition: 'The scope lookup returns only email access.',
+          expectedResult: 'Returns AUTH_SCOPE_NOT_GRANTED (3227) after saving the replacement.',
+        },
+      },
     },
     saveBeforeExpiryCheck: {
       id: 'integration.refreshGoogleAccessToken.saveBeforeExpiryCheck',
@@ -98,10 +123,13 @@ export const refreshGoogleAccessTokenSuite = {
     abortDuringRotation: {
       id: 'integration.refreshGoogleAccessToken.abortDuringRotation',
       title: 'finishes saving an in-flight replacement before reporting cancellation',
-      condition:
-        'The caller cancels during the refresh request and Google issues a replacement with no scope.',
+      condition: 'The caller cancels during the refresh request and Google issues a replacement.',
       expectedResult:
         'Waits for the save, rejects with the same reason, and sends no scope request.',
+      patterns: {
+        omitted: { label: 'omitted scope', condition: 'Google omits the scope.' },
+        explicit: { label: 'explicit write scope', condition: 'Google grants youtube.force-ssl.' },
+      },
     },
     abortLookupAfterSave: {
       id: 'integration.refreshGoogleAccessToken.abortLookupAfterSave',
@@ -146,7 +174,7 @@ export const refreshGoogleAccessTokenSuite = {
     },
     deniedScope: {
       id: 'integration.refreshGoogleAccessToken.deniedScope',
-      title: 'requires the YouTube read scope',
+      title: 'requires a supported YouTube scope',
       condition: 'Google confirms only an unrelated scope.',
       expectedResult: 'Returns AUTH_SCOPE_NOT_GRANTED (3227) with empty params and no cause.',
       patterns: {
