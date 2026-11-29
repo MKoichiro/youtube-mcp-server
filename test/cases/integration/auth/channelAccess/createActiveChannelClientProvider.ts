@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Verify that the SDK receives the stored authorization and deadline for a single list request. */
+/** Verify that each operation gets a client with the required access for the selected channel. */
 export const createActiveChannelClientProviderSuite = {
   testFile: 'test/integration/auth/channelAccess/createActiveChannelClientProvider.test.ts',
   cases: {
@@ -11,6 +11,48 @@ export const createActiveChannelClientProviderSuite = {
         'The factory is created before two list requests. The first refresh rotates the token and sets an expiry.',
       expectedResult:
         'Creation performs no store read or HTTP request. Both requests read the store, refresh only once and use distinct clients with the same access token to list playlists.',
+    },
+    writeAfterConsent: {
+      id: 'integration.createActiveChannelClientProvider.writeAfterConsent',
+      title: 'uses the same version 1 grant before and after write consent and on restart',
+      condition:
+        'The provider caches read-only access. Login exchanges a code without a refresh token and verifies the original stored token for the same channel.',
+      expectedResult:
+        'A playlist read succeeds before consent and a write returns 3233 with no YouTube POST. After consent, the running provider and a new provider each refresh the same grant once and send an insert with their own write token. The running provider reuses its token for later requests and the store is never rewritten.',
+    },
+    readAfterFailedConsent: {
+      id: 'integration.createActiveChannelClientProvider.readAfterFailedConsent',
+      title: 'reads with the existing registration after write consent fails',
+      condition:
+        'While the server has a cached read token, login refreshes the original grant and Google provides a replacement for the same channel.',
+      expectedResult:
+        'Login fails after saving only the verified replacement. The running provider refreshes with that replacement and uses the resulting read token to list playlists.',
+      patterns: {
+        cancelled: {
+          label: 'login cancelled during refresh',
+          condition: 'The caller cancels during refresh. Login returns 3208.',
+        },
+        denied: {
+          label: 'insufficient refreshed access',
+          condition: 'The refresh grants only read access. Login returns 3233.',
+        },
+      },
+    },
+    writeDeniedAfterRotation: {
+      id: 'integration.createActiveChannelClientProvider.writeDeniedAfterRotation',
+      title: 'saves the rotated grant before reporting insufficient write access',
+      condition:
+        'A write request encounters a cached read-only token. Google rotates the refresh token but still grants only read access.',
+      expectedResult:
+        'The write request refreshes once and returns 3233 with the replacement already saved. A following read uses the new access token without another refresh.',
+    },
+    writeWithoutYoutubeAccess: {
+      id: 'integration.createActiveChannelClientProvider.writeWithoutYoutubeAccess',
+      title: 'preserves the missing YouTube scope error for a write request',
+      condition:
+        'A write request encounters a cached read-only token. Google returns a token with only an unrelated scope.',
+      expectedResult:
+        'The write request makes one refresh request, returns AUTH_SCOPE_NOT_GRANTED (3227) and leaves the stored grant untouched.',
     },
     changed: {
       id: 'integration.createActiveChannelClientProvider.changed',

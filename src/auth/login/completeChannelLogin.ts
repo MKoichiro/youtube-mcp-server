@@ -25,7 +25,7 @@ export interface CompleteChannelLoginInput {
 }
 
 /**
- * Exchange the code, verify the channel covered by the grant and save its registration.
+ * Exchange the code, verify write access and the channel covered by the grant, and save its registration.
  *
  * @param withWriteLock - Locks the store while checking the registration again and writing it.
  * @param input - Initial state, credentials, login request and callback code for this login.
@@ -49,25 +49,29 @@ export const completeChannelLogin = async (
   if (!tokens.ok) {
     return tokens
   }
+  if (tokens.data.access !== 'readWrite') {
+    return failure(EN.AUTH_WRITE_SCOPE_NOT_GRANTED)
+  }
 
   const channel = await fetchLoginChannel(tokens.data.accessToken, signal)
   if (!channel.ok) {
     return channel
   }
 
-  const refreshToken = await resolveLoginRefreshToken(
+  const resolved = await resolveLoginRefreshToken(
+    withWriteLock,
     initialState,
     channel.data.channelId,
     tokens.data.refreshToken,
     signal,
   )
-  if (!refreshToken.ok) {
-    return refreshToken
+  if (!resolved.ok) {
+    return resolved
   }
 
   const saved = await saveLoginChannel(
     withWriteLock,
-    { initialState, clientConfig, channel: channel.data, refreshToken: refreshToken.data },
+    { ...resolved.data, clientConfig, channel: channel.data },
     signal,
   )
   return saved.ok ? channel : saved

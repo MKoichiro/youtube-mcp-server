@@ -555,6 +555,13 @@ export const appErrorSuite = {
         },
       },
     },
+    writeScopeNotGranted: {
+      id: 'unit.errors.writeScopeNotGranted',
+      title: 'explains how to grant write access for the selected channel',
+      condition: 'AUTH_WRITE_SCOPE_NOT_GRANTED is constructed without options.',
+      expectedResult:
+        'Code 3233 and level warn accompany the auth login instruction for the selected channel. Params is empty and cause is absent.',
+    },
     revocationUnconfirmed: {
       id: 'unit.errors.revocationUnconfirmed',
       title: 'reports why revocation was unconfirmed and how to retry logout',

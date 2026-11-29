@@ -2,11 +2,10 @@ import { type Credentials, gaxios, OAuth2Client } from 'google-auth-library'
 import { z } from 'zod'
 
 import type { OAuthClientConfig } from '#src/auth/clientConfig/desktopClientConfig'
-import { YOUTUBE_READONLY_SCOPE } from '#src/auth/login/createGoogleLoginRequest'
-import {
-  type GoogleLoginTokens,
-  parseGoogleLoginTokens,
-} from '#src/auth/login/parseGoogleLoginTokens'
+import type { GoogleTokensWithAccess } from '#src/auth/googleTokensWithAccess'
+import { parseGoogleTokenResponse } from '#src/auth/parseGoogleTokenResponse'
+import { resolveGoogleTokenAccess } from '#src/auth/resolveGoogleTokenAccess'
+import { resolveYoutubeAccess } from '#src/auth/youtubeAccess'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
 
@@ -23,21 +22,21 @@ const TOKEN_REFRESH_TIMEOUT_MS = 10_000
  */
 const invalidGrantSchema = z.object({ error: z.literal('invalid_grant') })
 
-/** Tokens returned by Google's refresh endpoint and the access token's expiration time. */
-export interface RefreshedGoogleTokens extends GoogleLoginTokens {
+/** Refreshed tokens, verified YouTube access and the access token's expiration time. */
+export interface RefreshedGoogleTokens extends GoogleTokensWithAccess {
   /** Expiration in Unix milliseconds, or `null` when omitted. Tokens without an expiration are never cached. */
   readonly expiresAt: number | null
 }
 
 /**
- * Refresh the access token and verify the YouTube read grant.
+ * Refresh the access token and verify its granted YouTube access.
  *
  * @param clientConfig - Credentials of the OAuth application that issued the refresh token.
  * @param refreshToken - Saved refresh token for the channel.
  * @param signal - Cancels refresh and scope lookup.
  * @param saveRotatedToken - Optional writer for a replacement token. When provided, cancellation waits for the refresh
  * and required write. When omitted, the signal also applies to the refresh request itself.
- * @returns Access token, expiration and newly issued refresh token (`null` if absent), or a refresh, grant or store failure.
+ * @returns Refreshed tokens, verified access and expiration, or a refresh, grant or store failure.
  * @throws The signal's abort reason when canceled.
  */
 export const refreshGoogleAccessToken = async (
@@ -68,13 +67,19 @@ export const refreshGoogleAccessToken = async (
     })
     await client.refreshAccessToken()
     refreshCompleted = true
-    const tokens = parseGoogleLoginTokens(refreshResponse, YOUTUBE_READONLY_SCOPE)
+    const tokens = parseGoogleTokenResponse(refreshResponse)
     if (!tokens.ok) {
       signal.throwIfAborted()
       return tokens
     }
 
-    const replacement = tokens.data.refreshToken
+    const { accessToken, grantedScopes, refreshToken: replacement } = tokens.data
+    const reportedAccess = grantedScopes === null ? null : resolveYoutubeAccess(grantedScopes)
+    if (reportedAccess && !reportedAccess.ok) {
+      signal.throwIfAborted()
+      return reportedAccess
+    }
+
     if (saveRotatedToken && replacement !== null && replacement !== refreshToken) {
       try {
         const saved = await saveRotatedToken(replacement)
@@ -87,14 +92,12 @@ export const refreshGoogleAccessToken = async (
     }
 
     signal.throwIfAborted()
-    if (refreshResponse?.scope === undefined) {
-      // After saving the replacement token, allow cancellation to interrupt the scope lookup.
-      client.transporter.defaults.signal = signal
-      const info = await client.getTokenInfo(tokens.data.accessToken)
-      signal.throwIfAborted()
-      if (!Array.isArray(info.scopes) || !info.scopes.includes(YOUTUBE_READONLY_SCOPE)) {
-        return failure(EN.AUTH_SCOPE_NOT_GRANTED)
-      }
+    // After any required write, the optional scope lookup can use the caller's signal.
+    client.transporter.defaults.signal = signal
+    const access = reportedAccess ?? (await resolveGoogleTokenAccess(tokens.data, client, signal))
+    signal.throwIfAborted()
+    if (!access.ok) {
+      return access
     }
 
     const expiresAt = refreshResponse?.expiry_date ?? null
@@ -105,7 +108,7 @@ export const refreshGoogleAccessToken = async (
     ) {
       return failure(EN.AUTH_TOKEN_RESPONSE_INVALID)
     }
-    return success({ ...tokens.data, expiresAt })
+    return success({ accessToken, refreshToken: replacement, access: access.data, expiresAt })
   } catch (cause) {
     signal.throwIfAborted()
     if (!refreshCompleted && refreshResponse !== undefined) {

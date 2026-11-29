@@ -23,8 +23,18 @@ const first = {
   refreshToken: 'grant-a',
 }
 const second = { ...first, channelId: 'channel-b', refreshToken: 'grant-b' }
-const firstToken = { authorization: first, accessToken: 'access-a', expiresAt: 2000 }
-const secondToken = { authorization: second, accessToken: 'access-b', expiresAt: 2000 }
+const firstToken = {
+  authorization: first,
+  accessToken: 'access-a',
+  access: 'readOnly',
+  expiresAt: 2000,
+} as const
+const secondToken = {
+  authorization: second,
+  accessToken: 'access-b',
+  access: 'readOnly',
+  expiresAt: 2000,
+} as const
 const signal = new AbortController().signal
 
 /**
@@ -63,7 +73,7 @@ describe('createActiveChannelClientProvider', () => {
     vi.mocked(resolveAuthStore).mockReturnValue(problem)
     const get = createActiveChannelClientProvider()
 
-    expect(await get(signal)).toBe(problem)
+    expect(await get('read', signal)).toBe(problem)
     expect(read).not.toHaveBeenCalled()
     expect(refresh).not.toHaveBeenCalled()
   })
@@ -76,25 +86,62 @@ describe('createActiveChannelClientProvider', () => {
     }),
   )('$name', async ({ data: problem }) => {
     const get = createActiveChannelClientProvider()
-    expect((await get(signal)).ok).toBe(true)
+    expect((await get('read', signal)).ok).toBe(true)
     read.mockResolvedValueOnce(problem)
-    expect(await get(signal)).toBe(problem)
+    expect(await get('read', signal)).toBe(problem)
     expect(refresh).toHaveBeenCalledTimes(1)
 
-    expect((await get(signal)).ok).toBe(true)
+    expect((await get('read', signal)).ok).toBe(true)
     expect(refresh).toHaveBeenCalledTimes(2)
   })
 
   it(caseTitle(cases.refreshFailure), async () => {
     const get = createActiveChannelClientProvider()
-    expect((await get(signal)).ok).toBe(true)
+    expect((await get('read', signal)).ok).toBe(true)
     read.mockResolvedValueOnce(success(second))
     const problem = failure(EN.AUTH_STORED_TOKEN_REJECTED)
     refresh.mockResolvedValueOnce(problem)
-    expect(await get(signal)).toBe(problem)
+    expect(await get('read', signal)).toBe(problem)
 
-    expect((await get(signal)).ok).toBe(true)
+    expect((await get('read', signal)).ok).toBe(true)
     expect(refresh).toHaveBeenCalledTimes(3)
+  })
+
+  it(caseTitle(cases.reuseWriteAccess), async () => {
+    const get = createActiveChannelClientProvider()
+    refresh.mockResolvedValueOnce(success({ ...firstToken, access: 'readWrite' }))
+
+    expect((await get('read', signal)).ok).toBe(true)
+    expect(await get('write', signal)).toMatchObject({
+      ok: true,
+      data: { channelId: first.channelId },
+    })
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it(caseTitle(cases.readOnlyOnFirstWrite), async () => {
+    const get = createActiveChannelClientProvider()
+
+    expectAuthFailure(await get('write', signal), EN.AUTH_WRITE_SCOPE_NOT_GRANTED, 3233)
+    expect(refresh).toHaveBeenCalledTimes(1)
+
+    expect((await get('read', signal)).ok).toBe(true)
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(
+    caseRows(cases.writeRefreshFailure, {
+      unsupportedScope: failure(EN.AUTH_SCOPE_NOT_GRANTED),
+      refreshFailed: failure(EN.AUTH_TOKEN_REFRESH_FAILED),
+    }),
+  )('$name', async ({ data: problem }) => {
+    const get = createActiveChannelClientProvider()
+    expect((await get('read', signal)).ok).toBe(true)
+    refresh.mockResolvedValueOnce(problem)
+
+    expect(await get('write', signal)).toBe(problem)
+    expect(refresh).toHaveBeenCalledTimes(2)
   })
 
   it(caseTitle(cases.expiredAtRelease), async () => {
@@ -103,10 +150,10 @@ describe('createActiveChannelClientProvider', () => {
       vi.mocked(Date.now).mockReturnValue(2000)
       return Promise.resolve(success(firstToken))
     })
-    expectAuthFailure(await get(signal), EN.AUTH_TOKEN_RESPONSE_INVALID, 3226)
+    expectAuthFailure(await get('read', signal), EN.AUTH_TOKEN_RESPONSE_INVALID, 3226)
 
     refresh.mockResolvedValueOnce(success({ ...firstToken, expiresAt: 3000 }))
-    expect((await get(signal)).ok).toBe(true)
+    expect((await get('read', signal)).ok).toBe(true)
     expect(refresh).toHaveBeenCalledTimes(2)
   })
 
@@ -121,23 +168,26 @@ describe('createActiveChannelClientProvider', () => {
         return success(firstToken)
       })
       const get = createActiveChannelClientProvider()
-      const earlier = get(signal)
+      const earlier = get('read', signal)
       await started.promise
       if (data === 'switch') {
         read.mockResolvedValue(success(second))
         refresh.mockResolvedValue(success(secondToken))
-        expect(await get(signal)).toMatchObject({ ok: true, data: { channelId: second.channelId } })
+        expect(await get('read', signal)).toMatchObject({
+          ok: true,
+          data: { channelId: second.channelId },
+        })
       } else {
         const problem = failure(EN.AUTH_STORE_LOCKED)
         read.mockResolvedValueOnce(problem)
-        expect(await get(signal)).toBe(problem)
+        expect(await get('read', signal)).toBe(problem)
       }
       const beforeRelease = refresh.mock.calls.length
       release.open()
       expect(await earlier).toMatchObject({ ok: true, data: { channelId: first.channelId } })
 
       const currentId = data === 'switch' ? second.channelId : first.channelId
-      expect(await get(signal)).toMatchObject({ ok: true, data: { channelId: currentId } })
+      expect(await get('read', signal)).toMatchObject({ ok: true, data: { channelId: currentId } })
       expect(refresh).toHaveBeenCalledTimes(beforeRelease + (data === 'locked' ? 1 : 0))
     },
   )
@@ -145,7 +195,7 @@ describe('createActiveChannelClientProvider', () => {
   it(caseTitle(cases.cancelBeforeRead), async () => {
     const get = createActiveChannelClientProvider()
     const reason = new Error('request cancelled')
-    await expect(get(AbortSignal.abort(reason))).rejects.toBe(reason)
+    await expect(get('read', AbortSignal.abort(reason))).rejects.toBe(reason)
     expect(read).not.toHaveBeenCalled()
     expect(refresh).not.toHaveBeenCalled()
   })
@@ -163,7 +213,7 @@ describe('createActiveChannelClientProvider', () => {
       controller.abort(reason)
       return Promise.resolve(data)
     })
-    await expect(get(controller.signal)).rejects.toBe(reason)
+    await expect(get('read', controller.signal)).rejects.toBe(reason)
     expect(refresh).not.toHaveBeenCalled()
   })
 
@@ -181,8 +231,8 @@ describe('createActiveChannelClientProvider', () => {
       controller.abort(reason)
       return Promise.resolve(data)
     })
-    await expect(get(controller.signal)).rejects.toBe(reason)
-    expect((await get(signal)).ok).toBe(true)
+    await expect(get('read', controller.signal)).rejects.toBe(reason)
+    expect((await get('read', signal)).ok).toBe(true)
     expect(refresh).toHaveBeenCalledTimes(2)
   })
 })

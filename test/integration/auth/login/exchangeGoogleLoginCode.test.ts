@@ -13,6 +13,10 @@ const cases = exchangeGoogleLoginCodeSuite.cases
 const config = { clientId: 'example-client', clientSecret: 'example-secret' }
 const redirectUri = 'http://127.0.0.1:49152/'
 const code = 'example+code/with=symbols'
+const readScope = 'https://www.googleapis.com/auth/youtube.readonly'
+const writeScope = 'https://www.googleapis.com/auth/youtube.force-ssl'
+const tokenUrl = new URL('https://oauth2.googleapis.com/token')
+const infoUrl = new URL('https://oauth2.googleapis.com/tokeninfo')
 const tokens = {
   token_type: 'Bearer',
   access_token: 'example-access',
@@ -57,19 +61,20 @@ const prepare = async (fetchImplementation: typeof fetch, signal?: AbortSignal) 
 describe('exchangeGoogleLoginCode', () => {
   it(caseTitle(cases.exchange), async () => {
     using log = vi.spyOn(AuthClient.log, 'info')
-    const send = vi.fn<typeof fetch>().mockResolvedValue(
-      Response.json({
-        ...tokens,
-        scope: 'https://www.googleapis.com/auth/youtube.readonly',
-      }),
-    )
+    const send = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(Response.json({ ...tokens, scope: readScope }))
     const request = await prepare(send)
     expect(await exchangeGoogleLoginCode(request, code)).toStrictEqual(
-      success({ accessToken: tokens.access_token, refreshToken: tokens.refresh_token }),
+      success({
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token,
+        access: 'readOnly',
+      }),
     )
     expect(send).toHaveBeenCalledOnce()
     const [url, options] = send.mock.calls[0]!
-    expect(url).toStrictEqual(new URL('https://oauth2.googleapis.com/token'))
+    expect(url).toStrictEqual(tokenUrl)
     expect(options?.method).toBe('POST')
     expect(options?.redirect).toBe('error')
     if (!(options?.body instanceof URLSearchParams)) {
@@ -86,9 +91,78 @@ describe('exchangeGoogleLoginCode', () => {
     expect(log).not.toHaveBeenCalled()
   })
 
+  it(caseTitle(cases.writeAccess), async () => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        token_type: 'Bearer',
+        access_token: tokens.access_token,
+        scope: writeScope,
+      }),
+    )
+    const request = await prepare(send)
+    expect(await exchangeGoogleLoginCode(request, code)).toStrictEqual(
+      success({ accessToken: tokens.access_token, refreshToken: null, access: 'readWrite' }),
+    )
+    expect(send).toHaveBeenCalledOnce()
+  })
+
+  it.each(
+    caseRows(cases.lookup, {
+      read: { scope: readScope, access: 'readOnly' },
+      write: { scope: writeScope, access: 'readWrite' },
+    }),
+  )('$name', async ({ data }) => {
+    const send = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(tokens))
+      .mockResolvedValueOnce(Response.json({ scope: data.scope }))
+    const request = await prepare(send)
+    expect(await exchangeGoogleLoginCode(request, code)).toStrictEqual(
+      success({
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token,
+        access: data.access,
+      }),
+    )
+    expect(send.mock.calls.map(([url]) => url)).toStrictEqual([tokenUrl, infoUrl])
+    const [, options] = send.mock.calls[1]!
+    expect(new Headers(options?.headers).get('authorization')).toBe('Bearer ' + tokens.access_token)
+    expect(options?.redirect).toBe('error')
+  })
+
+  it.each(
+    caseRows(cases.lookupFailure, {
+      denied: {
+        body: { scope: 'email' },
+        status: 200,
+        name: EN.AUTH_SCOPE_NOT_GRANTED,
+        code: 3227,
+      },
+      unavailable: {
+        body: { error: 'private diagnostic' },
+        status: 503,
+        name: EN.AUTH_TOKEN_EXCHANGE_FAILED,
+        code: 3223,
+      },
+    }),
+  )('$name', async ({ data }) => {
+    const send = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(tokens))
+      .mockResolvedValueOnce(Response.json(data.body, { status: data.status }))
+    const request = await prepare(send)
+    expectExchangeFailure(await exchangeGoogleLoginCode(request, code), data.name, data.code)
+    expect(send.mock.calls.map(([url]) => url)).toStrictEqual([tokenUrl, infoUrl])
+  })
+
   it.each(
     caseRows(cases.tokenResponse, {
       invalid: { body: { token_type: 'Bearer' }, name: EN.AUTH_TOKEN_RESPONSE_INVALID, code: 3226 },
+      emptyScope: {
+        body: { ...tokens, scope: '' },
+        name: EN.AUTH_TOKEN_RESPONSE_INVALID,
+        code: 3226,
+      },
       scope: { body: { ...tokens, scope: 'email' }, name: EN.AUTH_SCOPE_NOT_GRANTED, code: 3227 },
     }),
   )('$name', async ({ data }) => {
@@ -132,18 +206,35 @@ describe('exchangeGoogleLoginCode', () => {
   it.each(
     caseRows(cases.stopped, {
       caller: {
+        lookup: false,
         source: 'caller',
         reason: new Error('Private interruption detail.'),
         name: EN.AUTH_LOGIN_ABORTED,
         code: 3208,
       },
       callerTimeout: {
+        lookup: false,
         source: 'caller',
         reason: new DOMException('Private interruption detail.', 'TimeoutError'),
         name: EN.AUTH_LOGIN_ABORTED,
         code: 3208,
       },
       deadline: {
+        lookup: false,
+        source: 'deadline',
+        reason: new DOMException('Private deadline detail.', 'TimeoutError'),
+        name: EN.AUTH_TOKEN_TIMEOUT,
+        code: 3225,
+      },
+      lookupCaller: {
+        lookup: true,
+        source: 'caller',
+        reason: new Error('Private interruption detail.'),
+        name: EN.AUTH_LOGIN_ABORTED,
+        code: 3208,
+      },
+      lookupDeadline: {
+        lookup: true,
         source: 'deadline',
         reason: new DOMException('Private deadline detail.', 'TimeoutError'),
         name: EN.AUTH_TOKEN_TIMEOUT,
@@ -154,7 +245,11 @@ describe('exchangeGoogleLoginCode', () => {
     const caller = new AbortController()
     const deadline = new AbortController()
     using timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
-    const send = vi.fn<typeof fetch>((_url, options) => {
+    const send = vi.fn<typeof fetch>()
+    if (data.lookup) {
+      send.mockResolvedValueOnce(Response.json(tokens))
+    }
+    send.mockImplementationOnce((_url, options) => {
       const controller = data.source === 'caller' ? caller : deadline
       controller.abort(data.reason)
       return Promise.resolve().then(() => {
@@ -165,8 +260,9 @@ describe('exchangeGoogleLoginCode', () => {
     const request = await prepare(send, caller.signal)
     expect(timeout).not.toHaveBeenCalled()
     expectExchangeFailure(await exchangeGoogleLoginCode(request, code), data.name, data.code)
-    expect(timeout).toHaveBeenCalledExactlyOnceWith(10_000)
-    expect(send).toHaveBeenCalledOnce()
+    const urls = data.lookup ? [tokenUrl, infoUrl] : [tokenUrl]
+    expect(timeout.mock.calls).toStrictEqual(urls.map(() => [10_000]))
+    expect(send.mock.calls.map(([url]) => url)).toStrictEqual(urls)
   })
 
   it(caseTitle(cases.beforeExchange), async () => {

@@ -9,13 +9,14 @@ import { desktopClientConfigSuite } from './unit/auth/clientConfig/desktopClient
 import { readDesktopClientFileSuite } from './unit/auth/clientConfig/readDesktopClientFile.ts'
 import { parseLoginCallbackSuite } from './unit/auth/login/callback/parseLoginCallback.ts'
 import { createGoogleLoginRequestSuite } from './unit/auth/login/createGoogleLoginRequest.ts'
-import { parseGoogleLoginTokensSuite } from './unit/auth/login/parseGoogleLoginTokens.ts'
 import { parseLoginChannelSuite } from './unit/auth/login/parseLoginChannel.ts'
 import { resolveLoginClientConfigSuite } from './unit/auth/login/resolveLoginClientConfig.ts'
 import { saveLoginChannelSuite } from './unit/auth/login/saveLoginChannel.ts'
 import { beginChannelRevocationSuite } from './unit/auth/logout/beginChannelRevocation.ts'
 import { revokeGoogleRefreshTokenSuite } from './unit/auth/logout/revokeGoogleRefreshToken.ts'
 import { saveRevocationProgressSuite } from './unit/auth/logout/saveRevocationProgress.ts'
+import { parseGoogleTokenResponseSuite } from './unit/auth/parseGoogleTokenResponse.ts'
+import { resolveGoogleTokenAccessSuite } from './unit/auth/resolveGoogleTokenAccess.ts'
 import { authStoreSuite } from './unit/auth/store/authStore.ts'
 import { authStoreStateSuite } from './unit/auth/store/authStoreState.ts'
 import { authStoreStateCodecSuite } from './unit/auth/store/authStoreStateCodec.ts'
@@ -34,6 +35,7 @@ import { findWslAuthStoreItemSuite } from './unit/auth/store/wsl/findWslAuthStor
 import { readWslAuthStoreRecordSuite } from './unit/auth/store/wsl/readWslAuthStoreRecord.ts'
 import { resolveWslAuthStoreCollectionSuite } from './unit/auth/store/wsl/resolveWslAuthStoreCollection.ts'
 import { wslAuthStoreSuite } from './unit/auth/store/wsl/wslAuthStore.ts'
+import { youtubeAccessSuite } from './unit/auth/youtubeAccess.ts'
 import { caseCatalogSuite } from './unit/cases/catalog.ts'
 import { caseCheckSuite } from './unit/cases/check.ts'
 import { caseRenderSuite } from './unit/cases/render.ts'
@@ -152,7 +154,9 @@ export const unitCases = {
   resolveAuthStore: resolveAuthStoreSuite,
   resolveLoginClientConfig: resolveLoginClientConfigSuite,
   revokeGoogleRefreshToken: revokeGoogleRefreshTokenSuite,
-  parseGoogleLoginTokens: parseGoogleLoginTokensSuite,
+  parseGoogleTokenResponse: parseGoogleTokenResponseSuite,
+  resolveGoogleTokenAccess: resolveGoogleTokenAccessSuite,
+  youtubeAccess: youtubeAccessSuite,
   parseLoginCallback: parseLoginCallbackSuite,
   parseLoginChannel: parseLoginChannelSuite,
   saveActiveChannel: saveActiveChannelSuite,

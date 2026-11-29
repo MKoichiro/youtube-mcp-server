@@ -121,7 +121,8 @@ describe('registerListMyPlaylists', () => {
     for (const [index, [toolName, signal]] of runTool.mock.calls.entries()) {
       expect(toolName).toBe(name)
       expect(signal).toBeInstanceOf(AbortSignal)
-      expect(getActiveChannelClient.mock.calls[index]?.[0]).toBe(signal)
+      expect(getActiveChannelClient.mock.calls[index]?.[0]).toBe('read')
+      expect(getActiveChannelClient.mock.calls[index]?.[1]).toBe(signal)
       expect(fetchPage.mock.calls[index]?.[2]).toBe(signal)
     }
     expect(fetchPage.mock.calls.map(([request]) => request)).toEqual([
@@ -198,7 +199,8 @@ describe('registerListMyPlaylists', () => {
     try {
       const signal = await started
       expect(runTool.mock.calls[0]?.[1]).toBe(signal)
-      expect(getActiveChannelClient.mock.calls[0]?.[0]).toBe(signal)
+      expect(getActiveChannelClient.mock.calls[0]?.[0]).toBe('read')
+      expect(getActiveChannelClient.mock.calls[0]?.[1]).toBe(signal)
       expect(signal.aborted).toBe(false)
       controller.abort()
       await rejected

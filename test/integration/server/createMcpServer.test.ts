@@ -312,7 +312,7 @@ describe('createMcpServer', () => {
     })
     releaseRequests.push(release)
     const started = new Promise<AbortSignal>((resolve) => {
-      getActiveChannelClient.mockImplementationOnce(async (signal) => {
+      getActiveChannelClient.mockImplementationOnce(async (_operation, signal) => {
         resolve(signal)
         await released
         return failure(EN.AUTH_STORE_LOCKED)

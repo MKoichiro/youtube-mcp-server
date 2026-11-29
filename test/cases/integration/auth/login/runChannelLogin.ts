@@ -7,9 +7,10 @@ export const runChannelLoginSuite = {
     register: {
       id: 'integration.runChannelLogin.register',
       title: 'uses the original consent request to register the confirmed channel',
-      condition: 'The browser returns a code with the state from the displayed URL.',
+      condition:
+        'The browser returns a code with the state from the displayed URL. The exchange returns tokens and omits scope.',
       expectedResult:
-        'Exchanges the code using the same redirect URI and matching PKCE verifier, then looks up the channel before saving.',
+        'Requests only youtube.force-ssl, exchanges the code with the original redirect URI and matching PKCE verifier, confirms write access through token information, then looks up the channel before saving.',
       patterns: {
         first: {
           label: 'first registration',
@@ -112,7 +113,7 @@ export const runChannelLoginSuite = {
       title: 'releases the callback port before returning a login failure',
       condition: 'A login has opened its callback listener but cannot complete consent.',
       expectedResult:
-        'Returns the failure, closes the listener and skips token exchange and saving.',
+        'Returns the failure, closes the listener and keeps the existing registration without a token exchange or store write.',
       patterns: {
         denied: {
           label: 'consent denied',

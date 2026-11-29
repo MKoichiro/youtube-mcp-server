@@ -24,6 +24,7 @@ import { runChannelLoginSuite } from '#test/cases/integration/auth/login/runChan
 import { expectAuthFailure } from '#test/helpers/resultAssertions'
 
 const cases = runChannelLoginSuite.cases
+const writeScope = 'https://www.googleapis.com/auth/youtube.force-ssl'
 const clientConfig = { clientId: 'example-id', clientSecret: 'example-secret' }
 const other = { channelId: 'a', displayName: 'Existing', refreshToken: 'saved-a' }
 const channel = { channelId: 'b', displayName: 'New' }
@@ -250,6 +251,7 @@ describe('runChannelLogin', () => {
     const state = url.searchParams.get('state') ?? ''
     expect(url.origin).toBe('https://accounts.google.com')
     expect(url.searchParams.get('client_id')).toBe(clientConfig.clientId)
+    expect(url.searchParams.getAll('scope')).toStrictEqual([writeScope])
     expect(url.searchParams.get('code_challenge_method')).toBe('S256')
     expect(state).toMatch(/^[A-Za-z0-9_-]{43}$/u)
     expect(store.lockedRead).not.toHaveBeenCalled()
@@ -263,6 +265,7 @@ describe('runChannelLogin', () => {
           refresh_token: 'issued-refresh',
         })
       })
+      .mockResolvedValueOnce(Response.json({ scope: writeScope }))
       .mockResolvedValueOnce(
         Response.json({
           items:
@@ -274,7 +277,10 @@ describe('runChannelLogin', () => {
     expect(await sendCallback(redirect, { state, code: 'example-code' })).toBe(200)
     const result = await login.result
     expect(login.showAuthorizationUrl).toHaveBeenCalledOnce()
-    expect(send).toHaveBeenCalledTimes(2)
+    expect(send).toHaveBeenCalledTimes(3)
+    const [lookupUrl, lookup] = send.mock.calls[1]!
+    expect(lookupUrl).toStrictEqual(new URL('https://oauth2.googleapis.com/tokeninfo'))
+    expect(new Headers(lookup?.headers).get('authorization')).toBe('Bearer issued-access')
     const body = send.mock.calls[0]![1]?.body
     if (!(body instanceof URLSearchParams)) {
       throw new Error('Expected an OAuth code exchange.')
@@ -323,6 +329,7 @@ describe('runChannelLogin', () => {
         token_type: 'Bearer',
         access_token: 'issued-access',
         refresh_token: 'issued-refresh',
+        scope: writeScope,
       }),
     )
     expect(
@@ -501,6 +508,7 @@ describe('runChannelLogin', () => {
     expect(send).not.toHaveBeenCalled()
     expect(store.lockedRead).not.toHaveBeenCalled()
     expect(store.write).not.toHaveBeenCalled()
+    expect(store.saved()).toStrictEqual(ready)
   })
 
   it.each([

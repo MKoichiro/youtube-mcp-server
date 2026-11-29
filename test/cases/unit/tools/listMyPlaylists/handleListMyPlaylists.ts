@@ -9,7 +9,7 @@ export const handleListMyPlaylistsSuite = {
       title: 'confirms an empty final page using the default request size',
       condition: 'The first request omits the page size and the active channel has no playlists.',
       expectedResult:
-        'Fetches once with the active client, request signal and size 50, then confirms the channel and returns an empty page with a null cursor.',
+        'Requests read access and fetches once with the active client, request signal and size 50, then confirms the channel and returns an empty page with a null cursor.',
     },
     continuation: {
       id: 'unit.handleListMyPlaylists.continuation',

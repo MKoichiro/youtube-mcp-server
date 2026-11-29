@@ -16,7 +16,7 @@ export const registerListMyPlaylistsSuite = {
       title: 'reads the first and final pages using the published cursor',
       condition: 'A client requests one playlist and then passes only the returned cursor.',
       expectedResult:
-        'Both calls use the injected runner and its request signal for authorization and retrieval. The client receives ordered rows and matching JSON text, with a null cursor on the last page.',
+        'Both calls request read access and use the injected runner and its request signal for authorization and retrieval. The client receives ordered rows and matching JSON text, with a null cursor on the last page.',
     },
     invalidInput: {
       id: 'integration.registerListMyPlaylists.invalidInput',

@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Check how store failures, cancellation and concurrent requests affect reuse of list authorization. */
+/** Check access requirements, store failures, cancellation and concurrent use of channel authorization. */
 export const createActiveChannelClientProviderSuite = {
   testFile: 'test/unit/auth/channelAccess/createActiveChannelClientProvider.test.ts',
   cases: {
@@ -28,6 +28,39 @@ export const createActiveChannelClientProviderSuite = {
       condition:
         'A second grant is selected and Google rejects its token. The first grant is selected again.',
       expectedResult: 'Returns the original rejection and refreshes the first grant again.',
+    },
+    reuseWriteAccess: {
+      id: 'unit.createActiveChannelClientProvider.reuseWriteAccess',
+      title: 'reuses cached read-write access for a write request',
+      condition:
+        'A read request caches an unexpired read-write token and a write requests the same registration.',
+      expectedResult:
+        'Both requests succeed. The write rereads the registration and uses the cached token without refreshing.',
+    },
+    readOnlyOnFirstWrite: {
+      id: 'unit.createActiveChannelClientProvider.readOnlyOnFirstWrite',
+      title: 'rejects a first write with a freshly issued read-only token',
+      condition:
+        'A write starts with no cached token and the refresh returns a valid read-only token.',
+      expectedResult:
+        'Returns AUTH_WRITE_SCOPE_NOT_GRANTED (3233) after one refresh. A subsequent read reuses the token.',
+    },
+    writeRefreshFailure: {
+      id: 'unit.createActiveChannelClientProvider.writeRefreshFailure',
+      title: 'propagates the refresh failure when writing with cached read-only access',
+      condition:
+        'A read caches a valid read-only token. The next write attempts to refresh the same registration.',
+      expectedResult: 'The write performs one refresh and returns its original failure.',
+      patterns: {
+        unsupportedScope: {
+          label: 'unsupported scope',
+          condition: 'No supported YouTube scope was granted (3227).',
+        },
+        refreshFailed: {
+          label: 'refresh failed',
+          condition: 'The saved credential could not be verified (3224).',
+        },
+      },
     },
     expiredAtRelease: {
       id: 'unit.createActiveChannelClientProvider.expiredAtRelease',

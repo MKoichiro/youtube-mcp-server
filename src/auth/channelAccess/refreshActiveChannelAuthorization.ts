@@ -5,6 +5,7 @@ import type { WithAuthStoreWriteLock } from '#src/auth/store/authStore'
 import { encodeAuthStoreState } from '#src/auth/store/authStoreStateCodec'
 import { readAuthStoreState } from '#src/auth/store/readAuthStoreState'
 import { refreshGoogleAccessToken } from '#src/auth/tokenRefresh/refreshGoogleAccessToken'
+import type { YoutubeAccess } from '#src/auth/youtubeAccess'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
 
@@ -14,6 +15,8 @@ import type { ActiveChannelAuthorization } from './readActiveChannelAuthorizatio
 export interface ActiveChannelAccessToken {
   readonly authorization: ActiveChannelAuthorization
   readonly accessToken: string
+  /** YouTube access verified for this access token. */
+  readonly access: YoutubeAccess
   readonly expiresAt: number | null
 }
 
@@ -87,6 +90,7 @@ export const refreshActiveChannelAuthorization = async (
         refreshToken: tokens.data.refreshToken ?? refreshToken,
       },
       accessToken: tokens.data.accessToken,
+      access: tokens.data.access,
       expiresAt: tokens.data.expiresAt,
     })
   })

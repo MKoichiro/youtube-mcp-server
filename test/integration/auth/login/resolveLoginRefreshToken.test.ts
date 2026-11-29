@@ -2,15 +2,18 @@ import { AuthClient, type OAuth2ClientOptions } from 'google-auth-library'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { resolveLoginRefreshToken } from '#src/auth/login/resolveLoginRefreshToken'
+import type { ReadAuthStoreRecord, WriteAuthStoreRecord } from '#src/auth/store/authStore'
 import type { AuthStoreState } from '#src/auth/store/authStoreState'
 import { AppError, ERROR_NAMES as EN, type ErrorName } from '#src/errors/index'
-import { type Result, success } from '#src/result/index'
-import { caseRows } from '#test/cases/helpers'
+import { failure, type Result, success } from '#src/result/index'
+import { caseRows, caseTitle } from '#test/cases/helpers'
 import { resolveLoginRefreshTokenSuite } from '#test/cases/integration/auth/login/resolveLoginRefreshToken'
+import { mockAuthStoreWriteLock } from '#test/helpers/mockAuthStoreWriteLock'
 import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = resolveLoginRefreshTokenSuite.cases
-const scope = 'https://www.googleapis.com/auth/youtube.readonly'
+const scope = 'https://www.googleapis.com/auth/youtube.force-ssl'
+const readOnlyScope = 'https://www.googleapis.com/auth/youtube.readonly'
 const refreshUrl = 'https://oauth2.googleapis.com/token'
 const infoUrl = 'https://oauth2.googleapis.com/tokeninfo'
 const channelUrl = 'https://youtube.googleapis.com/youtube/v3/channels'
@@ -33,8 +36,14 @@ const revoking: AuthStoreState = {
 }
 const tokens = { token_type: 'Bearer', access_token: 'renewed-access' }
 const scoped = { ...tokens, scope }
+const readOnly = { ...tokens, scope: readOnlyScope }
 const channel = { items: [{ id: target.channelId, snippet: { title: 'Renamed' } }] }
-const verified = success({ source: 'verified-existing', value: target.refreshToken })
+const replacement = 'replacement'
+const rotated = { ...ready, channels: [first, { ...target, refreshToken: replacement }] }
+const verified = success({
+  initialState: ready,
+  refreshToken: { source: 'verified-existing', value: target.refreshToken },
+})
 const send = vi.hoisted(() => vi.fn<typeof fetch>())
 
 // Use SDK clients and events and stub only each client's HTTP transport.
@@ -56,7 +65,29 @@ vi.mock('google-auth-library', async (importOriginal) => {
   }
 })
 
+/**
+ * Track the record returned by the locked reader and updated by the writer.
+ *
+ * @param current - Registration found when the lock is acquired.
+ * @returns The lock, read and write spies and a reader for the saved record.
+ */
+const createStore = (current: AuthStoreState | null) => {
+  let stored = current
+  const read = vi.fn<ReadAuthStoreRecord>(() =>
+    Promise.resolve(success(stored === null ? null : JSON.stringify(stored))),
+  )
+  const write = vi.fn<WriteAuthStoreRecord>((text) => {
+    stored = JSON.parse(text) as AuthStoreState
+    return Promise.resolve(success(undefined))
+  })
+  const lock = mockAuthStoreWriteLock((operation) => operation(read, write))
+  return { read, write, lock, saved: () => stored }
+}
+
+let store: ReturnType<typeof createStore>
+
 beforeEach(() => {
+  store = createStore(ready)
   send.mockReset()
 })
 
@@ -64,10 +95,10 @@ beforeEach(() => {
  * Resolve login authorization using the registered channel's stored refresh token.
  *
  * @param signal - Login cancellation signal. Defaults to a fresh signal.
- * @returns The verified token and source, or the failure that prevented verification.
+ * @returns The verified token and registration expected at the final save, or a verification failure.
  */
 const checkStored = (signal = new AbortController().signal) =>
-  resolveLoginRefreshToken(ready, target.channelId, null, signal)
+  resolveLoginRefreshToken(store.lock, ready, target.channelId, null, signal)
 
 /**
  * Assert a refresh failure and its public diagnostics.
@@ -109,7 +140,10 @@ describe('resolveLoginRefreshToken', () => {
         id: target.channelId,
         token: 'issued',
         aborted: false,
-        result: success({ source: 'issued', value: 'issued' }),
+        result: success({
+          initialState: null,
+          refreshToken: { source: 'issued', value: 'issued' },
+        }),
       },
       missingStore: {
         state: null,
@@ -142,33 +176,99 @@ describe('resolveLoginRefreshToken', () => {
     }),
   )('$name', async ({ data }) => {
     const signal = data.aborted ? AbortSignal.abort() : new AbortController().signal
-    const result = await resolveLoginRefreshToken(data.state, data.id, data.token, signal)
+    const result = await resolveLoginRefreshToken(
+      store.lock,
+      data.state,
+      data.id,
+      data.token,
+      signal,
+    )
     if ('error' in data) {
       expectRefreshFailure(result, data.error)
     } else {
       expect(result).toStrictEqual(data.result)
     }
     expect(send).not.toHaveBeenCalled()
+    expect(store.lock).not.toHaveBeenCalled()
   })
 
   it.each(
+    caseRows(cases.lockedRegistration, {
+      missing: { state: null, name: EN.AUTH_REGISTRATION_CHANGED, code: 3210 },
+      revoking: { state: revoking, name: EN.AUTH_REVOCATION_IN_PROGRESS, code: 3209 },
+      client: {
+        state: { ...ready, clientConfig: { ...clientConfig, clientSecret: 'changed' } },
+        name: EN.AUTH_REGISTRATION_CHANGED,
+        code: 3210,
+      },
+      target: { state: rotated, name: EN.AUTH_REGISTRATION_CHANGED, code: 3210 },
+      other: {
+        state: { ...ready, channels: [{ ...first, refreshToken: 'another' }, target] },
+        name: EN.AUTH_REGISTRATION_CHANGED,
+        code: 3210,
+      },
+    }),
+  )('$name', async ({ data }) => {
+    store = createStore(data.state)
+    expectRefreshFailure(await checkStored(), data)
+    expect(store.read).toHaveBeenCalledTimes(1)
+    expect(send).not.toHaveBeenCalled()
+    expect(store.write).not.toHaveBeenCalled()
+    expect(store.saved()).toStrictEqual(data.state)
+  })
+
+  it.each(caseRows(cases.storeFailure, { lock: 'lock', read: 'read', write: 'write' } as const))(
+    '$name',
+    async ({ data }) => {
+      const problem = failure(data === 'read' ? EN.AUTH_STORE_LOCKED : EN.AUTH_STORE_UNAVAILABLE)
+      store[data].mockResolvedValueOnce(problem)
+      respond([{ ...readOnly, refresh_token: replacement }, channel])
+      expect(await checkStored()).toBe(problem)
+      expect(send).toHaveBeenCalledTimes(data === 'write' ? 2 : 0)
+      expect(store.read).toHaveBeenCalledTimes(data === 'lock' ? 0 : 1)
+      expect(store.write).toHaveBeenCalledTimes(data === 'write' ? 1 : 0)
+      expect(store.saved()).toStrictEqual(ready)
+    },
+  )
+
+  it.each(
     caseRows(cases.verified, {
-      existing: { bodies: [scoped, channel], urls: [refreshUrl, channelUrl], result: verified },
+      existing: {
+        bodies: [scoped, channel],
+        urls: [refreshUrl, channelUrl],
+        result: verified,
+        writes: 0,
+      },
+      unchanged: {
+        bodies: [{ ...scoped, refresh_token: target.refreshToken }, channel],
+        urls: [refreshUrl, channelUrl],
+        result: verified,
+        writes: 0,
+      },
       rotated: {
         bodies: [{ ...scoped, refresh_token: 'replacement' }, channel],
         urls: [refreshUrl, channelUrl],
-        result: success({ source: 'issued', value: 'replacement' }),
+        result: success({
+          initialState: rotated,
+          refreshToken: { source: 'verified-existing', value: replacement },
+        }),
+        writes: 1,
       },
       omittedScope: {
         bodies: [tokens, { scope: 'email ' + scope, expires_in: 600 }, channel],
         urls: [refreshUrl, infoUrl, channelUrl],
         result: verified,
+        writes: 0,
       },
     }),
   )('$name', async ({ data }) => {
     using log = vi.spyOn(AuthClient.log, 'info')
     respond(data.bodies)
     expect(await checkStored()).toStrictEqual(data.result)
+    expect(store.lock).toHaveBeenCalledTimes(1)
+    expect(store.read).toHaveBeenCalledTimes(1)
+    expect(store.write).toHaveBeenCalledTimes(data.writes)
+    expect(store.saved()).toStrictEqual(data.result.data.initialState)
     const urls = send.mock.calls.map(
       ([input]) => new URL(input instanceof Request ? input.url : input),
     )
@@ -195,6 +295,67 @@ describe('resolveLoginRefreshToken', () => {
   })
 
   it.each(
+    caseRows(cases.readOnly, {
+      existing: {
+        responses: [readOnly, channel],
+        urls: [refreshUrl, channelUrl],
+        writes: 0,
+        expectedState: ready,
+      },
+      rotated: {
+        responses: [{ ...readOnly, refresh_token: replacement }, channel],
+        urls: [refreshUrl, channelUrl],
+        writes: 1,
+        expectedState: rotated,
+      },
+      omittedScope: {
+        responses: [
+          { ...tokens, refresh_token: replacement },
+          { scope: readOnlyScope, expires_in: 600 },
+          channel,
+        ],
+        urls: [refreshUrl, infoUrl, channelUrl],
+        writes: 1,
+        expectedState: rotated,
+      },
+    }),
+  )('$name', async ({ data }) => {
+    respond(data.responses)
+    expectRefreshFailure(await checkStored(), { name: EN.AUTH_WRITE_SCOPE_NOT_GRANTED, code: 3233 })
+    const urls = send.mock.calls.map(
+      ([input]) => new URL(input instanceof Request ? input.url : input),
+    )
+    expect(urls.map((url) => url.origin + url.pathname)).toStrictEqual(data.urls)
+    expect(urls.at(-1)?.searchParams.get('mine')).toBe('true')
+    expect(store.write).toHaveBeenCalledTimes(data.writes)
+    if (data.writes > 0) {
+      expect(store.write.mock.invocationCallOrder[0]).toBeGreaterThan(
+        send.mock.invocationCallOrder.at(-1)!,
+      )
+    }
+    expect(store.saved()).toStrictEqual(data.expectedState)
+  })
+
+  it(caseTitle(cases.cancelledReadOnlyRotation), async () => {
+    const caller = new AbortController()
+    respond([{ ...readOnly, refresh_token: replacement }])
+    send.mockImplementationOnce((_input, options) => {
+      caller.abort()
+      options?.signal?.throwIfAborted()
+      expect(store.write).not.toHaveBeenCalled()
+      return Promise.resolve(Response.json(channel))
+    })
+
+    expectRefreshFailure(await checkStored(caller.signal), {
+      name: EN.AUTH_LOGIN_ABORTED,
+      code: 3208,
+    })
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(store.write).toHaveBeenCalledTimes(1)
+    expect(store.saved()).toStrictEqual(rotated)
+  })
+
+  it.each(
     caseRows(cases.invalidResponse, {
       token: {
         bodies: [{ ...scoped, access_token: 'invalid token' }],
@@ -214,9 +375,13 @@ describe('resolveLoginRefreshToken', () => {
       },
       otherChannel: {
         bodies: [
-          { ...scoped, refresh_token: 'replacement' },
+          { ...readOnly, refresh_token: replacement },
           { items: [{ id: first.channelId, snippet: { title: target.displayName } }] },
         ],
+        error: { name: EN.AUTH_CHANNEL_TOKEN_MISMATCH, code: 3211 },
+      },
+      collision: {
+        bodies: [{ ...readOnly, refresh_token: first.refreshToken }, channel],
         error: { name: EN.AUTH_CHANNEL_TOKEN_MISMATCH, code: 3211 },
       },
       ambiguousChannel: {
@@ -228,6 +393,8 @@ describe('resolveLoginRefreshToken', () => {
     respond(data.bodies)
     expectRefreshFailure(await checkStored(), data.error)
     expect(send).toHaveBeenCalledTimes(data.bodies.length)
+    expect(store.write).not.toHaveBeenCalled()
+    expect(store.saved()).toStrictEqual(ready)
   })
 
   it.each(
@@ -266,14 +433,41 @@ describe('resolveLoginRefreshToken', () => {
     expect(log).not.toHaveBeenCalled()
   })
 
+  it.each(caseRows(cases.abortBeforeRefresh, { lock: 'lock', read: 'read' } as const))(
+    '$name',
+    async ({ data }) => {
+      const caller = new AbortController()
+      if (data === 'lock') {
+        store.lock.mockImplementationOnce((operation) => {
+          caller.abort()
+          return operation(store.read, store.write)
+        })
+      } else {
+        store.read.mockImplementationOnce(() => {
+          caller.abort()
+          return Promise.resolve(success(JSON.stringify(ready)))
+        })
+      }
+      expectRefreshFailure(await checkStored(caller.signal), {
+        name: EN.AUTH_LOGIN_ABORTED,
+        code: 3208,
+      })
+      expect(store.read).toHaveBeenCalledTimes(data === 'lock' ? 0 : 1)
+      expect(send).not.toHaveBeenCalled()
+      expect(store.write).not.toHaveBeenCalled()
+    },
+  )
+
   it.each(
     caseRows(cases.stopped, {
       refreshAbort: {
+        body: scoped,
         prior: [],
         callerAborts: true,
         error: { name: EN.AUTH_LOGIN_ABORTED, code: 3208 },
       },
       infoAbort: {
+        body: { scope, expires_in: 600 },
         prior: [tokens],
         callerAborts: true,
         error: { name: EN.AUTH_LOGIN_ABORTED, code: 3208 },
@@ -311,7 +505,7 @@ describe('resolveLoginRefreshToken', () => {
         deadline.abort(new DOMException('private deadline', 'TimeoutError'))
       }
       options?.signal?.throwIfAborted()
-      return Promise.resolve(Response.json(channel))
+      return Promise.resolve(Response.json('body' in data ? data.body : channel))
     })
     expectRefreshFailure(await checkStored(caller.signal), data.error)
     expect(timer).toHaveBeenCalledWith(10_000)

@@ -6,10 +6,10 @@ export const createGoogleLoginRequestSuite = {
   cases: {
     consent: {
       id: 'unit.createGoogleLoginRequest.consent',
-      title: 'prepares a Google consent URL for offline YouTube read access',
+      title: 'requests offline YouTube read and write access',
       condition: 'A desktop client, a loopback redirect URI and a state are provided.',
       expectedResult:
-        'The Google URL requests an authorization code for the expected client, redirect URI, scope and state with offline access, account selection and consent. The returned client uses the same ID and redirect URI.',
+        'The URL requests only youtube.force-ssl for the expected client, redirect URI and state, with offline access, account selection and consent. The returned client uses the same ID and redirect URI.',
     },
     proof: {
       id: 'unit.createGoogleLoginRequest.proof',

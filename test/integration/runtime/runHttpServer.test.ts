@@ -2,9 +2,9 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import type { OAuth2ClientOptions } from 'google-auth-library'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { YOUTUBE_READONLY_SCOPE } from '#src/auth/login/createGoogleLoginRequest'
 import type { AuthStoreState } from '#src/auth/store/authStoreState'
 import { resolveAuthStore } from '#src/auth/store/resolveAuthStore'
+import { YOUTUBE_READONLY_SCOPE } from '#src/auth/youtubeAccess'
 import { logger, shutdownLogging } from '#src/logging/index'
 import { success } from '#src/result/index'
 import { runApplication } from '#src/runtime/runApplication'
