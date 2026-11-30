@@ -148,6 +148,18 @@ export type ErrorParams = {
   AUTH_LOGOUT_ABORTED: undefined
   AUTH_WRITE_SCOPE_NOT_GRANTED: undefined
   LIKED_PLAYLIST_ID_UNAVAILABLE: undefined
+  PLAYLIST_VIDEO_REJECTED: {
+    readonly reason:
+      'video not found' | 'already in this playlist' | 'already in another series playlist'
+  }
+  PLAYLIST_TARGET_UNAVAILABLE: undefined
+  PLAYLIST_CREATION_REJECTED: {
+    readonly reason:
+      'title required' | 'invalid playlist details' | 'channel playlist limit reached'
+  }
+  PLAYLIST_WRITE_UNCONFIRMED: {
+    readonly target: 'your playlists' | 'the target playlist'
+  }
   UNEXPECTED_ERROR: undefined
   MCP_RUNTIME_ERROR: undefined
   HTTP_SERVER_ERROR: undefined
@@ -582,6 +594,28 @@ export const errorConfigs = {
     level: 'info',
     message:
       'The YouTube API did not provide a Liked videos playlist ID for the selected channel. Check Liked videos on YouTube.',
+  },
+  PLAYLIST_VIDEO_REJECTED: {
+    code: 3301,
+    level: 'info',
+    message: 'YouTube rejected this video ({reason}). Check the video before adding it again.',
+  },
+  PLAYLIST_TARGET_UNAVAILABLE: {
+    code: 3302,
+    level: 'info',
+    message: 'Cannot add videos to this playlist. Check its ID, owner, access, and capacity.',
+  },
+  PLAYLIST_CREATION_REJECTED: {
+    code: 3303,
+    level: 'info',
+    message:
+      'YouTube rejected playlist creation ({reason}). Check the playlist details and channel limits.',
+  },
+  PLAYLIST_WRITE_UNCONFIRMED: {
+    code: 3304,
+    level: 'warn',
+    message:
+      'The write may have taken effect. Check {target} on YouTube before deciding whether to try again.',
   },
   UNEXPECTED_ERROR: {
     code: 9001,

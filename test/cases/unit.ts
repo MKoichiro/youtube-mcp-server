@@ -96,12 +96,15 @@ import { runToolSuite } from './unit/tools/runTool.ts'
 import { fetchDefaultAudioLanguageSuite } from './unit/youtubeDataApi/audioLanguage/fetchDefaultAudioLanguage.ts'
 import { parseLikedPlaylistIdSuite } from './unit/youtubeDataApi/channels/parseLikedPlaylistId.ts'
 import { parseSingleChannelSuite } from './unit/youtubeDataApi/channels/parseSingleChannel.ts'
+import { mapPlaylistInsertFailureSuite } from './unit/youtubeDataApi/mapPlaylistInsertFailure.ts'
 import { mapYoutubeApiErrorSuite } from './unit/youtubeDataApi/mapYoutubeApiError.ts'
 import { createPlaylistListParamsSuite } from './unit/youtubeDataApi/playlists/createPlaylistListParams.ts'
 import { fetchPlaylistPagesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistPages.ts'
 import { parsePlaylistResponsesSuite } from './unit/youtubeDataApi/playlists/parsePlaylistResponses.ts'
+import { sendPlaylistInsertSuite } from './unit/youtubeDataApi/playlists/sendPlaylistInsert.ts'
 import { requestYoutubeApiSuite } from './unit/youtubeDataApi/requestYoutubeApi.ts'
 import { requestYoutubeApiCancellationSuite } from './unit/youtubeDataApi/requestYoutubeApiCancellation.ts'
+import { sendYoutubeApiRequestSuite } from './unit/youtubeDataApi/sendYoutubeApiRequest.ts'
 import { captionSchemaSuite } from './unit/youtubeDataApi/videoInfo/captionSchema.ts'
 import { createVideosListParamsSuite } from './unit/youtubeDataApi/videoInfo/createVideosListParams.ts'
 import { durationSchemaSuite } from './unit/youtubeDataApi/videoInfo/durationSchema.ts'
@@ -225,8 +228,11 @@ export const unitCases = {
   createPlaylistListParams: createPlaylistListParamsSuite,
   fetchPlaylistPages: fetchPlaylistPagesSuite,
   parsePlaylistResponses: parsePlaylistResponsesSuite,
+  sendPlaylistInsert: sendPlaylistInsertSuite,
   createVideosListParams: createVideosListParamsSuite,
   requestYoutubeApi: requestYoutubeApiSuite,
+  sendYoutubeApiRequest: sendYoutubeApiRequestSuite,
+  mapPlaylistInsertFailure: mapPlaylistInsertFailureSuite,
   mapYoutubeApiError: mapYoutubeApiErrorSuite,
   normalizePlaylistId: normalizePlaylistIdSuite,
   normalizeVideoId: normalizeVideoIdSuite,
