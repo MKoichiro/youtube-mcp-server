@@ -5,6 +5,10 @@ import {
   type ListMyPlaylistsInput,
   listMyPlaylistsInputSchema,
 } from '#src/tools/listMyPlaylists/schema/inputSchema'
+import {
+  type ChannelPlaylistPageInput,
+  channelPlaylistPageInputSchema,
+} from '#src/tools/playlistPagination/channelPlaylistPageInputSchema'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { listMyPlaylistsInputSchemaSuite } from '#test/cases/unit/tools/listMyPlaylists/schema/inputSchema'
 
@@ -14,6 +18,11 @@ const validatePublicInput = new AjvJsonSchemaValidator().getValidator(
 )
 
 describe('listMyPlaylistsInputSchema', () => {
+  it(caseTitle(cases.sharedSchema), () => {
+    expect(listMyPlaylistsInputSchema).toBe(channelPlaylistPageInputSchema)
+    expectTypeOf<ListMyPlaylistsInput>().toEqualTypeOf<ChannelPlaylistPageInput>()
+  })
+
   it.each(
     caseRows(cases.accepted, {
       empty: {},

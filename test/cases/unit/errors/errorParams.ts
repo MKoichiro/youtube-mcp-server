@@ -14,11 +14,11 @@ export const errorParamsSuite = {
     },
     playlistUnavailableParameters: {
       id: 'unit.error-params.playlistUnavailableParameters',
-      title: 'requires a numeric HTTP status for an unavailable playlist',
+      title: 'requires both a numeric HTTP status and a supported playlist failure reason',
       condition:
-        'The AppError and failure signatures are checked with a numeric httpStatus, missing parameters, an incorrect key or a string status.',
+        'The AppError and failure signatures receive each supported reason or an invalid shape, including omitted, null, undefined, or incorrectly typed fields and an unknown reason.',
       expectedResult:
-        'Both signatures require the numeric status. The options type has a required readonly httpStatus and an optional cause.',
+        'Both signatures require a numeric httpStatus and one of access-denied, not-found, or unsupported. Both fields are readonly and cause is optional.',
     },
     httpConfigurationParameters: {
       id: 'unit.error-params.httpConfigurationParameters',

@@ -4,6 +4,12 @@ import type { CaseSuite } from '#test/cases/types'
 export const listMyPlaylistsInputSchemaSuite = {
   testFile: 'test/unit/tools/listMyPlaylists/schema/inputSchema.test.ts',
   cases: {
+    sharedSchema: {
+      id: 'unit.listMyPlaylistsInputSchema.sharedSchema',
+      title: 'exports the shared channel playlist page input schema and type',
+      condition: 'The tool and pagination modules expose their schema and type.',
+      expectedResult: 'Both names refer to the same schema object and the same TypeScript type.',
+    },
     accepted: {
       id: 'unit.listMyPlaylistsInputSchema.accepted',
       title: 'preserves valid first and continuation arguments',

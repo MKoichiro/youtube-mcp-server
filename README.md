@@ -7,6 +7,9 @@ playlists. For example, ask your client to pick two videos from your study playl
 water temperature. The client can use the video IDs from the playlist to look up details and quote existing captions
 with timestamps.
 
+The table covers the v1.0.0 npm package. The [v1.1 development build](#development) also reads public playlists
+without Google login.
+
 | Task                                                            | Tool                   | Google login required |
 | --------------------------------------------------------------- | ---------------------- | --------------------- |
 | Look up the title, description, or duration of a public video   | `get-video-info`       | No                    |
@@ -165,6 +168,13 @@ Open `docs/api/index.html` to browse it.
 In the v1.1 development build, `auth login` requests YouTube read and write access (`youtube.force-ssl`).
 An existing v1.0.0 read-only grant can still list playlists and their items while the grant is valid.
 To grant write access, run `node dist/src/index.js auth login`, select the same channel, and approve the request.
+
+To read a public playlist in the v1.1 development build, call `list-playlist-items` with its ID or URL in `playlist`.
+The server uses the API key first. If YouTube reports that access to the playlist items was denied or the playlist
+was not found, the server tries the same page once with the selected Google channel. If a connection is required,
+follow the login command in error `3201`. API key errors and quota limits return directly.
+To continue, pass only the previous `nextCursor` in `cursor`. Each page uses the same authentication method as the
+first successful page. For a channel-authorized read, keep the same channel selected.
 
 Each guide is available in English and Japanese in the repository and the generated HTML.
 On GitHub, browse the [current English guides][github-dev-docs] or the [v1.0.0 guides in Japanese][github-dev-docs-v1].

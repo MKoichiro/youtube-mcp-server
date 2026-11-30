@@ -1,8 +1,15 @@
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/server/validators/ajv'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 
-import { listPlaylistItemsOutputSchema } from '#src/tools/listPlaylistItems/schema/structuredContentSchema'
-import { caseRows } from '#test/cases/helpers'
+import {
+  listPlaylistItemsOutputSchema,
+  type ListPlaylistItemsPage,
+} from '#src/tools/listPlaylistItems/schema/structuredContentSchema'
+import {
+  type PlaylistItemsPage,
+  playlistItemsPageSchema,
+} from '#src/tools/playlistPagination/playlistItemsPageSchema'
+import { caseRows, caseTitle } from '#test/cases/helpers'
 import { listPlaylistItemsOutputSchemaSuite } from '#test/cases/unit/tools/listPlaylistItems/schema/structuredContentSchema'
 
 const cases = listPlaylistItemsOutputSchemaSuite.cases
@@ -14,6 +21,11 @@ const emptyPage = { playlistId, items: [], nextCursor: null }
 const item = { videoId: '01234567890', title: 'Exercise' }
 
 describe('listPlaylistItemsOutputSchema', () => {
+  it(caseTitle(cases.sharedSchema), () => {
+    expect(listPlaylistItemsOutputSchema).toBe(playlistItemsPageSchema)
+    expectTypeOf<ListPlaylistItemsPage>().toEqualTypeOf<PlaylistItemsPage>()
+  })
+
   it.each(
     caseRows(cases.accepted, {
       empty: emptyPage,

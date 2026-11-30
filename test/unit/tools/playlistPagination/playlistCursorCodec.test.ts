@@ -18,11 +18,16 @@ const playlists = {
   tool: 'list-my-playlists',
 } as const
 const items = { ...playlists, tool: 'list-playlist-items', playlistId: 'PL123' } as const
+const liked = { ...playlists, tool: 'list-my-liked-videos', playlistId: 'LL123' } as const
 
 // Build the expected representation from known JSON independently of the production encoder.
 const commonJson = '{"version":1,"channelId":"UC123","pageSize":3,"pageToken":"next-page",'
 const playlistsJson = commonJson + '"tool":"list-my-playlists"}'
 const itemsJson = commonJson + '"tool":"list-playlist-items","playlistId":"PL123"}'
+const likedJson = commonJson + '"tool":"list-my-liked-videos","playlistId":"LL123"}'
+const apiKeyItemsJson =
+  '{"version":1,"channelId":null,"pageSize":3,"pageToken":"next-page",' +
+  '"tool":"list-playlist-items","playlistId":"PL123"}'
 /**
  * Encodes test input without validating its contents.
  *
@@ -50,6 +55,8 @@ describe('playlistCursorCodec', () => {
     caseRows(cases.examples, {
       playlists: { payload: playlists, cursor: playlistsCursor },
       items: { payload: items, cursor: itemsCursor },
+      apiKeyItems: { payload: { ...items, channelId: null }, cursor: base64url(apiKeyItemsJson) },
+      liked: { payload: liked, cursor: base64url(likedJson) },
     }),
   )('$name', ({ data }) => {
     expect(encodePlaylistCursor(data.payload)).toBe(data.cursor)
@@ -112,6 +119,17 @@ describe('playlistCursorCodec', () => {
       emptyChannel: { ...playlists, channelId: '' },
       spaceChannel: { ...playlists, channelId: 'UC 123' },
       channelType: { ...playlists, channelId: 123 },
+      nullOwnedChannel: { ...playlists, channelId: null },
+      undefinedItemsChannel: { ...items, channelId: undefined },
+      missingLikedChannel: Object.fromEntries(
+        Object.entries(liked).filter(([key]) => key !== 'channelId'),
+      ),
+      missingLikedPlaylist: { ...playlists, tool: liked.tool },
+      nullLikedChannel: { ...liked, channelId: null },
+      nullLikedPlaylist: { ...liked, playlistId: null },
+      spaceLikedChannel: { ...liked, channelId: 'UC 123' },
+      invalidLikedPlaylist: { ...liked, playlistId: 'LL/123' },
+      extraLikedField: { ...liked, extra: true },
       zero: { ...playlists, pageSize: 0 },
       large: { ...playlists, pageSize: 51 },
       fraction: { ...playlists, pageSize: 1.5 },

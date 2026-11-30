@@ -108,6 +108,7 @@ export type ErrorParams = {
   AUTH_CHANNEL_UNCONFIRMED: undefined
   PLAYLIST_UNAVAILABLE: {
     readonly httpStatus: number
+    readonly reason: 'access-denied' | 'not-found' | 'unsupported'
   }
   AUTH_STORE_RECORD_INVALID: {
     readonly reason: 'invalid-json' | 'invalid-state'
@@ -146,6 +147,7 @@ export type ErrorParams = {
   }
   AUTH_LOGOUT_ABORTED: undefined
   AUTH_WRITE_SCOPE_NOT_GRANTED: undefined
+  LIKED_PLAYLIST_ID_UNAVAILABLE: undefined
   UNEXPECTED_ERROR: undefined
   MCP_RUNTIME_ERROR: undefined
   HTTP_SERVER_ERROR: undefined
@@ -574,6 +576,12 @@ export const errorConfigs = {
     level: 'warn',
     message:
       'YouTube write access was not granted. Run youtube-mcp-server auth login and grant write access for the selected channel.',
+  },
+  LIKED_PLAYLIST_ID_UNAVAILABLE: {
+    code: 3234,
+    level: 'info',
+    message:
+      'The YouTube API did not provide a Liked videos playlist ID for the selected channel. Check Liked videos on YouTube.',
   },
   UNEXPECTED_ERROR: {
     code: 9001,

@@ -38,18 +38,29 @@ describe('Application error parameter types', () => {
 
   it(caseTitle(cases.playlistUnavailableParameters), () => {
     type Name = 'PLAYLIST_UNAVAILABLE'
-    type ValidArgs = [Name, { params: { httpStatus: number } }]
+    type Reason = 'access-denied' | 'not-found' | 'unsupported'
+    type ValidArgs = [Name, { params: { httpStatus: number; reason: Reason } }]
     type InvalidArgs =
       | [Name]
       | [Name, undefined]
       | [Name, { cause: unknown }]
+      | [Name, { params: undefined }]
       | [Name, { params: null }]
       | [Name, { params: Record<string, never> }]
-      | [Name, { params: { status: number } }]
-      | [Name, { params: { httpStatus: string } }]
+      | [Name, { params: { status: number; reason: Reason } }]
+      | [Name, { params: { reason: Reason } }]
+      | [Name, { params: { httpStatus: null; reason: Reason } }]
+      | [Name, { params: { httpStatus: undefined; reason: Reason } }]
+      | [Name, { params: { httpStatus: string; reason: Reason } }]
+      | [Name, { params: { httpStatus: number } }]
+      | [Name, { params: { httpStatus: number; reason: null } }]
+      | [Name, { params: { httpStatus: number; reason: undefined } }]
+      | [Name, { params: { httpStatus: number; reason: 'unknown' } }]
 
     expectTypeOf<AppErrorOptions<Name>>().toEqualTypeOf<
-      { readonly cause?: unknown } & { readonly params: { readonly httpStatus: number } }
+      { readonly cause?: unknown } & {
+        readonly params: { readonly httpStatus: number; readonly reason: Reason }
+      }
     >()
     expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
     expectTypeOf<ValidArgs>().toExtend<FailureArgs>()

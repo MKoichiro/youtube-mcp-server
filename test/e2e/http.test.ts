@@ -24,7 +24,7 @@ const requestOptions = { timeout: 3_000 }
 const startupRequestOptions = { timeout: 15_000 }
 
 /**
- * Check both transports for tool discovery before linking, input limits and retrieval immediately after linking.
+ * Check tool discovery, public pagination before linking, input limits, and private retrieval after linking.
  * @param client - MCP client connected to the built CLI.
  * @param recordPath - Path to the child process's dummy store record, created by the parent test.
  * @returns The tools advertised by the initial list request, after all checks finish.
@@ -82,6 +82,40 @@ const expectPlaylistToolContract = async (client: Client, recordPath: string) =>
     requestOptions,
   )
   expectMcpErrorContaining(mixedPlaylist, 'Input validation error:')
+
+  const publicPlaylistId = 'PL-public'
+  const publicFirst = await client.callTool(
+    {
+      name: 'list-playlist-items',
+      arguments: {
+        playlist: 'https://www.youtube.com/playlist?list=' + publicPlaylistId,
+        pageSize: 1,
+      },
+    },
+    requestOptions,
+  )
+  expect(publicFirst.isError).toBe(false)
+  const publicContent = publicFirst.structuredContent
+  assert(
+    typeof publicContent === 'object' && publicContent !== null && 'nextCursor' in publicContent,
+  )
+  const cursor = publicContent.nextCursor
+  assert(typeof cursor === 'string')
+  expect(publicContent).toStrictEqual({
+    playlistId: publicPlaylistId,
+    items: [{ videoId: '00000000001', title: 'Public first' }],
+    nextCursor: cursor,
+  })
+  const publicLast = await client.callTool(
+    { name: 'list-playlist-items', arguments: { cursor } },
+    requestOptions,
+  )
+  expect(publicLast.isError).toBe(false)
+  expect(publicLast.structuredContent).toStrictEqual({
+    playlistId: publicPlaylistId,
+    items: [{ videoId: '00000000002', title: 'Public second' }],
+    nextCursor: null,
+  })
 
   const ready = {
     version: 1,

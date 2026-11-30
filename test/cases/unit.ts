@@ -81,6 +81,7 @@ import { getVideoTranscriptInputSchemaSuite } from './unit/tools/getVideoTranscr
 import { getVideoTranscriptOutputSchemaSuite } from './unit/tools/getVideoTranscript/schema/structuredContentSchema.ts'
 import { sliceTranscriptTextSuite } from './unit/tools/getVideoTranscript/sliceTranscriptText.ts'
 import { transcriptCursorCodecSuite } from './unit/tools/getVideoTranscript/transcriptCursorCodec.ts'
+import { handleListMyLikedVideosSuite } from './unit/tools/listMyLikedVideos/handleListMyLikedVideos.ts'
 import { handleListMyPlaylistsSuite } from './unit/tools/listMyPlaylists/handleListMyPlaylists.ts'
 import { listMyPlaylistsInputSchemaSuite } from './unit/tools/listMyPlaylists/schema/inputSchema.ts'
 import { listMyPlaylistsOutputSchemaSuite } from './unit/tools/listMyPlaylists/schema/structuredContentSchema.ts'
@@ -93,6 +94,8 @@ import { resolvePlaylistPageRequestSuite } from './unit/tools/playlistPagination
 import { registerToolsSuite } from './unit/tools/registerTools.ts'
 import { runToolSuite } from './unit/tools/runTool.ts'
 import { fetchDefaultAudioLanguageSuite } from './unit/youtubeDataApi/audioLanguage/fetchDefaultAudioLanguage.ts'
+import { parseLikedPlaylistIdSuite } from './unit/youtubeDataApi/channels/parseLikedPlaylistId.ts'
+import { parseSingleChannelSuite } from './unit/youtubeDataApi/channels/parseSingleChannel.ts'
 import { mapYoutubeApiErrorSuite } from './unit/youtubeDataApi/mapYoutubeApiError.ts'
 import { createPlaylistListParamsSuite } from './unit/youtubeDataApi/playlists/createPlaylistListParams.ts'
 import { fetchPlaylistPagesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistPages.ts'
@@ -204,6 +207,7 @@ export const unitCases = {
   createFirstTranscriptPage: createFirstTranscriptPageSuite,
   readNextTranscriptPage: readNextTranscriptPageSuite,
   getVideoTranscriptInputSchema: getVideoTranscriptInputSchemaSuite,
+  handleListMyLikedVideos: handleListMyLikedVideosSuite,
   handleListMyPlaylists: handleListMyPlaylistsSuite,
   listMyPlaylistsInputSchema: listMyPlaylistsInputSchemaSuite,
   listMyPlaylistsOutputSchema: listMyPlaylistsOutputSchemaSuite,
@@ -216,6 +220,8 @@ export const unitCases = {
   getVideoTranscriptOutputSchema: getVideoTranscriptOutputSchemaSuite,
   sliceTranscriptText: sliceTranscriptTextSuite,
   durationSchema: durationSchemaSuite,
+  parseLikedPlaylistId: parseLikedPlaylistIdSuite,
+  parseSingleChannel: parseSingleChannelSuite,
   createPlaylistListParams: createPlaylistListParamsSuite,
   fetchPlaylistPages: fetchPlaylistPagesSuite,
   parsePlaylistResponses: parsePlaylistResponsesSuite,

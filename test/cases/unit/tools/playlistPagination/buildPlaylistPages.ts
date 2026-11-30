@@ -34,13 +34,42 @@ export const buildPlaylistPagesSuite = {
       condition: 'The request carries a normalized playlist ID and a previous page token.',
       expectedResult:
         'The output schema accepts the playlist ID, ordered rows and nextCursor. The request supplies the outer ID on every page. A continuation also encodes that ID, the tool, channel, original size and new token.',
+      patterns: {
+        ...pageShapes,
+        apiKeyContinued: {
+          label: 'API key continuation',
+          condition: 'An API key retrieves playlist items and the response has a next page token.',
+          expectedResult:
+            'The public page preserves the playlist ID and ordered items. Its cursor contains an explicit null channel ID, the playlist ID, tool, original size and new token.',
+        },
+        apiKeyFinal: {
+          label: 'API key final page',
+          condition: 'An API key retrieves the final page with items and no next page token.',
+          expectedResult:
+            'The public page preserves the playlist ID and items and has a null nextCursor.',
+        },
+      },
+    },
+    likedVideos: {
+      id: 'unit.buildPlaylistPages.likedVideos',
+      title: 'builds a public page of Liked videos',
+      condition: 'An OAuth channel retrieves a page from its verified Liked videos playlist.',
+      expectedResult:
+        'The output retains the playlist ID and ordered rows, including duplicates and nulls. A next token produces a Liked videos cursor that restores the page size, new token and playlist ID for the same channel. A final page has a null cursor.',
       patterns: pageShapes,
+    },
+    nullLikedChannel: {
+      id: 'unit.buildPlaylistPages.nullLikedChannel',
+      title: 'requires an OAuth channel to issue a Liked videos cursor',
+      condition: 'The item page has a next token and the supplied channel ID is null.',
+      expectedResult:
+        'The typed call rejects null, and encoding the next cursor with null throws ZodError at runtime.',
     },
     invalidCursor: {
       id: 'unit.buildPlaylistPages.invalidCursor',
-      title: 'propagates cursor validation failures for both tools',
-      condition: 'Both builders receive an empty page with a non-null next token.',
-      expectedResult: 'Both throw ZodError while encoding the next cursor.',
+      title: 'propagates cursor validation failures for all three tools',
+      condition: 'All three builders receive an empty page with a non-null next token.',
+      expectedResult: 'All three throw ZodError while encoding the next cursor.',
       patterns: {
         channel: { label: 'invalid channel', condition: 'The channel ID contains whitespace.' },
         size: { label: 'invalid page size', condition: 'The page size is zero.' },
@@ -51,7 +80,7 @@ export const buildPlaylistPagesSuite = {
       id: 'unit.buildPlaylistPages.invalidPlaylist',
       title: 'rejects an invalid playlist ID during cursor construction',
       condition: 'The item page has a next token and the request playlist ID contains a slash.',
-      expectedResult: 'The item page builder propagates ZodError from cursor validation.',
+      expectedResult: 'Both item page builders propagate ZodError from cursor validation.',
     },
   },
 } as const satisfies CaseSuite

@@ -5,6 +5,7 @@ import { gaxios } from 'google-auth-library'
 
 import type { AuthStore } from '#src/auth/store/authStore'
 import { success } from '#src/result/index'
+import { YTF } from '#test/fixtures/youtube'
 
 const recordPath = process.env.PLAYLIST_TEST_RECORD ?? ''
 if (recordPath === '') {
@@ -65,7 +66,7 @@ export const resolveAuthStore = () => success(store)
  * Handle token refresh and playlist requests inside the child process.
  *
  * @param input - URL or request prepared by the Google SDK.
- * @param options - Optional SDK request settings. Playlist requests require the fixture's bearer token.
+ * @param options - SDK request settings, including the bearer token for OAuth requests.
  * @returns The fixed token response or YouTube page selected by page size and token.
  * @throws If the endpoint, request, credentials or pagination parameters are unexpected.
  */
@@ -80,14 +81,19 @@ const createGoogleResponse = (input: string | URL | Request, options?: RequestIn
     })
   }
 
-  if (
-    url.origin !== 'https://youtube.googleapis.com' ||
-    new Headers(options?.headers).get('authorization') !== 'Bearer playlist-test-access'
-  ) {
+  const authorization = new Headers(options?.headers).get('authorization')
+  const key = url.searchParams.get('key')
+  const usesApiKey = key === YTF.API_KEY.DUMMY && authorization === null
+  const usesOAuth = key === null && authorization === 'Bearer playlist-test-access'
+  if (url.origin !== 'https://youtube.googleapis.com' || (!usesApiKey && !usesOAuth)) {
     throw new Error('Unexpected Google request or authorization.')
   }
   let rows: unknown[]
-  if (url.pathname === '/youtube/v3/playlists' && url.searchParams.get('mine') === 'true') {
+  if (
+    usesOAuth &&
+    url.pathname === '/youtube/v3/playlists' &&
+    url.searchParams.get('mine') === 'true'
+  ) {
     rows = [
       { id: 'PL-test', snippet: { title: 'Private list' }, contentDetails: { itemCount: 2 } },
       { id: 'PL-other', snippet: { title: 'Other list' }, contentDetails: { itemCount: 0 } },
@@ -96,9 +102,24 @@ const createGoogleResponse = (input: string | URL | Request, options?: RequestIn
     url.pathname === '/youtube/v3/playlistItems' &&
     url.searchParams.get('playlistId') === 'PL-test'
   ) {
+    if (usesApiKey) {
+      return Response.json(
+        { error: { errors: [{ reason: 'playlistItemsNotAccessible' }] } },
+        { status: 403 },
+      )
+    }
     rows = [
       { snippet: { title: 'First', resourceId: { videoId: '01234567890' } } },
       { snippet: { title: 'Second' } },
+    ]
+  } else if (
+    usesApiKey &&
+    url.pathname === '/youtube/v3/playlistItems' &&
+    url.searchParams.get('playlistId') === 'PL-public'
+  ) {
+    rows = [
+      { snippet: { title: 'Public first', resourceId: { videoId: '00000000001' } } },
+      { snippet: { title: 'Public second', resourceId: { videoId: '00000000002' } } },
     ]
   } else {
     throw new Error('Unexpected YouTube resource or list ID.')

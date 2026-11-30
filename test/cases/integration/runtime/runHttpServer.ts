@@ -16,9 +16,9 @@ export const runHttpServerSuite = {
       id: 'integration.runHttpServer.playlistsAcrossRequests',
       title: 'reuses one access token for both playlist tools across separate HTTP requests',
       condition:
-        'The real HTTP runner uses an in-memory channel record and fixed Google responses. A client lists the tools, reads its playlists, and reads the items of the selected playlist.',
+        'The real HTTP runner uses an in-memory channel record and fixed Google responses. A client lists the tools, reads its playlists, and requests a private playlist whose API-key read returns HTTP 403 with playlistItemsNotAccessible.',
       expectedResult:
-        'Listing tools reads no credentials and sends no Google request. Both playlist pages are returned, and both YouTube requests carry the same access token after a single refresh.',
+        'Listing tools reads no credentials and sends no Google request. The owned listing and private item fallback use the same access token after one refresh. The first item request sends only the API key. Both tools return their pages.',
     },
     lateStartupAfterStop: {
       id: 'integration.runHttpServer.lateStartupAfterStop',

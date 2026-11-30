@@ -4,8 +4,7 @@ import { z } from 'zod'
 export const DEFAULT_PLAYLIST_PAGE_SIZE = 50
 
 /**
- * Input fields shared by both playlist tools. Each tool validates the combination for initial and
- * continuation requests.
+ * Pagination fields shared by the playlist tools. Each input schema validates their combination.
  */
 export const playlistPaginationInputFields = {
   pageSize: z

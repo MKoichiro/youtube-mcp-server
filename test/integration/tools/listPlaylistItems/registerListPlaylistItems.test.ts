@@ -1,16 +1,18 @@
+import { youtube } from '@googleapis/youtube'
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
 import { McpServer } from '@modelcontextprotocol/server'
+import { DEFAULT_UNIVERSE, OAuth2Client } from 'google-auth-library'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { GetActiveChannelClient } from '#src/auth/channelAccess/createActiveChannelClientProvider'
 import { ERROR_NAMES as EN } from '#src/errors/index'
+import { logger } from '#src/logging/index'
 import { failure, success } from '#src/result/index'
 import { SERVER_INFO } from '#src/serverInfo'
 import { registerListPlaylistItems } from '#src/tools/listPlaylistItems/registerListPlaylistItems'
 import { listPlaylistItemsOutputSchema } from '#src/tools/listPlaylistItems/schema/structuredContentSchema'
 import { createToolRunner, type RunTool, type ToolRunner } from '#src/tools/runTool'
-import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
-import { fetchPlaylistItemsPage } from '#src/youtubeDataApi/playlists/fetchPlaylistPages'
+import * as playlistPages from '#src/youtubeDataApi/playlists/fetchPlaylistPages'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { registerListPlaylistItemsSuite } from '#test/cases/integration/tools/listPlaylistItems/registerListPlaylistItems'
 import { YTF } from '#test/fixtures/youtube'
@@ -20,19 +22,68 @@ vi.mock('#src/logging/index', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#src/logging/index')>()),
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
-vi.mock('#src/youtubeDataApi/playlists/fetchPlaylistPages')
 
 const cases = registerListPlaylistItemsSuite.cases
 const name = 'list-playlist-items'
 const playlistId = 'PL-123'
-const youtubeClient = createYoutubeClient(YTF.API_KEY.DUMMY)
+const sendToGoogle = vi.fn<typeof fetch>()
+const apiKeyClient = youtube({
+  version: 'v3',
+  auth: YTF.API_KEY.DUMMY,
+  fetchImplementation: sendToGoogle,
+})
+const auth = new OAuth2Client({
+  credentials: { access_token: 'test-token' },
+  useAuthRequestParameters: false,
+})
+auth.transporter.defaults.fetchImplementation = sendToGoogle
+const youtubeClient = youtube({ version: 'v3', auth, universeDomain: DEFAULT_UNIVERSE })
 const getActiveChannelClient = vi.fn<GetActiveChannelClient>()
-const fetchPage = vi.mocked(fetchPlaylistItemsPage)
+const confirmStillActive = vi.fn(() => Promise.resolve(success(undefined)))
+const fetchPage = vi.spyOn(playlistPages, 'fetchPlaylistItemsPage')
 const runTool = vi.fn<RunTool>()
 const empty = { items: [], nextPageToken: null }
 let runner: ToolRunner
 let server: McpServer
 let client: Client
+
+/**
+ * @param httpStatus - Status returned by the Google HTTP fixture.
+ * @param reason - Google error reason included alongside a private diagnostic.
+ * @returns A fresh response with a readable JSON body.
+ */
+const googleError = (httpStatus: number, reason: string) =>
+  Response.json(
+    { error: { message: 'private-playlist-response', errors: [{ reason }] } },
+    { status: httpStatus },
+  )
+
+/**
+ * @param pageSize - Number of rows requested on each page.
+ * @param expected - Page token and credentials expected for each HTTP request, in arrival order.
+ * @returns No value.
+ * @throws If the request count, playlist, page settings or credentials differ.
+ */
+const expectRequests = (
+  pageSize: number,
+  expected: readonly (readonly [string | null, 'api-key' | 'oauth'])[],
+): void => {
+  expect(sendToGoogle).toHaveBeenCalledTimes(expected.length)
+  for (const [index, [pageToken, method]] of expected.entries()) {
+    const call = sendToGoogle.mock.calls[index]
+    assert(call !== undefined)
+    const [input, options] = call
+    const url = new URL(input instanceof Request ? input.url : input)
+    expect(url.pathname).toBe('/youtube/v3/playlistItems')
+    expect(url.searchParams.get('playlistId')).toBe(playlistId)
+    expect(url.searchParams.get('maxResults')).toBe(String(pageSize))
+    expect(url.searchParams.get('pageToken')).toBe(pageToken)
+    expect(url.searchParams.get('key')).toBe(method === 'api-key' ? YTF.API_KEY.DUMMY : null)
+    expect(new Headers(options?.headers).get('authorization')).toBe(
+      method === 'oauth' ? 'Bearer test-token' : null,
+    )
+  }
+}
 
 beforeEach(async () => {
   vi.resetAllMocks()
@@ -40,7 +91,7 @@ beforeEach(async () => {
     success({
       channelId: 'channel-a',
       youtubeClient,
-      confirmStillActive: () => Promise.resolve(success(undefined)),
+      confirmStillActive,
     }),
   )
   fetchPage.mockResolvedValue(success(empty))
@@ -48,7 +99,7 @@ beforeEach(async () => {
   runTool.mockImplementation(runner.runTool)
   server = new McpServer({ name: SERVER_INFO.NAME, version: SERVER_INFO.VERSION })
   client = new Client({ name: 'playlist-items-registration-test', version: '1.0.0' })
-  registerListPlaylistItems(server, getActiveChannelClient, runTool)
+  registerListPlaylistItems(server, apiKeyClient, getActiveChannelClient, runTool)
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)])
 })
@@ -94,7 +145,10 @@ describe('registerListPlaylistItems', () => {
       'playlist',
     ])
     expect(tool?.description).toContain('playlist order')
-    expect(tool?.description).toContain('accessible to the active channel')
+    expect(tool?.description).toContain('Public playlists can be read without Google login')
+    expect(tool?.description).toContain('inaccessible or not found on the first page')
+    expect(tool?.description).toContain('tries that page once with the selected Google channel')
+    expect(tool?.description).toContain('Later pages use the same authentication method')
     expect(tool?.description).toContain('playlist ID or YouTube playlist page URL')
     expect(tool?.description).toContain('only the previous nextCursor')
     expect(tool?.description).toContain('nextCursor is null')
@@ -111,9 +165,16 @@ describe('registerListPlaylistItems', () => {
     const video = { videoId: YTF.VIDEO_ID.DEFAULT, title: 'Example' }
     const firstRows = [video, { videoId: null, title: 'Title only' }, video]
     const lastRows = [{ videoId: null, title: null }]
-    fetchPage
-      .mockResolvedValueOnce(success({ items: firstRows, nextPageToken: 'next-page' }))
-      .mockResolvedValueOnce(success({ items: lastRows, nextPageToken: null }))
+    fetchPage.mockReset()
+    const rawVideo = { snippet: { title: video.title, resourceId: { videoId: video.videoId } } }
+    sendToGoogle
+      .mockResolvedValueOnce(
+        Response.json({
+          items: [rawVideo, { snippet: { title: 'Title only' } }, rawVideo],
+          nextPageToken: 'next-page',
+        }),
+      )
+      .mockResolvedValueOnce(Response.json({ items: [{}] }))
 
     const first = await client.callTool({ name, arguments: { playlist, pageSize: 3 } })
     const firstPage = listPlaylistItemsOutputSchema.parse(first.structuredContent)
@@ -134,15 +195,109 @@ describe('registerListPlaylistItems', () => {
     for (const [index, [toolName, signal]] of runTool.mock.calls.entries()) {
       expect(toolName).toBe(name)
       expect(signal).toBeInstanceOf(AbortSignal)
-      expect(getActiveChannelClient.mock.calls[index]?.[0]).toBe('read')
-      expect(getActiveChannelClient.mock.calls[index]?.[1]).toBe(signal)
-      expect(fetchPage.mock.calls[index]?.[1]).toBe(youtubeClient)
-      expect(fetchPage.mock.calls[index]?.[2]).toBe(signal)
+      expect(fetchPage.mock.calls[index]?.[1]).toBe(apiKeyClient)
+      expect(fetchPage.mock.calls[index]?.[2]).toBe('api-key')
+      expect(fetchPage.mock.calls[index]?.[3]).toBe(signal)
     }
-    expect(fetchPage.mock.calls.map(([request]) => request)).toEqual([
-      { playlistId, pageSize: 3 },
-      { playlistId, pageSize: 3, pageToken: 'next-page' },
+    expectRequests(3, [
+      [null, 'api-key'],
+      ['next-page', 'api-key'],
     ])
+    expect(getActiveChannelClient).not.toHaveBeenCalled()
+    expect(confirmStillActive).not.toHaveBeenCalled()
+  })
+
+  it.each(
+    caseRows(cases.oauthFallback, {
+      denied: { status: 403, reason: 'playlistItemsNotAccessible' },
+      missing: { status: 404, reason: 'playlistNotFound' },
+    }),
+  )('$name', async ({ data: { status, reason } }) => {
+    fetchPage.mockReset()
+    sendToGoogle
+      .mockResolvedValueOnce(googleError(status, reason))
+      .mockResolvedValueOnce(
+        Response.json({
+          items: [{ snippet: { title: 'Private video' } }],
+          nextPageToken: 'next-page',
+        }),
+      )
+      .mockResolvedValueOnce(Response.json({ items: [] }))
+
+    const first = await client.callTool({ name, arguments: { playlist: playlistId, pageSize: 3 } })
+    const page = listPlaylistItemsOutputSchema.parse(first.structuredContent)
+    assert(typeof page.nextCursor === 'string')
+    expect(page.items).toEqual([{ videoId: null, title: 'Private video' }])
+    expectRequests(3, [
+      [null, 'api-key'],
+      [null, 'oauth'],
+    ])
+    expect(getActiveChannelClient).toHaveBeenCalledTimes(1)
+    expect(confirmStillActive).toHaveBeenCalledTimes(1)
+
+    const last = await client.callTool({ name, arguments: { cursor: page.nextCursor } })
+    expect(last).toMatchObject({
+      isError: false,
+      structuredContent: { playlistId, items: [], nextCursor: null },
+    })
+    expectRequests(3, [
+      [null, 'api-key'],
+      [null, 'oauth'],
+      ['next-page', 'oauth'],
+    ])
+    expect(getActiveChannelClient).toHaveBeenCalledTimes(2)
+    expect(confirmStillActive).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(
+    caseRows(cases.cursorAuthentication, {
+      apiKey: { channelId: null, method: 'api-key', channelReads: 0 },
+      legacyOAuth: {
+        channelId: 'channel-a',
+        method: 'oauth',
+        channelReads: 2,
+      },
+    } as const),
+  )('$name', async ({ data: { channelId, method, channelReads } }) => {
+    // Use the v1.0.0 field order independently of the current cursor encoder.
+    const payload = {
+      version: 1,
+      channelId,
+      pageSize: 3,
+      pageToken: 'page-2',
+      tool: name,
+      playlistId,
+    }
+    const cursor = Buffer.from(JSON.stringify(payload)).toString('base64url')
+    fetchPage.mockReset()
+    sendToGoogle
+      .mockResolvedValueOnce(
+        Response.json({ items: [{ snippet: { title: 'Second page' } }], nextPageToken: 'page-3' }),
+      )
+      .mockResolvedValueOnce(Response.json({ items: [] }))
+
+    const second = await client.callTool({ name, arguments: { cursor } })
+    const page = listPlaylistItemsOutputSchema.parse(second.structuredContent)
+    assert(typeof page.nextCursor === 'string')
+    expect(page).toStrictEqual({
+      playlistId,
+      items: [{ videoId: null, title: 'Second page' }],
+      nextCursor: Buffer.from(JSON.stringify({ ...payload, pageToken: 'page-3' })).toString(
+        'base64url',
+      ),
+    })
+    const last = await client.callTool({ name, arguments: { cursor: page.nextCursor } })
+    expect(last).toMatchObject({
+      isError: false,
+      structuredContent: { playlistId, items: [], nextCursor: null },
+    })
+
+    expectRequests(3, [
+      ['page-2', method],
+      ['page-3', method],
+    ])
+    expect(getActiveChannelClient).toHaveBeenCalledTimes(channelReads)
+    expect(confirmStillActive).toHaveBeenCalledTimes(channelReads)
   })
 
   it.each(
@@ -162,6 +317,11 @@ describe('registerListPlaylistItems', () => {
   })
 
   it(caseTitle(cases.reconnect), async () => {
+    fetchPage.mockReset()
+    sendToGoogle
+      .mockResolvedValueOnce(googleError(403, 'playlistItemsNotAccessible'))
+      .mockResolvedValueOnce(googleError(403, 'playlistItemsNotAccessible'))
+      .mockResolvedValueOnce(Response.json({ items: [] }))
     getActiveChannelClient.mockResolvedValueOnce(
       failure(EN.AUTH_CONNECTION_REQUIRED, {
         params: { loginCommand: 'auth login --client-file <path>' },
@@ -173,27 +333,92 @@ describe('registerListPlaylistItems', () => {
       failed,
       'Run youtube-mcp-server auth login --client-file <path>. [3201]',
     )
-    expect(fetchPage).not.toHaveBeenCalled()
+    expectRequests(50, [[null, 'api-key']])
     const retried = await client.callTool(request)
     expect(retried).toMatchObject({
       isError: false,
       structuredContent: { playlistId, items: [], nextCursor: null },
     })
     expect(getActiveChannelClient).toHaveBeenCalledTimes(2)
-    expect(fetchPage).toHaveBeenCalledExactlyOnceWith(
-      { playlistId, pageSize: 50 },
-      youtubeClient,
-      expect.any(AbortSignal),
-    )
+    expectRequests(50, [
+      [null, 'api-key'],
+      [null, 'api-key'],
+      [null, 'oauth'],
+    ])
   })
 
-  it(caseTitle(cases.unavailable), async () => {
-    fetchPage.mockResolvedValueOnce(
-      failure(EN.PLAYLIST_UNAVAILABLE, { params: { httpStatus: 403 } }),
-    )
+  it.each(
+    caseRows(cases.keyFailure, {
+      forbidden: { status: 403, reason: 'forbidden', code: 3009 },
+      genericNotFound: { status: 404, reason: 'notFound', code: 3003 },
+      quota: { status: 403, reason: 'quotaExceeded', code: 3007 },
+      invalidKey: { status: 400, reason: 'keyInvalid', code: 3008 },
+    }),
+  )('$name', async ({ data: { status, reason, code } }) => {
+    fetchPage.mockReset()
+    sendToGoogle.mockResolvedValueOnce(googleError(status, reason))
+
+    const result = await client.callTool({ name, arguments: { playlist: playlistId } })
+    expectMcpErrorContaining(result, `[${code}]`)
+    expectRequests(50, [[null, 'api-key']])
+    expect(getActiveChannelClient).not.toHaveBeenCalled()
+    expect(confirmStillActive).not.toHaveBeenCalled()
+  })
+
+  it.each(
+    caseRows(cases.unavailable, {
+      accessDenied: {
+        httpStatus: 403,
+        googleReason: 'playlistItemsNotAccessible',
+        reason: 'access-denied',
+        retries: true,
+      },
+      notFound: {
+        httpStatus: 404,
+        googleReason: 'playlistNotFound',
+        reason: 'not-found',
+        retries: true,
+      },
+      unsupported: {
+        httpStatus: 403,
+        googleReason: 'watchLaterNotAccessible',
+        reason: 'unsupported',
+        retries: false,
+      },
+    }),
+  )('$name', async ({ data: { httpStatus, googleReason, reason, retries } }) => {
+    // Run the real page fetch and provide the error at the SDK's HTTP boundary.
+    fetchPage.mockReset()
+    sendToGoogle.mockResolvedValueOnce(googleError(httpStatus, googleReason))
+    if (retries) {
+      sendToGoogle.mockResolvedValueOnce(googleError(httpStatus, googleReason))
+    }
     const response = await client.callTool({ name, arguments: { playlist: playlistId } })
-    const message = expectMcpErrorContaining(response, 'The requested playlist is unavailable.')
-    expect(message).toContain('[3206]')
+
+    expectRequests(
+      50,
+      retries
+        ? [
+            [null, 'api-key'],
+            [null, 'oauth'],
+          ]
+        : [[null, 'api-key']],
+    )
+    expect(getActiveChannelClient).toHaveBeenCalledTimes(retries ? 1 : 0)
+    expect(confirmStillActive).not.toHaveBeenCalled()
+    expect(vi.mocked(logger.info).mock.lastCall?.[1]).toMatchObject({
+      outcome: 'failure',
+      error: { name: EN.PLAYLIST_UNAVAILABLE, code: 3206, params: { httpStatus, reason } },
+    })
+    expect(response).toStrictEqual({
+      isError: true,
+      content: [
+        {
+          type: 'text',
+          text: 'The requested playlist is unavailable. Check the playlist ID or URL and the selected YouTube channel. [3206]',
+        },
+      ],
+    })
   })
 
   it(caseTitle(cases.invalidOutput), async () => {
@@ -209,7 +434,7 @@ describe('registerListPlaylistItems', () => {
       finish = resolve
     })
     const started = new Promise<AbortSignal>((resolve) => {
-      fetchPage.mockImplementationOnce(async (_request, _client, signal) => {
+      fetchPage.mockImplementationOnce(async (_request, _client, _authMethod, signal) => {
         resolve(signal)
         await pendingFetch
         return success(empty)
@@ -224,8 +449,8 @@ describe('registerListPlaylistItems', () => {
     try {
       const signal = await started
       expect(runTool.mock.calls[0]?.[1]).toBe(signal)
-      expect(getActiveChannelClient.mock.calls[0]?.[0]).toBe('read')
-      expect(getActiveChannelClient.mock.calls[0]?.[1]).toBe(signal)
+      expect(fetchPage.mock.calls[0]?.[2]).toBe('api-key')
+      expect(getActiveChannelClient).not.toHaveBeenCalled()
       expect(signal.aborted).toBe(false)
       controller.abort()
       await rejected

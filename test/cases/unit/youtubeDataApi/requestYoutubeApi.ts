@@ -306,7 +306,7 @@ export const requestYoutubeApiSuite = {
     },
     playlistHttp: {
       id: 'unit.requestYoutubeApi.playlistHttp',
-      title: 'uses the playlist method and page token context when classifying the response',
+      title: 'classifies listing responses by method, authentication, and page token presence',
       condition: 'The SDK returns an HTTP error stream containing a reason and private text.',
       expectedResult:
         'Calls the SDK once, closes the body, and excludes the cause and private text from the error and debug logs.',
@@ -326,18 +326,42 @@ export const requestYoutubeApiSuite = {
         playlistItems: {
           label: 'requested playlist unavailable',
           condition: 'playlistItems.list receives HTTP 404 with playlistNotFound.',
-          expectedResult: 'Returns 3206 with only httpStatus 404 in params.',
+          expectedResult: 'Returns 3206 with httpStatus 404 and the not-found reason in params.',
         },
         myPlaylists: {
           label: 'owned playlists with the same response',
           condition: 'playlists.list receives HTTP 404 with playlistNotFound.',
           expectedResult: 'Returns 3003 with only httpStatus 404 in params.',
         },
+        apiKeyInvalid: {
+          label: 'invalid API key',
+          condition: 'An API-key playlistItems.list request receives HTTP 400 with keyInvalid.',
+          expectedResult: 'Returns 3008 with only httpStatus 400 in params.',
+        },
+        oauthKeyReason: {
+          label: 'key error reason on an OAuth request',
+          condition:
+            'An OAuth playlistItems.list request receives the same HTTP 400 with keyInvalid.',
+          expectedResult: 'Returns 3003 with only httpStatus 400 in params.',
+        },
+        apiKeyPlaylistUnavailable: {
+          label: 'API-key access denied for the requested playlist',
+          condition:
+            'An API-key playlistItems.list request receives HTTP 403 with playlistItemsNotAccessible.',
+          expectedResult:
+            'Returns 3206 with httpStatus 403 and the access-denied reason in params.',
+        },
+        apiKeyNextPage: {
+          label: 'invalid continuation token on an API-key request',
+          condition:
+            'An API-key playlistItems.list request with a token receives HTTP 400 with invalidPageToken.',
+          expectedResult: 'Returns 2008 with empty params.',
+        },
       },
     },
     playlistPrivateCause: {
       id: 'unit.requestYoutubeApi.playlistPrivateCause',
-      title: 'omits private causes from OAuth playlist requests',
+      title: 'omits private causes from OAuth and API-key playlist requests',
       condition: 'The SDK or response stream fails with private diagnostic text.',
       expectedResult:
         'Calls the SDK once and returns empty params with no cause property. The public message and debug logs exclude the private text.',
@@ -349,7 +373,17 @@ export const requestYoutubeApiSuite = {
         },
         bodyStream: {
           label: 'response body failure',
-          condition: 'The successful playlistItems.list response stream fails during reading.',
+          condition: 'The OAuth playlistItems.list response stream fails during reading.',
+          expectedResult: 'Returns YOUTUBE_BODY_ERROR (3004).',
+        },
+        apiKeyNetwork: {
+          label: 'API-key SDK rejection',
+          condition: 'The SDK rejects a playlistItems.list request using an API key.',
+          expectedResult: 'Returns YOUTUBE_NETWORK_ERROR (3002).',
+        },
+        apiKeyBodyStream: {
+          label: 'API-key response body failure',
+          condition: 'The API-key playlistItems.list response stream fails during reading.',
           expectedResult: 'Returns YOUTUBE_BODY_ERROR (3004).',
         },
       },

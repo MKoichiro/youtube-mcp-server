@@ -224,13 +224,23 @@ export const appErrorSuite = {
     },
     playlistUnavailable: {
       id: 'unit.errors.playlistUnavailable',
-      title: 'gives the same playlist recovery instructions and retains the upstream HTTP status',
-      condition: 'PLAYLIST_UNAVAILABLE is constructed with the status from the YouTube response.',
+      title: 'retains the playlist failure reason and HTTP status with the same public message',
+      condition: 'PLAYLIST_UNAVAILABLE is constructed with an HTTP status and an internal reason.',
       expectedResult:
-        'The code is 3206, the level is info, and the fixed message asks the user to check the playlist and channel. Only params records the status.',
+        'All reasons produce code 3206, level info, and the same playlist and channel guidance. The parameters retain both the HTTP status and the reason.',
       patterns: {
-        forbidden: { label: 'forbidden', condition: 'The HTTP status is 403.' },
-        notFound: { label: 'not found', condition: 'The HTTP status is 404.' },
+        forbidden: {
+          label: 'access denied',
+          condition: 'The status is 403 and the reason is access-denied.',
+        },
+        notFound: {
+          label: 'not found',
+          condition: 'The status is 404 and the reason is not-found.',
+        },
+        unsupported: {
+          label: 'unsupported listing',
+          condition: 'The status is 400 and the reason is unsupported.',
+        },
       },
     },
     transcriptClassification: {
@@ -561,6 +571,13 @@ export const appErrorSuite = {
       condition: 'AUTH_WRITE_SCOPE_NOT_GRANTED is constructed without options.',
       expectedResult:
         'Code 3233 and level warn accompany the auth login instruction for the selected channel. Params is empty and cause is absent.',
+    },
+    likedPlaylistIdUnavailable: {
+      id: 'unit.errors.likedPlaylistIdUnavailable',
+      title: 'reports that the selected channel has no available Liked videos playlist ID',
+      condition: 'LIKED_PLAYLIST_ID_UNAVAILABLE is constructed without options.',
+      expectedResult:
+        'Code 3234 and level info accompany the instruction to check Liked videos on YouTube. Params is empty and cause is absent.',
     },
     revocationUnconfirmed: {
       id: 'unit.errors.revocationUnconfirmed',

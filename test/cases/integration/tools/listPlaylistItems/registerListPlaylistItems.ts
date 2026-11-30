@@ -9,7 +9,7 @@ export const registerListPlaylistItemsSuite = {
       title: 'publishes the read-only playlist items tool before Google is connected',
       condition: 'An MCP client lists the registered tools.',
       expectedResult:
-        'The tool describes accessible playlists, order and pagination, publishes the first-page and continuation inputs and the page schema, and does not start the runner or read authorization.',
+        'The tool explains public reading without login, the eligible first-page OAuth retry, and how pagination preserves authentication, publishes the first-page and continuation inputs and the page schema, and does not start the runner or read authorization.',
     },
     pages: {
       id: 'integration.registerListPlaylistItems.pages',
@@ -17,13 +17,52 @@ export const registerListPlaylistItemsSuite = {
       condition:
         'The client requests a playlist with page size three, then passes only the returned cursor.',
       expectedResult:
-        'Both results contain the normalized playlist ID and preserve row order, duplicates and missing values in structured content and JSON text. Both calls request read access with the runner signal and the second request reuses the page size and list ID.',
+        'Both results contain the normalized playlist ID and preserve row order, duplicates and missing values in structured content and JSON text. Both HTTP requests use only the API key and the specified playlist and page size. The runner signal reaches the fetch and the active channel is never read or confirmed.',
       patterns: {
         id: { label: 'raw ID', condition: 'The first call specifies the playlist ID.' },
         url: {
           label: 'playlist URL',
           condition:
             'The first call specifies a YouTube playlist page URL with a sharing parameter.',
+        },
+      },
+    },
+    oauthFallback: {
+      id: 'integration.registerListPlaylistItems.oauthFallback',
+      title: 'reads the same first page once with OAuth and keeps OAuth for the continuation',
+      condition: 'The API key cannot access page one but the active channel can.',
+      expectedResult:
+        'The first MCP call issues a key request and one bearer request for the same playlist and page size without a page token. The returned cursor reads the next page using only the bearer token. Each OAuth read resolves and confirms the active channel once.',
+      patterns: {
+        denied: {
+          label: 'access denied',
+          condition: 'Google returns HTTP 403 with playlistItemsNotAccessible.',
+        },
+        missing: {
+          label: 'playlist not found',
+          condition: 'Google returns HTTP 404 with playlistNotFound.',
+        },
+      },
+    },
+    cursorAuthentication: {
+      id: 'integration.registerListPlaylistItems.cursorAuthentication',
+      title: 'continues through MCP with the credentials recorded in the cursor',
+      condition:
+        'The client submits a version 1 playlist cursor for page two and follows the returned cursor to page three.',
+      expectedResult:
+        'Both SDK requests preserve the playlist ID and size and use the expected page token. The response keeps the original channel ID in the next cursor and returns a null cursor on the final page.',
+      patterns: {
+        apiKey: {
+          label: 'API-key cursor',
+          condition: 'The cursor channel ID is null.',
+          expectedResult:
+            'Each HTTP request uses the API key without a bearer token. Neither request reads or confirms the active channel.',
+        },
+        legacyOAuth: {
+          label: 'v1.0.0 OAuth cursor',
+          condition: 'The cursor uses the v1.0.0 format and identifies the selected channel.',
+          expectedResult:
+            'Each HTTP request uses the bearer token without an API key. Both requests resolve and confirm the active channel.',
         },
       },
     },
@@ -52,16 +91,65 @@ export const registerListPlaylistItemsSuite = {
       id: 'integration.registerListPlaylistItems.reconnect',
       title: 'reads an empty list on the same connection after Google login',
       condition:
-        'The client requests the same playlist before and after authorization is available.',
+        'The key cannot read the playlist. The client requests it before and after authorization is available.',
       expectedResult:
-        'The first call returns login guidance and code 3201 without fetching. The retry returns the empty playlist page using the default size.',
+        'The first call returns login guidance and code 3201 after one key request. The retry attempts the key and then reads the empty page using OAuth and the default size.',
+    },
+    keyFailure: {
+      id: 'integration.registerListPlaylistItems.keyFailure',
+      title: 'returns the original API-key error without trying OAuth',
+      condition:
+        'Google rejects the initial API-key request for a reason that does not identify an inaccessible or missing playlist.',
+      expectedResult:
+        'One key request is sent, no active channel is read or confirmed, and the MCP error carries the original code.',
+      patterns: {
+        forbidden: {
+          label: 'generic permission failure',
+          condition: 'HTTP 403 carries forbidden.',
+          expectedResult: 'Returns 3009.',
+        },
+        genericNotFound: {
+          label: 'generic missing resource',
+          condition: 'HTTP 404 carries notFound.',
+          expectedResult: 'Returns 3003.',
+        },
+        quota: {
+          label: 'quota exceeded',
+          condition: 'HTTP 403 carries quotaExceeded.',
+          expectedResult: 'Returns 3007.',
+        },
+        invalidKey: {
+          label: 'invalid key',
+          condition: 'HTTP 400 carries keyInvalid.',
+          expectedResult: 'Returns 3008.',
+        },
+      },
     },
     unavailable: {
       id: 'integration.registerListPlaylistItems.unavailable',
-      title: 'distinguishes a denied playlist from an empty list',
-      condition: 'The page retrieval reports access denied.',
+      title:
+        'retains the unavailable playlist reason internally and returns the fixed public message',
+      condition:
+        'The Google HTTP response includes a playlist error reason and a private diagnostic.',
       expectedResult:
-        'The MCP failure contains the public playlist guidance and code 3206 with no structured content.',
+        'The first request uses the API key. Eligible failures trigger exactly one bearer request for the same page. An unsupported playlist returns immediately. The handler passes the status and classified reason to the runner. The MCP response contains only the error flag and a text block with the fixed message and code 3206.',
+      patterns: {
+        accessDenied: {
+          label: 'access denied',
+          condition: 'Google returns HTTP 403 with playlistItemsNotAccessible.',
+          expectedResult: 'The internal reason is access-denied.',
+        },
+        notFound: {
+          label: 'playlist not found',
+          condition: 'Google returns HTTP 404 with playlistNotFound.',
+          expectedResult: 'The internal reason is not-found.',
+        },
+        unsupported: {
+          label: 'unsupported playlist',
+          condition: 'Google returns HTTP 403 with watchLaterNotAccessible.',
+          expectedResult: 'The internal reason is unsupported.',
+        },
+      },
     },
     invalidOutput: {
       id: 'integration.registerListPlaylistItems.invalidOutput',
@@ -76,7 +164,7 @@ export const registerListPlaylistItemsSuite = {
       title: 'forwards client cancellation to playlist item retrieval',
       condition: 'The client aborts its request after item retrieval starts.',
       expectedResult:
-        'The client request rejects and the runner, authorization provider and retrieval observe the same aborted request signal.',
+        'The client request rejects and the runner and initial API-key fetch observe the same aborted request signal without reading the active channel.',
     },
   },
 } as const satisfies CaseSuite

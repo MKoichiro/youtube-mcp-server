@@ -4,6 +4,7 @@ import { type StreamMethodOptions, youtube, type youtube_v3 } from '@googleapis/
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { failure, success } from '#src/result/index'
+import type { PlaylistItemsAuthMethod } from '#src/youtubeDataApi/mapYoutubeApiError'
 import {
   fetchMyPlaylistsPage,
   fetchPlaylistItemsPage,
@@ -65,13 +66,19 @@ const listVideos = vi.spyOn(client.videos, 'list').mockImplementation(() => {
  * @param method - SDK method for the requested list.
  * @param request - Page size and optional continuation token.
  * @param signal - Signal that cancels this request.
+ * @param authMethod - Authentication used for playlist items. Defaults to OAuth for the existing listing cases.
  * @returns A promise resolving to the selected retrieval function's result.
  * @throws The promise rejects with the cancellation reason if the request is aborted.
  */
-const fetchPage = (method: Method, request: PlaylistPageRequest, signal: AbortSignal) =>
+const fetchPage = (
+  method: Method,
+  request: PlaylistPageRequest,
+  signal: AbortSignal,
+  authMethod: PlaylistItemsAuthMethod = 'oauth',
+) =>
   method === 'playlists.list'
     ? fetchMyPlaylistsPage(request, client, signal)
-    : fetchPlaylistItemsPage({ ...request, playlistId }, client, signal)
+    : fetchPlaylistItemsPage({ ...request, playlistId }, client, authMethod, signal)
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -80,12 +87,14 @@ beforeEach(() => {
 describe('fetchPlaylistPages', () => {
   it.each(
     caseRows(cases.fetch, {
-      firstPlaylists: { method: methods.playlists, continued: false },
-      nextPlaylists: { method: methods.playlists, continued: true },
-      firstItems: { method: methods.items, continued: false },
-      nextItems: { method: methods.items, continued: true },
-    }),
-  )('$name', async ({ data: { method, continued } }) => {
+      firstPlaylists: { method: methods.playlists, authMethod: 'oauth', continued: false },
+      nextPlaylists: { method: methods.playlists, authMethod: 'oauth', continued: true },
+      firstItems: { method: methods.items, authMethod: 'oauth', continued: false },
+      nextItems: { method: methods.items, authMethod: 'oauth', continued: true },
+      firstApiKeyItems: { method: methods.items, authMethod: 'api-key', continued: false },
+      nextApiKeyItems: { method: methods.items, authMethod: 'api-key', continued: true },
+    } as const),
+  )('$name', async ({ data: { method, authMethod, continued } }) => {
     const isMine = method === methods.playlists
     const tokenParams = continued ? { pageToken } : {}
     const signal = new AbortController().signal
@@ -113,10 +122,11 @@ describe('fetchPlaylistPages', () => {
       return success(raw)
     })
 
-    const result = await fetchPage(method, { pageSize: 3, ...tokenParams }, signal)
+    const result = await fetchPage(method, { pageSize: 3, ...tokenParams }, signal, authMethod)
 
     expect(requestApi).toHaveBeenCalledExactlyOnceWith(expect.any(Function), signal, {
       method,
+      authMethod,
       hasPageToken: continued,
     })
     expect(requestApi.mock.calls[0]?.[1]).toBe(signal)

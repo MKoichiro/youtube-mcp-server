@@ -1,5 +1,6 @@
 import type { youtube_v3 } from '@googleapis/youtube'
 
+import type { PlaylistItemsAuthMethod } from '#src/youtubeDataApi/mapYoutubeApiError'
 import { requestYoutubeApi } from '#src/youtubeDataApi/requestYoutubeApi'
 
 import {
@@ -38,7 +39,7 @@ export const fetchMyPlaylistsPage = async (
   const response = await requestYoutubeApi(
     (options) => youtubeClient.playlists.list(params, { ...options, redirect: 'error' }),
     signal,
-    { method: 'playlists.list', hasPageToken: params.pageToken !== undefined },
+    { method: 'playlists.list', authMethod: 'oauth', hasPageToken: params.pageToken !== undefined },
   )
   signal.throwIfAborted()
   if (!response.ok) {
@@ -51,7 +52,8 @@ export const fetchMyPlaylistsPage = async (
  * Fetches one page of playlist items using playlistItems.list.
  *
  * @param request - Normalized playlist ID, page size, and optional continuation token.
- * @param youtubeClient - Client authorized for the channel selected for this request.
+ * @param youtubeClient - Client selected to retrieve this page.
+ * @param authMethod - Authentication method used by youtubeClient for this request.
  * @param signal - Request cancellation signal.
  * @returns A promise resolving to the ordered items and next token (null on the last page), a
  * retrieval failure, or error 3006 for a malformed response. An accessible empty playlist succeeds
@@ -61,6 +63,7 @@ export const fetchMyPlaylistsPage = async (
 export const fetchPlaylistItemsPage = async (
   request: PlaylistItemsPageRequest,
   youtubeClient: youtube_v3.Youtube,
+  authMethod: PlaylistItemsAuthMethod,
   signal: AbortSignal,
 ) => {
   const params = createPlaylistItemsListParams(
@@ -71,7 +74,7 @@ export const fetchPlaylistItemsPage = async (
   const response = await requestYoutubeApi(
     (options) => youtubeClient.playlistItems.list(params, { ...options, redirect: 'error' }),
     signal,
-    { method: 'playlistItems.list', hasPageToken: params.pageToken !== undefined },
+    { method: 'playlistItems.list', authMethod, hasPageToken: params.pageToken !== undefined },
   )
   signal.throwIfAborted()
   if (!response.ok) {

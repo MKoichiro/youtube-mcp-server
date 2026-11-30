@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { encodePlaylistCursor } from '#src/tools/playlistPagination/playlistCursorCodec'
 import {
+  resolveMyLikedVideosPageRequest,
   resolveMyPlaylistsPageRequest,
   resolvePlaylistItemsPageRequest,
 } from '#src/tools/playlistPagination/resolvePlaylistPageRequest'
@@ -27,6 +28,21 @@ const itemsCursor = encodePlaylistCursor({
   playlistId,
   ...page,
 })
+const likedVideosCursor = encodePlaylistCursor({
+  version: 1,
+  tool: 'list-my-liked-videos',
+  channelId,
+  playlistId: 'LL123',
+  ...page,
+})
+
+const apiKeyItemsCursor = encodePlaylistCursor({
+  version: 1,
+  tool: 'list-playlist-items',
+  channelId: null,
+  playlistId,
+  ...page,
+})
 
 describe('resolveMyPlaylistsPageRequest', () => {
   it.each(
@@ -43,6 +59,21 @@ describe('resolveMyPlaylistsPageRequest', () => {
   })
 })
 
+describe('resolveMyLikedVideosPageRequest', () => {
+  it.each(
+    caseRows(cases.firstLikedVideos, {
+      defaultSize: { input: {}, size: 50 },
+      minimum: { input: { pageSize: 1 }, size: 1 },
+      maximum: { input: { pageSize: 50 }, size: 50 },
+    }),
+  )('$name', ({ data }) => {
+    expect(resolveMyLikedVideosPageRequest(data.input, channelId)).toStrictEqual({
+      ok: true,
+      data: { request: { pageSize: data.size } },
+    })
+  })
+})
+
 describe('resolvePlaylistItemsPageRequest', () => {
   it.each(
     caseRows(cases.firstItems, {
@@ -53,9 +84,9 @@ describe('resolvePlaylistItemsPageRequest', () => {
       },
     }),
   )('$name', ({ data }) => {
-    expect(resolvePlaylistItemsPageRequest(data.input, channelId)).toStrictEqual({
+    expect(resolvePlaylistItemsPageRequest(data.input)).toStrictEqual({
       ok: true,
-      data: { playlistId, pageSize: data.size },
+      data: { request: { playlistId, pageSize: data.size } },
     })
   })
 
@@ -65,9 +96,7 @@ describe('resolvePlaylistItemsPageRequest', () => {
       unsupported: 'https://example.com/playlist?list=PL123',
     }),
   )('$name', ({ data }) => {
-    const error = expectFailureResult(
-      resolvePlaylistItemsPageRequest({ playlist: data }, channelId),
-    )
+    const error = expectFailureResult(resolvePlaylistItemsPageRequest({ playlist: data }))
     expect(error.name).toBe('INPUT_INVALID_PLAYLIST')
     expect(error.code).toBe(2007)
   })
@@ -77,18 +106,24 @@ describe('playlist page continuation', () => {
   it.each(
     caseRows(cases.continuation, {
       playlists: {
-        resolve: resolveMyPlaylistsPageRequest,
-        cursor: playlistsCursor,
+        resolve: () => resolveMyPlaylistsPageRequest({ cursor: playlistsCursor }, channelId),
         expected: page,
       },
+      likedVideos: {
+        resolve: () => resolveMyLikedVideosPageRequest({ cursor: likedVideosCursor }, channelId),
+        expected: { request: page, cursorPlaylistId: 'LL123' },
+      },
       items: {
-        resolve: resolvePlaylistItemsPageRequest,
-        cursor: itemsCursor,
-        expected: { ...page, playlistId },
+        resolve: () => resolvePlaylistItemsPageRequest({ cursor: itemsCursor }),
+        expected: { request: { ...page, playlistId }, cursorChannelId: channelId },
+      },
+      apiKeyItems: {
+        resolve: () => resolvePlaylistItemsPageRequest({ cursor: apiKeyItemsCursor }),
+        expected: { request: { ...page, playlistId }, cursorChannelId: null },
       },
     }),
   )('$name', ({ data }) => {
-    expect(data.resolve({ cursor: data.cursor }, channelId)).toStrictEqual({
+    expect(data.resolve()).toStrictEqual({
       ok: true,
       data: data.expected,
     })
@@ -98,10 +133,29 @@ describe('playlist page continuation', () => {
     caseRows(cases.invalidCursor, {
       empty: '',
       malformed: 'not-a-valid-cursor',
+      nullLikedChannel: Buffer.from(
+        JSON.stringify({
+          version: 1,
+          channelId: null,
+          ...page,
+          tool: 'list-my-liked-videos',
+          playlistId: 'LL123',
+        }),
+      ).toString('base64url'),
+      missingLikedPlaylist: Buffer.from(
+        JSON.stringify({ version: 1, channelId, ...page, tool: 'list-my-liked-videos' }),
+      ).toString('base64url'),
+      missingChannel: Buffer.from(
+        JSON.stringify({ version: 1, ...page, tool: 'list-playlist-items', playlistId }),
+      ).toString('base64url'),
     }),
   )('$name', ({ data }) => {
-    for (const resolve of [resolveMyPlaylistsPageRequest, resolvePlaylistItemsPageRequest]) {
-      const error = expectFailureResult(resolve({ cursor: data }, channelId))
+    for (const result of [
+      resolveMyPlaylistsPageRequest({ cursor: data }, channelId),
+      resolvePlaylistItemsPageRequest({ cursor: data }),
+      resolveMyLikedVideosPageRequest({ cursor: data }, channelId),
+    ]) {
+      const error = expectFailureResult(result)
       expect(error.name).toBe('INPUT_INVALID_PLAYLIST_CURSOR')
       expect(error.code).toBe(2008)
     }
@@ -109,29 +163,21 @@ describe('playlist page continuation', () => {
 
   it.each(
     caseRows(cases.mismatch, {
-      itemsToPlaylists: {
-        resolve: resolveMyPlaylistsPageRequest,
-        cursor: itemsCursor,
-        activeChannel: channelId,
-      },
-      playlistsToItems: {
-        resolve: resolvePlaylistItemsPageRequest,
-        cursor: playlistsCursor,
-        activeChannel: channelId,
-      },
-      playlistsChannel: {
-        resolve: resolveMyPlaylistsPageRequest,
-        cursor: playlistsCursor,
-        activeChannel: 'uc123',
-      },
-      itemsChannel: {
-        resolve: resolvePlaylistItemsPageRequest,
-        cursor: itemsCursor,
-        activeChannel: 'uc123',
-      },
+      itemsToPlaylists: () => resolveMyPlaylistsPageRequest({ cursor: itemsCursor }, channelId),
+      playlistsToItems: () => resolvePlaylistItemsPageRequest({ cursor: playlistsCursor }),
+      likedToPlaylists: () =>
+        resolveMyPlaylistsPageRequest({ cursor: likedVideosCursor }, channelId),
+      likedToItems: () => resolvePlaylistItemsPageRequest({ cursor: likedVideosCursor }),
+      playlistsToLiked: () =>
+        resolveMyLikedVideosPageRequest({ cursor: playlistsCursor }, channelId),
+      itemsToLiked: () => resolveMyLikedVideosPageRequest({ cursor: itemsCursor }, channelId),
+      apiKeyItemsToLiked: () =>
+        resolveMyLikedVideosPageRequest({ cursor: apiKeyItemsCursor }, channelId),
+      likedChannel: () => resolveMyLikedVideosPageRequest({ cursor: likedVideosCursor }, 'uc123'),
+      playlistsChannel: () => resolveMyPlaylistsPageRequest({ cursor: playlistsCursor }, 'uc123'),
     }),
   )('$name', ({ data }) => {
-    const error = expectFailureResult(data.resolve({ cursor: data.cursor }, data.activeChannel))
+    const error = expectFailureResult(data())
     expect(error.name).toBe('INPUT_INVALID_PLAYLIST_CURSOR')
     expect(error.code).toBe(2008)
   })

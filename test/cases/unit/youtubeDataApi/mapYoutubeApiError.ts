@@ -1,4 +1,3 @@
-// cspell:words Unreg
 import type { CaseSuite } from '#test/cases/types'
 
 /** Case definitions for the corresponding test file. Keep IDs and pattern keys stable. */
@@ -53,7 +52,7 @@ export const mapYoutubeApiErrorSuite = {
       id: 'unit.mapYoutubeApiError.authReasons',
       title: 'classifies each supported authentication reason from both error formats',
       condition:
-        'HTTP 400 and 403 supply the reason in error.errors or a valid Google ErrorInfo entry.',
+        'Generic API-key requests and the first API-key playlist item request receive the same reason. HTTP 400 and 403 supply the reason in error.errors or a valid Google ErrorInfo entry.',
       expectedResult:
         'Returns AppError YOUTUBE_AUTH_ERROR (3008, error), with only the HTTP status in params and no cause.',
       patterns: {
@@ -75,7 +74,7 @@ export const mapYoutubeApiErrorSuite = {
       id: 'unit.mapYoutubeApiError.permissionReasons',
       title: 'classifies each supported permission reason from both error formats',
       condition:
-        'HTTP 400 and 403 supply the reason in error.errors or a valid Google ErrorInfo entry.',
+        'Generic API-key requests and the first API-key playlist item request receive the same reason. HTTP 400 and 403 supply the reason in error.errors or a valid Google ErrorInfo entry.',
       expectedResult:
         'Returns AppError YOUTUBE_PERMISSION_ERROR (3009, error), with only the HTTP status in params and no cause.',
       patterns: {
@@ -229,30 +228,42 @@ export const mapYoutubeApiErrorSuite = {
       id: 'unit.mapYoutubeApiError.playlistUnavailable',
       title: 'classifies only a matching playlist item status and reason',
       condition:
-        'Both list methods receive the same reason on the first and subsequent pages. The item method also receives a different HTTP status.',
+        'Both list methods receive the same reason on the first and subsequent pages. The item method uses both API-key and OAuth access and also receives a different HTTP status.',
       expectedResult:
-        'Only the matching item request returns 3206. The other method uses its status fallback and the mismatched status returns 3003.',
+        'Only the matching item request returns 3206 with the HTTP status and the internal reason. The other method uses its status fallback and the mismatched status returns 3003.',
       patterns: {
         unsupported: {
           label: 'unsupported operation',
           condition: 'HTTP 400 contains playlistOperationUnsupported.',
+          expectedResult: 'The playlist item error records unsupported.',
         },
         inaccessible: {
           label: 'inaccessible playlist',
           condition: 'HTTP 403 contains playlistItemsNotAccessible.',
+          expectedResult: 'The playlist item error records access-denied.',
         },
         history: {
           label: 'watch history',
           condition: 'HTTP 403 contains watchHistoryNotAccessible.',
+          expectedResult: 'The playlist item error records unsupported.',
         },
-        later: { label: 'watch later', condition: 'HTTP 403 contains watchLaterNotAccessible.' },
-        missing: { label: 'missing playlist', condition: 'HTTP 404 contains playlistNotFound.' },
+        later: {
+          label: 'watch later',
+          condition: 'HTTP 403 contains watchLaterNotAccessible.',
+          expectedResult: 'The playlist item error records unsupported.',
+        },
+        missing: {
+          label: 'missing playlist',
+          condition: 'HTTP 404 contains playlistNotFound.',
+          expectedResult: 'The playlist item error records not-found.',
+        },
       },
     },
     playlistCursor: {
       id: 'unit.mapYoutubeApiError.playlistCursor',
       title: 'classifies an upstream invalid page token for the actual page request',
-      condition: 'Both list methods receive invalidPageToken in Google ErrorInfo.',
+      condition:
+        'Both OAuth list methods and API-key playlist item requests receive invalidPageToken in Google ErrorInfo.',
       expectedResult: 'Only a continuation request with HTTP 400 returns 2008 and empty params.',
       patterns: {
         continued: {
@@ -276,11 +287,45 @@ export const mapYoutubeApiErrorSuite = {
         },
       },
     },
+    channelLookup: {
+      id: 'unit.mapYoutubeApiError.channelLookup',
+      title: 'classifies an authenticated channel lookup',
+      condition: 'The tool calls channels.list using OAuth and sends no page token.',
+      expectedResult:
+        'Returns the public error for the HTTP response with its status and no cause.',
+      patterns: {
+        unauthorized: {
+          label: 'key reason on an OAuth request',
+          condition: 'HTTP 401 contains keyInvalid.',
+          expectedResult: 'Returns HTTP error 3003.',
+        },
+        forbidden: {
+          label: 'playlist item access reason',
+          condition: 'HTTP 403 contains playlistItemsNotAccessible.',
+          expectedResult: 'Returns permission error 3009.',
+        },
+        missingPlaylist: {
+          label: 'missing playlist reason',
+          condition: 'HTTP 404 contains playlistNotFound.',
+          expectedResult: 'Returns HTTP error 3003.',
+        },
+        token: {
+          label: 'invalid token on a first-page request',
+          condition: 'HTTP 400 contains invalidPageToken.',
+          expectedResult: 'Returns HTTP error 3003.',
+        },
+        quota: {
+          label: 'quota exceeded',
+          condition: 'HTTP 403 contains quotaExceeded.',
+          expectedResult: 'Returns quota error 3007.',
+        },
+      },
+    },
     playlistFallback: {
       id: 'unit.mapYoutubeApiError.playlistFallback',
       title: 'uses the appropriate HTTP or permission error for listing requests',
       condition:
-        'Both list methods receive a continued request failure with unrelated reasons in the body message.',
+        'Both OAuth list methods receive a continued request failure with unrelated reasons in the body message.',
       expectedResult: 'Uses the HTTP status and the structured reason to choose the public error.',
       patterns: {
         unauthorized: {
@@ -318,28 +363,29 @@ export const mapYoutubeApiErrorSuite = {
     playlistPriority: {
       id: 'unit.mapYoutubeApiError.playlistPriority',
       title: 'resolves competing reasons across both response formats',
-      condition: 'A continued playlist item request receives competing reasons in both orders.',
+      condition:
+        'API-key and OAuth playlist item requests receive the same response on a continued page. Competing reasons are supplied in both orders.',
       expectedResult:
         'Returns the highest priority classification without copying the response body.',
       patterns: {
         server: {
           label: 'server failure',
-          condition: 'HTTP 503 includes playlist and quota reasons.',
+          condition: 'HTTP 503 includes playlist, quota, and invalid key reasons.',
           expectedResult: 'Returns 3010.',
         },
         tooMany: {
           label: 'too many requests',
-          condition: 'HTTP 429 includes playlist and cursor reasons.',
+          condition: 'HTTP 429 includes playlist, cursor, and invalid key reasons.',
           expectedResult: 'Returns 3011.',
         },
         quota: {
           label: 'quota before rate or playlist',
-          condition: 'HTTP 403 includes playlist, rate and quota reasons.',
+          condition: 'HTTP 403 includes playlist, rate, quota, and invalid key reasons.',
           expectedResult: 'Returns 3007.',
         },
         rate: {
           label: 'rate before playlist',
-          condition: 'HTTP 403 includes playlist and rate reasons.',
+          condition: 'HTTP 403 includes playlist, rate, and disabled service reasons.',
           expectedResult: 'Returns 3011.',
         },
         cursor: {
@@ -350,7 +396,55 @@ export const mapYoutubeApiErrorSuite = {
         playlist: {
           label: 'playlist before general permission',
           condition: 'HTTP 403 includes forbidden and playlistItemsNotAccessible.',
-          expectedResult: 'Returns 3206.',
+          expectedResult: 'Returns 3206 with reason access-denied.',
+        },
+        unauthorized: {
+          label: 'unauthorized response',
+          condition: 'HTTP 401 includes a reason that does not identify a key error.',
+          expectedResult: 'API-key access returns 3008. OAuth returns 3003.',
+        },
+        badKeyWithDenial: {
+          label: 'invalid key before a key restriction or playlist denial',
+          condition:
+            'HTTP 403 includes playlistItemsNotAccessible, API_KEY_SERVICE_BLOCKED, and keyInvalid.',
+          expectedResult:
+            'API-key access returns 3008. OAuth returns 3206 with reason access-denied.',
+        },
+        configWithDenial: {
+          label: 'key restriction before playlist denial',
+          condition: 'HTTP 403 includes playlistItemsNotAccessible and API_KEY_IP_ADDRESS_BLOCKED.',
+          expectedResult:
+            'API-key access returns 3009. OAuth returns 3206 with reason access-denied.',
+        },
+        badKeyWithCursor: {
+          label: 'invalid key before an invalid page token',
+          condition: 'HTTP 400 includes invalidPageToken and API_KEY_INVALID.',
+          expectedResult: 'API-key access returns 3008. OAuth returns 2008.',
+        },
+        configWithCursor: {
+          label: 'service configuration before an invalid page token',
+          condition: 'HTTP 400 includes SERVICE_DISABLED and invalidPageToken.',
+          expectedResult: 'API-key access returns 3009. OAuth returns 2008.',
+        },
+        permissionWithDenial: {
+          label: 'playlist denial before general permission',
+          condition: 'HTTP 403 includes insufficientPermissions and playlistItemsNotAccessible.',
+          expectedResult: 'Both methods return 3206 with reason access-denied.',
+        },
+        keyOnNotFound: {
+          label: 'playlist missing with a key reason on HTTP 404',
+          condition: 'HTTP 404 includes playlistNotFound and API_KEY_INVALID.',
+          expectedResult: 'Both methods return 3206 with reason not-found.',
+        },
+        history: {
+          label: 'watch history before access denial',
+          condition: 'HTTP 403 includes watchHistoryNotAccessible and playlistItemsNotAccessible.',
+          expectedResult: 'Returns 3206 with reason unsupported in either order.',
+        },
+        later: {
+          label: 'watch later before access denial',
+          condition: 'HTTP 403 includes watchLaterNotAccessible and playlistItemsNotAccessible.',
+          expectedResult: 'Returns 3206 with reason unsupported in either order.',
         },
       },
     },

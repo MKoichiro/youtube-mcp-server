@@ -11,24 +11,38 @@ const commonFields = {
   pageToken: z.string().min(1),
 }
 
+// cspell:ignore CAMQAA
 /**
- * Validates the fields required to retrieve the next page for each playlist tool. An item listing
- * also requires its playlist ID.
+ * Validates the fields for a playlist tool's next page. Both item listings require a playlist ID.
+ * OAuth cursors require a channel ID. Only list-playlist-items accepts null for API key access.
  *
  * @example
  * ```json
- * { "version": 1, "channelId": "UC123", "pageSize": 3, "pageToken": "next-page", "tool": "list-my-playlists" }
+ * { "version": 1, "channelId": "UC123", "pageSize": 3, "pageToken": "CAMQAA", "tool": "list-my-playlists" }
  * ```
  *
  * @example
  * ```json
  * {
  *   "version": 1,
- *   "channelId": "UC123",
+ *   "channelId": null,
  *   "pageSize": 3,
- *   "pageToken": "next-page",
+ *   "pageToken": "CAMQAA",
  *   "tool": "list-playlist-items",
  *   "playlistId": "PL123"
+ * }
+ * ```
+ *
+ * @example
+ * Continue listing the selected channel's Liked videos.
+ * ```json
+ * {
+ *   "version": 1,
+ *   "channelId": "UC123",
+ *   "pageSize": 3,
+ *   "pageToken": "CAMQAA",
+ *   "tool": "list-my-liked-videos",
+ *   "playlistId": "LL123"
  * }
  * ```
  */
@@ -36,7 +50,13 @@ export const playlistCursorSchema = z.discriminatedUnion('tool', [
   z.strictObject({ ...commonFields, tool: z.literal('list-my-playlists') }),
   z.strictObject({
     ...commonFields,
+    channelId: commonFields.channelId.nullable(),
     tool: z.literal('list-playlist-items'),
+    playlistId: z.string().regex(PLAYLIST_ID_REGEX),
+  }),
+  z.strictObject({
+    ...commonFields,
+    tool: z.literal('list-my-liked-videos'),
     playlistId: z.string().regex(PLAYLIST_ID_REGEX),
   }),
 ])
@@ -60,8 +80,8 @@ const serializeCursor = (payload: PlaylistCursorPayload): string =>
 /**
  * Validates and encodes the conditions for the next page.
  *
- * @param payload - Tool name, active channel, page size, and API token, plus the playlist ID for an
- * item listing.
+ * @param payload - Tool name, channel ID (null for API key access), page size, and next page token,
+ * plus the playlist ID for an item listing.
  * @returns The cursor to publish as nextCursor.
  * @throws A ZodError if the fields fail validation.
  */
@@ -72,7 +92,9 @@ export const encodePlaylistCursor = (payload: PlaylistCursorPayload): string =>
  * Decodes the previous page's cursor and validates its canonical encoding.
  *
  * @remarks
- * The request resolver checks that its tool and channel match the current request.
+ * The tool using the cursor must match the tool name and, for OAuth, the selected channel.
+ * For list-my-liked-videos, it must also compare the playlist ID with the current channel's
+ * Liked videos playlist ID before retrieving the next page.
  *
  * @param cursor - Cursor copied from nextCursor in the previous response.
  * @returns The validated fields, or null for an invalid cursor or a different encoding of the same fields.

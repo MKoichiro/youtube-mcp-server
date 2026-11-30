@@ -7,7 +7,7 @@ export const parseLoginChannelSuite = {
     metadata: {
       id: 'unit.parseLoginChannel.metadata',
       title: 'accepts one named channel on a complete page',
-      condition: 'The page contains one valid channel.',
+      condition: 'The channel has a valid ID and title and a malformed liked playlist ID.',
       expectedResult: 'Returns exactly its ID and its original display name.',
       patterns: {
         omitted: { label: 'no page metadata', condition: 'The page omits all pagination details.' },

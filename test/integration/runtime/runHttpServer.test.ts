@@ -1,3 +1,4 @@
+import { youtube } from '@googleapis/youtube'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import type { OAuth2ClientOptions } from 'google-auth-library'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,7 +13,6 @@ import { createHttpRunner } from '#src/runtime/runHttpServer'
 import { fetchVideoSubtitles } from '#src/tools/getVideoTranscript/fetchVideoSubtitles'
 import { getVideoTranscriptOutputSchema } from '#src/tools/getVideoTranscript/schema/structuredContentSchema'
 import { type HttpServerHandle, startHttpServer } from '#src/transport/http'
-import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { caseTitle } from '#test/cases/helpers'
 import { runHttpServerSuite } from '#test/cases/integration/runtime/runHttpServer'
 import { YTF } from '#test/fixtures/youtube'
@@ -174,10 +174,13 @@ const withHttpClient = async (run: (client: Client) => Promise<void>): Promise<v
     { name: 'runtime-http-test', version: '1.0.0' },
     { versionNegotiation: { mode: { pin: '2026-07-28' } } },
   )
-  runner.start(createYoutubeClient(YTF.API_KEY.DUMMY), {
-    youtubeApiKey: YTF.API_KEY.DUMMY,
-    http: { port: 0, allowedHostnames: ['127.0.0.1'], allowedOriginHostnames: ['localhost'] },
-  })
+  runner.start(
+    youtube({ version: 'v3', auth: YTF.API_KEY.DUMMY, fetchImplementation: sendToGoogle }),
+    {
+      youtubeApiKey: YTF.API_KEY.DUMMY,
+      http: { port: 0, allowedHostnames: ['127.0.0.1'], allowedOriginHostnames: ['localhost'] },
+    },
+  )
   try {
     const { host, port, path } = await listening.promise
     await client.connect(
@@ -260,6 +263,12 @@ describe('HTTP runner', () => {
         }),
       )
       .mockResolvedValueOnce(
+        Response.json(
+          { error: { errors: [{ reason: 'playlistItemsNotAccessible' }] } },
+          { status: 403 },
+        ),
+      )
+      .mockResolvedValueOnce(
         Response.json({
           items: [{ snippet: { title: 'First', resourceId: { videoId: YTF.VIDEO_ID.DEFAULT } } }],
         }),
@@ -292,14 +301,20 @@ describe('HTTP runner', () => {
       })
       expect(resolveAuthStore).toHaveBeenCalledOnce()
       expect(withWriteLock).toHaveBeenCalledOnce()
-      expect(
-        sendToGoogle.mock.calls.map(
-          ([input]) => new URL(input instanceof Request ? input.url : input).pathname,
-        ),
-      ).toEqual(['/token', '/youtube/v3/playlists', '/youtube/v3/playlistItems'])
-      for (const [, options] of sendToGoogle.mock.calls.slice(1)) {
-        expect(new Headers(options?.headers).get('authorization')).toBe('Bearer test-access')
-      }
+      const requests = sendToGoogle.mock.calls.map(([input, options]) => {
+        const url = new URL(input instanceof Request ? input.url : input)
+        return {
+          path: url.pathname,
+          key: url.searchParams.get('key'),
+          bearer: new Headers(options?.headers).get('authorization'),
+        }
+      })
+      expect(requests).toEqual([
+        { path: '/token', key: null, bearer: null },
+        { path: '/youtube/v3/playlists', key: null, bearer: 'Bearer test-access' },
+        { path: '/youtube/v3/playlistItems', key: YTF.API_KEY.DUMMY, bearer: null },
+        { path: '/youtube/v3/playlistItems', key: null, bearer: 'Bearer test-access' },
+      ])
     })
   })
 

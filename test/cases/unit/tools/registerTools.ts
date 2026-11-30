@@ -10,7 +10,7 @@ export const registerToolsSuite = {
       condition:
         'registerTools receives an MCP server and a shared set of dependencies for video information, transcripts and playlists.',
       expectedResult:
-        'All four tools use the same server and runner. Video info receives the supplied YouTube client, transcripts receive the original dependencies, and both playlist tools receive the same authorization function without calling it. The returned wait function belongs to this runner.',
+        'All four tools use the same server and runner. Video info and playlist items receive the shared API-key client. Transcripts receive the original dependencies. Both playlist tools receive the same authorization function without calling it. The returned wait function belongs to this runner.',
     },
   },
 } as const satisfies CaseSuite

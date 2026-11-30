@@ -33,7 +33,11 @@ export const createMcpServerSuite = {
           label: 'owned playlists',
           condition: 'The pending tool is list-my-playlists.',
         },
-        items: { label: 'playlist items', condition: 'The pending tool is list-playlist-items.' },
+        items: {
+          label: 'playlist items',
+          condition:
+            'The pending list-playlist-items continuation uses an OAuth cursor and sends no API-key request.',
+        },
       },
     },
     rejectsCreationDuringShutdown: {

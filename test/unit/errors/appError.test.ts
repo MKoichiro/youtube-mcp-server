@@ -223,11 +223,12 @@ describe('AppError', () => {
 
   it.each(
     caseRows(cases.playlistUnavailable, {
-      forbidden: 403,
-      notFound: 404,
-    }),
-  )('$name', ({ data: httpStatus }) => {
-    const error = new AppError('PLAYLIST_UNAVAILABLE', { params: { httpStatus } })
+      forbidden: { httpStatus: 403, reason: 'access-denied' },
+      notFound: { httpStatus: 404, reason: 'not-found' },
+      unsupported: { httpStatus: 400, reason: 'unsupported' },
+    } as const),
+  )('$name', ({ data: { httpStatus, reason } }) => {
+    const error = new AppError('PLAYLIST_UNAVAILABLE', { params: { httpStatus, reason } })
 
     expect(error.name).toBe('PLAYLIST_UNAVAILABLE')
     expect(error.code).toBe(3206)
@@ -235,7 +236,7 @@ describe('AppError', () => {
     expect(error.message).toBe(
       'The requested playlist is unavailable. Check the playlist ID or URL and the selected YouTube channel.',
     )
-    expect(error.params).toStrictEqual({ httpStatus })
+    expect(error.params).toStrictEqual({ httpStatus, reason })
   })
 
   it.each(
@@ -609,6 +610,19 @@ describe('AppError', () => {
     expect(error.level).toBe('warn')
     expect(error.message).toBe(
       'YouTube write access was not granted. Run youtube-mcp-server auth login and grant write access for the selected channel.',
+    )
+    expect(error.params).toStrictEqual({})
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+  })
+
+  it(caseTitle(cases.likedPlaylistIdUnavailable), () => {
+    const error = new AppError('LIKED_PLAYLIST_ID_UNAVAILABLE')
+
+    expect(error.name).toBe('LIKED_PLAYLIST_ID_UNAVAILABLE')
+    expect(error.code).toBe(3234)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(
+      'The YouTube API did not provide a Liked videos playlist ID for the selected channel. Check Liked videos on YouTube.',
     )
     expect(error.params).toStrictEqual({})
     expect(Object.hasOwn(error, 'cause')).toBe(false)

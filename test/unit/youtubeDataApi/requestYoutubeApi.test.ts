@@ -520,32 +520,60 @@ describe('requestYoutubeApi boundaries', () => {
   it.each(
     caseRows(cases.playlistHttp, {
       nextPage: {
-        context: { method: 'playlists.list', hasPageToken: true },
+        context: { method: 'playlists.list', authMethod: 'oauth', hasPageToken: true },
         status: 400,
         reason: 'invalidPageToken',
         code: 2008,
         params: {},
       },
       firstPage: {
-        context: { method: 'playlists.list', hasPageToken: false },
+        context: { method: 'playlists.list', authMethod: 'oauth', hasPageToken: false },
         status: 400,
         reason: 'invalidPageToken',
         code: 3003,
         params: { httpStatus: 400 },
       },
       playlistItems: {
-        context: { method: 'playlistItems.list', hasPageToken: false },
+        context: { method: 'playlistItems.list', authMethod: 'oauth', hasPageToken: false },
         status: 404,
         reason: 'playlistNotFound',
         code: 3206,
-        params: { httpStatus: 404 },
+        params: { httpStatus: 404, reason: 'not-found' },
       },
       myPlaylists: {
-        context: { method: 'playlists.list', hasPageToken: false },
+        context: { method: 'playlists.list', authMethod: 'oauth', hasPageToken: false },
         status: 404,
         reason: 'playlistNotFound',
         code: 3003,
         params: { httpStatus: 404 },
+      },
+      apiKeyInvalid: {
+        context: { method: 'playlistItems.list', authMethod: 'api-key', hasPageToken: false },
+        status: 400,
+        reason: 'keyInvalid',
+        code: 3008,
+        params: { httpStatus: 400 },
+      },
+      oauthKeyReason: {
+        context: { method: 'playlistItems.list', authMethod: 'oauth', hasPageToken: false },
+        status: 400,
+        reason: 'keyInvalid',
+        code: 3003,
+        params: { httpStatus: 400 },
+      },
+      apiKeyPlaylistUnavailable: {
+        context: { method: 'playlistItems.list', authMethod: 'api-key', hasPageToken: false },
+        status: 403,
+        reason: 'playlistItemsNotAccessible',
+        code: 3206,
+        params: { httpStatus: 403, reason: 'access-denied' },
+      },
+      apiKeyNextPage: {
+        context: { method: 'playlistItems.list', authMethod: 'api-key', hasPageToken: true },
+        status: 400,
+        reason: 'invalidPageToken',
+        code: 2008,
+        params: {},
       },
     } as const),
   )('$name', async ({ data: { context, status, reason, code, params } }) => {
@@ -567,33 +595,35 @@ describe('requestYoutubeApi boundaries', () => {
   it.each(
     caseRows(cases.playlistPrivateCause, {
       network: {
-        method: 'playlists.list',
+        context: { method: 'playlists.list', authMethod: 'oauth', hasPageToken: false },
+        stage: 'request',
         code: 3002,
-        /**
-         * Arranges an SDK failure for an OAuth request.
-         *
-         * @param cause - Error used as the rejection reason.
-         * @returns The configured SDK mock.
-         */
-        arrange: (cause: Error) => callMock.mockRejectedValue(cause),
       },
       bodyStream: {
-        method: 'playlistItems.list',
+        context: { method: 'playlistItems.list', authMethod: 'oauth', hasPageToken: false },
+        stage: 'body',
         code: 3004,
-        /**
-         * Arranges a body read failure for an OAuth response.
-         *
-         * @param cause - Error emitted by the response stream.
-         * @returns The configured SDK mock.
-         */
-        arrange: (cause: Error) =>
-          callMock.mockResolvedValue({ status: 200, data: createFailingBody(cause) }),
+      },
+      apiKeyNetwork: {
+        context: { method: 'playlistItems.list', authMethod: 'api-key', hasPageToken: false },
+        stage: 'request',
+        code: 3002,
+      },
+      apiKeyBodyStream: {
+        context: { method: 'playlistItems.list', authMethod: 'api-key', hasPageToken: false },
+        stage: 'body',
+        code: 3004,
       },
     } as const),
-  )('$name', async ({ data: { method, code, arrange } }) => {
-    arrange(new Error('private-playlist-oauth-diagnostic'))
+  )('$name', async ({ data: { context, stage, code } }) => {
+    const cause = new Error('private-playlist-diagnostic')
+    if (stage === 'request') {
+      callMock.mockRejectedValue(cause)
+    } else {
+      callMock.mockResolvedValue({ status: 200, data: createFailingBody(cause) })
+    }
 
-    const error = expectFailureResult(await request(undefined, { method, hasPageToken: false }))
+    const error = expectFailureResult(await request(undefined, context))
     expect(error.code).toBe(code)
     expect(error.params).toEqual({})
     expect(Object.hasOwn(error, 'cause')).toBe(false)
