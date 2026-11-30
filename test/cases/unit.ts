@@ -62,6 +62,12 @@ import { resultSuite } from './unit/result/result.ts'
 import { createDuplicateErrorCheckSuite } from './unit/runtime/createDuplicateErrorCheck.ts'
 import { processShutdownSuite } from './unit/runtime/processShutdown.ts'
 import { mcpServerLifecycleSuite } from './unit/server/lifecycle.ts'
+import { handleAddVideosToPlaylistSuite } from './unit/tools/addVideosToPlaylist/handleAddVideosToPlaylist.ts'
+import { addVideosToPlaylistInputSchemaSuite } from './unit/tools/addVideosToPlaylist/schema/inputSchema.ts'
+import { addVideosToPlaylistOutputSchemaSuite } from './unit/tools/addVideosToPlaylist/schema/structuredContentSchema.ts'
+import { handleCreatePlaylistSuite } from './unit/tools/createPlaylist/handleCreatePlaylist.ts'
+import { createPlaylistInputSchemaSuite } from './unit/tools/createPlaylist/schema/inputSchema.ts'
+import { createPlaylistOutputSchemaSuite } from './unit/tools/createPlaylist/schema/structuredContentSchema.ts'
 import { createToolDependenciesSuite } from './unit/tools/createToolDependencies.ts'
 import { createVideosRequestSuite } from './unit/tools/getVideoInfo/createVideosRequest.ts'
 import { handleGetVideoInfoSuite } from './unit/tools/getVideoInfo/handleGetVideoInfo.ts'
@@ -96,12 +102,19 @@ import { runToolSuite } from './unit/tools/runTool.ts'
 import { fetchDefaultAudioLanguageSuite } from './unit/youtubeDataApi/audioLanguage/fetchDefaultAudioLanguage.ts'
 import { parseLikedPlaylistIdSuite } from './unit/youtubeDataApi/channels/parseLikedPlaylistId.ts'
 import { parseSingleChannelSuite } from './unit/youtubeDataApi/channels/parseSingleChannel.ts'
+import { mapPlaylistInsertFailureSuite } from './unit/youtubeDataApi/mapPlaylistInsertFailure.ts'
 import { mapYoutubeApiErrorSuite } from './unit/youtubeDataApi/mapYoutubeApiError.ts'
+import { addVideoToPlaylistSuite } from './unit/youtubeDataApi/playlists/addVideoToPlaylist.ts'
+import { confirmPlaylistWriteTargetSuite } from './unit/youtubeDataApi/playlists/confirmPlaylistWriteTarget.ts'
+import { createPlaylistSuite } from './unit/youtubeDataApi/playlists/createPlaylist.ts'
 import { createPlaylistListParamsSuite } from './unit/youtubeDataApi/playlists/createPlaylistListParams.ts'
+import { fetchOwnedPlaylistIdsPageSuite } from './unit/youtubeDataApi/playlists/fetchOwnedPlaylistIdsPage.ts'
 import { fetchPlaylistPagesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistPages.ts'
 import { parsePlaylistResponsesSuite } from './unit/youtubeDataApi/playlists/parsePlaylistResponses.ts'
+import { sendPlaylistInsertSuite } from './unit/youtubeDataApi/playlists/sendPlaylistInsert.ts'
 import { requestYoutubeApiSuite } from './unit/youtubeDataApi/requestYoutubeApi.ts'
 import { requestYoutubeApiCancellationSuite } from './unit/youtubeDataApi/requestYoutubeApiCancellation.ts'
+import { sendYoutubeApiRequestSuite } from './unit/youtubeDataApi/sendYoutubeApiRequest.ts'
 import { captionSchemaSuite } from './unit/youtubeDataApi/videoInfo/captionSchema.ts'
 import { createVideosListParamsSuite } from './unit/youtubeDataApi/videoInfo/createVideosListParams.ts'
 import { durationSchemaSuite } from './unit/youtubeDataApi/videoInfo/durationSchema.ts'
@@ -195,6 +208,12 @@ export const unitCases = {
   logger: loggerSuite,
   loggingConfig: loggingConfigSuite,
   formatRecord: formatRecordSuite,
+  handleAddVideosToPlaylist: handleAddVideosToPlaylistSuite,
+  addVideosToPlaylistInputSchema: addVideosToPlaylistInputSchemaSuite,
+  addVideosToPlaylistOutputSchema: addVideosToPlaylistOutputSchemaSuite,
+  handleCreatePlaylist: handleCreatePlaylistSuite,
+  createPlaylistInputSchema: createPlaylistInputSchemaSuite,
+  createPlaylistOutputSchema: createPlaylistOutputSchemaSuite,
   createToolDependencies: createToolDependenciesSuite,
   registerTools: registerToolsSuite,
   runTool: runToolSuite,
@@ -222,11 +241,18 @@ export const unitCases = {
   durationSchema: durationSchemaSuite,
   parseLikedPlaylistId: parseLikedPlaylistIdSuite,
   parseSingleChannel: parseSingleChannelSuite,
+  addVideoToPlaylist: addVideoToPlaylistSuite,
+  confirmPlaylistWriteTarget: confirmPlaylistWriteTargetSuite,
+  createPlaylist: createPlaylistSuite,
   createPlaylistListParams: createPlaylistListParamsSuite,
+  fetchOwnedPlaylistIdsPage: fetchOwnedPlaylistIdsPageSuite,
   fetchPlaylistPages: fetchPlaylistPagesSuite,
   parsePlaylistResponses: parsePlaylistResponsesSuite,
+  sendPlaylistInsert: sendPlaylistInsertSuite,
   createVideosListParams: createVideosListParamsSuite,
   requestYoutubeApi: requestYoutubeApiSuite,
+  sendYoutubeApiRequest: sendYoutubeApiRequestSuite,
+  mapPlaylistInsertFailure: mapPlaylistInsertFailureSuite,
   mapYoutubeApiError: mapYoutubeApiErrorSuite,
   normalizePlaylistId: normalizePlaylistIdSuite,
   normalizeVideoId: normalizeVideoIdSuite,

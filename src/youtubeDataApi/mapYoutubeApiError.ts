@@ -2,6 +2,11 @@ import { z } from 'zod'
 
 import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 
+import type {
+  PlaylistInsertOutcome,
+  PlaylistInsertRequest,
+} from './playlists/sendPlaylistInsert.ts'
+
 /** Authentication method used by the client for a playlistItems.list request. */
 export type PlaylistItemsAuthMethod = 'api-key' | 'oauth'
 
@@ -26,6 +31,13 @@ export type YoutubeApiRequestContext =
       readonly authMethod: PlaylistItemsAuthMethod
       readonly hasPageToken: boolean
     }
+
+/** OAuth insert context used when mapping a rejection received after dispatch. */
+export type PlaylistInsertContext = {
+  readonly method: PlaylistInsertRequest['method']
+  readonly authMethod: 'oauth'
+  readonly hasPageToken: false
+}
 
 /**
  * Reads error arrays before validating their elements. Missing or malformed arrays default to empty.
@@ -123,6 +135,62 @@ const collectReasons = (body: unknown): Set<string> => {
   return reasons
 }
 
+const CREATION_REJECTIONS = [
+  { reason: 'maxPlaylistExceeded', detail: 'channel playlist limit reached' },
+  { reason: 'playlistTitleRequired', detail: 'title required' },
+  { reason: 'invalidPlaylistSnippet', detail: 'invalid playlist details' },
+] as const
+
+const TARGET_REJECTIONS = [
+  { status: 403, reason: 'playlistContainsMaximumNumberOfVideos' },
+  { status: 403, reason: 'playlistItemsNotAccessible' },
+  { status: 404, reason: 'playlistNotFound' },
+  { status: 400, reason: 'playlistOperationUnsupported' },
+] as const
+
+const VIDEO_REJECTIONS = [
+  { status: 404, reason: 'videoNotFound', detail: 'video not found' },
+  { status: 409, reason: 'videoAlreadyInPlaylist', detail: 'already in this playlist' },
+  {
+    status: 400,
+    reason: 'videoAlreadyInAnotherSeriesPlaylist',
+    detail: 'already in another series playlist',
+  },
+] as const
+
+/**
+ * Maps a rejection specific to one of the two playlist insert methods.
+ *
+ * @param method - Insert method that received the rejection.
+ * @param status - HTTP status received from YouTube.
+ * @param reasons - Reasons extracted from the error response.
+ * @returns A write-specific error, or undefined to use the common HTTP classification.
+ */
+const mapInsertRejection = (
+  method: PlaylistInsertContext['method'],
+  status: number,
+  reasons: ReadonlySet<string>,
+): AppError | undefined => {
+  if (method === 'playlists.insert') {
+    const match = status === 400 && CREATION_REJECTIONS.find((rule) => reasons.has(rule.reason))
+    return match
+      ? new AppError(EN.PLAYLIST_CREATION_REJECTED, { params: { reason: match.detail } })
+      : undefined
+  }
+
+  if (TARGET_REJECTIONS.some((rule) => rule.status === status && reasons.has(rule.reason))) {
+    return new AppError(EN.PLAYLIST_TARGET_UNAVAILABLE)
+  }
+
+  // An additional reason can apply to the whole operation, even if this video was also rejected.
+  const match =
+    reasons.size === 1 &&
+    VIDEO_REJECTIONS.find((rule) => rule.status === status && reasons.has(rule.reason))
+  return match
+    ? new AppError(EN.PLAYLIST_VIDEO_REJECTED, { params: { reason: match.detail } })
+    : undefined
+}
+
 /**
  * Classifies a non-successful HTTP response by status, reason, and request context.
  *
@@ -146,7 +214,7 @@ const collectReasons = (body: unknown): Set<string> => {
 export const mapYoutubeApiError = (
   httpStatus: number,
   body: unknown,
-  context: YoutubeApiRequestContext = 'api-key',
+  context: YoutubeApiRequestContext | PlaylistInsertContext = 'api-key',
 ): AppError => {
   const options = { params: { httpStatus } }
 
@@ -173,6 +241,12 @@ export const mapYoutubeApiError = (
     isBadRequestOrForbidden && AUTH_REASONS.some((reason) => reasons.has(reason))
 
   if (typeof context === 'object') {
+    if (context.method === 'playlists.insert' || context.method === 'playlistItems.insert') {
+      const rejection = mapInsertRejection(context.method, httpStatus, reasons)
+      if (rejection) {
+        return rejection
+      }
+    }
     if (context.authMethod === 'api-key') {
       if (httpStatus === 401 || hasAuthReason) {
         return new AppError(EN.YOUTUBE_AUTH_ERROR, options)
@@ -234,4 +308,32 @@ export const mapYoutubeApiError = (
     default:
       return new AppError(EN.YOUTUBE_HTTP_ERROR, options)
   }
+}
+
+/**
+ * Converts an unsuccessful insert outcome into an application error and its scope.
+ *
+ * @param outcome - A channel check failure, a confirmed HTTP rejection, or an unconfirmed write.
+ * @returns The application error and the scope of the failure. Only a video-specific failure
+ * allows the next item in an addition request to proceed.
+ */
+export const mapPlaylistInsertFailure = (
+  outcome: Exclude<PlaylistInsertOutcome, { kind: 'inserted' }>,
+): { readonly error: AppError; readonly scope: 'video' | 'operation' } => {
+  if (outcome.kind === 'notExecuted') {
+    return { error: outcome.error, scope: 'operation' }
+  }
+  if (outcome.kind === 'unconfirmed') {
+    const target = outcome.method === 'playlists.insert' ? 'your playlists' : 'the target playlist'
+    return {
+      error: new AppError(EN.PLAYLIST_WRITE_UNCONFIRMED, { params: { target } }),
+      scope: 'operation',
+    }
+  }
+  const error = mapYoutubeApiError(outcome.status, outcome.body, {
+    method: outcome.method,
+    authMethod: 'oauth',
+    hasPageToken: false,
+  })
+  return { error, scope: error.name === EN.PLAYLIST_VIDEO_REJECTED ? 'video' : 'operation' }
 }

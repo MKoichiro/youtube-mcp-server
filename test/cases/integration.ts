@@ -32,6 +32,7 @@ import { registerListPlaylistItemsSuite } from './integration/tools/listPlaylist
 import { playlistPaginationSuite } from './integration/tools/playlistPagination/playlistPagination.ts'
 import { httpTransportSuite } from './integration/transport/http.ts'
 import { fetchLikedPlaylistIdSuite } from './integration/youtubeDataApi/channels/fetchLikedPlaylistId.ts'
+import { playlistInsertHttpSuite } from './integration/youtubeDataApi/playlists/sendPlaylistInsert.ts'
 import { youtubeClientSuite } from './integration/youtubeDataApi/youtubeClient.ts'
 import type { CaseCatalog } from './types.ts'
 
@@ -71,5 +72,6 @@ export const integrationCases = {
   playlistPagination: playlistPaginationSuite,
   httpTransport: httpTransportSuite,
   fetchLikedPlaylistId: fetchLikedPlaylistIdSuite,
+  playlistInsertHttp: playlistInsertHttpSuite,
   youtubeClient: youtubeClientSuite,
 } as const satisfies CaseCatalog

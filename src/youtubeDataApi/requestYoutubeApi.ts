@@ -1,34 +1,16 @@
-import { Readable } from 'node:stream'
-import { text } from 'node:stream/consumers'
-
-import type { StreamMethodOptions } from '@googleapis/youtube'
-
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { logger } from '#src/logging/index'
 import type { Result } from '#src/result/index'
 import { failure, success } from '#src/result/index'
 
 import { mapYoutubeApiError, type YoutubeApiRequestContext } from './mapYoutubeApiError.ts'
+import {
+  sendYoutubeApiRequest,
+  YOUTUBE_API_TIMEOUT_MS,
+  type YoutubeApiCall,
+} from './sendYoutubeApiRequest.ts'
 
-/** Timeout in milliseconds shared by the request and response-body read. */
-const REQUEST_TIMEOUT_MS = 10_000
-
-/** Status and body used by requestYoutubeApi from a streaming SDK response. */
-export type YoutubeApiStreamResponse = {
-  /** HTTP status, including non-2xx responses. */
-  readonly status: number
-  /** Response body stream. The SDK supplies an empty string at runtime for HTTP 204. */
-  readonly data: Readable
-}
-
-/**
- * Calls a YouTube API method once with the common stream options.
- *
- * @param options - Options to forward unchanged to the selected SDK method.
- * @returns A promise resolving to the HTTP status and response body stream.
- * @throws Rejects if the SDK request cannot obtain a response.
- */
-export type YoutubeApiCall = (options: StreamMethodOptions) => Promise<YoutubeApiStreamResponse>
+export type { YoutubeApiCall, YoutubeApiStreamResponse } from './sendYoutubeApiRequest.ts'
 
 /**
  * Calls a YouTube API method once and reads the successful response body as JSON.
@@ -87,91 +69,25 @@ export const requestYoutubeApi = async (
   }
 
   try {
-    // Avoid sending an HTTP request after cancellation.
-    requestSignal?.throwIfAborted()
+    const response = await sendYoutubeApiRequest(call, requestSignal)
 
-    const timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-    // Share a single deadline across transport and body consumption.
-    const signal =
-      requestSignal === undefined ? timeoutSignal : AbortSignal.any([requestSignal, timeoutSignal])
+    if (response.kind !== 'requestError' && (response.status < 200 || response.status >= 300)) {
+      // An unreadable error body still leaves the HTTP status available for classification.
+      const body = response.kind === 'response' ? response.body : undefined
+      return complete({ ok: false, error: mapYoutubeApiError(response.status, body, context) })
+    }
+    if (response.kind === 'response') {
+      return complete(success(response.body))
+    }
 
-    let response: YoutubeApiStreamResponse
-    // Make one attempt and receive non-successful statuses as responses.
-    try {
-      response = await call({
-        signal,
-        retry: false,
-        responseType: 'stream',
-        /**
-         * Allows the request handler to classify all HTTP statuses.
-         *
-         * @returns True for every response.
-         */
-        validateStatus: () => true,
-      })
-    } catch (cause) {
-      // The completion check gives concurrent request cancellation priority.
+    const options = causeOptions(response.cause)
+    if (response.timedOut) {
       return complete(
-        timeoutSignal.aborted
-          ? failure(EN.YOUTUBE_TIMEOUT, {
-              params: { timeoutMs: REQUEST_TIMEOUT_MS },
-              ...causeOptions(cause),
-            })
-          : failure(EN.YOUTUBE_NETWORK_ERROR, causeOptions(cause)),
+        failure(EN.YOUTUBE_TIMEOUT, { params: { timeoutMs: YOUTUBE_API_TIMEOUT_MS }, ...options }),
       )
     }
-
-    // Read the response stream according to the HTTP status.
-    let result: Result<unknown>
-    try {
-      // The finally block cleans up the body even if this check throws.
-      requestSignal?.throwIfAborted()
-
-      if (response.status >= 200 && response.status < 300) {
-        try {
-          // HTTP 204 supplies an empty string at runtime.
-          const responseText = response.status === 204 ? '' : await text(response.data)
-          requestSignal?.throwIfAborted()
-
-          const data: unknown = JSON.parse(responseText)
-          result = success(data)
-        } catch (cause) {
-          requestSignal?.throwIfAborted()
-          result = timeoutSignal.aborted
-            ? failure(EN.YOUTUBE_TIMEOUT, {
-                params: { timeoutMs: REQUEST_TIMEOUT_MS },
-                ...causeOptions(cause),
-              })
-            : failure(EN.YOUTUBE_BODY_ERROR, causeOptions(cause))
-        }
-      } else {
-        let data: unknown
-        try {
-          const responseText = await text(response.data)
-          requestSignal?.throwIfAborted()
-          data = JSON.parse(responseText)
-        } catch {
-          // The error body supplies additional classification details.
-          // Leave data undefined after a read failure, parse failure, or timeout.
-          requestSignal?.throwIfAborted()
-        }
-
-        // The outer handler catches mapper exceptions. A failed body read is not attached as the cause.
-        result = { ok: false, error: mapYoutubeApiError(response.status, data, context) }
-      }
-    } finally {
-      try {
-        // Destroy only actual streams that are still open.
-        if (response.data instanceof Readable && !response.data.destroyed) {
-          response.data.destroy()
-        }
-      } catch {
-        // Preserve the retrieval result even when cleanup fails.
-      }
-    }
-
-    // Check cancellation and log completion after body cleanup.
-    return complete(result)
+    const name = response.kind === 'requestError' ? EN.YOUTUBE_NETWORK_ERROR : EN.YOUTUBE_BODY_ERROR
+    return complete(failure(name, options))
   } catch (cause) {
     if (requestSignal?.aborted) {
       // Exclude client-controlled cancellation reasons from logs.
