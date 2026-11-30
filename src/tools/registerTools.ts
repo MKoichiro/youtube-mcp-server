@@ -26,7 +26,12 @@ export const registerTools = (
   registerGetVideoInfo(server, dependencies.youtubeClient, runTool)
   registerGetVideoTranscript(server, dependencies, runTool)
   registerListMyPlaylists(server, dependencies.getActiveChannelClient, runTool)
-  registerListPlaylistItems(server, dependencies.getActiveChannelClient, runTool)
+  registerListPlaylistItems(
+    server,
+    dependencies.youtubeClient,
+    dependencies.getActiveChannelClient,
+    runTool,
+  )
 
   return waitForTools
 }

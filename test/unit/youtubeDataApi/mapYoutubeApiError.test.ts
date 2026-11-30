@@ -1,4 +1,3 @@
-// cspell:words Unreg
 import { describe, expect, expectTypeOf, it } from 'vitest'
 
 import { AppError, type AppErrorArgs } from '#src/errors/index'
@@ -11,6 +10,11 @@ import { mapYoutubeApiErrorSuite } from '#test/cases/unit/youtubeDataApi/mapYout
 
 const cases = mapYoutubeApiErrorSuite.cases
 const errorInfoType = 'type.googleapis.com/google.rpc.ErrorInfo'
+const firstApiKeyItemPage = {
+  method: 'playlistItems.list',
+  authMethod: 'api-key',
+  hasPageToken: false,
+} as const
 
 // Define expected public codes and log levels independently of the production catalog.
 const classifications = {
@@ -35,6 +39,7 @@ type Classification = keyof typeof classifications
  * @param body - Error body received by the SDK.
  * @param classification - Test key identifying the expected error category.
  * @param context - Purpose of the SDK request. Omit to check an API-key request.
+ * @param playlistReason - Expected internal reason when the playlist is unavailable.
  * @returns The error after verifying its category and diagnostics.
  * @throws If the actual category or diagnostics differ from the expectation.
  */
@@ -43,12 +48,15 @@ const expectClassification = (
   body: unknown,
   classification: Classification,
   context?: YoutubeApiRequestContext,
+  playlistReason?: 'access-denied' | 'not-found' | 'unsupported',
 ): AppError => {
   const error = mapYoutubeApiError(httpStatus, body, context)
 
   expect(error).toBeInstanceOf(AppError)
   expect(error).toMatchObject(classifications[classification])
-  expect(error.params).toStrictEqual(classification === 'cursor' ? {} : { httpStatus })
+  const params =
+    playlistReason === undefined ? { httpStatus } : { httpStatus, reason: playlistReason }
+  expect(error.params).toStrictEqual(classification === 'cursor' ? {} : params)
   expect(Object.hasOwn(error, 'cause')).toBe(false)
   return error
 }
@@ -59,6 +67,7 @@ const expectClassification = (
  * @param reason - API reason to supply in both formats.
  * @param httpStatuses - HTTP statuses to test with this reason.
  * @param classification - Expected application error classification.
+ * @param context - Request context to classify, defaulting to generic API-key access.
  * @returns No value.
  * @throws Fails if either error format produces a different classification.
  */
@@ -66,9 +75,10 @@ const expectReasonClassification = (
   reason: string,
   httpStatuses: readonly number[],
   classification: Classification,
+  context?: YoutubeApiRequestContext,
 ): void => {
   for (const httpStatus of httpStatuses) {
-    expectClassification(httpStatus, { error: { errors: [{ reason }] } }, classification)
+    expectClassification(httpStatus, { error: { errors: [{ reason }] } }, classification, context)
     expectClassification(
       httpStatus,
       {
@@ -77,6 +87,7 @@ const expectReasonClassification = (
         },
       },
       classification,
+      context,
     )
   }
 }
@@ -110,6 +121,7 @@ describe('mapYoutubeApiError', () => {
     }),
   )('$name', ({ data: reason }) => {
     expectReasonClassification(reason, [400, 403], 'auth')
+    expectReasonClassification(reason, [400, 403], 'auth', firstApiKeyItemPage)
   })
 
   it.each(
@@ -126,6 +138,7 @@ describe('mapYoutubeApiError', () => {
     }),
   )('$name', ({ data: reason }) => {
     expectReasonClassification(reason, [400, 403], 'permission')
+    expectReasonClassification(reason, [400, 403], 'permission', firstApiKeyItemPage)
   })
 
   it.each(
@@ -240,27 +253,64 @@ describe('mapYoutubeApiError', () => {
 
   it.each(
     caseRows(cases.playlistUnavailable, {
-      unsupported: { status: 400, reason: 'playlistOperationUnsupported', mine: 'http' },
-      inaccessible: { status: 403, reason: 'playlistItemsNotAccessible', mine: 'permission' },
-      history: { status: 403, reason: 'watchHistoryNotAccessible', mine: 'permission' },
-      later: { status: 403, reason: 'watchLaterNotAccessible', mine: 'permission' },
-      missing: { status: 404, reason: 'playlistNotFound', mine: 'http' },
+      unsupported: {
+        status: 400,
+        reason: 'playlistOperationUnsupported',
+        expectedReason: 'unsupported',
+        mine: 'http',
+      },
+      inaccessible: {
+        status: 403,
+        reason: 'playlistItemsNotAccessible',
+        expectedReason: 'access-denied',
+        mine: 'permission',
+      },
+      history: {
+        status: 403,
+        reason: 'watchHistoryNotAccessible',
+        expectedReason: 'unsupported',
+        mine: 'permission',
+      },
+      later: {
+        status: 403,
+        reason: 'watchLaterNotAccessible',
+        expectedReason: 'unsupported',
+        mine: 'permission',
+      },
+      missing: {
+        status: 404,
+        reason: 'playlistNotFound',
+        expectedReason: 'not-found',
+        mine: 'http',
+      },
     } as const),
-  )('$name', ({ data: { status, reason, mine } }) => {
+  )('$name', ({ data: { status, reason, expectedReason, mine } }) => {
     const body = { error: { errors: [{ reason }] } }
     for (const hasPageToken of [false, true]) {
-      expectClassification(status, body, 'unavailable', {
-        method: 'playlistItems.list',
+      for (const authMethod of ['api-key', 'oauth'] as const) {
+        expectClassification(
+          status,
+          body,
+          'unavailable',
+          { method: 'playlistItems.list', authMethod, hasPageToken },
+          expectedReason,
+        )
+      }
+      expectClassification(status, body, mine, {
+        method: 'playlists.list',
+        authMethod: 'oauth',
         hasPageToken,
       })
-      expectClassification(status, body, mine, { method: 'playlists.list', hasPageToken })
     }
     // A known reason with a mismatched status cannot identify a list-specific failure.
     const wrongStatus = status === 400 ? 404 : 400
-    expectClassification(wrongStatus, body, 'http', {
-      method: 'playlistItems.list',
-      hasPageToken: false,
-    })
+    for (const authMethod of ['api-key', 'oauth'] as const) {
+      expectClassification(wrongStatus, body, 'http', {
+        method: 'playlistItems.list',
+        authMethod,
+        hasPageToken: false,
+      })
+    }
   })
 
   it.each(
@@ -277,8 +327,9 @@ describe('mapYoutubeApiError', () => {
       },
     }
     for (const method of ['playlists.list', 'playlistItems.list'] as const) {
-      expectClassification(status, body, expected, { method, hasPageToken })
+      expectClassification(status, body, expected, { method, authMethod: 'oauth', hasPageToken })
     }
+    expectClassification(status, body, expected, { ...firstApiKeyItemPage, hasPageToken })
   })
 
   it.each(
@@ -295,22 +346,34 @@ describe('mapYoutubeApiError', () => {
       error: { code: 400, message: 'invalidPageToken playlistNotFound', errors: [{ reason }] },
     }
     for (const method of ['playlists.list', 'playlistItems.list'] as const) {
-      expectClassification(status, body, expected, { method, hasPageToken: true })
+      expectClassification(status, body, expected, {
+        method,
+        authMethod: 'oauth',
+        hasPageToken: true,
+      })
     }
   })
 
   it.each(
     caseRows(cases.playlistPriority, {
-      server: { status: 503, reasons: ['playlistNotFound', 'quotaExceeded'], expected: 'server' },
-      tooMany: { status: 429, reasons: ['playlistNotFound', 'invalidPageToken'], expected: 'rate' },
+      server: {
+        status: 503,
+        reasons: ['playlistNotFound', 'quotaExceeded', 'keyInvalid'],
+        expected: 'server',
+      },
+      tooMany: {
+        status: 429,
+        reasons: ['playlistNotFound', 'invalidPageToken', 'API_KEY_INVALID'],
+        expected: 'rate',
+      },
       quota: {
         status: 403,
-        reasons: ['playlistItemsNotAccessible', 'rateLimitExceeded', 'quotaExceeded'],
+        reasons: ['playlistItemsNotAccessible', 'rateLimitExceeded', 'quotaExceeded', 'keyInvalid'],
         expected: 'quota',
       },
       rate: {
         status: 403,
-        reasons: ['playlistItemsNotAccessible', 'rateLimitExceeded'],
+        reasons: ['playlistItemsNotAccessible', 'rateLimitExceeded', 'SERVICE_DISABLED'],
         expected: 'rate',
       },
       cursor: {
@@ -322,9 +385,68 @@ describe('mapYoutubeApiError', () => {
         status: 403,
         reasons: ['forbidden', 'playlistItemsNotAccessible'],
         expected: 'unavailable',
+        expectedReason: 'access-denied',
+      },
+      unauthorized: {
+        status: 401,
+        reasons: ['unknownReason'],
+        expected: 'http',
+        apiKeyExpected: 'auth',
+      },
+      badKeyWithDenial: {
+        status: 403,
+        reasons: ['playlistItemsNotAccessible', 'API_KEY_SERVICE_BLOCKED', 'keyInvalid'],
+        expected: 'unavailable',
+        apiKeyExpected: 'auth',
+        expectedReason: 'access-denied',
+      },
+      configWithDenial: {
+        status: 403,
+        reasons: ['playlistItemsNotAccessible', 'API_KEY_IP_ADDRESS_BLOCKED'],
+        expected: 'unavailable',
+        apiKeyExpected: 'permission',
+        expectedReason: 'access-denied',
+      },
+      badKeyWithCursor: {
+        status: 400,
+        reasons: ['invalidPageToken', 'API_KEY_INVALID'],
+        expected: 'cursor',
+        apiKeyExpected: 'auth',
+      },
+      configWithCursor: {
+        status: 400,
+        reasons: ['SERVICE_DISABLED', 'invalidPageToken'],
+        expected: 'cursor',
+        apiKeyExpected: 'permission',
+      },
+      permissionWithDenial: {
+        status: 403,
+        reasons: ['insufficientPermissions', 'playlistItemsNotAccessible'],
+        expected: 'unavailable',
+        expectedReason: 'access-denied',
+      },
+      keyOnNotFound: {
+        status: 404,
+        reasons: ['API_KEY_INVALID', 'playlistNotFound'],
+        expected: 'unavailable',
+        expectedReason: 'not-found',
+      },
+      history: {
+        status: 403,
+        reasons: ['playlistItemsNotAccessible', 'watchHistoryNotAccessible'],
+        expected: 'unavailable',
+        expectedReason: 'unsupported',
+      },
+      later: {
+        status: 403,
+        reasons: ['playlistItemsNotAccessible', 'watchLaterNotAccessible'],
+        expected: 'unavailable',
+        expectedReason: 'unsupported',
       },
     } as const),
-  )('$name', ({ data: { status, reasons, expected } }) => {
+  )('$name', ({ data }) => {
+    const { status, reasons, expected } = data
+    const expectedReason = 'expectedReason' in data ? data.expectedReason : undefined
     for (const ordered of [reasons, [...reasons].reverse()]) {
       const body = {
         error: {
@@ -336,11 +458,18 @@ describe('mapYoutubeApiError', () => {
             .map((reason) => ({ '@type': errorInfoType, domain: 'googleapis.com', reason })),
         },
       }
-      const error = expectClassification(status, body, expected, {
-        method: 'playlistItems.list',
-        hasPageToken: true,
-      })
-      expect(JSON.stringify(error)).not.toContain('private-response-body')
+      for (const authMethod of ['api-key', 'oauth'] as const) {
+        const classification =
+          authMethod === 'api-key' && 'apiKeyExpected' in data ? data.apiKeyExpected : expected
+        const error = expectClassification(
+          status,
+          body,
+          classification,
+          { method: 'playlistItems.list', authMethod, hasPageToken: true },
+          classification === 'unavailable' ? expectedReason : undefined,
+        )
+        expect(JSON.stringify(error)).not.toContain('private-response-body')
+      }
     }
   })
 

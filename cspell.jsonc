@@ -81,6 +81,7 @@
     "unaborted",
     "unformattable",
     "unparseable",
+    "Unreg",
     "unstubAllEnvs",
     "unstubAllGlobals",
     "unvalidated",

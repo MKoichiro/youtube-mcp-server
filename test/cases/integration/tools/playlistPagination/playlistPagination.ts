@@ -16,9 +16,9 @@ export const playlistPaginationSuite = {
       id: 'integration.playlistPagination.playlistItems',
       title: 'preserves all playlist items across page boundaries and replays a continuation',
       condition:
-        'A playlist URL selects 120 items, including the same video at the first page boundary and missing IDs or titles at the second. The reported total is zero.',
+        'A playlist URL and the active channel’s OAuth client select 120 items, including the same video at the first page boundary and missing IDs or titles at the second. The reported total is zero.',
       expectedResult:
-        'The three pages contain 50, 50, and 20 ordered items with duplicates and null fields intact. Every page carries the same playlist ID. The last cursor is null. The first cursor matches the fixed v1.0.0 cursor, which retrieves the same second page and next cursor. Both tool and channel mismatches return 2008. Each read sends only one playlistItems.list request.',
+        'The three pages contain 50, 50, and 20 ordered items with duplicates and null fields intact. Every page carries the same playlist ID. The last cursor is null. The first cursor matches the fixed v1.0.0 cursor, which retrieves the same second page and next cursor. The cursor identifies the original OAuth channel. The other tool rejects the cursor, and the playlist item handler rejects another active channel before making an HTTP request. Both failures return 2008. Each successful read sends one playlistItems.list request.',
     },
   },
 } satisfies CaseSuite

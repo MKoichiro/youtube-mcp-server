@@ -14,7 +14,7 @@ export const fetchPlaylistPagesSuite = {
       title: 'requests a single page with the right SDK method and parses the returned body',
       condition: 'The request specifies a page size and the SDK returns a valid response.',
       expectedResult:
-        'Passes the caller signal and method context to the shared request. The SDK receives the matching parameters and stream options with redirects disabled. Only the matching parser receives the body and its result is returned.',
+        'Passes the caller signal, SDK method, authentication method, and actual token presence to the shared request. The SDK receives the matching parameters and stream options with redirects disabled. Only the matching parser receives the body and its result is returned.',
       patterns: {
         firstPlaylists: {
           label: 'first playlists page',
@@ -26,11 +26,20 @@ export const fetchPlaylistPagesSuite = {
         },
         firstItems: {
           label: 'first items page',
-          condition: 'Lists the specified playlist items without a token.',
+          condition: 'Lists the specified playlist items using OAuth without a token.',
         },
         nextItems: {
           label: 'next items page',
-          condition: 'Lists the specified playlist items using the same ID and supplied token.',
+          condition:
+            'Lists the specified playlist items using OAuth with the same ID and supplied token.',
+        },
+        firstApiKeyItems: {
+          label: 'first items page with an API key',
+          condition: 'Lists playlist items using an API key without a token.',
+        },
+        nextApiKeyItems: {
+          label: 'next items page with an API key',
+          condition: 'Lists playlist items using an API key with the same ID and supplied token.',
         },
       },
     },

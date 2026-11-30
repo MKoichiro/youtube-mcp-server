@@ -37,8 +37,8 @@ export type YoutubeApiCall = (options: StreamMethodOptions) => Promise<YoutubeAp
  * A single ten-second timeout covers transport and body consumption. The SDK accepts all HTTP
  * statuses without retrying. Non-success responses are classified by status and, when available, the
  * error body.
- * Transport exceptions retain their cause for API-key requests. OAuth failures omit the cause to
- * avoid exposing credentials. Client cancellation takes precedence over timeout and HTTP failures.
+ * Only the default API-key context retains transport exceptions as causes. Playlist listings and
+ * channel-login requests omit them. Client cancellation takes precedence over timeout and HTTP failures.
  * The body is cleaned up before completion. Debug logs record duration and outcome without request
  * URLs, bodies, credentials, causes, or abort reasons.
  *
@@ -47,7 +47,7 @@ export type YoutubeApiCall = (options: StreamMethodOptions) => Promise<YoutubeAp
  *
  * @param requestSignal - Optional client cancellation signal. When omitted only the timeout applies.
  * @param context - API-key access by default, channel-login for OAuth verification, or playlist
- * method and token presence for a listing.
+ * method, authentication method, and token presence for a listing.
  * @returns A promise resolving to the unvalidated JSON value on success or a classified application
  * failure.
  * @throws Rejects with the request signal's reason on cancellation.
@@ -64,8 +64,8 @@ export const requestYoutubeApi = async (
    * Controls whether a transport exception is included in an application error.
    *
    * @param cause - Exception raised by the SDK or response reader.
-   * @returns Error options with the cause for API-key requests, or an empty object for OAuth
-   * requests.
+   * @returns Error options with the cause for the default API-key context, or an empty object for
+   * playlist listings and channel-login requests.
    */
   const causeOptions = (cause: unknown): ErrorOptions => (context === 'api-key' ? { cause } : {})
 

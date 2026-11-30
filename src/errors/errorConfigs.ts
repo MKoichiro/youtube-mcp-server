@@ -108,6 +108,7 @@ export type ErrorParams = {
   AUTH_CHANNEL_UNCONFIRMED: undefined
   PLAYLIST_UNAVAILABLE: {
     readonly httpStatus: number
+    readonly reason: 'access-denied' | 'not-found' | 'unsupported'
   }
   AUTH_STORE_RECORD_INVALID: {
     readonly reason: 'invalid-json' | 'invalid-state'

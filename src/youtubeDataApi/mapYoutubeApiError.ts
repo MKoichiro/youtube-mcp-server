@@ -2,14 +2,23 @@ import { z } from 'zod'
 
 import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 
+/** Authentication method used by the client for a playlistItems.list request. */
+export type PlaylistItemsAuthMethod = 'api-key' | 'oauth'
+
 /**
- * Purpose of the request. Playlist method and token presence must match the actual SDK arguments.
+ * Purpose of the request. Playlist context records the method, authentication, and token presence.
  */
 export type YoutubeApiRequestContext =
   | 'api-key'
   | 'channel-login'
   | {
-      readonly method: 'playlists.list' | 'playlistItems.list'
+      readonly method: 'playlists.list'
+      readonly authMethod: 'oauth'
+      readonly hasPageToken: boolean
+    }
+  | {
+      readonly method: 'playlistItems.list'
+      readonly authMethod: PlaylistItemsAuthMethod
       readonly hasPageToken: boolean
     }
 
@@ -53,14 +62,11 @@ const errorInfoSchema = reasonSchema.extend({
   domain: z.literal('googleapis.com'),
 })
 
-// cspell:words Unreg
 const QUOTA_REASONS = ['quotaExceeded', 'dailyLimitExceeded', 'dailyLimitExceededUnreg']
 const RATE_LIMIT_REASONS = ['rateLimitExceeded', 'userRateLimitExceeded', 'concurrentLimitExceeded']
 const AUTH_REASONS = ['keyInvalid', 'keyExpired', 'API_KEY_INVALID']
-const PERMISSION_REASONS = [
+const API_CONFIGURATION_REASONS = [
   'accessNotConfigured',
-  'insufficientPermissions',
-  'forbidden',
   'SERVICE_DISABLED',
   'API_KEY_SERVICE_BLOCKED',
   'API_KEY_HTTP_REFERRER_BLOCKED',
@@ -68,12 +74,16 @@ const PERMISSION_REASONS = [
   'API_KEY_ANDROID_APP_BLOCKED',
   'API_KEY_IOS_APP_BLOCKED',
 ]
+const PERMISSION_REASONS = [...API_CONFIGURATION_REASONS, 'insufficientPermissions', 'forbidden']
 
-const UNAVAILABLE_PLAYLIST_REASONS: ReadonlyMap<number, readonly string[]> = new Map([
-  [400, ['playlistOperationUnsupported']],
-  [403, ['playlistItemsNotAccessible', 'watchHistoryNotAccessible', 'watchLaterNotAccessible']],
-  [404, ['playlistNotFound']],
-])
+// Within one HTTP status, the first matching rule takes precedence.
+const UNAVAILABLE_PLAYLIST_REASONS = [
+  { httpStatus: 400, googleReason: 'playlistOperationUnsupported', reason: 'unsupported' },
+  { httpStatus: 403, googleReason: 'watchHistoryNotAccessible', reason: 'unsupported' },
+  { httpStatus: 403, googleReason: 'watchLaterNotAccessible', reason: 'unsupported' },
+  { httpStatus: 403, googleReason: 'playlistItemsNotAccessible', reason: 'access-denied' },
+  { httpStatus: 404, googleReason: 'playlistNotFound', reason: 'not-found' },
+] as const
 
 const LANGUAGE_REASONS = ['invalidLanguage', 'unsupportedLanguageCode']
 
@@ -153,16 +163,36 @@ export const mapYoutubeApiError = (
     return new AppError(EN.YOUTUBE_RATE_LIMITED, options)
   }
 
+  const isBadRequestOrForbidden = httpStatus === 400 || httpStatus === 403
+  const hasAuthReason =
+    isBadRequestOrForbidden && AUTH_REASONS.some((reason) => reasons.has(reason))
+
   if (typeof context === 'object') {
+    if (context.authMethod === 'api-key') {
+      if (httpStatus === 401 || hasAuthReason) {
+        return new AppError(EN.YOUTUBE_AUTH_ERROR, options)
+      }
+      if (
+        isBadRequestOrForbidden &&
+        API_CONFIGURATION_REASONS.some((reason) => reasons.has(reason))
+      ) {
+        return new AppError(EN.YOUTUBE_PERMISSION_ERROR, options)
+      }
+    }
+
     if (context.hasPageToken && httpStatus === 400 && reasons.has('invalidPageToken')) {
       return new AppError(EN.INPUT_INVALID_PLAYLIST_CURSOR)
     }
 
-    if (
-      context.method === 'playlistItems.list' &&
-      UNAVAILABLE_PLAYLIST_REASONS.get(httpStatus)?.some((reason) => reasons.has(reason))
-    ) {
-      return new AppError(EN.PLAYLIST_UNAVAILABLE, options)
+    if (context.method === 'playlistItems.list') {
+      const match = UNAVAILABLE_PLAYLIST_REASONS.find(
+        (rule) => rule.httpStatus === httpStatus && reasons.has(rule.googleReason),
+      )
+      if (match) {
+        return new AppError(EN.PLAYLIST_UNAVAILABLE, {
+          params: { httpStatus, reason: match.reason },
+        })
+      }
     }
 
     if (
@@ -179,13 +209,11 @@ export const mapYoutubeApiError = (
   const permissionError =
     context === 'channel-login' ? EN.AUTH_CHANNEL_ACCESS_DENIED : EN.YOUTUBE_PERMISSION_ERROR
 
-  if (httpStatus === 400 || httpStatus === 403) {
-    if (AUTH_REASONS.some((reason) => reasons.has(reason))) {
-      return new AppError(authError, options)
-    }
-    if (PERMISSION_REASONS.some((reason) => reasons.has(reason))) {
-      return new AppError(permissionError, options)
-    }
+  if (hasAuthReason) {
+    return new AppError(authError, options)
+  }
+  if (isBadRequestOrForbidden && PERMISSION_REASONS.some((reason) => reasons.has(reason))) {
+    return new AppError(permissionError, options)
   }
 
   // Changing language cannot resolve an authentication or permission failure.

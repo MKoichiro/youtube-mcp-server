@@ -1,5 +1,8 @@
+import type { youtube_v3 } from '@googleapis/youtube'
+
 import type { GetActiveChannelClient } from '#src/auth/channelAccess/createActiveChannelClientProvider'
-import { type Result, success } from '#src/result/index'
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { failure, type Result, success } from '#src/result/index'
 import { buildPlaylistItemsPage } from '#src/tools/playlistPagination/buildPlaylistPages'
 import { resolvePlaylistItemsPageRequest } from '#src/tools/playlistPagination/resolvePlaylistPageRequest'
 import { fetchPlaylistItemsPage } from '#src/youtubeDataApi/playlists/fetchPlaylistPages'
@@ -8,11 +11,14 @@ import type { ListPlaylistItemsInput } from './schema/inputSchema.ts'
 import type { ListPlaylistItemsPage } from './schema/structuredContentSchema.ts'
 
 /**
- * Retrieves one page of items in the requested playlist using the active channel's authorization.
+ * Reads the first page with the API key. If access is denied or the playlist is not found,
+ * the active channel's OAuth client makes one attempt to read the same page.
+ * Continuations use the authentication method recorded in the cursor.
  *
  * @param input - Initial playlist ID or URL and optional page size (default 50), or a continuation
  * with the previous cursor.
  *
+ * @param apiKeyClient - Shared API-key client for first pages and API-key continuations.
  * @param getActiveChannelClient - Resolves the channel, authorized client, and a final selection
  * check for this request.
  *
@@ -24,10 +30,36 @@ import type { ListPlaylistItemsPage } from './schema/structuredContentSchema.ts'
  */
 export const handleListPlaylistItems = async (
   input: ListPlaylistItemsInput,
+  apiKeyClient: youtube_v3.Youtube,
   getActiveChannelClient: GetActiveChannelClient,
   signal: AbortSignal,
 ): Promise<Result<ListPlaylistItemsPage>> => {
   signal.throwIfAborted()
+
+  // Resolve the input before opening the credential store.
+  const resolved = resolvePlaylistItemsPageRequest(input)
+  if (!resolved.ok) {
+    return resolved
+  }
+
+  const { request, cursorChannelId } = resolved.data
+  if (cursorChannelId === undefined || cursorChannelId === null) {
+    const page = await fetchPlaylistItemsPage(request, apiKeyClient, 'api-key', signal)
+    signal.throwIfAborted()
+    if (page.ok) {
+      return success(buildPlaylistItemsPage(page.data, request, null))
+    }
+
+    const { name, params } = page.error
+    const isPlaylistAccessError =
+      name === EN.PLAYLIST_UNAVAILABLE &&
+      (params.reason === 'access-denied' || params.reason === 'not-found')
+    if (cursorChannelId === null || !isPlaylistAccessError) {
+      return page
+    }
+  }
+
+  // An OAuth continuation or an eligible first-page failure uses the selected channel.
   const active = await getActiveChannelClient('read', signal)
   signal.throwIfAborted()
   if (!active.ok) {
@@ -35,12 +67,11 @@ export const handleListPlaylistItems = async (
   }
 
   const { channelId, youtubeClient, confirmStillActive } = active.data
-  const request = resolvePlaylistItemsPageRequest(input, channelId)
-  if (!request.ok) {
-    return request
+  if (cursorChannelId !== undefined && cursorChannelId !== channelId) {
+    return failure(EN.INPUT_INVALID_PLAYLIST_CURSOR)
   }
 
-  const page = await fetchPlaylistItemsPage(request.data, youtubeClient, signal)
+  const page = await fetchPlaylistItemsPage(request, youtubeClient, 'oauth', signal)
   signal.throwIfAborted()
   if (!page.ok) {
     return page
@@ -51,5 +82,5 @@ export const handleListPlaylistItems = async (
   if (!confirmed.ok) {
     return confirmed
   }
-  return success(buildPlaylistItemsPage(page.data, request.data, channelId))
+  return success(buildPlaylistItemsPage(page.data, request, channelId))
 }

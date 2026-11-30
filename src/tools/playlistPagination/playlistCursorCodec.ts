@@ -76,7 +76,9 @@ export const encodePlaylistCursor = (payload: PlaylistCursorPayload): string =>
  * Decodes the previous page's cursor and validates its canonical encoding.
  *
  * @remarks
- * The request resolver checks that its tool and channel match the current request.
+ * The page request resolvers check the tool name. For a list-my-playlists cursor, the resolver
+ * also checks the channel. For a list-playlist-items OAuth cursor, the handler checks the channel
+ * after resolving the active client.
  *
  * @param cursor - Cursor copied from nextCursor in the previous response.
  * @returns The validated fields, or null for an invalid cursor or a different encoding of the same fields.

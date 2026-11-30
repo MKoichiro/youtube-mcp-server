@@ -19,7 +19,8 @@ export const resolvePlaylistPageRequestSuite = {
       id: 'unit.resolvePlaylistPageRequest.firstItems',
       title: 'resolves the first page of playlist items',
       condition: 'The caller provides a playlist without a cursor.',
-      expectedResult: 'Returns the normalized playlist ID and page size, omitting the page token.',
+      expectedResult:
+        'The request contains the normalized playlist ID and page size. Both the page token and the outer cursorChannelId field are absent.',
       patterns: {
         direct: {
           label: 'direct ID',
@@ -45,16 +46,25 @@ export const resolvePlaylistPageRequestSuite = {
     continuation: {
       id: 'unit.resolvePlaylistPageRequest.continuation',
       title: 'restores the original page conditions',
-      condition: 'The cursor belongs to the current tool and channel. The stored page size is 7.',
+      condition: 'The cursor belongs to the requested tool. The stored page size is 7.',
       expectedResult:
         'Returns the stored size and the exact upstream token, including its whitespace and punctuation.',
       patterns: {
-        playlists: { label: 'playlists', condition: 'The tool lists playlists.' },
+        playlists: {
+          label: 'playlists',
+          condition: 'The tool lists playlists for the channel in the cursor.',
+        },
         items: {
-          label: 'playlist items',
-          condition: 'The tool lists playlist items.',
+          label: 'OAuth playlist items',
+          condition: 'The playlist item cursor carries the original OAuth channel ID.',
           expectedResult:
-            'Returns the original playlist ID, page size, and unmodified upstream token.',
+            'Returns the playlist ID, page size, and unmodified page token inside request, with the original channel ID in cursorChannelId.',
+        },
+        apiKeyItems: {
+          label: 'API-key playlist items',
+          condition: 'The playlist item cursor has an explicit null channel ID.',
+          expectedResult:
+            'Returns the playlist ID, page size, and unmodified page token inside request, with an explicit null cursorChannelId.',
         },
       },
     },
@@ -66,11 +76,16 @@ export const resolvePlaylistPageRequestSuite = {
       patterns: {
         empty: { label: 'empty', condition: 'The cursor is an empty string.' },
         malformed: { label: 'malformed', condition: 'The cursor does not encode a valid payload.' },
+        missingChannel: {
+          label: 'missing channel ID',
+          condition: 'The serialized playlist item cursor omits the channelId key.',
+        },
       },
     },
     mismatch: {
       id: 'unit.resolvePlaylistPageRequest.mismatch',
-      title: 'rejects a cursor belonging to another tool or channel',
+      title:
+        'rejects a cursor from a different tool or an owned-playlists cursor from a different channel',
       condition:
         'The cursor decodes successfully, but the current request differs from its origin.',
       expectedResult: 'Returns INPUT_INVALID_PLAYLIST_CURSOR with public code 2008.',
@@ -81,14 +96,10 @@ export const resolvePlaylistPageRequestSuite = {
         },
         playlistsToItems: {
           label: 'playlists cursor for items',
-          condition: 'The channel matches, but an items request receives a playlists cursor.',
+          condition: 'An items request receives a playlists cursor.',
         },
         playlistsChannel: {
           label: 'other channel for playlists',
-          condition: 'The tool matches, but the active channel ID differs in case.',
-        },
-        itemsChannel: {
-          label: 'other channel for items',
           condition: 'The tool matches, but the active channel ID differs in case.',
         },
       },

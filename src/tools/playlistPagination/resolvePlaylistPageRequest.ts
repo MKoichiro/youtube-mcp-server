@@ -13,6 +13,13 @@ import { decodePlaylistCursor } from './playlistCursorCodec.ts'
 
 export type { PlaylistItemsPageRequest, PlaylistPageRequest }
 
+/** API parameters and the channel identity carried by a playlist-items cursor. */
+export interface ResolvedPlaylistItemsPageRequest {
+  readonly request: PlaylistItemsPageRequest
+  /** Omitted on the first page, null for API-key access, or the OAuth channel ID. */
+  readonly cursorChannelId?: string | null
+}
+
 /**
  * Resolves the API request for a page of owned playlists.
  *
@@ -37,37 +44,39 @@ export const resolveMyPlaylistsPageRequest = (
 }
 
 /**
- * Resolves the API request for a page of playlist items.
+ * Resolves the API request and cursor identity before selecting a playlist-items client.
  *
  * @param input - Validated initial playlist reference and optional page size, or a continuation
  * cursor.
- *
- * @param activeChannelId - Channel authorized for this request.
- * @returns The normalized playlist ID, page size (default 50), and any continuation token. An
- * invalid playlist fails with 2007 and an invalid or mismatched cursor with 2008.
+ * @returns The page parameters and, for a continuation, the channel identity from the cursor.
+ * An invalid playlist reference fails with 2007 and an invalid or wrong-tool cursor with 2008.
  */
 export const resolvePlaylistItemsPageRequest = (
   input: ListPlaylistItemsInput,
-  activeChannelId: string,
-): Result<PlaylistItemsPageRequest> => {
+): Result<ResolvedPlaylistItemsPageRequest> => {
   if (input.cursor === undefined) {
     const playlistId = normalizePlaylistId(input.playlist)
     if (!playlistId.ok) {
       return playlistId
     }
     return success({
-      playlistId: playlistId.data,
-      pageSize: input.pageSize ?? DEFAULT_PLAYLIST_PAGE_SIZE,
+      request: {
+        playlistId: playlistId.data,
+        pageSize: input.pageSize ?? DEFAULT_PLAYLIST_PAGE_SIZE,
+      },
     })
   }
 
   const cursor = decodePlaylistCursor(input.cursor)
-  if (cursor?.tool !== 'list-playlist-items' || cursor.channelId !== activeChannelId) {
+  if (cursor?.tool !== 'list-playlist-items') {
     return failure(EN.INPUT_INVALID_PLAYLIST_CURSOR)
   }
   return success({
-    playlistId: cursor.playlistId,
-    pageSize: cursor.pageSize,
-    pageToken: cursor.pageToken,
+    request: {
+      playlistId: cursor.playlistId,
+      pageSize: cursor.pageSize,
+      pageToken: cursor.pageToken,
+    },
+    cursorChannelId: cursor.channelId,
   })
 }

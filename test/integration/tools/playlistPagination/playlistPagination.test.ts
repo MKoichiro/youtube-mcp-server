@@ -2,8 +2,9 @@ import { youtube } from '@googleapis/youtube'
 import { DEFAULT_UNIVERSE, OAuth2Client } from 'google-auth-library'
 import { assert, describe, expect, it } from 'vitest'
 
-import type { Result } from '#src/result/index'
+import { type Result, success } from '#src/result/index'
 import { listMyPlaylistsOutputSchema } from '#src/tools/listMyPlaylists/schema/structuredContentSchema'
+import { handleListPlaylistItems } from '#src/tools/listPlaylistItems/handleListPlaylistItems'
 import { listPlaylistItemsOutputSchema } from '#src/tools/listPlaylistItems/schema/structuredContentSchema'
 import {
   buildMyPlaylistsPage,
@@ -163,9 +164,7 @@ describe('playlist pagination', () => {
       expected,
       legacyMyPlaylistsCursor,
     )
-    expect(expectFailureResult(resolvePlaylistItemsPageRequest({ cursor }, channelId)).code).toBe(
-      2008,
-    )
+    expect(expectFailureResult(resolvePlaylistItemsPageRequest({ cursor })).code).toBe(2008)
     expect(
       expectFailureResult(resolveMyPlaylistsPageRequest({ cursor }, 'other-channel')).code,
     ).toBe(2008)
@@ -199,8 +198,9 @@ describe('playlist pagination', () => {
         cursor === undefined
           ? { playlist: 'https://www.youtube.com/playlist?list=' + playlistId }
           : { cursor }
-      const request = readSuccess(resolvePlaylistItemsPageRequest(input, channelId))
-      const data = readSuccess(await fetchPlaylistItemsPage(request, client, signal))
+      const { request, cursorChannelId } = readSuccess(resolvePlaylistItemsPageRequest(input))
+      expect(cursorChannelId).toBe(cursor === undefined ? undefined : channelId)
+      const data = readSuccess(await fetchPlaylistItemsPage(request, client, 'oauth', signal))
       const page = listPlaylistItemsOutputSchema.parse(
         buildPlaylistItemsPage(data, request, channelId),
       )
@@ -217,9 +217,20 @@ describe('playlist pagination', () => {
     expect(expectFailureResult(resolveMyPlaylistsPageRequest({ cursor }, channelId)).code).toBe(
       2008,
     )
-    expect(
-      expectFailureResult(resolvePlaylistItemsPageRequest({ cursor }, 'other-channel')).code,
-    ).toBe(2008)
+    const otherChannelResult = await handleListPlaylistItems(
+      { cursor },
+      client,
+      () =>
+        Promise.resolve(
+          success({
+            channelId: 'other-channel',
+            youtubeClient: client,
+            confirmStillActive: () => Promise.resolve(success(undefined)),
+          }),
+        ),
+      signal,
+    )
+    expect(expectFailureResult(otherChannelResult).code).toBe(2008)
     expectRequests(urls, 'playlistItems')
   })
 })

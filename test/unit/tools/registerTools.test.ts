@@ -62,6 +62,7 @@ describe('registerTools', () => {
     )
     expect(registerListPlaylistItems).toHaveBeenCalledExactlyOnceWith(
       server,
+      youtubeClient,
       dependencies.getActiveChannelClient,
       runner.runTool,
     )

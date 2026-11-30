@@ -21,6 +21,7 @@ import {
   fetchVideoSubtitles,
   type VideoSubtitleResult,
 } from '#src/tools/getVideoTranscript/fetchVideoSubtitles'
+import { encodePlaylistCursor } from '#src/tools/playlistPagination/playlistCursorCodec'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { createMcpServerSuite } from '#test/cases/integration/server/createMcpServer'
@@ -302,9 +303,24 @@ describe('createMcpServer', () => {
   it.each(
     caseRows(cases.playlistShutdown, {
       playlists: { name: 'list-my-playlists', arguments: {} },
-      items: { name: 'list-playlist-items', arguments: { playlist: 'PL-test' } },
+      items: {
+        name: 'list-playlist-items',
+        arguments: {
+          cursor: encodePlaylistCursor({
+            version: 1,
+            tool: 'list-playlist-items',
+            channelId: 'channel-a',
+            playlistId: 'PL-test',
+            pageSize: 1,
+            pageToken: 'next-page',
+          }),
+        },
+      },
     }),
   )('$name', async ({ data: request }) => {
+    const listItems = vi.spyOn(youtubeClient.playlistItems, 'list').mockImplementation(() => {
+      throw new Error('Unexpected API-key playlist item request')
+    })
     const { client } = await connectServer()
     let release!: () => void
     const released = new Promise<void>((resolve) => {
@@ -332,6 +348,7 @@ describe('createMcpServer', () => {
     release()
     await closing
     expect(completed).toHaveBeenCalledTimes(1)
+    expect(listItems).not.toHaveBeenCalled()
     expect(reportError).not.toHaveBeenCalled()
   })
 

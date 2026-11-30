@@ -10,7 +10,7 @@ import type { GetVideoTranscriptDependencies } from './getVideoTranscript/handle
 
 /** Dependencies shared by the video, transcript, and playlist tools in one server process. */
 export type ToolDependencies = GetVideoTranscriptDependencies & {
-  /** Resolves authorization for the selected channel on each playlist request. */
+  /** Resolves authorization when a playlist request uses the selected channel. */
   readonly getActiveChannelClient: GetActiveChannelClient
 }
 
@@ -21,7 +21,7 @@ export type ToolDependencies = GetVideoTranscriptDependencies & {
  * The transcript store and token cache survive individual HTTP requests. The playlist handler reads
  * the vault on demand.
  *
- * @param youtubeClient - Shared API-key client for video information and subtitles.
+ * @param youtubeClient - Shared API-key client for video information, subtitles, and playlist items.
  * @param trackCleanup - Registers subtitle cleanup with the process shutdown tracker.
  * @returns The client, transcript store, cleanup tracker, and active-channel client provider.
  */
