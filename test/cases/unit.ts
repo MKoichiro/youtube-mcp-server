@@ -62,6 +62,9 @@ import { resultSuite } from './unit/result/result.ts'
 import { createDuplicateErrorCheckSuite } from './unit/runtime/createDuplicateErrorCheck.ts'
 import { processShutdownSuite } from './unit/runtime/processShutdown.ts'
 import { mcpServerLifecycleSuite } from './unit/server/lifecycle.ts'
+import { handleCreatePlaylistSuite } from './unit/tools/createPlaylist/handleCreatePlaylist.ts'
+import { createPlaylistInputSchemaSuite } from './unit/tools/createPlaylist/schema/inputSchema.ts'
+import { createPlaylistOutputSchemaSuite } from './unit/tools/createPlaylist/schema/structuredContentSchema.ts'
 import { createToolDependenciesSuite } from './unit/tools/createToolDependencies.ts'
 import { createVideosRequestSuite } from './unit/tools/getVideoInfo/createVideosRequest.ts'
 import { handleGetVideoInfoSuite } from './unit/tools/getVideoInfo/handleGetVideoInfo.ts'
@@ -98,6 +101,7 @@ import { parseLikedPlaylistIdSuite } from './unit/youtubeDataApi/channels/parseL
 import { parseSingleChannelSuite } from './unit/youtubeDataApi/channels/parseSingleChannel.ts'
 import { mapPlaylistInsertFailureSuite } from './unit/youtubeDataApi/mapPlaylistInsertFailure.ts'
 import { mapYoutubeApiErrorSuite } from './unit/youtubeDataApi/mapYoutubeApiError.ts'
+import { createPlaylistSuite } from './unit/youtubeDataApi/playlists/createPlaylist.ts'
 import { createPlaylistListParamsSuite } from './unit/youtubeDataApi/playlists/createPlaylistListParams.ts'
 import { fetchPlaylistPagesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistPages.ts'
 import { parsePlaylistResponsesSuite } from './unit/youtubeDataApi/playlists/parsePlaylistResponses.ts'
@@ -198,6 +202,9 @@ export const unitCases = {
   logger: loggerSuite,
   loggingConfig: loggingConfigSuite,
   formatRecord: formatRecordSuite,
+  handleCreatePlaylist: handleCreatePlaylistSuite,
+  createPlaylistInputSchema: createPlaylistInputSchemaSuite,
+  createPlaylistOutputSchema: createPlaylistOutputSchemaSuite,
   createToolDependencies: createToolDependenciesSuite,
   registerTools: registerToolsSuite,
   runTool: runToolSuite,
@@ -225,6 +232,7 @@ export const unitCases = {
   durationSchema: durationSchemaSuite,
   parseLikedPlaylistId: parseLikedPlaylistIdSuite,
   parseSingleChannel: parseSingleChannelSuite,
+  createPlaylist: createPlaylistSuite,
   createPlaylistListParams: createPlaylistListParamsSuite,
   fetchPlaylistPages: fetchPlaylistPagesSuite,
   parsePlaylistResponses: parsePlaylistResponsesSuite,
