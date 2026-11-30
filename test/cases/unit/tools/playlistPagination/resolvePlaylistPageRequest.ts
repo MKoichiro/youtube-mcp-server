@@ -15,6 +15,18 @@ export const resolvePlaylistPageRequestSuite = {
         maximum: { label: 'maximum', condition: 'The requested page size is 50.' },
       },
     },
+    firstLikedVideos: {
+      id: 'unit.resolvePlaylistPageRequest.firstLikedVideos',
+      title: 'resolves the first page of Liked videos',
+      condition: 'The caller starts a Liked videos listing without a cursor.',
+      expectedResult:
+        'Returns only request.pageSize. The first page has no page token or playlist ID to verify.',
+      patterns: {
+        defaultSize: { label: 'default', condition: 'The input is empty. The page size is 50.' },
+        minimum: { label: 'minimum', condition: 'The caller requests one item.' },
+        maximum: { label: 'maximum', condition: 'The caller requests fifty items.' },
+      },
+    },
     firstItems: {
       id: 'unit.resolvePlaylistPageRequest.firstItems',
       title: 'resolves the first page of playlist items',
@@ -54,6 +66,13 @@ export const resolvePlaylistPageRequestSuite = {
           label: 'playlists',
           condition: 'The tool lists playlists for the channel in the cursor.',
         },
+        likedVideos: {
+          label: 'Liked videos',
+          condition:
+            'The cursor identifies the selected channel and its previous Liked videos playlist.',
+          expectedResult:
+            'Returns the size and exact page token inside request, and the stored ID in cursorPlaylistId for a separate comparison.',
+        },
         items: {
           label: 'OAuth playlist items',
           condition: 'The playlist item cursor carries the original OAuth channel ID.',
@@ -72,10 +91,19 @@ export const resolvePlaylistPageRequestSuite = {
       id: 'unit.resolvePlaylistPageRequest.invalidCursor',
       title: 'rejects a cursor that cannot be decoded',
       condition: 'Each tool receives a cursor string without any first page fields.',
-      expectedResult: 'Both tools return INPUT_INVALID_PLAYLIST_CURSOR with public code 2008.',
+      expectedResult:
+        'All three resolvers return INPUT_INVALID_PLAYLIST_CURSOR with public code 2008.',
       patterns: {
         empty: { label: 'empty', condition: 'The cursor is an empty string.' },
         malformed: { label: 'malformed', condition: 'The cursor does not encode a valid payload.' },
+        nullLikedChannel: {
+          label: 'null channel for Liked videos',
+          condition: 'The Liked videos cursor contains an explicit null channel ID.',
+        },
+        missingLikedPlaylist: {
+          label: 'missing Liked videos playlist ID',
+          condition: 'The Liked videos cursor omits the playlist ID used for comparison.',
+        },
         missingChannel: {
           label: 'missing channel ID',
           condition: 'The serialized playlist item cursor omits the channelId key.',
@@ -84,8 +112,7 @@ export const resolvePlaylistPageRequestSuite = {
     },
     mismatch: {
       id: 'unit.resolvePlaylistPageRequest.mismatch',
-      title:
-        'rejects a cursor from a different tool or an owned-playlists cursor from a different channel',
+      title: 'rejects a cursor from a different tool or channel',
       condition:
         'The cursor decodes successfully, but the current request differs from its origin.',
       expectedResult: 'Returns INPUT_INVALID_PLAYLIST_CURSOR with public code 2008.',
@@ -97,6 +124,32 @@ export const resolvePlaylistPageRequestSuite = {
         playlistsToItems: {
           label: 'playlists cursor for items',
           condition: 'An items request receives a playlists cursor.',
+        },
+        likedToPlaylists: {
+          label: 'liked videos cursor for owned playlists',
+          condition:
+            'The channel matches, but the owned playlists request receives a liked videos cursor.',
+        },
+        likedToItems: {
+          label: 'liked videos cursor for playlist items',
+          condition:
+            'A playlist items request receives a liked videos cursor with a valid playlist ID.',
+        },
+        playlistsToLiked: {
+          label: 'owned playlists cursor for Liked videos',
+          condition: 'The channel matches, but the cursor belongs to the owned playlists tool.',
+        },
+        itemsToLiked: {
+          label: 'OAuth playlist items cursor for Liked videos',
+          condition: 'The channel matches, but the cursor belongs to the playlist items tool.',
+        },
+        apiKeyItemsToLiked: {
+          label: 'API-key playlist items cursor for Liked videos',
+          condition: 'A Liked videos request receives an API-key cursor for playlist items.',
+        },
+        likedChannel: {
+          label: 'other channel for Liked videos',
+          condition: 'The cursor belongs to Liked videos, but the channel ID differs in case.',
         },
         playlistsChannel: {
           label: 'other channel for playlists',

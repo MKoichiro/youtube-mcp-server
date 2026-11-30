@@ -8,7 +8,12 @@ import { parseLoginChannelSuite } from '#test/cases/unit/auth/login/parseLoginCh
 import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = parseLoginChannelSuite.cases
-const item = { id: 'channel-one', snippet: { title: ' Display name ' }, etag: 'private-tag' }
+const item = {
+  id: 'channel-one',
+  snippet: { title: ' Display name ' },
+  contentDetails: { relatedPlaylists: { likes: 42 } },
+  etag: 'private-tag',
+}
 
 describe('parseLoginChannel', () => {
   it.each(

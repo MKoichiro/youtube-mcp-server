@@ -333,6 +333,22 @@ describe('mapYoutubeApiError', () => {
   })
 
   it.each(
+    caseRows(cases.channelLookup, {
+      unauthorized: { status: 401, reason: 'keyInvalid', expected: 'http' },
+      forbidden: { status: 403, reason: 'playlistItemsNotAccessible', expected: 'permission' },
+      missingPlaylist: { status: 404, reason: 'playlistNotFound', expected: 'http' },
+      token: { status: 400, reason: 'invalidPageToken', expected: 'http' },
+      quota: { status: 403, reason: 'quotaExceeded', expected: 'quota' },
+    } as const),
+  )('$name', ({ data: { status, reason, expected } }) => {
+    expectClassification(status, { error: { errors: [{ reason }] } }, expected, {
+      method: 'channels.list',
+      authMethod: 'oauth',
+      hasPageToken: false,
+    })
+  })
+
+  it.each(
     caseRows(cases.playlistFallback, {
       unauthorized: { status: 401, reason: 'keyInvalid', expected: 'http' },
       authReason: { status: 400, reason: 'keyInvalid', expected: 'http' },

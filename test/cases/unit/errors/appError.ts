@@ -572,6 +572,13 @@ export const appErrorSuite = {
       expectedResult:
         'Code 3233 and level warn accompany the auth login instruction for the selected channel. Params is empty and cause is absent.',
     },
+    likedPlaylistIdUnavailable: {
+      id: 'unit.errors.likedPlaylistIdUnavailable',
+      title: 'reports that the selected channel has no available Liked videos playlist ID',
+      condition: 'LIKED_PLAYLIST_ID_UNAVAILABLE is constructed without options.',
+      expectedResult:
+        'Code 3234 and level info accompany the instruction to check Liked videos on YouTube. Params is empty and cause is absent.',
+    },
     revocationUnconfirmed: {
       id: 'unit.errors.revocationUnconfirmed',
       title: 'reports why revocation was unconfirmed and how to retry logout',

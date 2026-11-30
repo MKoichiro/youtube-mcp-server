@@ -13,9 +13,8 @@ const commonFields = {
 
 // cspell:ignore CAMQAA
 /**
- * Validates the fields required to retrieve the next page for each playlist tool. A channel ID
- * identifies the channel used for OAuth. An item listing also requires its playlist ID and uses
- * a null channel ID for API key access.
+ * Validates the fields for a playlist tool's next page. Both item listings require a playlist ID.
+ * OAuth cursors require a channel ID. Only list-playlist-items accepts null for API key access.
  *
  * @example
  * ```json
@@ -34,6 +33,18 @@ const commonFields = {
  * }
  * ```
  *
+ * @example
+ * Continue listing the selected channel's Liked videos.
+ * ```json
+ * {
+ *   "version": 1,
+ *   "channelId": "UC123",
+ *   "pageSize": 3,
+ *   "pageToken": "CAMQAA",
+ *   "tool": "list-my-liked-videos",
+ *   "playlistId": "LL123"
+ * }
+ * ```
  */
 export const playlistCursorSchema = z.discriminatedUnion('tool', [
   z.strictObject({ ...commonFields, tool: z.literal('list-my-playlists') }),
@@ -41,6 +52,11 @@ export const playlistCursorSchema = z.discriminatedUnion('tool', [
     ...commonFields,
     channelId: commonFields.channelId.nullable(),
     tool: z.literal('list-playlist-items'),
+    playlistId: z.string().regex(PLAYLIST_ID_REGEX),
+  }),
+  z.strictObject({
+    ...commonFields,
+    tool: z.literal('list-my-liked-videos'),
     playlistId: z.string().regex(PLAYLIST_ID_REGEX),
   }),
 ])
@@ -76,9 +92,9 @@ export const encodePlaylistCursor = (payload: PlaylistCursorPayload): string =>
  * Decodes the previous page's cursor and validates its canonical encoding.
  *
  * @remarks
- * The page request resolvers check the tool name. For a list-my-playlists cursor, the resolver
- * also checks the channel. For a list-playlist-items OAuth cursor, the handler checks the channel
- * after resolving the active client.
+ * The tool using the cursor must match the tool name and, for OAuth, the selected channel.
+ * For list-my-liked-videos, it must also compare the playlist ID with the current channel's
+ * Liked videos playlist ID before retrieving the next page.
  *
  * @param cursor - Cursor copied from nextCursor in the previous response.
  * @returns The validated fields, or null for an invalid cursor or a different encoding of the same fields.

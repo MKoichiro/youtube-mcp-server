@@ -615,6 +615,19 @@ describe('AppError', () => {
     expect(Object.hasOwn(error, 'cause')).toBe(false)
   })
 
+  it(caseTitle(cases.likedPlaylistIdUnavailable), () => {
+    const error = new AppError('LIKED_PLAYLIST_ID_UNAVAILABLE')
+
+    expect(error.name).toBe('LIKED_PLAYLIST_ID_UNAVAILABLE')
+    expect(error.code).toBe(3234)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(
+      'The YouTube API did not provide a Liked videos playlist ID for the selected channel. Check Liked videos on YouTube.',
+    )
+    expect(error.params).toStrictEqual({})
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+  })
+
   it.each(
     caseRows(cases.revocationUnconfirmed, {
       timeout: 'timeout',

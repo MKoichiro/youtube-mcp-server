@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { encodePlaylistCursor } from '#src/tools/playlistPagination/playlistCursorCodec'
 import {
+  resolveMyLikedVideosPageRequest,
   resolveMyPlaylistsPageRequest,
   resolvePlaylistItemsPageRequest,
 } from '#src/tools/playlistPagination/resolvePlaylistPageRequest'
@@ -27,6 +28,13 @@ const itemsCursor = encodePlaylistCursor({
   playlistId,
   ...page,
 })
+const likedVideosCursor = encodePlaylistCursor({
+  version: 1,
+  tool: 'list-my-liked-videos',
+  channelId,
+  playlistId: 'LL123',
+  ...page,
+})
 
 const apiKeyItemsCursor = encodePlaylistCursor({
   version: 1,
@@ -47,6 +55,21 @@ describe('resolveMyPlaylistsPageRequest', () => {
     expect(resolveMyPlaylistsPageRequest(data.input, channelId)).toStrictEqual({
       ok: true,
       data: { pageSize: data.size },
+    })
+  })
+})
+
+describe('resolveMyLikedVideosPageRequest', () => {
+  it.each(
+    caseRows(cases.firstLikedVideos, {
+      defaultSize: { input: {}, size: 50 },
+      minimum: { input: { pageSize: 1 }, size: 1 },
+      maximum: { input: { pageSize: 50 }, size: 50 },
+    }),
+  )('$name', ({ data }) => {
+    expect(resolveMyLikedVideosPageRequest(data.input, channelId)).toStrictEqual({
+      ok: true,
+      data: { request: { pageSize: data.size } },
     })
   })
 })
@@ -86,6 +109,10 @@ describe('playlist page continuation', () => {
         resolve: () => resolveMyPlaylistsPageRequest({ cursor: playlistsCursor }, channelId),
         expected: page,
       },
+      likedVideos: {
+        resolve: () => resolveMyLikedVideosPageRequest({ cursor: likedVideosCursor }, channelId),
+        expected: { request: page, cursorPlaylistId: 'LL123' },
+      },
       items: {
         resolve: () => resolvePlaylistItemsPageRequest({ cursor: itemsCursor }),
         expected: { request: { ...page, playlistId }, cursorChannelId: channelId },
@@ -106,6 +133,18 @@ describe('playlist page continuation', () => {
     caseRows(cases.invalidCursor, {
       empty: '',
       malformed: 'not-a-valid-cursor',
+      nullLikedChannel: Buffer.from(
+        JSON.stringify({
+          version: 1,
+          channelId: null,
+          ...page,
+          tool: 'list-my-liked-videos',
+          playlistId: 'LL123',
+        }),
+      ).toString('base64url'),
+      missingLikedPlaylist: Buffer.from(
+        JSON.stringify({ version: 1, channelId, ...page, tool: 'list-my-liked-videos' }),
+      ).toString('base64url'),
       missingChannel: Buffer.from(
         JSON.stringify({ version: 1, ...page, tool: 'list-playlist-items', playlistId }),
       ).toString('base64url'),
@@ -114,6 +153,7 @@ describe('playlist page continuation', () => {
     for (const result of [
       resolveMyPlaylistsPageRequest({ cursor: data }, channelId),
       resolvePlaylistItemsPageRequest({ cursor: data }),
+      resolveMyLikedVideosPageRequest({ cursor: data }, channelId),
     ]) {
       const error = expectFailureResult(result)
       expect(error.name).toBe('INPUT_INVALID_PLAYLIST_CURSOR')
@@ -125,6 +165,15 @@ describe('playlist page continuation', () => {
     caseRows(cases.mismatch, {
       itemsToPlaylists: () => resolveMyPlaylistsPageRequest({ cursor: itemsCursor }, channelId),
       playlistsToItems: () => resolvePlaylistItemsPageRequest({ cursor: playlistsCursor }),
+      likedToPlaylists: () =>
+        resolveMyPlaylistsPageRequest({ cursor: likedVideosCursor }, channelId),
+      likedToItems: () => resolvePlaylistItemsPageRequest({ cursor: likedVideosCursor }),
+      playlistsToLiked: () =>
+        resolveMyLikedVideosPageRequest({ cursor: playlistsCursor }, channelId),
+      itemsToLiked: () => resolveMyLikedVideosPageRequest({ cursor: itemsCursor }, channelId),
+      apiKeyItemsToLiked: () =>
+        resolveMyLikedVideosPageRequest({ cursor: apiKeyItemsCursor }, channelId),
+      likedChannel: () => resolveMyLikedVideosPageRequest({ cursor: likedVideosCursor }, 'uc123'),
       playlistsChannel: () => resolveMyPlaylistsPageRequest({ cursor: playlistsCursor }, 'uc123'),
     }),
   )('$name', ({ data }) => {

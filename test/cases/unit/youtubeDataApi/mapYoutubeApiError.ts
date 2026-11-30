@@ -287,6 +287,40 @@ export const mapYoutubeApiErrorSuite = {
         },
       },
     },
+    channelLookup: {
+      id: 'unit.mapYoutubeApiError.channelLookup',
+      title: 'classifies an authenticated channel lookup',
+      condition: 'The tool calls channels.list using OAuth and sends no page token.',
+      expectedResult:
+        'Returns the public error for the HTTP response with its status and no cause.',
+      patterns: {
+        unauthorized: {
+          label: 'key reason on an OAuth request',
+          condition: 'HTTP 401 contains keyInvalid.',
+          expectedResult: 'Returns HTTP error 3003.',
+        },
+        forbidden: {
+          label: 'playlist item access reason',
+          condition: 'HTTP 403 contains playlistItemsNotAccessible.',
+          expectedResult: 'Returns permission error 3009.',
+        },
+        missingPlaylist: {
+          label: 'missing playlist reason',
+          condition: 'HTTP 404 contains playlistNotFound.',
+          expectedResult: 'Returns HTTP error 3003.',
+        },
+        token: {
+          label: 'invalid token on a first-page request',
+          condition: 'HTTP 400 contains invalidPageToken.',
+          expectedResult: 'Returns HTTP error 3003.',
+        },
+        quota: {
+          label: 'quota exceeded',
+          condition: 'HTTP 403 contains quotaExceeded.',
+          expectedResult: 'Returns quota error 3007.',
+        },
+      },
+    },
     playlistFallback: {
       id: 'unit.mapYoutubeApiError.playlistFallback',
       title: 'uses the appropriate HTTP or permission error for listing requests',

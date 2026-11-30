@@ -4,6 +4,12 @@ import type { CaseSuite } from '#test/cases/types'
 export const listPlaylistItemsOutputSchemaSuite = {
   testFile: 'test/unit/tools/listPlaylistItems/schema/structuredContentSchema.test.ts',
   cases: {
+    sharedSchema: {
+      id: 'unit.listPlaylistItemsOutputSchema.sharedSchema',
+      title: 'exports the shared playlist items page output schema and type',
+      condition: 'The tool and pagination modules expose their schema and type.',
+      expectedResult: 'Both names refer to the same schema object and the same TypeScript type.',
+    },
     accepted: {
       id: 'unit.listPlaylistItemsOutputSchema.accepted',
       title: 'preserves valid playlist item pages',

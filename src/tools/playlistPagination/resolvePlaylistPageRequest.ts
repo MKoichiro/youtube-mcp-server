@@ -8,6 +8,7 @@ import type {
   PlaylistPageRequest,
 } from '#src/youtubeDataApi/playlists/fetchPlaylistPages'
 
+import type { ChannelPlaylistPageInput } from './channelPlaylistPageInputSchema.ts'
 import { DEFAULT_PLAYLIST_PAGE_SIZE } from './inputFields.ts'
 import { decodePlaylistCursor } from './playlistCursorCodec.ts'
 
@@ -18,6 +19,13 @@ export interface ResolvedPlaylistItemsPageRequest {
   readonly request: PlaylistItemsPageRequest
   /** Omitted on the first page, null for API-key access, or the OAuth channel ID. */
   readonly cursorChannelId?: string | null
+}
+
+/** Page settings and the playlist identity to verify before reading more Liked videos. */
+export interface ResolvedMyLikedVideosPageRequest {
+  readonly request: PlaylistPageRequest
+  /** Present on continuations for comparison with the channel's current Liked videos playlist ID. */
+  readonly cursorPlaylistId?: string
 }
 
 /**
@@ -78,5 +86,31 @@ export const resolvePlaylistItemsPageRequest = (
       pageToken: cursor.pageToken,
     },
     cursorChannelId: cursor.channelId,
+  })
+}
+
+/**
+ * Resolves page settings for the active channel's Liked videos.
+ *
+ * @param input - Validated first-page settings or a continuation cursor.
+ * @param activeChannelId - ID of the channel selected for this request.
+ * @returns The page size (default 50 on the first page). A continuation also returns the page token
+ * and the playlist ID to verify. An invalid cursor or a tool or channel mismatch returns error 2008.
+ */
+export const resolveMyLikedVideosPageRequest = (
+  input: ChannelPlaylistPageInput,
+  activeChannelId: string,
+): Result<ResolvedMyLikedVideosPageRequest> => {
+  if (input.cursor === undefined) {
+    return success({ request: { pageSize: input.pageSize ?? DEFAULT_PLAYLIST_PAGE_SIZE } })
+  }
+
+  const cursor = decodePlaylistCursor(input.cursor)
+  if (cursor?.tool !== 'list-my-liked-videos' || cursor.channelId !== activeChannelId) {
+    return failure(EN.INPUT_INVALID_PLAYLIST_CURSOR)
+  }
+  return success({
+    request: { pageSize: cursor.pageSize, pageToken: cursor.pageToken },
+    cursorPlaylistId: cursor.playlistId,
   })
 }

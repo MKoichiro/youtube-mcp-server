@@ -23,6 +23,10 @@ export const playlistCursorCodecSuite = {
           label: 'API key playlist items',
           condition: 'The playlist cursor contains an explicit null channel ID.',
         },
+        liked: {
+          label: 'liked videos',
+          condition: 'The cursor identifies the authorized channel and its Liked videos playlist.',
+        },
       },
     },
     validValues: {
@@ -88,6 +92,34 @@ export const playlistCursorCodecSuite = {
         undefinedItemsChannel: {
           label: 'undefined channel for playlist items',
           condition: 'The items payload contains undefined, which omits the field in JSON.',
+        },
+        missingLikedChannel: {
+          label: 'missing liked videos channel ID',
+          condition: 'The liked videos payload omits the channel ID.',
+        },
+        missingLikedPlaylist: {
+          label: 'missing liked videos playlist ID',
+          condition: 'The liked videos payload omits the playlist ID.',
+        },
+        nullLikedChannel: {
+          label: 'null liked videos channel ID',
+          condition: 'The liked videos payload contains a null channel ID.',
+        },
+        nullLikedPlaylist: {
+          label: 'null liked videos playlist ID',
+          condition: 'The liked videos payload contains a null playlist ID.',
+        },
+        spaceLikedChannel: {
+          label: 'whitespace in liked videos channel ID',
+          condition: 'The liked videos channel ID contains a space.',
+        },
+        invalidLikedPlaylist: {
+          label: 'invalid liked videos playlist ID',
+          condition: 'The liked videos playlist ID contains a slash.',
+        },
+        extraLikedField: {
+          label: 'unknown liked videos field',
+          condition: 'The liked videos payload includes an extra field.',
         },
         zero: { label: 'zero page size', condition: 'The page size is zero.' },
         large: { label: 'excessive page size', condition: 'The page size is 51.' },

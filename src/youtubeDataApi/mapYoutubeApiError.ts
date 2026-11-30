@@ -6,11 +6,16 @@ import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 export type PlaylistItemsAuthMethod = 'api-key' | 'oauth'
 
 /**
- * Purpose of the request. Playlist context records the method, authentication, and token presence.
+ * Purpose of the request. Tool list requests record the API method, authentication, and token presence.
  */
 export type YoutubeApiRequestContext =
   | 'api-key'
   | 'channel-login'
+  | {
+      readonly method: 'channels.list'
+      readonly authMethod: 'oauth'
+      readonly hasPageToken: false
+    }
   | {
       readonly method: 'playlists.list'
       readonly authMethod: 'oauth'
