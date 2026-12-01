@@ -21,12 +21,15 @@ import { npmPackSuite } from './integration/config/npmPack.ts'
 import { loggingSuite } from './integration/logging/logger.ts'
 import { runHttpServerSuite } from './integration/runtime/runHttpServer.ts'
 import { createMcpServerSuite } from './integration/server/createMcpServer.ts'
+import { registerAddVideosToPlaylistSuite } from './integration/tools/addVideosToPlaylist/registerAddVideosToPlaylist.ts'
+import { registerCreatePlaylistSuite } from './integration/tools/createPlaylist/registerCreatePlaylist.ts'
 import { getVideoInfoCancellationSuite } from './integration/tools/getVideoInfo/getVideoInfoCancellation.ts'
 import { handleGetVideoInfoSuite } from './integration/tools/getVideoInfo/handleGetVideoInfo.ts'
 import { registerGetVideoInfoSuite } from './integration/tools/getVideoInfo/registerGetVideoInfo.ts'
 import { registerGetVideoTranscriptSuite } from './integration/tools/getVideoTranscript/registerGetVideoTranscript.ts'
 import { transcriptPaginationSuite } from './integration/tools/getVideoTranscript/transcriptPagination.ts'
 import { handleListMyLikedVideosSuite } from './integration/tools/listMyLikedVideos/handleListMyLikedVideos.ts'
+import { registerListMyLikedVideosSuite } from './integration/tools/listMyLikedVideos/registerListMyLikedVideos.ts'
 import { registerListMyPlaylistsSuite } from './integration/tools/listMyPlaylists/registerListMyPlaylists.ts'
 import { registerListPlaylistItemsSuite } from './integration/tools/listPlaylistItems/registerListPlaylistItems.ts'
 import { playlistPaginationSuite } from './integration/tools/playlistPagination/playlistPagination.ts'
@@ -64,8 +67,11 @@ export const integrationCases = {
   runHttpServer: runHttpServerSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
   handleListMyLikedVideos: handleListMyLikedVideosSuite,
+  registerAddVideosToPlaylist: registerAddVideosToPlaylistSuite,
+  registerCreatePlaylist: registerCreatePlaylistSuite,
   registerGetVideoInfo: registerGetVideoInfoSuite,
   registerGetVideoTranscript: registerGetVideoTranscriptSuite,
+  registerListMyLikedVideos: registerListMyLikedVideosSuite,
   registerListMyPlaylists: registerListMyPlaylistsSuite,
   registerListPlaylistItems: registerListPlaylistItemsSuite,
   transcriptPagination: transcriptPaginationSuite,

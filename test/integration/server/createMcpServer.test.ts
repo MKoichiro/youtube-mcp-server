@@ -53,8 +53,11 @@ type StreamList = (
 const reportError = vi.fn<ReportError>()
 const getActiveChannelClient = vi.fn<GetActiveChannelClient>()
 const publishedNames = [
+  'add-videos-to-playlist',
+  'create-playlist',
   'get-video-info',
   'get-video-transcript',
+  'list-my-liked-videos',
   'list-my-playlists',
   'list-playlist-items',
 ]
@@ -213,6 +216,30 @@ describe('createMcpServer', () => {
       },
       outputSchema: { type: 'object', required: ['playlistId', 'items', 'nextCursor'] },
     })
+    expect(tools.find((tool) => tool.name === 'list-my-liked-videos')).toMatchObject({
+      title: 'List my liked YouTube videos',
+      annotations: { readOnlyHint: true },
+      inputSchema: { maxProperties: 1, properties: { pageSize: {}, cursor: {} } },
+      outputSchema: { required: ['playlistId', 'items', 'nextCursor'] },
+    })
+    expect(tools.find((tool) => tool.name === 'create-playlist')).toMatchObject({
+      title: 'Create a YouTube playlist',
+      annotations: { readOnlyHint: false, idempotentHint: false },
+      inputSchema: { required: ['title'] },
+      outputSchema: {
+        type: 'object',
+        oneOf: [
+          { properties: { status: { const: 'created' } } },
+          { properties: { status: { enum: ['notExecuted', 'failed', 'unconfirmed'] } } },
+        ],
+      },
+    })
+    expect(tools.find((tool) => tool.name === 'add-videos-to-playlist')).toMatchObject({
+      title: 'Add videos to a YouTube playlist',
+      annotations: { readOnlyHint: false, idempotentHint: false },
+      inputSchema: { required: ['playlist', 'videos'] },
+      outputSchema: { required: ['playlistId', 'playlistUrl', 'items', 'stopReason'] },
+    })
     expect(getActiveChannelClient).not.toHaveBeenCalled()
     expect(fetchVideoSubtitles).not.toHaveBeenCalled()
     expect(JSON.stringify(tools)).not.toContain(YTF.API_KEY.DUMMY)
@@ -303,6 +330,12 @@ describe('createMcpServer', () => {
   it.each(
     caseRows(cases.playlistShutdown, {
       playlists: { name: 'list-my-playlists', arguments: {} },
+      liked: { name: 'list-my-liked-videos', arguments: {} },
+      create: { name: 'create-playlist', arguments: { title: 'Review' } },
+      add: {
+        name: 'add-videos-to-playlist',
+        arguments: { playlist: 'PL-owned', videos: [YTF.VIDEO_ID.DEFAULT] },
+      },
       items: {
         name: 'list-playlist-items',
         arguments: {

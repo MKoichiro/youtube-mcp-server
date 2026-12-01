@@ -1,17 +1,20 @@
 import type { CallToolResult } from '@modelcontextprotocol/server'
 
-import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
+import { ERROR_NAMES as EN } from '#src/errors/index'
 import { logger, withLogContext } from '#src/logging/index'
-import type { Result } from '#src/result/index'
+import { failure, type Result } from '#src/result/index'
 
 /**
- * Tool-specific operation. Successful data is used for structured content and JSON text.
+ * Tool-specific operation. A failure can carry a body of the same type as a success.
  *
+ * @typeParam Data - Data returned when the handler produces a result body.
  * @param requestSignal - Cancellation signal supplied by the runner.
- * @returns A promise resolving to successful data or an expected application failure.
+ * @returns A promise resolving to a success with data or a failure with an optional body.
  * @throws Rejects on cancellation or an unexpected exception.
  */
-export type ToolHandler = (requestSignal: AbortSignal) => Promise<Result<unknown>>
+export type ToolHandler<Data = unknown> = (
+  requestSignal: AbortSignal,
+) => Promise<Result<Data, Data>>
 
 /**
  * Runs a tool with cancellation checks, request-scoped logging, and MCP response conversion.
@@ -19,21 +22,21 @@ export type ToolHandler = (requestSignal: AbortSignal) => Promise<Result<unknown
  * @remarks
  * A request aborted before execution starts produces no logs. During execution, cancellation takes
  * precedence over the handler's outcome.
- * A successful response contains structured content and JSON text. Expected failures expose only
- * their code and message. Other exceptions, including JSON serialization failures, become unexpected
- * application errors.
+ * A result body is returned as structured content and JSON text. A failure without a body returns
+ * its public message and code. Handler and serialization exceptions become unexpected errors.
  * Start and completion logs omit tool input, output, and the cancellation reason.
  *
+ * @typeParam Data - Result body type inferred from the handler for this call.
  * @param toolName - Name used in the log context.
  * @param requestSignal - Request cancellation signal supplied by the SDK.
  * @param handler - Tool-specific operation.
  * @returns A promise resolving to an MCP success or error response.
  * @throws Rejects with the request signal's reason on cancellation.
  */
-export type RunTool = (
+export type RunTool = <Data>(
   toolName: string,
   requestSignal: AbortSignal,
-  handler: ToolHandler,
+  handler: ToolHandler<Data>,
 ) => Promise<CallToolResult>
 
 /** Execution and shutdown operations created by {@link createToolRunner}. */
@@ -43,63 +46,62 @@ export interface ToolRunner {
   /**
    * Waits for all tool executions pending when called.
    *
-   * @returns A promise resolving after those executions settle, including failed calls.
+   * @returns A promise resolving after all tracked calls settle, including failed calls.
    */
   readonly waitForTools: () => Promise<void>
 }
 
 /**
+ * Converts the handler's result to its public MCP response.
+ *
+ * @param result - The handler's outcome, including any result body.
+ * @returns Structured content and JSON text for a body, or a public error message and code.
+ * @throws If the body cannot be represented as JSON text.
+ */
+const toToolResponse = (result: Result<unknown, unknown>): CallToolResult => {
+  const { data } = result
+  if (!result.ok && data === undefined) {
+    const { message, code } = result.error
+    return { isError: true, content: [{ type: 'text', text: `${message} [${code}]` }] }
+  }
+
+  const text = JSON.stringify(data)
+  if (text === undefined) {
+    throw new TypeError('Tool result body cannot be represented as JSON text.')
+  }
+  return {
+    isError: !result.ok,
+    structuredContent: data,
+    content: [{ type: 'text', text }],
+  }
+}
+
+/**
  * Runs a handler in its log context and converts its result to an MCP response.
  *
+ * @typeParam Data - Result body type supplied by the handler.
  * @param toolName - Tool name used in log events.
  * @param requestSignal - Signal checked after the handler settles.
  * @param handler - Tool-specific operation.
  * @returns A promise resolving to the public MCP response.
  * @throws Rejects with the abort reason when cancelled.
  */
-const executeTool = (
+const executeTool = <Data>(
   toolName: string,
   requestSignal: AbortSignal,
-  handler: ToolHandler,
+  handler: ToolHandler<Data>,
 ): Promise<CallToolResult> =>
   withLogContext(toolName, async (): Promise<CallToolResult> => {
     const startedAt = performance.now()
     logger.debug('tool.started')
 
-    /**
-     * Logs the original application error and builds its public response.
-     *
-     * @param error - Failure to log using its configured level.
-     * @returns An MCP error response containing the public message and code.
-     */
-    const completeFailure = (error: AppError): CallToolResult => {
-      logger[error.level]('tool.completed', {
-        outcome: 'failure',
-        durationMs: performance.now() - startedAt,
-        error,
-      })
-
-      return {
-        isError: true,
-        content: [{ type: 'text', text: `${error.message} [${error.code}]` }],
-      }
-    }
-
+    let result: Result<Data, Data>
     let toolResult: CallToolResult
     try {
-      const result = await handler(requestSignal)
+      result = await handler(requestSignal)
       requestSignal.throwIfAborted() // Discard the result if the request was cancelled while waiting.
-
-      if (!result.ok) {
-        return completeFailure(result.error)
-      }
-
-      // Commit to success only after JSON serialization finishes.
-      toolResult = {
-        isError: false,
-        structuredContent: result.data,
-        content: [{ type: 'text', text: JSON.stringify(result.data) }],
-      }
+      toolResult = toToolResponse(result)
+      requestSignal.throwIfAborted() // A custom toJSON method can cancel during serialization.
     } catch (cause) {
       if (requestSignal.aborted) {
         logger.info('tool.completed', {
@@ -110,13 +112,17 @@ const executeTool = (
         requestSignal.throwIfAborted()
       }
 
-      return completeFailure(new AppError(EN.UNEXPECTED_ERROR, { cause }))
+      result = failure(EN.UNEXPECTED_ERROR, { cause })
+      toolResult = toToolResponse(result)
     }
 
-    logger.info('tool.completed', {
-      outcome: 'success',
-      durationMs: performance.now() - startedAt,
-    })
+    const durationMs = performance.now() - startedAt
+    if (result.ok) {
+      logger.info('tool.completed', { outcome: 'success', durationMs })
+    } else {
+      const { error } = result
+      logger[error.level]('tool.completed', { outcome: 'failure', durationMs, error })
+    }
     return toolResult
   })
 
@@ -124,8 +130,9 @@ const executeTool = (
  * Creates an execution tracker shared by all tools on one MCP server.
  *
  * @remarks
- * The wait function covers this runner's calls pending when it is invoked, including failures. Calls
+ * The wait function covers this runner's calls pending when the wait began. Calls
  * started later are tracked separately.
+ *
  * @returns The shared runTool and waitForTools functions.
  */
 export const createToolRunner = (): ToolRunner => {
@@ -134,14 +141,14 @@ export const createToolRunner = (): ToolRunner => {
   /**
    * Executes and tracks one call until its response settles.
    *
-   * @param toolName - Tool name for scoped logging.
-   * @param requestSignal - Cancellation signal forwarded to the handler.
-   * @param handler - Operation executed within the request context.
-   * @returns A promise resolving to the resulting MCP response.
-   * @throws Rejects with the request signal's abort reason on cancellation.
+   * @param toolName - Tool name used in the log context.
+   * @param requestSignal - Cancellation signal supplied by the SDK.
+   * @param handler - Tool-specific operation.
+   * @returns A promise resolving to the public MCP response.
+   * @throws Rejects with the request signal's reason on cancellation.
    */
   const runTool: RunTool = async (toolName, requestSignal, handler) => {
-    // Check for cancellation before starting any new work.
+    // Check for cancellation before starting any work.
     requestSignal.throwIfAborted()
 
     const pending = executeTool(toolName, requestSignal, handler)
@@ -159,7 +166,7 @@ export const createToolRunner = (): ToolRunner => {
     /**
      * Waits for the pending calls captured by this invocation.
      *
-     * @returns A promise resolving after all captured calls settle.
+     * @returns A promise resolving after all tracked calls settle, including failed calls.
      */
     waitForTools: async (): Promise<void> => {
       await Promise.allSettled(pendingCalls)

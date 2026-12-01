@@ -7,8 +7,8 @@ playlists. For example, ask your client to pick two videos from your study playl
 water temperature. The client can use the video IDs from the playlist to look up details and quote existing captions
 with timestamps.
 
-The table covers the v1.0.0 npm package. The [v1.1 development build](#development) also reads public playlists
-without Google login.
+The table covers the v1.0.0 npm package. The [v1.1 development build](#development) can also read public playlists
+without Google login and save videos from your Liked videos to a playlist you create.
 
 | Task                                                            | Tool                   | Google login required |
 | --------------------------------------------------------------- | ---------------------- | --------------------- |
@@ -175,6 +175,15 @@ was not found, the server tries the same page once with the selected Google chan
 follow the login command in error `3201`. API key errors and quota limits return directly.
 To continue, pass only the previous `nextCursor` in `cursor`. Each page uses the same authentication method as the
 first successful page. For a channel-authorized read, keep the same channel selected.
+
+With the v1.1 development build, both stdio and Streamable HTTP list seven tools before Google login.
+After connecting your channel, you can save two of your liked videos to a new playlist.
+
+1. Call `list-my-liked-videos` with `{}`. Choose two entries from `items` that have a `videoId`.
+2. Call `create-playlist` with a `title`. The new playlist is private by default. On success, it returns a `playlistId`
+   and a `playlistUrl`.
+3. Call `add-videos-to-playlist` with that `playlistId` in `playlist` and the two video IDs in the `videos` array.
+   You can pass 1 to 10 videos per call. Check `items` for each video's result and `stopReason` if the operation stopped.
 
 Each guide is available in English and Japanese in the repository and the generated HTML.
 On GitHub, browse the [current English guides][github-dev-docs] or the [v1.0.0 guides in Japanese][github-dev-docs-v1].

@@ -7,11 +7,11 @@ export const createMcpServerSuite = {
     publishedTools: {
       id: 'integration.createMcpServer.publishedTools',
       title:
-        'publishes server information and all four registered tools without reading authorization or requesting YouTube',
+        'publishes server information and all seven registered tools without reading authorization or requesting YouTube',
       condition:
         'A factory-created server connects to a real MCP client through an in-memory transport, and the client lists tools.',
       expectedResult:
-        'The configured server information and all four read-only tools are published. Video metadata and transcript contracts are preserved, and the playlist tools expose their respective page inputs and outputs. Listing tools starts no authorization, metadata or subtitle retrieval.',
+        'The client sees the configured server information, five read-only tools and two non-idempotent write tools with their inputs and outputs. Listing tools starts no authorization, metadata or subtitle retrieval.',
     },
     sharedTranscript: {
       id: 'integration.createMcpServer.sharedTranscript',
@@ -38,6 +38,18 @@ export const createMcpServerSuite = {
           condition:
             'The pending list-playlist-items continuation uses an OAuth cursor and sends no API-key request.',
         },
+        liked: {
+          label: 'liked videos',
+          condition: 'The first list-my-liked-videos page is waiting for read access.',
+        },
+        create: {
+          label: 'playlist creation',
+          condition: 'The create-playlist request is waiting for write access.',
+        },
+        add: {
+          label: 'video addition',
+          condition: 'The add-videos-to-playlist request is waiting for write access.',
+        },
       },
     },
     rejectsCreationDuringShutdown: {
@@ -54,7 +66,7 @@ export const createMcpServerSuite = {
       condition:
         'Two factory-created servers share a lifecycle and YouTube client; one has a pending tool call while the other closes, and SDK rejection is held until explicitly released after lifecycle shutdown.',
       expectedResult:
-        'Closing the idle server leaves the active request and all four tools accessible on the remaining connection. Lifecycle shutdown aborts the request and waits for tool cleanup without a runtime error.',
+        'Closing the idle server leaves the active request and all seven tools accessible on the remaining connection. Lifecycle shutdown aborts the request and waits for tool cleanup without a runtime error.',
     },
   },
 } as const satisfies CaseSuite

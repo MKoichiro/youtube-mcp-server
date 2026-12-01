@@ -1,5 +1,5 @@
 import type { GetActiveChannelClient } from '#src/auth/channelAccess/createActiveChannelClientProvider'
-import { type Result, success } from '#src/result/index'
+import { failure, type Result, success } from '#src/result/index'
 import {
   createPlaylist,
   type CreatePlaylistOutcome,
@@ -12,21 +12,21 @@ import type { CreatePlaylistResult } from './schema/structuredContentSchema.ts'
  * Creates a playlist using the write authorization of the selected channel.
  *
  * @remarks
- * Every known creation outcome has a result body. Its status indicates whether the playlist was
- * created, even when the handler successfully returns that body.
+ * A failure retains the original application error for logging. Its public result body contains
+ * only the error code and message in the error field.
  *
  * @param input - Validated playlist details with the privacy status already resolved.
  * @param getActiveChannelClient - Obtains the selected channel's client for write access.
  * @param signal - Cancels authorization and the insert request.
- * @returns A result containing the creation status, the ID and URL on creation, or the public
- * error code and message for an unsuccessful write.
+ * @returns A success with the created playlist's ID and URL, or a failure with the creation
+ * status and public error details.
  * @throws Propagates cancellation and unexpected errors from authorization or playlist creation.
  */
 export const handleCreatePlaylist = async (
   input: CreatePlaylistInput,
   getActiveChannelClient: GetActiveChannelClient,
   signal: AbortSignal,
-): Promise<Result<CreatePlaylistResult>> => {
+): Promise<Result<CreatePlaylistResult, CreatePlaylistResult>> => {
   signal.throwIfAborted()
   const active = await getActiveChannelClient('write', signal)
   signal.throwIfAborted()
@@ -47,7 +47,7 @@ export const handleCreatePlaylist = async (
   }
 
   const { code, message } = outcome.error
-  return success({
+  return failure(outcome.error, {
     status: outcome.status,
     playlistId: null,
     playlistUrl: null,

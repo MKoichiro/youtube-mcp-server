@@ -53,17 +53,18 @@ export const httpSuite = {
     explicitStdio: {
       id: 'e2e.http.explicitStdio',
       title: 'selects stdio explicitly without validating HTTP settings',
-      condition: 'The common entrypoint receives --transport stdio and invalid HTTP settings.',
+      condition:
+        'The common entrypoint receives --transport stdio and invalid HTTP settings. A temporary credential store starts empty, then supplies read-only and read-write fixture grants in turn.',
       expectedResult:
-        'The real stdio client lists all four tools, validates page sizes and initial or continuation inputs for both playlist tools, reads both public item pages by API key before login, and receives login guidance for owned playlists and private items. After linking, it reads both private pages on the same connection. A playlist URL matches its ID and a URL without the ID is rejected.',
+        'The stdio client discovers seven tools with five read-only annotations and two non-idempotent write annotations. Before linking, liked videos return login error 3201 without structured content, and both writes return 3201 with structured notExecuted results. Public pagination works before linking, and private pagination works with read-only access. Playlist inputs and URLs are validated. With read-write access, the client reads one liked video, creates a private playlist and adds the video. Each write response and the successful liked page have matching structured content and JSON text.',
     },
     commonEntrypoint: {
       id: 'e2e.http.commonEntrypoint',
       title: 'selects HTTP through the common entrypoint and publishes tools',
       condition:
-        'The built common entrypoint receives --transport http with an OS-assigned loopback port, a temporary credential record, and fixed Google responses.',
+        'The built common entrypoint receives --transport http with an OS-assigned loopback port and fixed Google responses. A temporary credential store starts empty, then supplies read-only and read-write fixture grants in turn.',
       expectedResult:
-        'The real HTTP client sees all four tools, the server identity and video schema. It verifies playlist page size boundaries, initial and continuation inputs, reads both pages of a public playlist before login, and verifies login guidance and successful private reads after linking. A playlist URL matches its ID and a URL missing the ID is rejected. The log reports the actual port and stdout stays empty.',
+        'The HTTP client sees seven tools with five read-only annotations and two non-idempotent write annotations, the server identity and the video schema. Before linking, liked videos return login error 3201 without structured content, and both writes return 3201 with structured notExecuted results. Public pagination works before linking, and private pagination works with read-only access. Playlist inputs and URLs are validated. With read-write access, the client reads one liked video, creates a private playlist and adds the video. Each write response and the successful liked page have matching structured content and JSON text. The log reports the actual port and stdout stays empty.',
     },
     videoInformation: {
       id: 'e2e.http.videoInformation',

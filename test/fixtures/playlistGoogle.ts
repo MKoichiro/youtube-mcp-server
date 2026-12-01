@@ -1,3 +1,4 @@
+import { deepStrictEqual } from 'node:assert'
 import { readFile } from 'node:fs/promises'
 import { registerHooks } from 'node:module'
 
@@ -67,16 +68,24 @@ export const resolveAuthStore = () => success(store)
  *
  * @param input - URL or request prepared by the Google SDK.
  * @param options - SDK request settings, including the bearer token for OAuth requests.
- * @returns The fixed token response or YouTube page selected by page size and token.
+ * @returns A token for the supplied fixture grant, a playlist page, or an inserted resource ID.
  * @throws If the endpoint, request, credentials or pagination parameters are unexpected.
  */
 const createGoogleResponse = (input: string | URL | Request, options?: RequestInit): Response => {
   const url = new URL(input instanceof Request ? input.url : input)
   if (url.href === 'https://oauth2.googleapis.com/token') {
+    const form = options?.body
+    const token = form instanceof URLSearchParams ? form.get('refresh_token') : null
+    if (token !== 'fixture-refresh' && token !== 'fixture-write-refresh') {
+      throw new Error('Unexpected fixture refresh token.')
+    }
+    const writable = token === 'fixture-write-refresh'
     return Response.json({
       token_type: 'Bearer',
-      access_token: 'playlist-test-access',
-      scope: 'https://www.googleapis.com/auth/youtube.readonly',
+      access_token: writable ? 'playlist-test-write' : 'playlist-test-access',
+      scope: writable
+        ? 'https://www.googleapis.com/auth/youtube.force-ssl'
+        : 'https://www.googleapis.com/auth/youtube.readonly',
       expires_in: 3600,
     })
   }
@@ -84,9 +93,39 @@ const createGoogleResponse = (input: string | URL | Request, options?: RequestIn
   const authorization = new Headers(options?.headers).get('authorization')
   const key = url.searchParams.get('key')
   const usesApiKey = key === YTF.API_KEY.DUMMY && authorization === null
-  const usesOAuth = key === null && authorization === 'Bearer playlist-test-access'
+  const canWrite = key === null && authorization === 'Bearer playlist-test-write'
+  const usesOAuth = canWrite || (key === null && authorization === 'Bearer playlist-test-access')
   if (url.origin !== 'https://youtube.googleapis.com' || (!usesApiKey && !usesOAuth)) {
     throw new Error('Unexpected Google request or authorization.')
+  }
+  if (options?.method === 'POST') {
+    if (!canWrite || typeof options.body !== 'string') {
+      throw new Error('Expected a JSON request with write access.')
+    }
+    const body: unknown = JSON.parse(options.body)
+    if (url.pathname === '/youtube/v3/playlists') {
+      deepStrictEqual(body, { snippet: { title: 'Review' }, status: { privacyStatus: 'private' } })
+      return Response.json({ id: 'PL-created' })
+    }
+    if (url.pathname === '/youtube/v3/playlistItems') {
+      deepStrictEqual(body, {
+        snippet: {
+          playlistId: 'PL-created',
+          resourceId: { kind: 'youtube#video', videoId: YTF.VIDEO_ID.DEFAULT },
+        },
+      })
+      return Response.json({ id: 'item-created' })
+    }
+    throw new Error('Unexpected YouTube insert endpoint.')
+  }
+  if (
+    usesOAuth &&
+    url.pathname === '/youtube/v3/channels' &&
+    url.searchParams.get('mine') === 'true'
+  ) {
+    return Response.json({
+      items: [{ id: 'channel-a', contentDetails: { relatedPlaylists: { likes: 'LL-test' } } }],
+    })
   }
   let rows: unknown[]
   if (
@@ -94,10 +133,19 @@ const createGoogleResponse = (input: string | URL | Request, options?: RequestIn
     url.pathname === '/youtube/v3/playlists' &&
     url.searchParams.get('mine') === 'true'
   ) {
+    if (canWrite && url.searchParams.get('part') === 'id') {
+      return Response.json({ items: [{ id: 'PL-created' }] })
+    }
     rows = [
       { id: 'PL-test', snippet: { title: 'Private list' }, contentDetails: { itemCount: 2 } },
       { id: 'PL-other', snippet: { title: 'Other list' }, contentDetails: { itemCount: 0 } },
     ]
+  } else if (
+    usesOAuth &&
+    url.pathname === '/youtube/v3/playlistItems' &&
+    url.searchParams.get('playlistId') === 'LL-test'
+  ) {
+    rows = [{ snippet: { title: 'Liked video', resourceId: { videoId: YTF.VIDEO_ID.DEFAULT } } }]
   } else if (
     url.pathname === '/youtube/v3/playlistItems' &&
     url.searchParams.get('playlistId') === 'PL-test'

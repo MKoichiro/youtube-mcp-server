@@ -1,8 +1,11 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 
+import { registerAddVideosToPlaylist } from './addVideosToPlaylist/registerAddVideosToPlaylist.ts'
+import { registerCreatePlaylist } from './createPlaylist/registerCreatePlaylist.ts'
 import type { ToolDependencies } from './createToolDependencies.ts'
 import { registerGetVideoInfo } from './getVideoInfo/registerGetVideoInfo.ts'
 import { registerGetVideoTranscript } from './getVideoTranscript/registerGetVideoTranscript.ts'
+import { registerListMyLikedVideos } from './listMyLikedVideos/registerListMyLikedVideos.ts'
 import { registerListMyPlaylists } from './listMyPlaylists/registerListMyPlaylists.ts'
 import { registerListPlaylistItems } from './listPlaylistItems/registerListPlaylistItems.ts'
 import { createToolRunner } from './runTool.ts'
@@ -32,6 +35,9 @@ export const registerTools = (
     dependencies.getActiveChannelClient,
     runTool,
   )
+  registerListMyLikedVideos(server, dependencies.getActiveChannelClient, runTool)
+  registerCreatePlaylist(server, dependencies.getActiveChannelClient, runTool)
+  registerAddVideosToPlaylist(server, dependencies.getActiveChannelClient, runTool)
 
   return waitForTools
 }

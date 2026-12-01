@@ -38,6 +38,14 @@ export const resultSuite = {
       condition: 'A frozen video object is wrapped as a success.',
       expectedResult: 'The result retains the original object without cloning or mutation.',
     },
+    forwardFailureType: {
+      id: 'unit.result.forwardFailureType',
+      title: 'forwards a failure without data across different success types',
+      condition:
+        'A string result fails and its caller returns a number, optionally allowing failure data.',
+      expectedResult:
+        'The caller can return the original failure in either case. Its result uses AppError and the selected failure data type.',
+    },
     classifiedFailure: {
       id: 'unit.result.classifiedFailure',
       title: 'creates the classified error at the detection site and preserves its original cause',
@@ -45,6 +53,20 @@ export const resultSuite = {
         'A named detection function wraps a timeout with parameters and an existing cause.',
       expectedResult:
         'The failure has the expected classification, message, params, and cause; its first stack frame identifies detection rather than helper construction.',
+    },
+    attachFailureData: {
+      id: 'unit.result.attachFailureData',
+      title: 'attaches a required result body to an existing application error',
+      condition: 'A timeout detected earlier is forwarded with a frozen result body.',
+      expectedResult:
+        'The returned failure has a required data property with the original body and retains the same error, detection stack, parameters, and cause.',
+    },
+    omitUndefinedFailureData: {
+      id: 'unit.result.omitUndefinedFailureData',
+      title: 'omits the data property when an existing error is forwarded with undefined',
+      condition: 'An existing application error is passed to failure with undefined as its data.',
+      expectedResult:
+        'The returned failure has the type for an omitted result body, contains the same error, and has no own data property.',
     },
     fixedFailure: {
       id: 'unit.result.fixedFailure',

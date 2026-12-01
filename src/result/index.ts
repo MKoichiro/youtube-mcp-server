@@ -1,32 +1,48 @@
-import { failure as createFailure, type Result as GenericResult } from '#lib/result/index'
+import {
+  type Failure,
+  failure as createFailure,
+  type Result as GenericResult,
+} from '#lib/result/index'
 import { AppError, type AppErrorArgs } from '#src/errors/index'
 
 export { success } from '#lib/result/index'
 
-/** An application result whose failure branch contains an AppError. */
-export type Result<T> = GenericResult<T, AppError>
+/**
+ * An application result whose failure branch contains an AppError.
+ *
+ * @typeParam T - Value returned on success.
+ * @typeParam FailureData - Data that may accompany an AppError. Omit for failures without data.
+ */
+export type Result<T, FailureData = never> = GenericResult<T, AppError, FailureData>
 
 /**
- * Creates an AppError from a failure name and wraps it in a failure result.
+ * Attaches failure data to an existing application error.
  *
- * @remarks
- * The library-level failure helper wraps an existing error.
- * This application helper accepts an error name and constructs the error.
+ * @param error - The original AppError, including its stack and cause.
+ * @param data - The value to attach. Undefined omits the data property.
+ * @returns A failure containing the original error and any defined data.
+ */
+export function failure<Data>(error: AppError, data: Data): Failure<AppError, Data>
+/**
+ * Creates an AppError at the detection site.
  *
- * Its arguments follow the AppError constructor's category-specific parameter rules.
- * The stack starts at the call site of failure.
- * It excludes the AppError constructor and this helper.
- *
- * @param args - Error name and options for that category.
- * @returns A failure result containing a new AppError.
+ * @param args - Error name and options. The name determines which options are required.
+ * @returns A failure containing the new AppError without a data property.
  * @throws Propagates exceptions from constructing AppError or capturing the stack.
  */
-export const failure = (
-  ...args: AppErrorArgs
-): { readonly ok: false; readonly error: AppError } => {
+export function failure(...args: AppErrorArgs): Failure<AppError>
+/**
+ * Creates or forwards an application failure.
+ *
+ * @param args - An error name and its options, or an existing AppError and its data.
+ * @returns A failure containing the error and any defined data.
+ */
+export function failure<Data>(...args: AppErrorArgs | [error: AppError, data: Data]) {
+  if (typeof args[0] !== 'string') {
+    return createFailure(args[0], args[1])
+  }
+
   const error = new AppError(...args)
-
   Error.captureStackTrace(error, failure)
-
   return createFailure(error)
 }

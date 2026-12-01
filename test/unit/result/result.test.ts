@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 
 import { type MessageParams } from '#lib/message'
+import type { Failure, Result as GenericResult } from '#lib/result/index'
 import { AppError, type AppErrorArgs } from '#src/errors/index'
-import { failure, success } from '#src/result/index'
+import { failure, type Result, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { resultSuite } from '#test/cases/unit/result/result'
 
@@ -33,6 +34,15 @@ describe('success', () => {
 })
 
 describe('failure', () => {
+  it(caseTitle(cases.forwardFailureType), () => {
+    type InputFailure = Extract<Result<string>, { ok: false }>
+    type Output = Result<number, string[]>
+
+    expectTypeOf<Output>().toEqualTypeOf<GenericResult<number, AppError, string[]>>()
+    expectTypeOf<InputFailure>().toExtend<Output>()
+    expectTypeOf<InputFailure>().toExtend<Result<number>>()
+  })
+
   // Keep the detection site and original exception visible above the result helper in diagnostics.
   it(caseTitle(cases.classifiedFailure), () => {
     const cause = new Error('original connection failure')
@@ -45,6 +55,8 @@ describe('failure', () => {
      */
     const detectFailure = () => failure('YOUTUBE_TIMEOUT', { params, cause })
     const result = detectFailure()
+
+    expectTypeOf(result).toEqualTypeOf<Failure<AppError>>()
 
     expect(result).toStrictEqual({ ok: false, error: result.error })
     expect(result.error).toBeInstanceOf(AppError)
@@ -59,6 +71,43 @@ describe('failure', () => {
     expect(result.error.stack?.split('\n')[1]).toContain('detectFailure')
     expect(result.error.stack).not.toContain('at failure ')
     expect(result.error.stack).not.toContain('at new AppError')
+  })
+
+  it(caseTitle(cases.attachFailureData), () => {
+    const cause = new Error('original request failure')
+    const params = { timeoutMs: 10_000 }
+    /**
+     * Creates an error at the original detection site before its caller attaches a result body.
+     *
+     * @returns The timeout error containing the original parameters and cause.
+     */
+    const detectError = () => new AppError('YOUTUBE_TIMEOUT', { params, cause })
+    const error = detectError()
+    const originalStack = error.stack
+    const data = Object.freeze({ added: 1 })
+
+    const result = failure(error, data)
+
+    expectTypeOf(result).toEqualTypeOf<Failure<AppError, typeof data>>()
+    expectTypeOf(result.data).toEqualTypeOf<typeof data>()
+    expect(result).toStrictEqual({ ok: false, error, data })
+    expect(result.data).toBe(data)
+    expect(result.error).toBe(error)
+    expect(result.error.params).toBe(params)
+    expect(result.error.cause).toBe(cause)
+    expect(result.error.stack).toBe(originalStack)
+    expect(result.error.stack?.split('\n')[1]).toContain('detectError')
+  })
+
+  it(caseTitle(cases.omitUndefinedFailureData), () => {
+    const error = new AppError('INPUT_INVALID_VIDEO')
+
+    const result = failure(error, undefined)
+
+    expectTypeOf(result).toEqualTypeOf<Failure<AppError>>()
+    expect(result).toStrictEqual({ ok: false, error })
+    expect(Object.hasOwn(result, 'data')).toBe(false)
+    expect(result.error).toBe(error)
   })
 
   // Fixed messages require no options and an omitted cause produces no property.

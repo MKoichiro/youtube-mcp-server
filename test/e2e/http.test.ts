@@ -24,20 +24,62 @@ const requestOptions = { timeout: 3_000 }
 const startupRequestOptions = { timeout: 15_000 }
 
 /**
- * Check tool discovery, public pagination before linking, input limits, and private retrieval after linking.
+ * Check discovery and playlist calls before linking, with a read-only grant, and with a writable grant.
  * @param client - MCP client connected to the built CLI.
  * @param recordPath - Path to the child process's dummy store record, created by the parent test.
  * @returns The tools advertised by the initial list request, after all checks finish.
  */
 const expectPlaylistToolContract = async (client: Client, recordPath: string) => {
   const result = await client.listTools(undefined, requestOptions)
-  expect(result.tools.map((tool) => tool.name).sort()).toEqual([
-    'get-video-info',
-    'get-video-transcript',
-    'list-my-playlists',
-    'list-playlist-items',
-  ])
+  const read = { readOnlyHint: true }
+  const write = { readOnlyHint: false, idempotentHint: false }
+  expect(result.tools).toHaveLength(7)
+  expect(
+    Object.fromEntries(result.tools.map(({ name, annotations }) => [name, annotations])),
+  ).toEqual({
+    'get-video-info': read,
+    'get-video-transcript': read,
+    'list-my-liked-videos': read,
+    'list-my-playlists': read,
+    'list-playlist-items': read,
+    'create-playlist': write,
+    'add-videos-to-playlist': write,
+  })
   const playlist = 'PL-test'
+  const video = YTF.VIDEO_ID.DEFAULT
+  const loginError = {
+    code: 3201,
+    message: 'Google connection required. Run youtube-mcp-server auth login --client-file <path>.',
+  }
+  const liked = await client.callTool(
+    { name: 'list-my-liked-videos', arguments: {} },
+    requestOptions,
+  )
+  expectMcpErrorContaining(liked, `${loginError.message} [3201]`)
+  const unlinkedWrites = [
+    {
+      name: 'create-playlist',
+      arguments: { title: 'Review' },
+      body: { status: 'notExecuted', playlistId: null, playlistUrl: null, error: loginError },
+    },
+    {
+      name: 'add-videos-to-playlist',
+      arguments: { playlist, videos: [video] },
+      body: {
+        playlistId: playlist,
+        playlistUrl: `https://www.youtube.com/playlist?list=${playlist}`,
+        items: [{ input: video, status: 'notExecuted', playlistItemId: null, error: null }],
+        stopReason: loginError,
+      },
+    },
+  ]
+  for (const { name, arguments: args, body } of unlinkedWrites) {
+    const call = await client.callTool({ name, arguments: args }, requestOptions)
+    expect(call.isError).toBe(true)
+    expect(call.structuredContent).toStrictEqual(body)
+    expect(call.content).toStrictEqual([{ type: 'text', text: JSON.stringify(body) }])
+  }
+
   const tools = [
     {
       name: 'list-my-playlists',
@@ -160,6 +202,54 @@ const expectPlaylistToolContract = async (client: Client, recordPath: string) =>
     requestOptions,
   )
   expectMcpErrorContaining(noId, '[2007]')
+
+  const writable = {
+    ...ready,
+    channels: ready.channels.map((channel) => ({
+      ...channel,
+      refreshToken: 'fixture-write-refresh',
+    })),
+  } satisfies AuthStoreState
+  await writeFile(recordPath, JSON.stringify(writable))
+  const createdPlaylist = 'PL-created'
+  const createdUrl = `https://www.youtube.com/playlist?list=${createdPlaylist}`
+  const linkedCalls = [
+    {
+      name: 'list-my-liked-videos',
+      arguments: {},
+      body: {
+        playlistId: 'LL-test',
+        items: [{ videoId: video, title: 'Liked video' }],
+        nextCursor: null,
+      },
+    },
+    {
+      name: 'create-playlist',
+      arguments: { title: 'Review' },
+      body: {
+        status: 'created',
+        playlistId: createdPlaylist,
+        playlistUrl: createdUrl,
+        error: null,
+      },
+    },
+    {
+      name: 'add-videos-to-playlist',
+      arguments: { playlist: createdPlaylist, videos: [video] },
+      body: {
+        playlistId: createdPlaylist,
+        playlistUrl: createdUrl,
+        items: [{ input: video, status: 'added', playlistItemId: 'item-created', error: null }],
+        stopReason: null,
+      },
+    },
+  ]
+  for (const { name, arguments: args, body } of linkedCalls) {
+    const call = await client.callTool({ name, arguments: args }, requestOptions)
+    expect(call.isError).toBe(false)
+    expect(call.structuredContent).toStrictEqual(body)
+    expect(call.content).toStrictEqual([{ type: 'text', text: JSON.stringify(body) }])
+  }
   return result.tools
 }
 
