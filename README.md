@@ -1,6 +1,8 @@
 # youtube-mcp-server
 
-English · [日本語](./README.ja.md)
+English · [日本語][readme-ja]
+
+[readme-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/README.ja.md
 
 This Model Context Protocol (MCP) server lets an AI client read YouTube video information, timestamped captions, and
 playlists. For example, ask your client to pick two videos from your study playlist and find where each one discusses
@@ -110,14 +112,15 @@ Pass a returned `playlistId` as the `playlist` argument to `list-playlist-items`
 
 ## User guides
 
-Once the repository is public, use the GitHub links to open the v1.0.0 guides in your browser.
+These guides cover v1.1.0. For the v1.0.0 npm package, see the [v1.0.0 guides][guides-v1-0].
+The [latest documentation on GitHub Pages][pages] follows the `main` branch.
 
-- [Tool reference](docs/guides/tools.md) — supported URLs, input and output examples for all four tools,
-  and pagination for captions and playlists. [Read on GitHub][github-tools]
-- [Error codes and recovery](docs/guides/errors.md) — interpret errors for a whole request or a single video,
-  and look up recovery steps by code. [Read on GitHub][github-errors]
-- [Windows and WSL2 connections](docs/guides/connections.md) — connect a local client, add or switch channels,
-  and disconnect Google. [Read on GitHub][github-connections]
+- [Tool reference][github-tools] — supported URLs, input and output examples for all seven tools,
+  and pagination for captions and playlists.
+- [Error codes and recovery][github-errors] — interpret errors for a whole request or a single video,
+  and look up recovery steps by code.
+- [Windows and WSL2 connections][github-connections] — connect a local client, add or switch channels,
+  and disconnect Google.
 
 The npm package includes this README and all three guides in English and Japanese.
 To read the bundled guides locally, run the following commands in an empty directory.
@@ -129,8 +132,8 @@ tar -xf bird-at-nemo-youtube-mcp-server-1.0.0.tgz
 ```
 
 `npm pack` downloads the specified package version. For `tar`, `-x` extracts the archive and `-f` specifies its file.
-Open `package/README.md` in a Markdown viewer to follow the English guide links, or `package/README.ja.md` for Japanese.
-The English guide files are in `package/docs/guides/`.
+To read the guides offline, open `tools.md`, `errors.md`, or `connections.md` in a Markdown viewer.
+The English files are in `package/docs/guides/` and the Japanese files are in `package/docs/guides/ja/`.
 
 ### Run the server over Streamable HTTP
 
@@ -149,13 +152,15 @@ HTTP request bodies are limited to 4 MiB and headers to 16 KiB.
 The server allows 60 seconds to receive headers, 300 seconds to receive the whole request,
 and 5 seconds of idle time on a connection after a response.
 
-[github-tools]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.0.0/docs/guides/tools.md
-[github-errors]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.0.0/docs/guides/errors.md
-[github-connections]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.0.0/docs/guides/connections.md
+[guides-v1-0]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs/guides
+[pages]: https://mkoichiro.github.io/youtube-mcp-server/
+[github-tools]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/guides/tools.md
+[github-errors]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/guides/errors.md
+[github-connections]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/guides/connections.md
 [youtube-api]: https://developers.google.com/youtube/data/getting-started
 [google-consent]: https://developers.google.com/workspace/guides/configure-oauth-consent
 [google-desktop]: https://developers.google.com/identity/protocols/oauth2/native-app
-[http-settings]: docs/guides/connections.md#change-the-port-or-allowed-hosts-and-origins
+[http-settings]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/guides/connections.md#change-the-port-or-allowed-hosts-and-origins
 
 ## Development
 
@@ -185,27 +190,52 @@ After connecting your channel, you can save two of your liked videos to a new pl
 3. Call `add-videos-to-playlist` with that `playlistId` in `playlist` and the two video IDs in the `videos` array.
    You can pass 1 to 10 videos per call. Check `items` for each video's result and `stopReason` if the operation stopped.
 
-Each guide is available in English and Japanese in the repository and the generated HTML.
-On GitHub, browse the [current English guides][github-dev-docs] or the [v1.0.0 guides in Japanese][github-dev-docs-v1].
+The table links to the v1.1.0 developer guides. The [v1.0.0 developer guides][dev-guides-v1-0] are available in Japanese.
 
-| Document                                                          | Contents                                                         |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------- |
-| [Development workflow](docs/development/workflow.md)              | Tests, development commands, code conventions, and commit checks |
-| [Architecture and internal API](docs/development/architecture.md) | Module responsibilities and APIs for errors and logging          |
-| [Testing](docs/development/testing.md)                            | Test case definitions, ID checks, and the generated inventory    |
-| [Dependencies](docs/development/dependencies.md)                  | Direct dependencies, their roles, and checks when updating them  |
-| [Logging](docs/development/logging.md)                            | Events, fields, redaction, and shutdown behavior                 |
+| Document                                      | Contents                                                         |
+| --------------------------------------------- | ---------------------------------------------------------------- |
+| [Development workflow][workflow]              | Tests, development commands, code conventions, and commit checks |
+| [Architecture and internal API][architecture] | Module responsibilities and APIs for errors and logging          |
+| [Testing][testing]                            | Test case definitions, ID checks, and the generated inventory    |
+| [Dependencies][dependencies]                  | Direct dependencies, their roles, and checks when updating them  |
+| [Logging][logging]                            | Events, fields, redaction, and shutdown behavior                 |
 
-[github-dev-docs]: https://github.com/MKoichiro/youtube-mcp-server/tree/main/docs/development
-[github-dev-docs-v1]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs
+[workflow]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/development/workflow.md
+[architecture]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/development/architecture.md
+[testing]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/development/testing.md
+[dependencies]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/development/dependencies.md
+[logging]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/development/logging.md
+[dev-guides-v1-0]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs
 
 ## Support
 
 If you find YouTube MCP Server useful, you can [support its development on Ko-fi](https://ko-fi.com/birdatnemo).
 
+**Available in v1.0.0**
+
+- [x] Look up a public video's title, description, and duration.
+- [x] Read a public video's existing captions with timestamps.
+- [x] List your playlists, including private ones.
+- [x] Connect your Google account to read the videos in a playlist in order.
+
+**Added in the v1.1.0 development build**
+
+- [x] Read public playlists without connecting a Google account.
+- [x] List your liked videos.
+- [x] Create a playlist on your channel.
+- [x] Add videos to one of your playlists or to Liked videos.
+
+**Features I’d like to explore with enough support**
+
+- [ ] Rename your playlists.
+- [ ] Remove selected videos from a playlist.
+- [ ] Delete playlists you no longer need.
+- [ ] Upload a local video to your YouTube channel.
+- [ ] Ask questions about what's on screen in public videos, such as a diagram in a lecture or the steps in a demo.
+
 ## License
 
-The server is distributed under the [MIT License](LICENSE).
+The server is distributed under the [MIT License](https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/LICENSE).
 
 ### yt-dlp for captions
 
