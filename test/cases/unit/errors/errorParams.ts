@@ -20,6 +20,14 @@ export const errorParamsSuite = {
       expectedResult:
         'Both signatures require a numeric httpStatus and one of access-denied, not-found, or unsupported. Both fields are readonly and cause is optional.',
     },
+    playlistManagementTargetParameters: {
+      id: 'unit.error-params.playlistManagementTargetParameters',
+      title: 'requires a supported reason for an unavailable management target',
+      condition:
+        'The AppError constructor and failure signatures are checked with the two ownership reasons, missing parameters, and invalid reason types.',
+      expectedResult:
+        'Both signatures accept the ownership reasons and reject omitted, missing, arbitrary string, or null reasons.',
+    },
     httpConfigurationParameters: {
       id: 'unit.error-params.httpConfigurationParameters',
       title: 'requires one of the three HTTP configuration field names',

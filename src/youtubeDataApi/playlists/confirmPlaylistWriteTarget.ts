@@ -3,7 +3,7 @@ import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
 import { fetchLikedPlaylistId } from '#src/youtubeDataApi/channels/fetchLikedPlaylistId'
 
-import { fetchOwnedPlaylistIdsPage } from './fetchOwnedPlaylistIdsPage.ts'
+import { isPlaylistOwnedByChannel } from './isPlaylistOwnedByChannel.ts'
 
 /**
  * Confirms that a playlist was created by the selected channel or is its Liked videos playlist.
@@ -25,27 +25,13 @@ export const confirmPlaylistWriteTarget = async (
     return failure(EN.PLAYLIST_TARGET_UNAVAILABLE)
   }
 
-  const seenTokens = new Set<string>()
-  let pageToken: string | undefined
-  for (;;) {
-    const page = await fetchOwnedPlaylistIdsPage(pageToken, channel.youtubeClient, signal)
-    signal.throwIfAborted()
-    if (!page.ok) {
-      return page
-    }
-    if (page.data.items.some((item) => item.id === playlistId)) {
-      return success(undefined)
-    }
-
-    const { nextPageToken } = page.data
-    if (nextPageToken == null) {
-      break
-    }
-    if (seenTokens.has(nextPageToken)) {
-      return failure(EN.YOUTUBE_RESPONSE_INVALID)
-    }
-    seenTokens.add(nextPageToken)
-    pageToken = nextPageToken
+  const owned = await isPlaylistOwnedByChannel(playlistId, channel.youtubeClient, signal)
+  signal.throwIfAborted()
+  if (!owned.ok) {
+    return owned
+  }
+  if (owned.data) {
+    return success(undefined)
   }
 
   const liked = await fetchLikedPlaylistId(channel.channelId, channel.youtubeClient, signal)

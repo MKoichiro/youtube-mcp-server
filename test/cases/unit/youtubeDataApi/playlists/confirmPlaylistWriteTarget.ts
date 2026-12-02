@@ -109,6 +109,18 @@ export const confirmPlaylistWriteTargetSuite = {
       condition: 'The page lookup aborts the signal before resolving with a matching ID.',
       expectedResult: 'Rejects with the original reason without requesting Liked videos.',
     },
+    cancelledOwnership: {
+      id: 'unit.confirmPlaylistWriteTarget.cancelledOwnership',
+      title: 'honors cancellation when the ownership search returns',
+      condition: 'The ownership search aborts the signal just before returning its result.',
+      expectedResult:
+        'Calls the search once with the original arguments, rejects with the abort reason, and skips the Liked videos lookup.',
+      patterns: {
+        match: { label: 'owned target', condition: 'The search finds the playlist.' },
+        missing: { label: 'unmatched target', condition: 'The search ends without a match.' },
+        failure: { label: 'search failed', condition: 'The search returns a network failure.' },
+      },
+    },
     cancelledLiked: {
       id: 'unit.confirmPlaylistWriteTarget.cancelledLiked',
       title: 'honors cancellation before converting a missing Liked videos ID',

@@ -160,6 +160,11 @@ export type ErrorParams = {
   PLAYLIST_WRITE_UNCONFIRMED: {
     readonly target: 'your playlists' | 'the target playlist'
   }
+  PLAYLIST_MANAGEMENT_TARGET_UNAVAILABLE: {
+    readonly reason:
+      | 'This reserved playlist cannot be managed with this tool'
+      | 'The playlist was not found among those owned by the selected channel'
+  }
   UNEXPECTED_ERROR: undefined
   MCP_RUNTIME_ERROR: undefined
   HTTP_SERVER_ERROR: undefined
@@ -616,6 +621,11 @@ export const errorConfigs = {
     level: 'warn',
     message:
       'The write may have taken effect. Check {target} on YouTube before deciding whether to try again.',
+  },
+  PLAYLIST_MANAGEMENT_TARGET_UNAVAILABLE: {
+    code: 3305,
+    level: 'info',
+    message: '{reason}. Check the channel and playlist ID.',
   },
   UNEXPECTED_ERROR: {
     code: 9001,

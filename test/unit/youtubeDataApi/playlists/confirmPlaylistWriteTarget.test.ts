@@ -7,6 +7,7 @@ import { failure, success } from '#src/result/index'
 import { fetchLikedPlaylistId } from '#src/youtubeDataApi/channels/fetchLikedPlaylistId'
 import { confirmPlaylistWriteTarget } from '#src/youtubeDataApi/playlists/confirmPlaylistWriteTarget'
 import { fetchOwnedPlaylistIdsPage } from '#src/youtubeDataApi/playlists/fetchOwnedPlaylistIdsPage'
+import * as ownership from '#src/youtubeDataApi/playlists/isPlaylistOwnedByChannel'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { confirmPlaylistWriteTargetSuite } from '#test/cases/unit/youtubeDataApi/playlists/confirmPlaylistWriteTarget'
 import { expectAuthFailure } from '#test/helpers/resultAssertions'
@@ -178,6 +179,27 @@ describe('confirmPlaylistWriteTarget', () => {
       reason,
     )
     expect(owned).toHaveBeenCalledTimes(1)
+    expect(liked).not.toHaveBeenCalled()
+  })
+
+  it.each(
+    caseRows(cases.cancelledOwnership, {
+      match: success(true),
+      missing: success(false),
+      failure: failure(EN.YOUTUBE_NETWORK_ERROR),
+    }),
+  )('$name', async ({ data }) => {
+    const controller = new AbortController()
+    const reason = new Error('Cancelled as the ownership search completed')
+    using search = vi.spyOn(ownership, 'isPlaylistOwnedByChannel').mockImplementationOnce(() => {
+      controller.abort(reason)
+      return Promise.resolve(data)
+    })
+
+    await expect(confirmPlaylistWriteTarget(target, channel, controller.signal)).rejects.toBe(
+      reason,
+    )
+    expect(search.mock.calls).toStrictEqual([[target, channel.youtubeClient, controller.signal]])
     expect(liked).not.toHaveBeenCalled()
   })
 

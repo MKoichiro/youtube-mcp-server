@@ -68,6 +68,24 @@ describe('Application error parameter types', () => {
     expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
   })
 
+  it(caseTitle(cases.playlistManagementTargetParameters), () => {
+    type Name = 'PLAYLIST_MANAGEMENT_TARGET_UNAVAILABLE'
+    type Reason =
+      | 'This reserved playlist cannot be managed with this tool'
+      | 'The playlist was not found among those owned by the selected channel'
+    type ValidArgs = [Name, { params: { reason: Reason } }]
+    type InvalidArgs =
+      | [Name]
+      | [Name, { params: Record<string, never> }]
+      | [Name, { params: { reason: string } }]
+      | [Name, { params: { reason: null } }]
+
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+  })
+
   it(caseTitle(cases.httpConfigurationParameters), () => {
     type ValidArgs =
       | ['CONFIG_INVALID_HTTP_CONFIG', { params: { fieldName: 'HTTP_PORT' } }]
