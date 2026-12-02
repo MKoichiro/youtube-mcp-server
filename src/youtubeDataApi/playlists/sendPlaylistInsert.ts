@@ -34,7 +34,12 @@ export type PlaylistInsertOutcome =
 const insertedResourceSchema = z.object({ id: z.string().min(1) })
 
 /**
- * Rechecks the selected channel and submits one insert with its original authorized client.
+ * Submits a request to create a playlist on the selected channel or add a video to a playlist.
+ *
+ * @remarks
+ * Immediately before sending, checks that the channel selected at the start of the tool call
+ * is still active. If the check succeeds, sends the request once using the OAuth client
+ * obtained for that channel at the start of the call.
  *
  * @param request - API method and resource body prepared for this insert.
  * @param channel - Client obtained for write access at the start of the Tool call.

@@ -2,16 +2,20 @@
 
 [日本語](./ja/tools.md) · [Setup](../../README.md)
 
-YouTube MCP Server v1.0.0 provides four read-only tools. The server needs a YouTube Data API key (`YOUTUBE_API_KEY`).
-All four tools appear in the client's tool list as soon as the server starts.
-To use the playlist tools, connect a YouTube channel through Google and grant read-only access.
+The v1.1.0 development build exposes seven tools over stdio and Streamable HTTP.
+The server needs a YouTube Data API key (`YOUTUBE_API_KEY`). All seven tools appear before you connect a Google account.
+A channel connected with v1.0.0 can still read its playlists. To write, grant access for that same channel.
+See [Google connection instructions](./connections.md).
 
-| Task                                                              | Tool                   | Google connection required |
-| ----------------------------------------------------------------- | ---------------------- | -------------------------- |
-| Get the title, description, or duration of a public video         | `get-video-info`       | No                         |
-| Read existing subtitles with timestamps                           | `get-video-transcript` | No                         |
-| Find playlists owned by your channel, including private playlists | `list-my-playlists`    | Yes                        |
-| Read videos from a playlist in playlist order                     | `list-playlist-items`  | Yes                        |
+| Task                                                                 | Tool                     | Google access                                                                                           |
+| -------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Get the title, description, or duration of a public video            | `get-video-info`         | None                                                                                                    |
+| Read existing subtitles with timestamps                              | `get-video-transcript`   | None                                                                                                    |
+| Find playlists owned by your channel, including private playlists    | `list-my-playlists`      | Read                                                                                                    |
+| Read a regular playlist by ID or URL                                 | `list-playlist-items`    | None for playlists accessible with the API key. Read access for private playlists the channel can view. |
+| Read Liked videos for your channel                                   | `list-my-liked-videos`   | Read                                                                                                    |
+| Create an empty playlist for your channel                            | `create-playlist`        | Write                                                                                                   |
+| Add videos to one of your channel's playlists or to its Liked videos | `add-videos-to-playlist` | Write                                                                                                   |
 
 For example, a user might ask which video in their study playlist explains how to brew tea, and when.
 The client can answer in four steps.
@@ -21,17 +25,21 @@ The client can answer in four steps.
 3. Call `get-video-info` with those IDs and use the titles and descriptions to choose a video.
 4. If the video has subtitles, use `get-video-transcript` to find the relevant passage and its timestamp.
 
+To save two Liked videos, get their video IDs from `list-my-liked-videos`, then give `create-playlist` a title.
+Pass the returned playlist ID and the two video IDs to `add-videos-to-playlist`.
+Check that both items are `added` and open the returned `playlistUrl` to see the result.
+
 ## How to read the examples
 
 Each input is the argument object to pass to the tool over either stdio or Streamable HTTP.
-The output examples show the data returned on success. The IDs, metadata, subtitles, and cursors are illustrative.
-The example video and playlists have Japanese titles, and the video's audio and subtitles are in Japanese.
+The IDs, metadata, subtitles, and cursors are illustrative. The example videos have Japanese titles.
 
-On success, `isError` is `false`. The result is available in `structuredContent` and as JSON text in `content[0].text`.
-For `get-video-info`, the shape of `structuredContent` depends on the negotiated MCP protocol version.
-If the server reports a failure for the whole call, `isError` is `true` and `content[0].text` ends with a number
-in square brackets. Use that number to look up the recovery steps in [Error codes](./errors.md).
-If the MCP SDK rejects the arguments during schema validation, it does not assign a server error number.
+When a tool returns data, read `structuredContent` or parse the JSON in `content[0].text`.
+For `get-video-info`, the shape of `structuredContent` depends on the negotiated MCP version.
+`isError` reports the outcome of the whole call. A stopped write can return a result body with `isError: true`.
+If the server cannot return a result body, `content[0].text` contains an explanation and an error number in brackets.
+If the MCP SDK rejects the arguments during validation, it does not assign a server error number.
+See [Error codes](./errors.md).
 
 ## get-video-info
 
@@ -182,7 +190,8 @@ If you receive error `3117`, start again with the original `video`.
 
 ## Accepted video URLs
 
-Both video tools accept an 11-character video ID made up of ASCII letters, digits, `_`, or `-`.
+`get-video-info`, `get-video-transcript`, and entries in `add-videos-to-playlist`'s `videos` array accept
+an 11-character video ID made up of ASCII letters, digits, `_`, or `-`.
 They also accept HTTP and HTTPS URLs in the following forms. Replace `ID` with the video ID.
 
 | Host                                               | Path                                                          |
@@ -220,8 +229,17 @@ Use the ID to distinguish playlists with identical titles. If a row has a null I
 
 ## list-playlist-items
 
-List the videos in a regular playlist that the active channel can view, in playlist order.
-This includes the channel's own playlists and other people's public or unlisted playlists shared with the channel.
+Read videos in playlist order. The first page uses the API key. A public playlist or an unlisted playlist
+accessible by its ID or URL can be read without connecting Google, even when the credential store is locked.
+If YouTube reports that the playlist is inaccessible or cannot be found, the server tries the same page once with
+the selected channel's Google authorization. This can retrieve a private playlist the channel can view.
+An invalid key, an exhausted quota, or a network failure does not trigger this second attempt.
+
+On December 1, 2026, the v1.1.0 development build read both a public and an unlisted playlist with the key alone.
+For the unlisted playlist, an item added moments earlier was visible with Google authorization before it appeared
+with the key. Both a private playlist and an ID with no known playlist produced the same initial response.
+An error alone cannot tell you which of those cases applies to a particular ID.
+
 The first call requires `playlist`, a string containing the playlist ID or playlist page URL.
 
 ```json
@@ -247,17 +265,49 @@ A playlist ID can contain ASCII letters, digits, `_`, and `-`. It has no require
 For a URL, use `https://www.youtube.com/playlist` with exactly one valid `list` parameter.
 Other query parameters and fragments are ignored. A watch URL such as `/watch?v=ID&list=…` is not a playlist page URL.
 
-### Read subsequent playlist pages
+## list-my-liked-videos
 
-For both playlist tools, the initial `pageSize` is an integer from 1 to 50 and defaults to 50.
-A short page can still have a successor. Stop only when `nextCursor` is `null`.
-To continue the example, keep the same channel selected and pass the exact cursor to `list-playlist-items`.
+Read Liked videos for the selected channel. Pass `{}` for the default page or set `pageSize` on the first call.
+
+```json
+{ "pageSize": 2 }
+```
+
+This example page contains two Liked videos.
+
+```json
+{
+  "playlistId": "LL-example",
+  "items": [
+    { "videoId": "abcdefghijk", "title": "お茶のいれ方" },
+    { "videoId": "01234567890", "title": "お湯の温度" }
+  ],
+  "nextCursor": null
+}
+```
+
+Each page has the same fields and rules for order, duplicates, and missing values as `list-playlist-items`.
+`nextCursor: null` means you reached the end available through the API. A failure getting a page is an error.
+If YouTube supplies no Liked videos playlist ID for the channel, the tool returns error `3234`.
+
+On December 1, 2026, the development build retrieved 13 items in one page for one channel, without missing IDs
+or titles. The count and the first and last items matched the channel's YouTube screen. Other channels can differ
+in size and in how much of their history the API exposes.
+
+## Read subsequent playlist pages
+
+All three playlist listing tools accept an integer `pageSize` from 1 to 50 on the first call. The default is 50.
+A short page can still have a successor. Stop when `nextCursor` is `null`.
+For example, pass the exact cursor from `list-playlist-items` back to the same tool.
 
 ```json
 { "cursor": "example-cursor" }
 ```
 
-Send only `cursor`. Leave out `playlist` and `pageSize`, and use the same tool and channel that produced the cursor.
+Send only `cursor`. It retains the method that retrieved the first page. An API-key cursor still works after a channel
+switch or a credential store lock. A Google-authorized cursor requires the original channel to be selected with usable
+authorization. Use each cursor only with the tool that returned it.
+
 On this final page, YouTube returned a title but no video ID for the second item.
 
 ```json
@@ -269,3 +319,94 @@ On this final page, YouTube returned a title but no video ID for the second item
 ```
 
 If someone edits a playlist between page requests, items can appear twice or be missed.
+
+## create-playlist
+
+Create an empty playlist for the selected channel. Pass a `title` string with at least one non-whitespace character.
+The optional `description` is a string. Omitting it sends no description. The optional `privacyStatus` accepts
+`private` (default), `unlisted` (accessible by link), or `public`. None of these arguments accepts `null`.
+This example creates a private playlist.
+
+```json
+{ "title": "復習用" }
+```
+
+The result identifies the newly created playlist.
+
+```json
+{
+  "status": "created",
+  "playlistId": "PL-review",
+  "playlistUrl": "https://www.youtube.com/playlist?list=PL-review",
+  "error": null
+}
+```
+
+All four keys are required. On `created`, `isError` is `false` and you can pass the returned ID or URL to
+`add-videos-to-playlist`. For the other statuses, `isError` is `true`, both playlist fields are `null`, and
+`error` has an integer `code` and a string `message`.
+
+| `status`      | Outcome                                                                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `notExecuted` | The server stopped before sending the request, for example because write access was missing.                                                |
+| `failed`      | YouTube rejected creation. Check the error before changing the title or other input.                                                        |
+| `unconfirmed` | The request was sent but its outcome or new ID could not be confirmed. Check your channel's playlists before deciding whether to try again. |
+
+Each successful creation makes a new playlist, even when the title already exists. A newly created playlist may take
+time to appear in `list-my-playlists`. Keep the returned ID and URL to distinguish it from playlists with the same name.
+
+## add-videos-to-playlist
+
+Pass one destination in `playlist` (a playlist ID or playlist page URL) and 1–10 video ID or URL strings in `videos`.
+For a regular playlist, the selected channel must own it. For Liked videos, use the `playlistId` returned by
+`list-my-liked-videos`. Adding there can change the video's rating to a like. Watch Later and other channels'
+playlists are ineligible, even if you can read them.
+If you know only a regular playlist's title, use `list-my-playlists` to identify the intended ID first.
+
+```json
+{ "playlist": "PL-review", "videos": ["abcdefghijk", "01234567890"] }
+```
+
+The server processes entries in input order. YouTube controls their display order in the playlist.
+Duplicates and invalid video strings each count toward the limit. An empty array, more than ten entries, or a
+non-string entry fails validation before any addition. An invalid destination returns error `2007` without an item list.
+When the destination ID is valid, each structured result includes its ID and URL, an `items` array with one result
+per original input in order, and `stopReason`. For example, this result shows a channel change before the second send.
+
+```json
+{
+  "playlistId": "PL-review",
+  "playlistUrl": "https://www.youtube.com/playlist?list=PL-review",
+  "items": [
+    { "input": "abcdefghijk", "status": "added", "playlistItemId": "item-A", "error": null },
+    { "input": "01234567890", "status": "notExecuted", "playlistItemId": null, "error": null }
+  ],
+  "stopReason": {
+    "code": 3210,
+    "message": "Channel registrations changed. Wait for other changes to finish and retry the command."
+  }
+}
+```
+
+`input` is the original string. All four keys are present for every item. A public error has `code` and `message`.
+
+| Item `status` | `playlistItemId` | `error`      | Outcome                                                                                                               |
+| ------------- | ---------------- | ------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `added`       | String           | `null`       | YouTube confirmed the addition. This ID identifies that occurrence in the playlist.                                   |
+| `failed`      | `null`           | Public error | The video reference is invalid or YouTube rejected the addition. The server continues if only this video is affected. |
+| `unconfirmed` | `null`           | Public error | The outcome after sending is unknown. The server stops before sending later entries.                                  |
+| `notExecuted` | `null`           | `null`       | No addition was sent for this entry. See `stopReason` for the reason.                                                 |
+
+If processing finishes with only successful additions or video-specific failures, `stopReason` is `null` and
+`isError` is `false`. Check every item, even when the call succeeds. A problem affecting the destination or
+authorization, a change of selected channel, or an unconfirmed write stops the request. `isError` is then `true`,
+`stopReason` contains the public error, and earlier additions remain in the playlist.
+
+On December 1, 2026, ten additions took about 14 seconds on Windows over each of stdio and Streamable HTTP.
+In the same test, adding the same video twice to one regular playlist produced two entries with distinct
+`playlistItemId` values. Repeating a call can therefore add duplicates. When an item is `unconfirmed` (`3304`) or the
+client cancels or disconnects without receiving a result, open the destination URL and check the actual entries before
+deciding which videos still need adding. For an interrupted creation, check `list-my-playlists` and YouTube first.
+An existing title or duplicate video alone cannot confirm which request created it.
+Cancellation stops further sends once received. A request already sent can still take effect.
+The server never sends a write again automatically or resumes the remaining entries after reconnection.
