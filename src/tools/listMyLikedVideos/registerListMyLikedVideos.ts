@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 
 import type { GetActiveChannelClient } from '#src/auth/channelAccess/createActiveChannelClientProvider'
+import { getToolRequestSignal } from '#src/tools/getToolRequestSignal'
 import { channelPlaylistPageInputSchema } from '#src/tools/playlistPagination/channelPlaylistPageInputSchema'
 import { playlistItemsPageSchema } from '#src/tools/playlistPagination/playlistItemsPageSchema'
 import type { RunTool } from '#src/tools/runTool'
@@ -45,7 +46,7 @@ export const registerListMyLikedVideos = (
       },
     },
     (input, ctx) =>
-      runTool(TOOL_NAME, ctx.mcpReq.signal, (requestSignal) =>
+      runTool(TOOL_NAME, getToolRequestSignal(ctx), (requestSignal) =>
         handleListMyLikedVideos(input, getActiveChannelClient, requestSignal),
       ),
   )

@@ -10,9 +10,14 @@ import {
 import { text } from 'node:stream/consumers'
 
 import { youtube } from '@googleapis/youtube'
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import {
+  Client,
+  isJSONRPCRequest,
+  type RequestOptions,
+  StreamableHTTPClientTransport,
+} from '@modelcontextprotocol/client'
 import type { McpServerFactory } from '@modelcontextprotocol/server'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { logger } from '#src/logging/index'
@@ -114,13 +119,17 @@ const connect = async (
  * Start a video lookup and register the request for cleanup.
  *
  * @param client - Connected MCP client to call the tool.
+ * @param options - Per-request timeout and cancellation settings.
  * @returns The original promise for the tool result.
  * @throws Rejects if the MCP request fails.
  */
-const callVideo = (client: Client): ReturnType<Client['callTool']> => {
+const callVideo = (
+  client: Client,
+  options: RequestOptions = requestOptions,
+): ReturnType<Client['callTool']> => {
   const pending = client.callTool(
     { name: 'get-video-info', arguments: { videos: [{ video: YTF.VIDEO_ID.DEFAULT }] } },
-    requestOptions,
+    options,
   )
   pendingCalls.push(pending)
   void pending.catch(() => {})
@@ -349,12 +358,19 @@ describe('HTTP transport', () => {
         contentType: 'application/json',
         status: 404,
       },
-      legacyGet: { path: '/mcp', method: 'GET', contentType: 'application/json', status: 405 },
+      legacyGet: {
+        path: '/mcp',
+        method: 'GET',
+        contentType: 'application/json',
+        status: 400,
+        rpcCode: -32000,
+      },
       legacyDelete: {
         path: '/mcp',
         method: 'DELETE',
         contentType: 'application/json',
-        status: 405,
+        status: 400,
+        rpcCode: -32000,
       },
       contentType: { path: '/mcp', method: 'POST', contentType: 'text/plain', status: 415 },
     }),
@@ -366,7 +382,15 @@ describe('HTTP transport', () => {
       ...(data.method === 'POST' ? { body: '{}' } : {}),
     })
     expect(response.status).toBe(data.status)
-    await response.text()
+    if ('rpcCode' in data) {
+      expect(await response.json()).toMatchObject({
+        jsonrpc: '2.0',
+        id: null,
+        error: { code: data.rpcCode },
+      })
+    } else {
+      await response.text()
+    }
     expect(youtubeServer.requests).toHaveLength(0)
   })
 
@@ -427,6 +451,43 @@ describe('HTTP transport', () => {
     expect(youtubeServer.requests).toHaveLength(2)
     expect(lifecycle.stopping).toBe(false)
     expect(onServerError).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.isolatedCancellation), async () => {
+    const handle = await start()
+    const first = await connect(handle, 'legacy')
+    const second = await connect(handle, 'legacy')
+    const sent = vi.spyOn(StreamableHTTPClientTransport.prototype, 'send')
+    const controller = new AbortController()
+    handleYoutubeRequest.mockImplementation(() => {})
+
+    const firstPending = callVideo(first, { ...requestOptions, signal: controller.signal })
+    await vi.waitFor(() => expect(handleYoutubeRequest).toHaveBeenCalledTimes(1))
+    const secondPending = callVideo(second)
+    await vi.waitFor(() => expect(handleYoutubeRequest).toHaveBeenCalledTimes(2))
+    const callIds = sent.mock.calls.flatMap(([message]) =>
+      isJSONRPCRequest(message) && message.method === 'tools/call' ? [message.id] : [],
+    )
+    expect(callIds).toHaveLength(2)
+    expect(callIds[0]).toBe(callIds[1])
+
+    const [firstUpstream, secondUpstream] = handleYoutubeRequest.mock.calls
+    assert.isDefined(firstUpstream)
+    assert.isDefined(secondUpstream)
+    const firstClosed = once(firstUpstream[1], 'close')
+    controller.abort()
+    await expect(firstPending).rejects.toBeDefined()
+    await firstClosed
+    expect(sent.mock.calls.map(([message]) => message)).toContainEqual(
+      expect.objectContaining({
+        method: 'notifications/cancelled',
+        params: expect.objectContaining({ requestId: callIds[0] }) as unknown,
+      }),
+    )
+    expect(secondUpstream[1].destroyed).toBe(false)
+    respondWithYoutubeVideo(...secondUpstream)
+    expect((await secondPending).isError).toBe(false)
+    expect(youtubeServer.requests).toHaveLength(2)
   })
 
   // Start listener shutdown and tool cancellation concurrently for both protocol versions.

@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 
 import type { GetActiveChannelClient } from '#src/auth/channelAccess/createActiveChannelClientProvider'
+import { getToolRequestSignal } from '#src/tools/getToolRequestSignal'
 import type { RunTool } from '#src/tools/runTool'
 
 import { handleCreatePlaylist } from './handleCreatePlaylist.ts'
@@ -45,7 +46,7 @@ export const registerCreatePlaylist = (
       },
     },
     (input, ctx) =>
-      runTool(TOOL_NAME, ctx.mcpReq.signal, (requestSignal) =>
+      runTool(TOOL_NAME, getToolRequestSignal(ctx), (requestSignal) =>
         handleCreatePlaylist(input, getActiveChannelClient, requestSignal),
       ),
   )

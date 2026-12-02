@@ -40,18 +40,20 @@ export const httpTransportSuite = {
     },
     rejectsRouteOrMethod: {
       id: 'integration.httpTransport.rejectsRouteOrMethod',
-      title: 'rejects unsupported HTTP routes, methods, and content types',
+      title: 'rejects invalid routes, missing session IDs and unsupported content types',
       condition: 'A raw HTTP request reaches the loopback transport with allowed headers.',
       expectedResult: 'The expected HTTP status is returned without starting a YouTube request.',
       patterns: {
         trailingSlash: { label: 'trailing slash', condition: 'POST /mcp/ receives HTTP 404.' },
         legacyGet: {
           label: 'legacy GET',
-          condition: 'GET /mcp without a modern envelope receives HTTP 405.',
+          condition:
+            'GET /mcp omits the session ID and receives HTTP 400 with JSON-RPC error -32000 and a null ID.',
         },
         legacyDelete: {
           label: 'legacy DELETE',
-          condition: 'DELETE /mcp without a modern envelope receives HTTP 405.',
+          condition:
+            'DELETE /mcp omits the session ID and receives HTTP 400 with JSON-RPC error -32000 and a null ID.',
         },
         contentType: {
           label: 'unsupported content type',
@@ -77,6 +79,15 @@ export const httpTransportSuite = {
         legacy: { label: 'legacy', condition: 'Both clients use the legacy handshake.' },
         modern: { label: 'modern', condition: 'Both clients pin protocol 2026-07-28.' },
       },
+    },
+    isolatedCancellation: {
+      id: 'integration.httpTransport.isolatedCancellation',
+      title:
+        'routes a cancellation notification to just one of two legacy tool calls with the same request ID',
+      condition:
+        'Two legacy clients call the video lookup tool with the same JSON-RPC ID and wait for local YouTube responses. The first client cancels its call.',
+      expectedResult:
+        'The SDK sends a cancellation notification for that ID. The first upstream connection closes while the second stays open and returns a successful tool result.',
     },
     shutdownCancellation: {
       id: 'integration.httpTransport.shutdownCancellation',

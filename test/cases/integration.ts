@@ -33,7 +33,11 @@ import { registerListMyLikedVideosSuite } from './integration/tools/listMyLikedV
 import { registerListMyPlaylistsSuite } from './integration/tools/listMyPlaylists/registerListMyPlaylists.ts'
 import { registerListPlaylistItemsSuite } from './integration/tools/listPlaylistItems/registerListPlaylistItems.ts'
 import { playlistPaginationSuite } from './integration/tools/playlistPagination/playlistPagination.ts'
+import { registerToolCancellationSuite } from './integration/tools/registerToolCancellation.ts'
+import { connectLegacyHttpSessionSuite } from './integration/transport/connectLegacyHttpSession.ts'
+import { createRoutedMcpHttpHandlerSuite } from './integration/transport/createRoutedMcpHttpHandler.ts'
 import { httpTransportSuite } from './integration/transport/http.ts'
+import { trackLegacyHttpResponseSuite } from './integration/transport/trackLegacyHttpResponse.ts'
 import { fetchLikedPlaylistIdSuite } from './integration/youtubeDataApi/channels/fetchLikedPlaylistId.ts'
 import { playlistInsertHttpSuite } from './integration/youtubeDataApi/playlists/sendPlaylistInsert.ts'
 import { youtubeClientSuite } from './integration/youtubeDataApi/youtubeClient.ts'
@@ -74,9 +78,13 @@ export const integrationCases = {
   registerListMyLikedVideos: registerListMyLikedVideosSuite,
   registerListMyPlaylists: registerListMyPlaylistsSuite,
   registerListPlaylistItems: registerListPlaylistItemsSuite,
+  registerToolCancellation: registerToolCancellationSuite,
   transcriptPagination: transcriptPaginationSuite,
   playlistPagination: playlistPaginationSuite,
+  connectLegacyHttpSession: connectLegacyHttpSessionSuite,
+  createRoutedMcpHttpHandler: createRoutedMcpHttpHandlerSuite,
   httpTransport: httpTransportSuite,
+  trackLegacyHttpResponse: trackLegacyHttpResponseSuite,
   fetchLikedPlaylistId: fetchLikedPlaylistIdSuite,
   playlistInsertHttp: playlistInsertHttpSuite,
   youtubeClient: youtubeClientSuite,

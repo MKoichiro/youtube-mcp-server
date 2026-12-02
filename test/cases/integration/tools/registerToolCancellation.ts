@@ -1,0 +1,34 @@
+import type { CaseSuite } from '#test/cases/types'
+
+/** Case definitions for the corresponding test file. Keep IDs and pattern keys stable. */
+export const registerToolCancellationSuite = {
+  testFile: 'test/integration/tools/registerToolCancellation.test.ts',
+  cases: {
+    httpDisconnect: {
+      id: 'integration.registerToolCancellation.httpDisconnect',
+      title: 'propagates HTTP disconnect to the shared tool runner',
+      condition:
+        'The registered callback receives independent MCP and HTTP signals. Only the HTTP connection is aborted while the runner is executing.',
+      expectedResult:
+        'The runner signal becomes aborted with the connection close reason, while the MCP signal stays active.',
+      patterns: {
+        addVideosToPlaylist: {
+          label: 'add videos',
+          condition: 'The tool is add-videos-to-playlist.',
+        },
+        createPlaylist: { label: 'create playlist', condition: 'The tool is create-playlist.' },
+        getVideoInfo: { label: 'video info', condition: 'The tool is get-video-info.' },
+        getVideoTranscript: { label: 'transcript', condition: 'The tool is get-video-transcript.' },
+        listMyLikedVideos: {
+          label: 'liked videos',
+          condition: 'The tool is list-my-liked-videos.',
+        },
+        listMyPlaylists: { label: 'owned playlists', condition: 'The tool is list-my-playlists.' },
+        listPlaylistItems: {
+          label: 'playlist items',
+          condition: 'The tool is list-playlist-items.',
+        },
+      },
+    },
+  },
+} as const satisfies CaseSuite
