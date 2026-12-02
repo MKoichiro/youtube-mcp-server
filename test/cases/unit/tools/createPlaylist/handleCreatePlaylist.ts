@@ -9,7 +9,7 @@ export const handleCreatePlaylistSuite = {
       title: 'requests write access and returns the canonical URL of the created playlist',
       condition: 'The selected channel authorizes writing and creation returns a playlist ID.',
       expectedResult:
-        'Passes the validated input, original client and signal to creation once. Returns created with the ID, its canonical URL and a null error.',
+        'Passes the validated input, original client and signal to creation once. Returns ok: true with status created, the playlist ID, its canonical URL and a null error.',
     },
     authorizationFailure: {
       id: 'unit.handleCreatePlaylist.authorizationFailure',
@@ -17,14 +17,14 @@ export const handleCreatePlaylistSuite = {
       condition:
         'The authorization provider returns a write permission error with a private diagnostic.',
       expectedResult:
-        'Skips creation and returns null ID and URL with only the public error code and message.',
+        'Skips creation and returns ok: false with the original AppError. The data object contains status notExecuted, null playlistId and playlistUrl, and an error containing only the public code and message.',
     },
     unsuccessful: {
       id: 'unit.handleCreatePlaylist.unsuccessful',
       title: 'returns the unsuccessful creation status and public error fields',
       condition: 'Authorization succeeds and the creation API reports an unsuccessful outcome.',
       expectedResult:
-        'Returns the four-field result body with the original status, null ID and URL, and only the application error code and message.',
+        'Returns ok: false with the original AppError. The data object contains the original status, null playlistId and playlistUrl, and an error containing only the public code and message.',
       patterns: {
         notExecuted: {
           label: 'channel changed before sending',
@@ -36,6 +36,14 @@ export const handleCreatePlaylistSuite = {
           condition: 'The effect of the write cannot be confirmed.',
         },
       },
+    },
+    runnerRejection: {
+      id: 'unit.handleCreatePlaylist.runnerRejection',
+      title: 'returns a rejected creation through runTool and logs the original error',
+      condition:
+        'The creation API rejects the write with error 3303 and a private cause while runTool executes handleCreatePlaylist.',
+      expectedResult:
+        'Returns isError: true with status failed, null playlistId and playlistUrl, and the public error code and message in both structuredContent and JSON text. The private cause is absent from the response. Logs one completion at info level with outcome failure and the original AppError.',
     },
     preCancelled: {
       id: 'unit.handleCreatePlaylist.preCancelled',

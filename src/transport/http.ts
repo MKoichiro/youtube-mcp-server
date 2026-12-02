@@ -2,10 +2,12 @@ import { once } from 'node:events'
 import { createServer, type Server } from 'node:http'
 
 import { hostHeaderValidation, originValidation, toNodeHandler } from '@modelcontextprotocol/node'
-import { createMcpHandler, type McpServerFactory } from '@modelcontextprotocol/server'
+import type { McpServerFactory } from '@modelcontextprotocol/server'
 
 import type { HttpConfig } from '#src/config'
 import type { ReportError } from '#src/server/lifecycle'
+
+import { createRoutedMcpHttpHandler } from './createRoutedMcpHttpHandler.ts'
 
 const HOST = '127.0.0.1'
 const MCP_PATH = '/mcp'
@@ -24,10 +26,10 @@ export interface HttpServerHandle {
   /** Path that accepts MCP requests. */
   readonly path: string
   /**
-   * Stops accepting requests and waits for handler shutdown. Repeated calls share the same promise.
+   * Stops accepting requests and waits for HTTP and MCP shutdown. Repeated calls share the same promise.
    *
-   * @returns The shared promise settled when both the HTTP server and MCP handler finish closing.
-   * @throws Rejects when the HTTP server fails to close.
+   * @returns The shared promise settled after HTTP and MCP shutdown.
+   * @throws Rejects if closing the HTTP server fails.
    */
   close(): Promise<void>
   /**
@@ -55,7 +57,7 @@ export interface HttpServerOptions {
  * Binds to 127.0.0.1 and enforces Host, Origin, and request body limits.
  * Routes request failures to reportError and post-startup listener failures to onServerError.
  *
- * @param factory - Factory for the MCP instance serving a request.
+ * @param factory - Creates an MCP server for each legacy session or modern HTTP request.
  * @param config - Validated HTTP configuration.
  * @param options - Startup cancellation signal and error callbacks.
  * @returns A handle for shutting down HTTP resources once the listener is ready.
@@ -69,12 +71,7 @@ export const startHttpServer = async (
   const { shutdownSignal, reportError, onServerError } = options
   shutdownSignal.throwIfAborted()
 
-  const handler = createMcpHandler(factory, {
-    legacy: 'stateless',
-    responseMode: 'auto',
-    maxRequestBodySize: MAX_REQUEST_BODY_SIZE,
-    onerror: reportError,
-  })
+  const handler = createRoutedMcpHttpHandler(factory, MAX_REQUEST_BODY_SIZE, reportError)
 
   let httpServer: Server | undefined
   let stopping = false
@@ -179,7 +176,7 @@ export const startHttpServer = async (
             return
           }
 
-          // Delegate body reading, protocol validation, and JSON or SSE responses to the SDK.
+          // The Node adapter enforces the body limit before the handler routes the request.
           // Omit undefined optional keys to satisfy exactOptionalPropertyTypes.
           await handleMcpRequest(
             {

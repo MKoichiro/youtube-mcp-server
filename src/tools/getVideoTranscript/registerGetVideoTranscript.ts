@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 
+import { getToolRequestSignal } from '#src/tools/getToolRequestSignal'
 import type { RunTool } from '#src/tools/runTool'
 
 import {
@@ -45,7 +46,7 @@ export const registerGetVideoTranscript = (
       },
     },
     (input, ctx) =>
-      runTool(TOOL_NAME, ctx.mcpReq.signal, (requestSignal) =>
+      runTool(TOOL_NAME, getToolRequestSignal(ctx), (requestSignal) =>
         handleGetVideoTranscript(input, dependencies, requestSignal),
       ),
   )

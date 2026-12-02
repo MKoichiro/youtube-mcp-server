@@ -27,7 +27,7 @@ export const handleAddVideosToPlaylistSuite = {
       title: 'rejects an invalid destination before obtaining write access',
       condition: 'The destination cannot be normalized to a playlist ID.',
       expectedResult:
-        'Returns call error 2007 and skips authorization, verification, and every insert.',
+        'Returns ok: false with error 2007 and no data property. Skips authorization, destination verification and every insert.',
     },
     preparationFailure: {
       id: 'unit.handleAddVideosToPlaylist.preparationFailure',
@@ -35,7 +35,7 @@ export const handleAddVideosToPlaylistSuite = {
       condition:
         'The input contains an invalid video and a valid video, with a normalized destination.',
       expectedResult:
-        'Returns the destination and its URL, two notExecuted rows, and only the public error code and message. Sends no video.',
+        'Returns ok: false with the original AppError. The body contains the destination, its URL and both inputs as notExecuted with null item errors. Only the public code and message appear in stopReason. Sends no video.',
       patterns: {
         authorization: {
           label: 'write access denied',
@@ -53,21 +53,21 @@ export const handleAddVideosToPlaylistSuite = {
       condition:
         'The first reference is invalid, the second is rejected by YouTube with video scope, and the third succeeds.',
       expectedResult:
-        'Preserves every original input, executes only the two valid references, and returns their individual results without a stop reason.',
+        'Returns ok: true with every input and its individual result in order and a null stopReason. Sends only the two valid references.',
     },
     allFailed: {
       id: 'unit.handleAddVideosToPlaylist.allFailed',
       title: 'finishes without a stop reason when all videos are invalid',
       condition: 'Both input occurrences contain the same empty string.',
       expectedResult:
-        'Returns two failed rows with error 2001 and a null stop reason. Does not submit an insert.',
+        'Returns ok: true with two failed rows, each with error 2001, and a null stopReason. Does not submit an insert.',
     },
     stopped: {
       id: 'unit.handleAddVideosToPlaylist.stopped',
       title: 'preserves completed items and stops processing after an operation failure',
       condition: 'One video was added before the second input stopped the operation.',
       expectedResult:
-        'Returns the original success, public stop reason, and correct status and error for the second input. Keeps any remaining references unsent, including invalid ones, and does not issue further insert calls.',
+        'Returns ok: false with the original AppError, even when the last input stops the operation. The body retains the added item and the public stopReason. The stopped item carries the public error for failed or unconfirmed, or a null error for notExecuted. Any remaining inputs stay notExecuted and no further insert is sent.',
       patterns: {
         rejected: {
           label: 'rejected with remaining inputs',
@@ -94,6 +94,29 @@ export const handleAddVideosToPlaylistSuite = {
           condition: 'The channel changes before dispatching the final input.',
         },
       },
+    },
+    runnerAllVideoFailures: {
+      id: 'unit.handleAddVideosToPlaylist.runnerAllVideoFailures',
+      title: 'reports MCP success when all rejections apply to individual videos',
+      condition: 'runTool executes the addition handler and every video is rejected individually.',
+      expectedResult:
+        'Returns isError: false with all failed items in input order and a null stopReason. The structured result and JSON text contain the same body.',
+    },
+    runnerFinalStop: {
+      id: 'unit.handleAddVideosToPlaylist.runnerFinalStop',
+      title: 'returns the partial result and logs the unconfirmed final write once',
+      condition:
+        'runTool executes the addition handler. An earlier video was added and the final write has an unconfirmed outcome with error 3304.',
+      expectedResult:
+        'Returns isError: true with the earlier added item, the final unconfirmed item and the public stopReason in both structuredContent and JSON text. Logs one failed completion at warn level with the original AppError.',
+    },
+    runnerInvalidDestination: {
+      id: 'unit.handleAddVideosToPlaylist.runnerInvalidDestination',
+      title: 'returns the public error text for an invalid destination through MCP',
+      condition:
+        'runTool executes the addition handler with a destination that cannot be normalized.',
+      expectedResult:
+        'Returns isError: true and only the public message with code 2007 as text. The response has no structuredContent.',
     },
     cancelled: {
       id: 'unit.handleAddVideosToPlaylist.cancelled',

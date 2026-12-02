@@ -69,6 +69,7 @@ import { handleCreatePlaylistSuite } from './unit/tools/createPlaylist/handleCre
 import { createPlaylistInputSchemaSuite } from './unit/tools/createPlaylist/schema/inputSchema.ts'
 import { createPlaylistOutputSchemaSuite } from './unit/tools/createPlaylist/schema/structuredContentSchema.ts'
 import { createToolDependenciesSuite } from './unit/tools/createToolDependencies.ts'
+import { getToolRequestSignalSuite } from './unit/tools/getToolRequestSignal.ts'
 import { createVideosRequestSuite } from './unit/tools/getVideoInfo/createVideosRequest.ts'
 import { handleGetVideoInfoSuite } from './unit/tools/getVideoInfo/handleGetVideoInfo.ts'
 import { projectVideoInfoSuite } from './unit/tools/getVideoInfo/projectVideoInfo.ts'
@@ -99,6 +100,8 @@ import { playlistCursorCodecSuite } from './unit/tools/playlistPagination/playli
 import { resolvePlaylistPageRequestSuite } from './unit/tools/playlistPagination/resolvePlaylistPageRequest.ts'
 import { registerToolsSuite } from './unit/tools/registerTools.ts'
 import { runToolSuite } from './unit/tools/runTool.ts'
+import { createLegacyHttpSessionRegistrySuite } from './unit/transport/createLegacyHttpSessionRegistry.ts'
+import { trackLegacyHttpResponseSuite } from './unit/transport/trackLegacyHttpResponse.ts'
 import { fetchDefaultAudioLanguageSuite } from './unit/youtubeDataApi/audioLanguage/fetchDefaultAudioLanguage.ts'
 import { parseLikedPlaylistIdSuite } from './unit/youtubeDataApi/channels/parseLikedPlaylistId.ts'
 import { parseSingleChannelSuite } from './unit/youtubeDataApi/channels/parseSingleChannel.ts'
@@ -215,6 +218,7 @@ export const unitCases = {
   createPlaylistInputSchema: createPlaylistInputSchemaSuite,
   createPlaylistOutputSchema: createPlaylistOutputSchemaSuite,
   createToolDependencies: createToolDependenciesSuite,
+  getToolRequestSignal: getToolRequestSignalSuite,
   registerTools: registerToolsSuite,
   runTool: runToolSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
@@ -250,6 +254,8 @@ export const unitCases = {
   parsePlaylistResponses: parsePlaylistResponsesSuite,
   sendPlaylistInsert: sendPlaylistInsertSuite,
   createVideosListParams: createVideosListParamsSuite,
+  createLegacyHttpSessionRegistry: createLegacyHttpSessionRegistrySuite,
+  trackLegacyHttpResponse: trackLegacyHttpResponseSuite,
   requestYoutubeApi: requestYoutubeApiSuite,
   sendYoutubeApiRequest: sendYoutubeApiRequestSuite,
   mapPlaylistInsertFailure: mapPlaylistInsertFailureSuite,

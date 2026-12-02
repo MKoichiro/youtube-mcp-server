@@ -453,8 +453,11 @@ describe('MCP server startup', { timeout: 20_000 }, () => {
       expect(client.getServerCapabilities()).toHaveProperty('tools')
       const result = await client.listTools(undefined, requestOptions)
       expect(result.tools.map((tool) => tool.name).sort()).toEqual([
+        'add-videos-to-playlist',
+        'create-playlist',
         'get-video-info',
         'get-video-transcript',
+        'list-my-liked-videos',
         'list-my-playlists',
         'list-playlist-items',
       ])

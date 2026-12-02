@@ -2,9 +2,12 @@ import { McpServer } from '@modelcontextprotocol/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SERVER_INFO } from '#src/serverInfo'
+import { registerAddVideosToPlaylist } from '#src/tools/addVideosToPlaylist/registerAddVideosToPlaylist'
+import { registerCreatePlaylist } from '#src/tools/createPlaylist/registerCreatePlaylist'
 import { registerGetVideoInfo } from '#src/tools/getVideoInfo/registerGetVideoInfo'
 import { createTranscriptStore } from '#src/tools/getVideoTranscript/createTranscriptStore'
 import { registerGetVideoTranscript } from '#src/tools/getVideoTranscript/registerGetVideoTranscript'
+import { registerListMyLikedVideos } from '#src/tools/listMyLikedVideos/registerListMyLikedVideos'
 import { registerListMyPlaylists } from '#src/tools/listMyPlaylists/registerListMyPlaylists'
 import { registerListPlaylistItems } from '#src/tools/listPlaylistItems/registerListPlaylistItems'
 import { registerTools } from '#src/tools/registerTools'
@@ -17,8 +20,11 @@ import { YTF } from '#test/fixtures/youtube'
 const cases = registerToolsSuite.cases
 
 // Stub tool registration and runner creation to isolate how registerTools connects them.
+vi.mock('#src/tools/addVideosToPlaylist/registerAddVideosToPlaylist')
+vi.mock('#src/tools/createPlaylist/registerCreatePlaylist')
 vi.mock('#src/tools/getVideoInfo/registerGetVideoInfo')
 vi.mock('#src/tools/getVideoTranscript/registerGetVideoTranscript')
+vi.mock('#src/tools/listMyLikedVideos/registerListMyLikedVideos')
 vi.mock('#src/tools/listMyPlaylists/registerListMyPlaylists')
 vi.mock('#src/tools/listPlaylistItems/registerListPlaylistItems')
 vi.mock('#src/tools/runTool')
@@ -55,11 +61,18 @@ describe('registerTools', () => {
       runner.runTool,
     )
     expect(vi.mocked(registerGetVideoTranscript).mock.calls[0]?.[1]).toBe(dependencies)
-    expect(registerListMyPlaylists).toHaveBeenCalledExactlyOnceWith(
-      server,
-      dependencies.getActiveChannelClient,
-      runner.runTool,
-    )
+    for (const register of [
+      registerListMyPlaylists,
+      registerListMyLikedVideos,
+      registerCreatePlaylist,
+      registerAddVideosToPlaylist,
+    ]) {
+      expect(register).toHaveBeenCalledExactlyOnceWith(
+        server,
+        dependencies.getActiveChannelClient,
+        runner.runTool,
+      )
+    }
     expect(registerListPlaylistItems).toHaveBeenCalledExactlyOnceWith(
       server,
       youtubeClient,

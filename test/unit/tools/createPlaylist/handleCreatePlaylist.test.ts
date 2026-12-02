@@ -1,18 +1,24 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
   ActiveChannelClient,
   GetActiveChannelClient,
 } from '#src/auth/channelAccess/createActiveChannelClientProvider'
 import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
+import { logger } from '#src/logging/index'
 import { failure, success } from '#src/result/index'
 import { handleCreatePlaylist } from '#src/tools/createPlaylist/handleCreatePlaylist'
+import { createToolRunner } from '#src/tools/runTool'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { createPlaylist } from '#src/youtubeDataApi/playlists/createPlaylist'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { handleCreatePlaylistSuite } from '#test/cases/unit/tools/createPlaylist/handleCreatePlaylist'
 import { YTF } from '#test/fixtures/youtube'
 
+vi.mock('#src/logging/index', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#src/logging/index')>()),
+  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}))
 vi.mock('#src/youtubeDataApi/playlists/createPlaylist')
 
 const cases = handleCreatePlaylistSuite.cases
@@ -26,6 +32,10 @@ const channel: ActiveChannelClient = {
 const input = { title: '復習用', privacyStatus: 'private' } as const
 const signal = new AbortController().signal
 const created = { status: 'created', playlistId: 'PL_test-A' } as const
+const rejection = new AppError(EN.PLAYLIST_CREATION_REJECTED, {
+  params: { reason: 'title required' },
+  cause: new Error('private diagnostic'),
+})
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -63,26 +73,24 @@ describe('handleCreatePlaylist', () => {
     const result = await handleCreatePlaylist(input, getClient, signal)
     expect(getClient).toHaveBeenCalledExactlyOnceWith('write', signal)
     expect(create).not.toHaveBeenCalled()
-    expect(result).toStrictEqual(
-      success({
+    expect(result).toStrictEqual({
+      ok: false,
+      error: denied.error,
+      data: {
         status: 'notExecuted',
         playlistId: null,
         playlistUrl: null,
         error: { code: 3233, message: denied.error.message },
-      }),
-    )
+      },
+    })
+    assert(!result.ok)
+    expect(result.error).toBe(denied.error)
   })
 
   it.each(
     caseRows(cases.unsuccessful, {
       notExecuted: { status: 'notExecuted', error: new AppError(EN.AUTH_REGISTRATION_CHANGED) },
-      failed: {
-        status: 'failed',
-        error: new AppError(EN.PLAYLIST_CREATION_REJECTED, {
-          params: { reason: 'title required' },
-          cause: new Error('private diagnostic'),
-        }),
-      },
+      failed: { status: 'failed', error: rejection },
       unconfirmed: {
         status: 'unconfirmed',
         error: new AppError(EN.PLAYLIST_WRITE_UNCONFIRMED, {
@@ -94,15 +102,49 @@ describe('handleCreatePlaylist', () => {
     create.mockResolvedValueOnce(outcome)
 
     const result = await handleCreatePlaylist(input, getClient, signal)
-    expect(result).toStrictEqual(
-      success({
+    expect(result).toStrictEqual({
+      ok: false,
+      error: outcome.error,
+      data: {
         status: outcome.status,
         playlistId: null,
         playlistUrl: null,
         error: { code: outcome.error.code, message: outcome.error.message },
-      }),
-    )
+      },
+    })
+    assert(!result.ok)
+    expect(result.error).toBe(outcome.error)
     expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  it(caseTitle(cases.runnerRejection), async () => {
+    create.mockResolvedValueOnce({ status: 'failed', error: rejection })
+    const { runTool } = createToolRunner()
+    const response = await runTool('create-playlist', signal, (requestSignal) =>
+      handleCreatePlaylist(input, getClient, requestSignal),
+    )
+
+    const body = {
+      status: 'failed',
+      playlistId: null,
+      playlistUrl: null,
+      error: { code: 3303, message: rejection.message },
+    }
+    expect(response).toStrictEqual({
+      isError: true,
+      structuredContent: body,
+      content: [{ type: 'text', text: JSON.stringify(body) }],
+    })
+    expect(create).toHaveBeenCalledOnce()
+    expect(logger.debug).toHaveBeenCalledExactlyOnceWith('tool.started')
+    expect(logger.info).toHaveBeenCalledExactlyOnceWith('tool.completed', {
+      outcome: 'failure',
+      durationMs: expect.any(Number) as unknown,
+      error: rejection,
+    })
+    expect(vi.mocked(logger.info).mock.calls[0]?.[1]?.error).toBe(rejection)
+    expect(logger.warn).not.toHaveBeenCalled()
+    expect(logger.error).not.toHaveBeenCalled()
   })
 
   it(caseTitle(cases.preCancelled), async () => {

@@ -1,11 +1,11 @@
 import { setImmediate as nextTurn } from 'node:timers/promises'
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CallToolResult } from '@modelcontextprotocol/server'
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import { AppError } from '#src/errors/index'
 import { logger, withLogContext } from '#src/logging/index'
-import type { Result } from '#src/result/index'
-import { success } from '#src/result/index'
+import { failure, type Result, success } from '#src/result/index'
 import { createToolRunner, type ToolHandler } from '#src/tools/runTool'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { runToolSuite } from '#test/cases/unit/tools/runTool'
@@ -27,6 +27,9 @@ const data = [{ videoId: 'abcdefghijk', title: 'Example' }]
 const reason = 'private-cancellation-reason'
 const unexpectedErrorText = 'An unexpected error occurred while processing the request. [9001]'
 const unexpectedCause = new Error('Private handler details')
+const stopped = new AppError('AUTH_REGISTRATION_CHANGED', {
+  cause: new Error('Private registration details'),
+})
 
 /**
  * Handler returning an unexpected exception as a rejected promise.
@@ -113,6 +116,29 @@ const expectCancelled = (): void => {
   expect(logger.error).not.toHaveBeenCalled()
 }
 
+/**
+ * Checks that a serialization failure produces only the public error and one failed completion.
+ *
+ * @param result - The MCP response returned by the runner.
+ * @returns The cause retained by the unexpected application error for inspection by the test.
+ * @throws Fails if the response or recorded logs differ from the expected outcome.
+ */
+const expectSerializationFailure = (result: CallToolResult): unknown => {
+  expect(result).toStrictEqual({
+    isError: true,
+    content: [{ type: 'text', text: unexpectedErrorText }],
+  })
+  expect(logger.debug).toHaveBeenCalledExactlyOnceWith('tool.started')
+  expect(logger.error).toHaveBeenCalledExactlyOnceWith('tool.completed', {
+    outcome: 'failure',
+    durationMs: expect.any(Number) as unknown,
+    error: expect.objectContaining({ name: 'UNEXPECTED_ERROR', code: 9001 }) as unknown,
+  })
+  expect(logger.info).not.toHaveBeenCalled()
+  expect(logger.warn).not.toHaveBeenCalled()
+  return vi.mocked(logger.error).mock.calls[0]?.[1]?.error?.cause
+}
+
 beforeEach(() => {
   // Clear call records while retaining the withLogContext implementation.
   vi.clearAllMocks()
@@ -126,9 +152,12 @@ describe('runTool', () => {
   // Return successful handler data as both structured content and JSON text.
   it(caseTitle(cases.successResult), async () => {
     const controller = new AbortController()
-    const handler = vi.fn<ToolHandler>().mockResolvedValue(success(data))
+    const handler = vi.fn<ToolHandler<typeof data>>().mockResolvedValue(success(data))
     const { runTool } = createToolRunner()
 
+    expectTypeOf(runTool<typeof data>)
+      .parameter(2)
+      .returns.toEqualTypeOf<Promise<Result<typeof data, typeof data>>>()
     const result = await runTool(toolName, controller.signal, handler)
 
     expect(result).toEqual({
@@ -159,7 +188,7 @@ describe('runTool', () => {
       Promise.resolve(failed),
     )
 
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       isError: true,
       content: [{ type: 'text', text: 'Failed to complete the YouTube API request. [3002]' }],
     })
@@ -169,6 +198,46 @@ describe('runTool', () => {
       error,
     })
     expect(vi.mocked(logger.warn).mock.calls[0]?.[1]?.error).toBe(error)
+    expect(logger.info).not.toHaveBeenCalled()
+    expect(logger.error).not.toHaveBeenCalled()
+  })
+
+  it.each(
+    caseRows(cases.failureWithBody, {
+      partial: {
+        playlistId: 'PL_example',
+        playlistUrl: 'https://www.youtube.com/playlist?list=PL_example',
+        items: [
+          { input: '01234567890', status: 'added', playlistItemId: 'item-A', error: null },
+          { input: 'abcdefghijk', status: 'notExecuted', playlistItemId: null, error: null },
+        ],
+        stopReason: { code: stopped.code, message: stopped.message },
+      },
+      null: null,
+      false: false,
+      zero: 0,
+      emptyString: '',
+      emptyArray: [],
+    }),
+  )('$name', async ({ data: body }) => {
+    const { runTool } = createToolRunner()
+    const result = await runTool(toolName, new AbortController().signal, () =>
+      Promise.resolve(failure(stopped, body)),
+    )
+
+    expect(result).toStrictEqual({
+      isError: true,
+      structuredContent: body,
+      content: [{ type: 'text', text: JSON.stringify(body) }],
+    })
+    expect(result.structuredContent).toBe(body)
+    expect(logger.debug).toHaveBeenCalledExactlyOnceWith('tool.started')
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith('tool.completed', {
+      outcome: 'failure',
+      durationMs: expect.any(Number) as unknown,
+      error: stopped,
+    })
+    expect(vi.mocked(logger.warn).mock.calls[0]?.[1]?.error).toBe(stopped)
     expect(logger.info).not.toHaveBeenCalled()
     expect(logger.error).not.toHaveBeenCalled()
   })
@@ -218,13 +287,63 @@ describe('runTool', () => {
       Promise.resolve(success(unserializable)),
     )
 
-    expect(result).toEqual({
-      isError: true,
-      content: [{ type: 'text', text: unexpectedErrorText }],
-    })
-    expect(logger.error).toHaveBeenCalledOnce()
-    expect(vi.mocked(logger.error).mock.calls[0]?.[1]?.error?.cause).toBe(cause)
-    expect(logger.info).not.toHaveBeenCalled()
+    expect(expectSerializationFailure(result)).toBe(cause)
+  })
+
+  it(caseTitle(cases.failureSerializationThrows), async () => {
+    const cause = new Error('Private failure body details')
+    const body = {
+      /**
+       * Fails while converting an operation's partial result to JSON.
+       *
+       * @returns Never returns normally.
+       * @throws The fixture's serialization error.
+       */
+      toJSON: () => {
+        throw cause
+      },
+    }
+    const { runTool } = createToolRunner()
+    const result = await runTool(toolName, new AbortController().signal, () =>
+      Promise.resolve(failure(stopped, body)),
+    )
+
+    expect(expectSerializationFailure(result)).toBe(cause)
+  })
+
+  it.each(caseRows(cases.missingJsonText, { success: true, failure: false }))(
+    '$name',
+    async ({ data: ok }) => {
+      const body = { toJSON: vi.fn<() => undefined>().mockReturnValue(undefined) }
+      const { runTool } = createToolRunner()
+      const result = await runTool(toolName, new AbortController().signal, () =>
+        Promise.resolve(ok ? success(body) : failure(stopped, body)),
+      )
+
+      expect(expectSerializationFailure(result)).toBeInstanceOf(TypeError)
+      expect(body.toJSON).toHaveBeenCalledOnce()
+    },
+  )
+
+  it(caseTitle(cases.cancelledDuringSerialization), async () => {
+    const controller = new AbortController()
+    const body = {
+      /**
+       * Aborts the request while JSON serialization is in progress.
+       *
+       * @returns A serializable value so completion must recheck the signal.
+       */
+      toJSON: () => {
+        controller.abort(reason)
+        return 'discarded'
+      },
+    }
+    const { runTool } = createToolRunner()
+
+    await expect(
+      runTool(toolName, controller.signal, () => Promise.resolve(failure(stopped, body))),
+    ).rejects.toBe(reason)
+    expectCancelled()
   })
 
   // Log start and completion once each and check that only the result and elapsed time are added.

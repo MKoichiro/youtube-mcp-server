@@ -21,16 +21,23 @@ import { npmPackSuite } from './integration/config/npmPack.ts'
 import { loggingSuite } from './integration/logging/logger.ts'
 import { runHttpServerSuite } from './integration/runtime/runHttpServer.ts'
 import { createMcpServerSuite } from './integration/server/createMcpServer.ts'
+import { registerAddVideosToPlaylistSuite } from './integration/tools/addVideosToPlaylist/registerAddVideosToPlaylist.ts'
+import { registerCreatePlaylistSuite } from './integration/tools/createPlaylist/registerCreatePlaylist.ts'
 import { getVideoInfoCancellationSuite } from './integration/tools/getVideoInfo/getVideoInfoCancellation.ts'
 import { handleGetVideoInfoSuite } from './integration/tools/getVideoInfo/handleGetVideoInfo.ts'
 import { registerGetVideoInfoSuite } from './integration/tools/getVideoInfo/registerGetVideoInfo.ts'
 import { registerGetVideoTranscriptSuite } from './integration/tools/getVideoTranscript/registerGetVideoTranscript.ts'
 import { transcriptPaginationSuite } from './integration/tools/getVideoTranscript/transcriptPagination.ts'
 import { handleListMyLikedVideosSuite } from './integration/tools/listMyLikedVideos/handleListMyLikedVideos.ts'
+import { registerListMyLikedVideosSuite } from './integration/tools/listMyLikedVideos/registerListMyLikedVideos.ts'
 import { registerListMyPlaylistsSuite } from './integration/tools/listMyPlaylists/registerListMyPlaylists.ts'
 import { registerListPlaylistItemsSuite } from './integration/tools/listPlaylistItems/registerListPlaylistItems.ts'
 import { playlistPaginationSuite } from './integration/tools/playlistPagination/playlistPagination.ts'
+import { registerToolCancellationSuite } from './integration/tools/registerToolCancellation.ts'
+import { connectLegacyHttpSessionSuite } from './integration/transport/connectLegacyHttpSession.ts'
+import { createRoutedMcpHttpHandlerSuite } from './integration/transport/createRoutedMcpHttpHandler.ts'
 import { httpTransportSuite } from './integration/transport/http.ts'
+import { trackLegacyHttpResponseSuite } from './integration/transport/trackLegacyHttpResponse.ts'
 import { fetchLikedPlaylistIdSuite } from './integration/youtubeDataApi/channels/fetchLikedPlaylistId.ts'
 import { playlistInsertHttpSuite } from './integration/youtubeDataApi/playlists/sendPlaylistInsert.ts'
 import { youtubeClientSuite } from './integration/youtubeDataApi/youtubeClient.ts'
@@ -64,13 +71,20 @@ export const integrationCases = {
   runHttpServer: runHttpServerSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
   handleListMyLikedVideos: handleListMyLikedVideosSuite,
+  registerAddVideosToPlaylist: registerAddVideosToPlaylistSuite,
+  registerCreatePlaylist: registerCreatePlaylistSuite,
   registerGetVideoInfo: registerGetVideoInfoSuite,
   registerGetVideoTranscript: registerGetVideoTranscriptSuite,
+  registerListMyLikedVideos: registerListMyLikedVideosSuite,
   registerListMyPlaylists: registerListMyPlaylistsSuite,
   registerListPlaylistItems: registerListPlaylistItemsSuite,
+  registerToolCancellation: registerToolCancellationSuite,
   transcriptPagination: transcriptPaginationSuite,
   playlistPagination: playlistPaginationSuite,
+  connectLegacyHttpSession: connectLegacyHttpSessionSuite,
+  createRoutedMcpHttpHandler: createRoutedMcpHttpHandlerSuite,
   httpTransport: httpTransportSuite,
+  trackLegacyHttpResponse: trackLegacyHttpResponseSuite,
   fetchLikedPlaylistId: fetchLikedPlaylistIdSuite,
   playlistInsertHttp: playlistInsertHttpSuite,
   youtubeClient: youtubeClientSuite,

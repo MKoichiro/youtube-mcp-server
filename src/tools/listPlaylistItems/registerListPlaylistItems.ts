@@ -2,6 +2,7 @@ import type { youtube_v3 } from '@googleapis/youtube'
 import type { McpServer } from '@modelcontextprotocol/server'
 
 import type { GetActiveChannelClient } from '#src/auth/channelAccess/createActiveChannelClientProvider'
+import { getToolRequestSignal } from '#src/tools/getToolRequestSignal'
 import type { RunTool } from '#src/tools/runTool'
 
 import { handleListPlaylistItems } from './handleListPlaylistItems.ts'
@@ -49,7 +50,7 @@ export const registerListPlaylistItems = (
       },
     },
     (input, ctx) =>
-      runTool(TOOL_NAME, ctx.mcpReq.signal, (requestSignal) =>
+      runTool(TOOL_NAME, getToolRequestSignal(ctx), (requestSignal) =>
         handleListPlaylistItems(input, apiKeyClient, getActiveChannelClient, requestSignal),
       ),
   )

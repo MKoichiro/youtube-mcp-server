@@ -74,7 +74,7 @@ export const serverSuite = {
       condition:
         'The client starts dist/src/index.js directly with a dummy API key and invalid HTTP_PORT, HTTP_ALLOWED_HOSTS, and HTTP_ALLOWED_ORIGINS settings, checks capabilities, lists tools, and closes without calling a tool.',
       expectedResult:
-        'The stdio server starts with the invalid HTTP settings, publishes its metadata and tools capability, and lists exactly get-video-info, get-video-transcript, list-my-playlists, and list-playlist-items. The client observes closure, and the server logs only startup and CONNECTION_CLOSED shutdown with exitCode 0.',
+        'The stdio server starts with the invalid HTTP settings, publishes its metadata and tools capability, and lists the five read tools and both playlist write tools. The client observes closure, and the server logs only startup and CONNECTION_CLOSED shutdown with exitCode 0.',
     },
     missingApiKey: {
       id: 'e2e.server.missingApiKey',

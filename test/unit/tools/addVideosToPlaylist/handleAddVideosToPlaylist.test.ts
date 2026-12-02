@@ -1,12 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
   ActiveChannelClient,
   GetActiveChannelClient,
 } from '#src/auth/channelAccess/createActiveChannelClientProvider'
 import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
+import { logger } from '#src/logging/index'
 import { failure, success } from '#src/result/index'
 import { handleAddVideosToPlaylist } from '#src/tools/addVideosToPlaylist/handleAddVideosToPlaylist'
+import { createToolRunner } from '#src/tools/runTool'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { addVideoToPlaylist } from '#src/youtubeDataApi/playlists/addVideoToPlaylist'
 import { confirmPlaylistWriteTarget } from '#src/youtubeDataApi/playlists/confirmPlaylistWriteTarget'
@@ -14,6 +16,10 @@ import { caseRows, caseTitle } from '#test/cases/helpers'
 import { handleAddVideosToPlaylistSuite } from '#test/cases/unit/tools/addVideosToPlaylist/handleAddVideosToPlaylist'
 import { YTF } from '#test/fixtures/youtube'
 
+vi.mock('#src/logging/index', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#src/logging/index')>()),
+  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}))
 vi.mock('#src/youtubeDataApi/playlists/confirmPlaylistWriteTarget')
 vi.mock('#src/youtubeDataApi/playlists/addVideoToPlaylist')
 
@@ -134,6 +140,7 @@ describe('handleAddVideosToPlaylist', () => {
       signal,
     )
     expect(result).toMatchObject({ ok: false, error: { code: 2007 } })
+    expect(Object.hasOwn(result, 'data')).toBe(false)
     expect(getClient).not.toHaveBeenCalled()
     expect(confirm).not.toHaveBeenCalled()
     expect(add).not.toHaveBeenCalled()
@@ -161,14 +168,19 @@ describe('handleAddVideosToPlaylist', () => {
       signal,
     )
 
-    expect(result).toStrictEqual(
-      success({
+    expect(result).toStrictEqual({
+      ok: false,
+      error: data.failure.error,
+      data: {
         playlistId,
         playlistUrl,
         items: videos.map(pendingItem),
         stopReason: { code: data.failure.error.code, message: data.failure.error.message },
-      }),
-    )
+      },
+    })
+    assert(!result.ok)
+    expect(result.error).toBe(data.failure.error)
+    expect(result.error.cause).toBe(privateCause)
     expect(getClient).toHaveBeenCalledTimes(1)
     expect(confirm).toHaveBeenCalledTimes(data.checks)
     expect(add).not.toHaveBeenCalled()
@@ -241,8 +253,10 @@ describe('handleAddVideosToPlaylist', () => {
     )
 
     const stopReason = { code: outcome.error.code, message: outcome.error.message }
-    expect(result).toStrictEqual(
-      success({
+    expect(result).toStrictEqual({
+      ok: false,
+      error: outcome.error,
+      data: {
         playlistId,
         playlistUrl,
         items: [
@@ -256,9 +270,94 @@ describe('handleAddVideosToPlaylist', () => {
           ...remaining.map(pendingItem),
         ],
         stopReason,
-      }),
-    )
+      },
+    })
+    assert(!result.ok)
+    expect(result.error).toBe(outcome.error)
+    expect(result.error.cause).toBe(privateCause)
     expect(add.mock.calls.map(([request]) => request.videoId)).toStrictEqual([videoId, otherId])
+  })
+
+  it(caseTitle(cases.runnerAllVideoFailures), async () => {
+    add.mockResolvedValue({ status: 'failed', scope: 'video', error: videoError })
+    const { runTool } = createToolRunner()
+    const response = await runTool('add-videos-to-playlist', signal, (requestSignal) =>
+      handleAddVideosToPlaylist(input, getClient, requestSignal),
+    )
+
+    const body = {
+      playlistId,
+      playlistUrl,
+      items: input.videos.map((reference) => ({
+        input: reference,
+        status: 'failed',
+        playlistItemId: null,
+        error: { code: 3301, message: videoError.message },
+      })),
+      stopReason: null,
+    }
+    expect(response).toStrictEqual({
+      isError: false,
+      structuredContent: body,
+      content: [{ type: 'text', text: JSON.stringify(body) }],
+    })
+    expect(add.mock.calls.map(([request]) => request.videoId)).toStrictEqual([videoId, otherId])
+    expect(logger.info).toHaveBeenCalledExactlyOnceWith('tool.completed', {
+      outcome: 'success',
+      durationMs: expect.any(Number) as unknown,
+    })
+    expect(logger.warn).not.toHaveBeenCalled()
+    expect(logger.error).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.runnerFinalStop), async () => {
+    add.mockResolvedValueOnce(inserted).mockResolvedValueOnce(unconfirmed)
+    const { runTool } = createToolRunner()
+    const response = await runTool('add-videos-to-playlist', signal, (requestSignal) =>
+      handleAddVideosToPlaylist(input, getClient, requestSignal),
+    )
+
+    const stopReason = { code: 3304, message: unconfirmed.error.message }
+    const body = {
+      playlistId,
+      playlistUrl,
+      items: [
+        { input: videoId, status: 'added', playlistItemId: 'item-A', error: null },
+        { input: otherId, status: 'unconfirmed', playlistItemId: null, error: stopReason },
+      ],
+      stopReason,
+    }
+    expect(response).toStrictEqual({
+      isError: true,
+      structuredContent: body,
+      content: [{ type: 'text', text: JSON.stringify(body) }],
+    })
+    expect(add.mock.calls.map(([request]) => request.videoId)).toStrictEqual([videoId, otherId])
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith('tool.completed', {
+      outcome: 'failure',
+      durationMs: expect.any(Number) as unknown,
+      error: unconfirmed.error,
+    })
+    expect(vi.mocked(logger.warn).mock.calls[0]?.[1]?.error).toBe(unconfirmed.error)
+    expect(logger.info).not.toHaveBeenCalled()
+    expect(logger.error).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.runnerInvalidDestination), async () => {
+    const invalid = { ...input, playlist: 'not a playlist' }
+    const { runTool } = createToolRunner()
+    const response = await runTool('add-videos-to-playlist', signal, (requestSignal) =>
+      handleAddVideosToPlaylist(invalid, getClient, requestSignal),
+    )
+
+    const { message } = new AppError(EN.INPUT_INVALID_PLAYLIST)
+    expect(response).toStrictEqual({
+      isError: true,
+      content: [{ type: 'text', text: `${message} [2007]` }],
+    })
+    expect(getClient).not.toHaveBeenCalled()
+    expect(confirm).not.toHaveBeenCalled()
+    expect(add).not.toHaveBeenCalled()
   })
 
   it.each(

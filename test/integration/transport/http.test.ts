@@ -10,11 +10,18 @@ import {
 import { text } from 'node:stream/consumers'
 
 import { youtube } from '@googleapis/youtube'
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import {
+  Client,
+  isJSONRPCRequest,
+  type RequestOptions,
+  StreamableHTTPClientTransport,
+} from '@modelcontextprotocol/client'
 import type { McpServerFactory } from '@modelcontextprotocol/server'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ERROR_NAMES as EN } from '#src/errors/index'
 import { logger } from '#src/logging/index'
+import { failure } from '#src/result/index'
 import { createMcpServer } from '#src/server/createMcpServer'
 import { createMcpServerLifecycle, type ReportError } from '#src/server/lifecycle'
 import { SERVER_INFO } from '#src/serverInfo'
@@ -50,6 +57,7 @@ const handles: HttpServerHandle[] = []
 const requests: ClientRequest[] = []
 const pendingCalls: Promise<unknown>[] = []
 let youtubeServer: YoutubeHttpServer
+let dependencies: ReturnType<typeof createToolDependencies>
 let lifecycle: ReturnType<typeof createMcpServerLifecycle>
 let factory: ReturnType<typeof vi.fn<McpServerFactory>>
 
@@ -111,13 +119,17 @@ const connect = async (
  * Start a video lookup and register the request for cleanup.
  *
  * @param client - Connected MCP client to call the tool.
+ * @param options - Per-request timeout and cancellation settings.
  * @returns The original promise for the tool result.
  * @throws Rejects if the MCP request fails.
  */
-const callVideo = (client: Client): ReturnType<Client['callTool']> => {
+const callVideo = (
+  client: Client,
+  options: RequestOptions = requestOptions,
+): ReturnType<Client['callTool']> => {
   const pending = client.callTool(
     { name: 'get-video-info', arguments: { videos: [{ video: YTF.VIDEO_ID.DEFAULT }] } },
-    requestOptions,
+    options,
   )
   pendingCalls.push(pending)
   void pending.catch(() => {})
@@ -134,9 +146,7 @@ beforeEach(async () => {
     rootUrl: youtubeServer.rootUrl,
   })
   lifecycle = createMcpServerLifecycle(reportError)
-  const dependencies = createToolDependencies(youtubeClient, (cleanup) =>
-    lifecycle.trackCleanup(cleanup),
-  )
+  dependencies = createToolDependencies(youtubeClient, (cleanup) => lifecycle.trackCleanup(cleanup))
   factory = vi.fn(() => createMcpServer(dependencies, lifecycle, reportError))
 })
 
@@ -168,6 +178,13 @@ afterEach(async () => {
 describe('HTTP transport', () => {
   // Specify the protocol explicitly and verify the factory's public contract and expected failures on both paths.
   it.each(caseRows(cases.toolContract, protocols))('$name', async ({ data: protocol }) => {
+    const getActiveChannelClient = vi
+      .spyOn(dependencies, 'getActiveChannelClient')
+      .mockResolvedValue(
+        failure(EN.AUTH_CONNECTION_REQUIRED, {
+          params: { loginCommand: 'auth login --client-file <path>' },
+        }),
+      )
     const handle = await start()
     const client = await connect(handle, protocol)
     const { tools } = await client.listTools(undefined, requestOptions)
@@ -177,8 +194,11 @@ describe('HTTP transport', () => {
       version: SERVER_INFO.VERSION,
     })
     expect(tools.map((tool) => tool.name).sort()).toEqual([
+      'add-videos-to-playlist',
+      'create-playlist',
       'get-video-info',
       'get-video-transcript',
+      'list-my-liked-videos',
       'list-my-playlists',
       'list-playlist-items',
     ])
@@ -216,6 +236,50 @@ describe('HTTP transport', () => {
       inputSchema: { properties: { playlist: { type: 'string' }, cursor: { type: 'string' } } },
       outputSchema: { type: 'object', required: ['playlistId', 'items', 'nextCursor'] },
     })
+    expect(tools.find((tool) => tool.name === 'list-my-liked-videos')).toMatchObject({
+      annotations: { readOnlyHint: true },
+      inputSchema: { properties: { cursor: { type: 'string' }, pageSize: { type: 'integer' } } },
+      outputSchema: { type: 'object', required: ['playlistId', 'items', 'nextCursor'] },
+    })
+    expect(tools.find((tool) => tool.name === 'create-playlist')).toMatchObject({
+      annotations: { readOnlyHint: false, idempotentHint: false },
+      inputSchema: { required: ['title'] },
+      outputSchema: {
+        type: 'object',
+        oneOf: [
+          { properties: { status: { const: 'created' } } },
+          { properties: { status: { enum: ['notExecuted', 'failed', 'unconfirmed'] } } },
+        ],
+      },
+    })
+    expect(tools.find((tool) => tool.name === 'add-videos-to-playlist')).toMatchObject({
+      annotations: { readOnlyHint: false, idempotentHint: false },
+      inputSchema: { required: ['playlist', 'videos'] },
+      outputSchema: {
+        type: 'object',
+        required: ['playlistId', 'playlistUrl', 'items', 'stopReason'],
+      },
+    })
+    expect(getActiveChannelClient).not.toHaveBeenCalled()
+    expect(youtubeServer.requests).toHaveLength(0)
+
+    const creation = await client.callTool(
+      { name: 'create-playlist', arguments: { title: 'Review' } },
+      requestOptions,
+    )
+    expect(creation).toMatchObject({
+      isError: true,
+      structuredContent: {
+        status: 'notExecuted',
+        playlistId: null,
+        playlistUrl: null,
+        error: { code: 3201 },
+      },
+    })
+    expect(creation.content).toEqual([
+      { type: 'text', text: JSON.stringify(creation.structuredContent) },
+    ])
+    expect(getActiveChannelClient).toHaveBeenCalledExactlyOnceWith('write', expect.any(AbortSignal))
     expect(youtubeServer.requests).toHaveLength(0)
 
     const result = await callVideo(client)
@@ -240,12 +304,12 @@ describe('HTTP transport', () => {
     ])
     expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(items) }])
 
-    const failure = await client.callTool(
+    const failedLookup = await client.callTool(
       { name: 'get-video-info', arguments: { videos: [{ video: YTF.VIDEO_ID.HTTP_403 }] } },
       requestOptions,
     )
-    expectMcpErrorContaining(failure, '[3009]')
-    expect((await client.listTools(undefined, requestOptions)).tools).toHaveLength(4)
+    expectMcpErrorContaining(failedLookup, '[3009]')
+    expect((await client.listTools(undefined, requestOptions)).tools).toHaveLength(7)
     expect(youtubeServer.requests).toHaveLength(2)
     expect(factory.mock.calls.every(([context]) => context.era === protocol)).toBe(true)
     const instances = factory.mock.results
@@ -294,12 +358,19 @@ describe('HTTP transport', () => {
         contentType: 'application/json',
         status: 404,
       },
-      legacyGet: { path: '/mcp', method: 'GET', contentType: 'application/json', status: 405 },
+      legacyGet: {
+        path: '/mcp',
+        method: 'GET',
+        contentType: 'application/json',
+        status: 400,
+        rpcCode: -32000,
+      },
       legacyDelete: {
         path: '/mcp',
         method: 'DELETE',
         contentType: 'application/json',
-        status: 405,
+        status: 400,
+        rpcCode: -32000,
       },
       contentType: { path: '/mcp', method: 'POST', contentType: 'text/plain', status: 415 },
     }),
@@ -311,7 +382,15 @@ describe('HTTP transport', () => {
       ...(data.method === 'POST' ? { body: '{}' } : {}),
     })
     expect(response.status).toBe(data.status)
-    await response.text()
+    if ('rpcCode' in data) {
+      expect(await response.json()).toMatchObject({
+        jsonrpc: '2.0',
+        id: null,
+        error: { code: data.rpcCode },
+      })
+    } else {
+      await response.text()
+    }
     expect(youtubeServer.requests).toHaveLength(0)
   })
 
@@ -368,10 +447,47 @@ describe('HTTP transport', () => {
     expect(secondEntry.response.destroyed).toBe(false)
     respondWithYoutubeVideo(secondEntry.request, secondEntry.response)
     expect((await secondPending).isError).toBe(false)
-    expect((await second.listTools(undefined, requestOptions)).tools).toHaveLength(4)
+    expect((await second.listTools(undefined, requestOptions)).tools).toHaveLength(7)
     expect(youtubeServer.requests).toHaveLength(2)
     expect(lifecycle.stopping).toBe(false)
     expect(onServerError).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.isolatedCancellation), async () => {
+    const handle = await start()
+    const first = await connect(handle, 'legacy')
+    const second = await connect(handle, 'legacy')
+    const sent = vi.spyOn(StreamableHTTPClientTransport.prototype, 'send')
+    const controller = new AbortController()
+    handleYoutubeRequest.mockImplementation(() => {})
+
+    const firstPending = callVideo(first, { ...requestOptions, signal: controller.signal })
+    await vi.waitFor(() => expect(handleYoutubeRequest).toHaveBeenCalledTimes(1))
+    const secondPending = callVideo(second)
+    await vi.waitFor(() => expect(handleYoutubeRequest).toHaveBeenCalledTimes(2))
+    const callIds = sent.mock.calls.flatMap(([message]) =>
+      isJSONRPCRequest(message) && message.method === 'tools/call' ? [message.id] : [],
+    )
+    expect(callIds).toHaveLength(2)
+    expect(callIds[0]).toBe(callIds[1])
+
+    const [firstUpstream, secondUpstream] = handleYoutubeRequest.mock.calls
+    assert.isDefined(firstUpstream)
+    assert.isDefined(secondUpstream)
+    const firstClosed = once(firstUpstream[1], 'close')
+    controller.abort()
+    await expect(firstPending).rejects.toBeDefined()
+    await firstClosed
+    expect(sent.mock.calls.map(([message]) => message)).toContainEqual(
+      expect.objectContaining({
+        method: 'notifications/cancelled',
+        params: expect.objectContaining({ requestId: callIds[0] }) as unknown,
+      }),
+    )
+    expect(secondUpstream[1].destroyed).toBe(false)
+    respondWithYoutubeVideo(...secondUpstream)
+    expect((await secondPending).isError).toBe(false)
+    expect(youtubeServer.requests).toHaveLength(2)
   })
 
   // Start listener shutdown and tool cancellation concurrently for both protocol versions.

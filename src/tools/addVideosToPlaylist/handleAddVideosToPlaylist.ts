@@ -1,7 +1,7 @@
 import type { GetActiveChannelClient } from '#src/auth/channelAccess/createActiveChannelClientProvider'
 import type { AppError } from '#src/errors/index'
 import { normalizePlaylistId } from '#src/playlistId'
-import { type Result, success } from '#src/result/index'
+import { failure, type Result, success } from '#src/result/index'
 import { normalizeVideoId } from '#src/videoId'
 import {
   addVideoToPlaylist,
@@ -26,15 +26,16 @@ const toPublicError = ({ code, message }: AppError) => ({ code, message })
  * @param input - Validated destination and one to ten original video references.
  * @param getActiveChannelClient - Obtains the selected channel's client for write access.
  * @param signal - Cancels authorization, destination verification, and video insertion.
- * @returns A failure if the destination cannot be normalized. Otherwise returns the playlist ID
- * and URL, one result per input, and the reason for stopping, if any.
+ * @returns A success with all items if processing finishes, including video-specific failures.
+ * An operation-wide stop returns a failure with the original error and all items in input order.
+ * An invalid destination returns a failure without a result body.
  * @throws Propagates cancellation and unexpected errors.
  */
 export const handleAddVideosToPlaylist = async (
   input: AddVideosToPlaylistInput,
   getActiveChannelClient: GetActiveChannelClient,
   signal: AbortSignal,
-): Promise<Result<AddVideosToPlaylistResult>> => {
+): Promise<Result<AddVideosToPlaylistResult, AddVideosToPlaylistResult>> => {
   signal.throwIfAborted()
   const playlist = normalizePlaylistId(input.playlist)
   if (!playlist.ok) {
@@ -58,14 +59,14 @@ export const handleAddVideosToPlaylist = async (
   signal.throwIfAborted()
   if (!active.ok) {
     result.stopReason = toPublicError(active.error)
-    return success(result)
+    return failure(active.error, result)
   }
 
   const target = await confirmPlaylistWriteTarget(playlistId, active.data, signal)
   signal.throwIfAborted()
   if (!target.ok) {
     result.stopReason = toPublicError(target.error)
-    return success(result)
+    return failure(target.error, result)
   }
 
   for (const [index, { input: reference }] of result.items.entries()) {
@@ -96,7 +97,7 @@ export const handleAddVideosToPlaylist = async (
     }
     if (outcome.scope === 'operation') {
       result.stopReason = error
-      break
+      return failure(outcome.error, result)
     }
   }
 
