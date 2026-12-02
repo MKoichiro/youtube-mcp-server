@@ -211,6 +211,28 @@ The table links to the v1.1.0 developer guides. The [v1.0.0 developer guides][de
 
 If you find YouTube MCP Server useful, you can [support its development on Ko-fi](https://ko-fi.com/birdatnemo).
 
+**Available in v1.0.0**
+
+- [x] Look up a public video's title, description, and duration.
+- [x] Read a public video's existing captions with timestamps.
+- [x] List your playlists, including private ones.
+- [x] Connect your Google account to read the videos in a playlist in order.
+
+**Added in the v1.1.0 development build**
+
+- [x] Read public playlists without connecting a Google account.
+- [x] List your liked videos.
+- [x] Create a playlist on your channel.
+- [x] Add videos to one of your playlists or to Liked videos.
+
+**Features I’d like to explore with enough support**
+
+- [ ] Rename your playlists.
+- [ ] Remove selected videos from a playlist.
+- [ ] Delete playlists you no longer need.
+- [ ] Upload a local video to your YouTube channel.
+- [ ] Ask questions about what's on screen in public videos, such as a diagram in a lecture or the steps in a demo.
+
 ## License
 
 The server is distributed under the [MIT License](https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/LICENSE).
