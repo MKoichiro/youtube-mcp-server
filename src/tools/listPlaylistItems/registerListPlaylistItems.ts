@@ -38,9 +38,9 @@ export const registerListPlaylistItems = (
       description:
         'List items in playlist order. Public playlists can be read without Google login. ' +
         'If YouTube reports that the playlist is inaccessible or not found on the first page, ' +
-        'the server tries that page once with the selected Google channel. ' +
+        'the server tries that page once with the selected YouTube channel. ' +
         'Later pages use the same authentication method. ' +
-        'For the first page, pass a playlist ID or YouTube playlist page URL in playlist, ' +
+        'For the first page, pass a playlist ID or supported YouTube playlist page URL in playlist, ' +
         'with an optional pageSize. To list all items, keep calling this tool with only ' +
         'the previous nextCursor in cursor until nextCursor is null.',
       inputSchema: listPlaylistItemsInputSchema,
