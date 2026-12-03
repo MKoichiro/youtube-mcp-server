@@ -106,8 +106,10 @@ import { fetchDefaultAudioLanguageSuite } from './unit/youtubeDataApi/audioLangu
 import { parseLikedPlaylistIdSuite } from './unit/youtubeDataApi/channels/parseLikedPlaylistId.ts'
 import { parseSingleChannelSuite } from './unit/youtubeDataApi/channels/parseSingleChannel.ts'
 import { mapPlaylistInsertFailureSuite } from './unit/youtubeDataApi/mapPlaylistInsertFailure.ts'
+import { mapPlaylistManagementFailureSuite } from './unit/youtubeDataApi/mapPlaylistManagementFailure.ts'
 import { mapYoutubeApiErrorSuite } from './unit/youtubeDataApi/mapYoutubeApiError.ts'
 import { addVideoToPlaylistSuite } from './unit/youtubeDataApi/playlists/addVideoToPlaylist.ts'
+import { classifyPlaylistManagementResponseSuite } from './unit/youtubeDataApi/playlists/classifyPlaylistManagementResponse.ts'
 import { confirmOwnedPlaylistTargetSuite } from './unit/youtubeDataApi/playlists/confirmOwnedPlaylistTarget.ts'
 import { confirmPlaylistWriteTargetSuite } from './unit/youtubeDataApi/playlists/confirmPlaylistWriteTarget.ts'
 import { createPlaylistSuite } from './unit/youtubeDataApi/playlists/createPlaylist.ts'
@@ -248,6 +250,7 @@ export const unitCases = {
   parseLikedPlaylistId: parseLikedPlaylistIdSuite,
   parseSingleChannel: parseSingleChannelSuite,
   addVideoToPlaylist: addVideoToPlaylistSuite,
+  classifyPlaylistManagementResponse: classifyPlaylistManagementResponseSuite,
   confirmOwnedPlaylistTarget: confirmOwnedPlaylistTargetSuite,
   confirmPlaylistWriteTarget: confirmPlaylistWriteTargetSuite,
   createPlaylist: createPlaylistSuite,
@@ -263,6 +266,7 @@ export const unitCases = {
   requestYoutubeApi: requestYoutubeApiSuite,
   sendYoutubeApiRequest: sendYoutubeApiRequestSuite,
   mapPlaylistInsertFailure: mapPlaylistInsertFailureSuite,
+  mapPlaylistManagementFailure: mapPlaylistManagementFailureSuite,
   mapYoutubeApiError: mapYoutubeApiErrorSuite,
   normalizePlaylistId: normalizePlaylistIdSuite,
   normalizeVideoId: normalizeVideoIdSuite,

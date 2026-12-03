@@ -164,7 +164,17 @@ export type ErrorParams = {
     readonly reason:
       | 'This reserved playlist cannot be managed with this tool'
       | 'The playlist was not found among those owned by the selected channel'
+      | 'YouTube does not support this operation on the playlist'
+      | 'YouTube denied access to the playlist items'
+      | 'YouTube denied this operation on the playlist'
+      | 'YouTube could not find the playlist when the update was requested'
+      | 'YouTube could not find the playlist when deletion was requested'
   }
+  PLAYLIST_ITEM_NOT_FOUND_AT_DELETION: undefined
+  PLAYLIST_UPDATE_REJECTED: {
+    readonly reason: 'YouTube requires a playlist title' | 'YouTube rejected the playlist details'
+  }
+  PLAYLIST_UPDATE_CONFLICT: undefined
   UNEXPECTED_ERROR: undefined
   MCP_RUNTIME_ERROR: undefined
   HTTP_SERVER_ERROR: undefined
@@ -626,6 +636,22 @@ export const errorConfigs = {
     code: 3305,
     level: 'info',
     message: '{reason}. Check the channel and playlist ID.',
+  },
+  PLAYLIST_ITEM_NOT_FOUND_AT_DELETION: {
+    code: 3306,
+    level: 'info',
+    message: 'Playlist item not found at deletion time.',
+  },
+  PLAYLIST_UPDATE_REJECTED: {
+    code: 3307,
+    level: 'info',
+    message: '{reason}. Check the title and description before editing again.',
+  },
+  PLAYLIST_UPDATE_CONFLICT: {
+    code: 3308,
+    level: 'info',
+    message:
+      'The playlist changed before this update. Check its current settings before editing it again.',
   },
   UNEXPECTED_ERROR: {
     code: 9001,

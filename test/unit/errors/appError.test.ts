@@ -721,6 +721,57 @@ describe('AppError', () => {
     expect(Object.hasOwn(error, 'cause')).toBe(false)
   })
 
+  it.each(
+    caseRows(cases.playlistManagementTargetRejection, {
+      unsupported: 'YouTube does not support this operation on the playlist',
+      itemsDenied: 'YouTube denied access to the playlist items',
+      playlistDenied: 'YouTube denied this operation on the playlist',
+      updateNotFound: 'YouTube could not find the playlist when the update was requested',
+      deletionNotFound: 'YouTube could not find the playlist when deletion was requested',
+    } as const),
+  )('$name', ({ data: reason }) => {
+    const error = new AppError('PLAYLIST_MANAGEMENT_TARGET_UNAVAILABLE', { params: { reason } })
+
+    expect(error.code).toBe(3305)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(`${reason}. Check the channel and playlist ID.`)
+    expect(error.params).toStrictEqual({ reason })
+  })
+
+  it.each(
+    caseRows(cases.playlistUpdateRejection, {
+      titleRequired: 'YouTube requires a playlist title',
+      invalidDetails: 'YouTube rejected the playlist details',
+    } as const),
+  )('$name', ({ data: reason }) => {
+    const error = new AppError('PLAYLIST_UPDATE_REJECTED', { params: { reason } })
+
+    expect(error.code).toBe(3307)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(`${reason}. Check the title and description before editing again.`)
+    expect(error.params).toStrictEqual({ reason })
+  })
+
+  it(caseTitle(cases.playlistItemNotFoundAtDeletion), () => {
+    const error = new AppError('PLAYLIST_ITEM_NOT_FOUND_AT_DELETION')
+
+    expect(error.code).toBe(3306)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe('Playlist item not found at deletion time.')
+    expect(error.params).toStrictEqual({})
+  })
+
+  it(caseTitle(cases.playlistUpdateConflict), () => {
+    const error = new AppError('PLAYLIST_UPDATE_CONFLICT')
+
+    expect(error.code).toBe(3308)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(
+      'The playlist changed before this update. Check its current settings before editing it again.',
+    )
+    expect(error.params).toStrictEqual({})
+  })
+
   it(caseTitle(cases.uniqueCodes), () => {
     const codes = Object.values(errorConfigs).map(({ code }) => code)
 

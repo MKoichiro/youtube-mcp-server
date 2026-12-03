@@ -39,6 +39,7 @@ import { createRoutedMcpHttpHandlerSuite } from './integration/transport/createR
 import { httpTransportSuite } from './integration/transport/http.ts'
 import { trackLegacyHttpResponseSuite } from './integration/transport/trackLegacyHttpResponse.ts'
 import { fetchLikedPlaylistIdSuite } from './integration/youtubeDataApi/channels/fetchLikedPlaylistId.ts'
+import { classifyPlaylistManagementResponseSuite } from './integration/youtubeDataApi/playlists/classifyPlaylistManagementResponse.ts'
 import { playlistInsertHttpSuite } from './integration/youtubeDataApi/playlists/sendPlaylistInsert.ts'
 import { youtubeClientSuite } from './integration/youtubeDataApi/youtubeClient.ts'
 import type { CaseCatalog } from './types.ts'
@@ -86,6 +87,7 @@ export const integrationCases = {
   httpTransport: httpTransportSuite,
   trackLegacyHttpResponse: trackLegacyHttpResponseSuite,
   fetchLikedPlaylistId: fetchLikedPlaylistIdSuite,
+  classifyPlaylistManagementResponse: classifyPlaylistManagementResponseSuite,
   playlistInsertHttp: playlistInsertHttpSuite,
   youtubeClient: youtubeClientSuite,
 } as const satisfies CaseCatalog

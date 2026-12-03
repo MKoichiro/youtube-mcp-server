@@ -682,6 +682,65 @@ export const appErrorSuite = {
         },
       },
     },
+    playlistManagementTargetRejection: {
+      id: 'unit.errors.playlistManagementTargetRejection',
+      title: 'explains why the playlist management request was rejected',
+      condition: 'A dispatched write was rejected because of its target playlist.',
+      expectedResult:
+        'Code 3305 and level info accompany the reason and guidance to check the channel and playlist ID.',
+      patterns: {
+        unsupported: {
+          label: 'unsupported operation',
+          condition: 'The requested operation is unsupported for the playlist.',
+        },
+        itemsDenied: {
+          label: 'item access denied',
+          condition: 'YouTube denied access to the playlist items.',
+        },
+        playlistDenied: {
+          label: 'playlist operation denied',
+          condition: 'YouTube denied the requested operation on the playlist.',
+        },
+        updateNotFound: {
+          label: 'playlist missing at update',
+          condition: 'YouTube could not find the playlist for an update.',
+        },
+        deletionNotFound: {
+          label: 'playlist missing at deletion',
+          condition: 'YouTube could not find the playlist for deletion.',
+        },
+      },
+    },
+    playlistUpdateRejection: {
+      id: 'unit.errors.playlistUpdateRejection',
+      title: 'explains which playlist update details YouTube rejected',
+      condition: 'An update was rejected because of its playlist details.',
+      expectedResult:
+        'Code 3307 and level info accompany the reason and guidance to check the title and description.',
+      patterns: {
+        titleRequired: {
+          label: 'title required',
+          condition: 'YouTube required a playlist title.',
+        },
+        invalidDetails: {
+          label: 'invalid details',
+          condition: 'YouTube rejected the details without identifying a particular field.',
+        },
+      },
+    },
+    playlistItemNotFoundAtDeletion: {
+      id: 'unit.errors.playlistItemNotFoundAtDeletion',
+      title: 'identifies a missing playlist item at deletion time',
+      condition: 'The playlist item was not found when its deletion was requested.',
+      expectedResult: 'Code 3306 and level info identify the missing item with a fixed message.',
+    },
+    playlistUpdateConflict: {
+      id: 'unit.errors.playlistUpdateConflict',
+      title: 'explains how to recover from a conflicting playlist update',
+      condition: 'A concurrent change invalidated the version used in an update.',
+      expectedResult:
+        'Code 3308 and level info accompany guidance to check the current settings before editing again.',
+    },
     uniqueCodes: {
       id: 'unit.errors.uniqueCodes',
       title: 'assigns a distinct public code to every error classification',

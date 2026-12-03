@@ -442,10 +442,25 @@ export const requestYoutubeApiSuite = {
     },
     noContent: {
       id: 'unit.fetchVideoInfo.noContent',
-      title: 'handles the SDK empty string for HTTP 204 without stream operations',
-      condition: 'The SDK returns HTTP 204 with data set to an empty string.',
+      title: 'classifies HTTP 204 as a body error for a read in the default context',
+      condition: 'The SDK returns HTTP 204 with an empty string for the default API-key request.',
       expectedResult:
-        'Returns YOUTUBE_BODY_ERROR (3004) with a SyntaxError cause from empty JSON, not an unexpected stream error.',
+        'Returns YOUTUBE_BODY_ERROR (3004) with empty params and a SyntaxError cause for the missing JSON body.',
+    },
+    noContentPrivateCause: {
+      id: 'unit.requestYoutubeApi.noContentPrivateCause',
+      title: 'reports a missing JSON response without a cause for login and playlist reads',
+      condition: 'The SDK returns HTTP 204 with an empty string.',
+      expectedResult:
+        'Returns YOUTUBE_BODY_ERROR (3004) with empty params and no cause property after one SDK call.',
+      patterns: {
+        channelLogin: { label: 'channel verification', condition: 'The context is channel-login.' },
+        oauthPlaylist: { label: 'OAuth playlist read', condition: 'OAuth lists owned playlists.' },
+        apiKeyPlaylist: {
+          label: 'API-key playlist read',
+          condition: 'The API key lists playlist items.',
+        },
+      },
     },
     bodyCleanup: {
       id: 'unit.fetchVideoInfo.bodyCleanup',

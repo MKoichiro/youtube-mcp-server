@@ -63,6 +63,24 @@ export const youtubeClientSuite = {
       expectedResult:
         'Returns status 204 and an empty string as data after one request; no stream operation is attempted.',
     },
+    readResult: {
+      id: 'integration.youtubeClient.readResult',
+      title: 'classifies the response to a video metadata read',
+      condition: 'The application reads videos through the SDK from a local HTTP server.',
+      expectedResult: 'Sends exactly one GET to the videos endpoint.',
+      patterns: {
+        json: {
+          label: 'JSON body',
+          condition: 'The server returns HTTP 200 with video metadata.',
+          expectedResult: 'Returns the parsed metadata after one GET to the videos endpoint.',
+        },
+        noContent: {
+          label: 'no content',
+          condition: 'The server returns HTTP 204.',
+          expectedResult: 'Returns YOUTUBE_BODY_ERROR (3004) after one GET to the videos endpoint.',
+        },
+      },
+    },
     splitUtf8Body: {
       id: 'integration.youtubeClient.splitUtf8Body',
       title: 'reads UTF-8 text split inside a multibyte character',
