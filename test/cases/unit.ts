@@ -69,6 +69,9 @@ import { handleCreatePlaylistSuite } from './unit/tools/createPlaylist/handleCre
 import { createPlaylistInputSchemaSuite } from './unit/tools/createPlaylist/schema/inputSchema.ts'
 import { createPlaylistOutputSchemaSuite } from './unit/tools/createPlaylist/schema/structuredContentSchema.ts'
 import { createToolDependenciesSuite } from './unit/tools/createToolDependencies.ts'
+import { handleDeletePlaylistSuite } from './unit/tools/deletePlaylist/handleDeletePlaylist.ts'
+import { deletePlaylistInputSchemaSuite } from './unit/tools/deletePlaylist/schema/inputSchema.ts'
+import { deletePlaylistOutputSchemaSuite } from './unit/tools/deletePlaylist/schema/structuredContentSchema.ts'
 import { getToolRequestSignalSuite } from './unit/tools/getToolRequestSignal.ts'
 import { createVideosRequestSuite } from './unit/tools/getVideoInfo/createVideosRequest.ts'
 import { handleGetVideoInfoSuite } from './unit/tools/getVideoInfo/handleGetVideoInfo.ts'
@@ -106,6 +109,9 @@ import { handleRemoveVideosFromPlaylistSuite } from './unit/tools/removeVideosFr
 import { removeVideosFromPlaylistInputSchemaSuite } from './unit/tools/removeVideosFromPlaylist/schema/inputSchema.ts'
 import { removeVideosFromPlaylistOutputSchemaSuite } from './unit/tools/removeVideosFromPlaylist/schema/structuredContentSchema.ts'
 import { runToolSuite } from './unit/tools/runTool.ts'
+import { handleUpdatePlaylistSuite } from './unit/tools/updatePlaylist/handleUpdatePlaylist.ts'
+import { updatePlaylistInputSchemaSuite } from './unit/tools/updatePlaylist/schema/inputSchema.ts'
+import { updatePlaylistOutputSchemaSuite } from './unit/tools/updatePlaylist/schema/structuredContentSchema.ts'
 import { createLegacyHttpSessionRegistrySuite } from './unit/transport/createLegacyHttpSessionRegistry.ts'
 import { trackLegacyHttpResponseSuite } from './unit/transport/trackLegacyHttpResponse.ts'
 import { fetchDefaultAudioLanguageSuite } from './unit/youtubeDataApi/audioLanguage/fetchDefaultAudioLanguage.ts'
@@ -120,16 +126,20 @@ import { confirmOwnedPlaylistTargetSuite } from './unit/youtubeDataApi/playlists
 import { confirmPlaylistWriteTargetSuite } from './unit/youtubeDataApi/playlists/confirmPlaylistWriteTarget.ts'
 import { createPlaylistSuite } from './unit/youtubeDataApi/playlists/createPlaylist.ts'
 import { createPlaylistListParamsSuite } from './unit/youtubeDataApi/playlists/createPlaylistListParams.ts'
+import { deletePlaylistSuite } from './unit/youtubeDataApi/playlists/deletePlaylist.ts'
 import { fetchOwnedPlaylistIdsPageSuite } from './unit/youtubeDataApi/playlists/fetchOwnedPlaylistIdsPage.ts'
+import { fetchPlaylistForUpdateSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistForUpdate.ts'
 import { fetchPlaylistItemCandidatesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemCandidates.ts'
 import { fetchPlaylistItemCandidatesPageSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemCandidatesPage.ts'
 import { fetchPlaylistItemMembershipPageSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemMembershipPage.ts'
 import { fetchPlaylistPagesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistPages.ts'
 import { findPlaylistItemIdsInPlaylistSuite } from './unit/youtubeDataApi/playlists/findPlaylistItemIdsInPlaylist.ts'
 import { isPlaylistOwnedByChannelSuite } from './unit/youtubeDataApi/playlists/isPlaylistOwnedByChannel.ts'
+import { parsePlaylistForUpdateSuite } from './unit/youtubeDataApi/playlists/parsePlaylistForUpdate.ts'
 import { parsePlaylistResponsesSuite } from './unit/youtubeDataApi/playlists/parsePlaylistResponses.ts'
 import { removePlaylistItemSuite } from './unit/youtubeDataApi/playlists/removePlaylistItem.ts'
 import { sendPlaylistInsertSuite } from './unit/youtubeDataApi/playlists/sendPlaylistInsert.ts'
+import { updatePlaylistSuite } from './unit/youtubeDataApi/playlists/updatePlaylist.ts'
 import { requestYoutubeApiSuite } from './unit/youtubeDataApi/requestYoutubeApi.ts'
 import { requestYoutubeApiCancellationSuite } from './unit/youtubeDataApi/requestYoutubeApiCancellation.ts'
 import { sendYoutubeApiRequestSuite } from './unit/youtubeDataApi/sendYoutubeApiRequest.ts'
@@ -233,12 +243,18 @@ export const unitCases = {
   createPlaylistInputSchema: createPlaylistInputSchemaSuite,
   createPlaylistOutputSchema: createPlaylistOutputSchemaSuite,
   createToolDependencies: createToolDependenciesSuite,
+  handleDeletePlaylist: handleDeletePlaylistSuite,
+  deletePlaylistInputSchema: deletePlaylistInputSchemaSuite,
+  deletePlaylistOutputSchema: deletePlaylistOutputSchemaSuite,
   getToolRequestSignal: getToolRequestSignalSuite,
   registerTools: registerToolsSuite,
   handleRemoveVideosFromPlaylist: handleRemoveVideosFromPlaylistSuite,
   removeVideosFromPlaylistInputSchema: removeVideosFromPlaylistInputSchemaSuite,
   removeVideosFromPlaylistOutputSchema: removeVideosFromPlaylistOutputSchemaSuite,
   runTool: runToolSuite,
+  handleUpdatePlaylist: handleUpdatePlaylistSuite,
+  updatePlaylistInputSchema: updatePlaylistInputSchemaSuite,
+  updatePlaylistOutputSchema: updatePlaylistOutputSchemaSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
   handleGetVideoTranscript: handleGetVideoTranscriptSuite,
   transcriptCursorCodec: transcriptCursorCodecSuite,
@@ -272,16 +288,20 @@ export const unitCases = {
   confirmPlaylistWriteTarget: confirmPlaylistWriteTargetSuite,
   createPlaylist: createPlaylistSuite,
   createPlaylistListParams: createPlaylistListParamsSuite,
+  deletePlaylist: deletePlaylistSuite,
   fetchOwnedPlaylistIdsPage: fetchOwnedPlaylistIdsPageSuite,
+  fetchPlaylistForUpdate: fetchPlaylistForUpdateSuite,
   fetchPlaylistItemCandidates: fetchPlaylistItemCandidatesSuite,
   fetchPlaylistItemCandidatesPage: fetchPlaylistItemCandidatesPageSuite,
   fetchPlaylistItemMembershipPage: fetchPlaylistItemMembershipPageSuite,
   fetchPlaylistPages: fetchPlaylistPagesSuite,
   findPlaylistItemIdsInPlaylist: findPlaylistItemIdsInPlaylistSuite,
   isPlaylistOwnedByChannel: isPlaylistOwnedByChannelSuite,
+  parsePlaylistForUpdate: parsePlaylistForUpdateSuite,
   parsePlaylistResponses: parsePlaylistResponsesSuite,
   removePlaylistItem: removePlaylistItemSuite,
   sendPlaylistInsert: sendPlaylistInsertSuite,
+  updatePlaylist: updatePlaylistSuite,
   createVideosListParams: createVideosListParamsSuite,
   createLegacyHttpSessionRegistry: createLegacyHttpSessionRegistrySuite,
   trackLegacyHttpResponse: trackLegacyHttpResponseSuite,

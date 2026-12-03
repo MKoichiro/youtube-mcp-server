@@ -75,6 +75,7 @@ describe('Application error parameter types', () => {
       | 'YouTube does not support this operation on the playlist'
       | 'YouTube denied access to the playlist items'
       | 'YouTube denied this operation on the playlist'
+      | 'YouTube did not return the playlist when its current settings were requested'
       | 'YouTube could not find the playlist when the update was requested'
       | 'YouTube could not find the playlist when deletion was requested'
       | 'The playlist was not found among those owned by the selected channel'

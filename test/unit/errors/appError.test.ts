@@ -726,6 +726,8 @@ describe('AppError', () => {
       unsupported: 'YouTube does not support this operation on the playlist',
       itemsDenied: 'YouTube denied access to the playlist items',
       playlistDenied: 'YouTube denied this operation on the playlist',
+      settingsNotFound:
+        'YouTube did not return the playlist when its current settings were requested',
       updateNotFound: 'YouTube could not find the playlist when the update was requested',
       deletionNotFound: 'YouTube could not find the playlist when deletion was requested',
     } as const),
