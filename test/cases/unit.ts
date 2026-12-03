@@ -69,6 +69,9 @@ import { handleCreatePlaylistSuite } from './unit/tools/createPlaylist/handleCre
 import { createPlaylistInputSchemaSuite } from './unit/tools/createPlaylist/schema/inputSchema.ts'
 import { createPlaylistOutputSchemaSuite } from './unit/tools/createPlaylist/schema/structuredContentSchema.ts'
 import { createToolDependenciesSuite } from './unit/tools/createToolDependencies.ts'
+import { handleDeletePlaylistSuite } from './unit/tools/deletePlaylist/handleDeletePlaylist.ts'
+import { deletePlaylistInputSchemaSuite } from './unit/tools/deletePlaylist/schema/inputSchema.ts'
+import { deletePlaylistOutputSchemaSuite } from './unit/tools/deletePlaylist/schema/structuredContentSchema.ts'
 import { getToolRequestSignalSuite } from './unit/tools/getToolRequestSignal.ts'
 import { createVideosRequestSuite } from './unit/tools/getVideoInfo/createVideosRequest.ts'
 import { handleGetVideoInfoSuite } from './unit/tools/getVideoInfo/handleGetVideoInfo.ts'
@@ -123,6 +126,7 @@ import { confirmOwnedPlaylistTargetSuite } from './unit/youtubeDataApi/playlists
 import { confirmPlaylistWriteTargetSuite } from './unit/youtubeDataApi/playlists/confirmPlaylistWriteTarget.ts'
 import { createPlaylistSuite } from './unit/youtubeDataApi/playlists/createPlaylist.ts'
 import { createPlaylistListParamsSuite } from './unit/youtubeDataApi/playlists/createPlaylistListParams.ts'
+import { deletePlaylistSuite } from './unit/youtubeDataApi/playlists/deletePlaylist.ts'
 import { fetchOwnedPlaylistIdsPageSuite } from './unit/youtubeDataApi/playlists/fetchOwnedPlaylistIdsPage.ts'
 import { fetchPlaylistForUpdateSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistForUpdate.ts'
 import { fetchPlaylistItemCandidatesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemCandidates.ts'
@@ -239,6 +243,9 @@ export const unitCases = {
   createPlaylistInputSchema: createPlaylistInputSchemaSuite,
   createPlaylistOutputSchema: createPlaylistOutputSchemaSuite,
   createToolDependencies: createToolDependenciesSuite,
+  handleDeletePlaylist: handleDeletePlaylistSuite,
+  deletePlaylistInputSchema: deletePlaylistInputSchemaSuite,
+  deletePlaylistOutputSchema: deletePlaylistOutputSchemaSuite,
   getToolRequestSignal: getToolRequestSignalSuite,
   registerTools: registerToolsSuite,
   handleRemoveVideosFromPlaylist: handleRemoveVideosFromPlaylistSuite,
@@ -281,6 +288,7 @@ export const unitCases = {
   confirmPlaylistWriteTarget: confirmPlaylistWriteTargetSuite,
   createPlaylist: createPlaylistSuite,
   createPlaylistListParams: createPlaylistListParamsSuite,
+  deletePlaylist: deletePlaylistSuite,
   fetchOwnedPlaylistIdsPage: fetchOwnedPlaylistIdsPageSuite,
   fetchPlaylistForUpdate: fetchPlaylistForUpdateSuite,
   fetchPlaylistItemCandidates: fetchPlaylistItemCandidatesSuite,
