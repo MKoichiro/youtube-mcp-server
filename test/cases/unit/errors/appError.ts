@@ -684,8 +684,9 @@ export const appErrorSuite = {
     },
     playlistManagementTargetRejection: {
       id: 'unit.errors.playlistManagementTargetRejection',
-      title: 'explains why the playlist management request was rejected',
-      condition: 'A dispatched write was rejected because of its target playlist.',
+      title: 'explains why the playlist management target was unavailable',
+      condition:
+        'The target was absent when its settings were requested, or YouTube rejected a dispatched write.',
       expectedResult:
         'Code 3305 and level info accompany the reason and guidance to check the channel and playlist ID.',
       patterns: {
@@ -700,6 +701,11 @@ export const appErrorSuite = {
         playlistDenied: {
           label: 'playlist operation denied',
           condition: 'YouTube denied the requested operation on the playlist.',
+        },
+        settingsNotFound: {
+          label: 'playlist missing during the settings lookup',
+          condition:
+            'Reading the current settings returned no playlist before the update was sent.',
         },
         updateNotFound: {
           label: 'playlist missing at update',

@@ -24,7 +24,7 @@ export const errorParamsSuite = {
       id: 'unit.error-params.playlistManagementTargetParameters',
       title: 'requires a supported reason for an unavailable management target',
       condition:
-        'The AppError constructor and failure signatures are checked with known ownership and dispatch rejection reasons, missing parameters, and invalid reason types.',
+        'The AppError constructor and failure signatures are checked with known ownership, settings lookup, and dispatch rejection reasons, missing parameters, and invalid reason types.',
       expectedResult:
         'Both signatures require one of the supported reasons and reject omitted, missing, arbitrary string, or null reasons.',
     },
