@@ -102,6 +102,9 @@ import { buildPlaylistPagesSuite } from './unit/tools/playlistPagination/buildPl
 import { playlistCursorCodecSuite } from './unit/tools/playlistPagination/playlistCursorCodec.ts'
 import { resolvePlaylistPageRequestSuite } from './unit/tools/playlistPagination/resolvePlaylistPageRequest.ts'
 import { registerToolsSuite } from './unit/tools/registerTools.ts'
+import { handleRemoveVideosFromPlaylistSuite } from './unit/tools/removeVideosFromPlaylist/handleRemoveVideosFromPlaylist.ts'
+import { removeVideosFromPlaylistInputSchemaSuite } from './unit/tools/removeVideosFromPlaylist/schema/inputSchema.ts'
+import { removeVideosFromPlaylistOutputSchemaSuite } from './unit/tools/removeVideosFromPlaylist/schema/structuredContentSchema.ts'
 import { runToolSuite } from './unit/tools/runTool.ts'
 import { createLegacyHttpSessionRegistrySuite } from './unit/transport/createLegacyHttpSessionRegistry.ts'
 import { trackLegacyHttpResponseSuite } from './unit/transport/trackLegacyHttpResponse.ts'
@@ -232,6 +235,9 @@ export const unitCases = {
   createToolDependencies: createToolDependenciesSuite,
   getToolRequestSignal: getToolRequestSignalSuite,
   registerTools: registerToolsSuite,
+  handleRemoveVideosFromPlaylist: handleRemoveVideosFromPlaylistSuite,
+  removeVideosFromPlaylistInputSchema: removeVideosFromPlaylistInputSchemaSuite,
+  removeVideosFromPlaylistOutputSchema: removeVideosFromPlaylistOutputSchemaSuite,
   runTool: runToolSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
   handleGetVideoTranscript: handleGetVideoTranscriptSuite,

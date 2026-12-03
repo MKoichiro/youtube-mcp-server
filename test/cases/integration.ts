@@ -35,6 +35,7 @@ import { listMatchingPlaylistItemsSuite } from './integration/tools/listPlaylist
 import { registerListPlaylistItemsSuite } from './integration/tools/listPlaylistItems/registerListPlaylistItems.ts'
 import { playlistPaginationSuite } from './integration/tools/playlistPagination/playlistPagination.ts'
 import { registerToolCancellationSuite } from './integration/tools/registerToolCancellation.ts'
+import { handleRemoveVideosFromPlaylistSuite } from './integration/tools/removeVideosFromPlaylist/handleRemoveVideosFromPlaylist.ts'
 import { connectLegacyHttpSessionSuite } from './integration/transport/connectLegacyHttpSession.ts'
 import { createRoutedMcpHttpHandlerSuite } from './integration/transport/createRoutedMcpHttpHandler.ts'
 import { httpTransportSuite } from './integration/transport/http.ts'
@@ -77,6 +78,7 @@ export const integrationCases = {
   handleGetVideoInfo: handleGetVideoInfoSuite,
   handleListMyLikedVideos: handleListMyLikedVideosSuite,
   listMatchingPlaylistItems: listMatchingPlaylistItemsSuite,
+  handleRemoveVideosFromPlaylist: handleRemoveVideosFromPlaylistSuite,
   registerAddVideosToPlaylist: registerAddVideosToPlaylistSuite,
   registerCreatePlaylist: registerCreatePlaylistSuite,
   registerGetVideoInfo: registerGetVideoInfoSuite,
