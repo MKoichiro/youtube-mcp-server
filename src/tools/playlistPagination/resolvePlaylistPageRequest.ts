@@ -2,7 +2,7 @@ import { ERROR_NAMES as EN } from '#src/errors/index'
 import { normalizePlaylistId } from '#src/playlistId'
 import { failure, type Result, success } from '#src/result/index'
 import type { ListMyPlaylistsInput } from '#src/tools/listMyPlaylists/schema/inputSchema'
-import type { ListPlaylistItemsInput } from '#src/tools/listPlaylistItems/schema/inputSchema'
+import type { ListPlaylistItemsPageInput } from '#src/tools/listPlaylistItems/schema/inputSchema'
 import type {
   PlaylistItemsPageRequest,
   PlaylistPageRequest,
@@ -60,7 +60,7 @@ export const resolveMyPlaylistsPageRequest = (
  * An invalid playlist reference fails with 2007 and an invalid or wrong-tool cursor with 2008.
  */
 export const resolvePlaylistItemsPageRequest = (
-  input: ListPlaylistItemsInput,
+  input: ListPlaylistItemsPageInput,
 ): Result<ResolvedPlaylistItemsPageRequest> => {
   if (input.cursor === undefined) {
     const playlistId = normalizePlaylistId(input.playlist)

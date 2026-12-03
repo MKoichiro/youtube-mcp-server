@@ -128,6 +128,28 @@ const createGoogleResponse = (input: string | URL | Request, options?: RequestIn
     })
   }
   if (url.pathname === '/youtube/v3/playlistItems') {
+    if (usesApiKey && url.searchParams.get('playlistId') === 'PL-match') {
+      deepStrictEqual(url.searchParams.get('videoId'), YTF.VIDEO_ID.DEFAULT)
+      deepStrictEqual(url.searchParams.get('part'), 'snippet')
+      deepStrictEqual(url.searchParams.get('maxResults'), '50')
+      deepStrictEqual(url.searchParams.get('pageToken'), null)
+      deepStrictEqual(
+        url.searchParams.get('fields'),
+        'nextPageToken,items(id,snippet(playlistId,position,title,resourceId(kind,videoId)))',
+      )
+      return Response.json({
+        items: [
+          {
+            id: 'matched-entry',
+            snippet: {
+              playlistId: 'PL-match',
+              position: 2,
+              resourceId: { kind: 'youtube#video', videoId: YTF.VIDEO_ID.DEFAULT },
+            },
+          },
+        ],
+      })
+    }
     deepStrictEqual(
       url.searchParams.get('fields'),
       'nextPageToken,items(id,snippet(position,title,resourceId/videoId))',

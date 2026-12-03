@@ -4,6 +4,25 @@ import type { CaseSuite } from '#test/cases/types'
 export const handleListPlaylistItemsSuite = {
   testFile: 'test/unit/tools/listPlaylistItems/handleListPlaylistItems.test.ts',
   cases: {
+    match: {
+      id: 'unit.handleListPlaylistItems.match',
+      title: 'delegates a normalized filtered request to candidate search',
+      condition:
+        'A playlist URL is searched by a video URL, an invalid string and the same video ID.',
+      expectedResult:
+        'Passes the normalized playlist, one unique video and the input error with the same client, read provider and signal. Returns the search result directly and skips ordinary pagination.',
+      patterns: {
+        success: { label: 'success', condition: 'Candidate search succeeds.' },
+        failure: { label: 'failure', condition: 'Candidate search fails.' },
+      },
+    },
+    invalidMatchPlaylist: {
+      id: 'unit.handleListPlaylistItems.invalidMatchPlaylist',
+      title: 'rejects a malformed search playlist before fetching or acquiring a client',
+      condition: 'A search request contains a playlist page URL without a list parameter.',
+      expectedResult:
+        'Returns error 2007 and invokes neither candidate search nor ordinary pagination or channel authorization.',
+    },
     empty: {
       id: 'unit.handleListPlaylistItems.empty',
       title: 'returns an empty first page using the API key and default request size',

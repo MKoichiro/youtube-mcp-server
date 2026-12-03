@@ -45,6 +45,14 @@ const expectPlaylistToolContract = async (client: Client, recordPath: string) =>
     'create-playlist': write,
     'add-videos-to-playlist': write,
   })
+  expect(result.tools.find(({ name }) => name === 'list-playlist-items')).toMatchObject({
+    inputSchema: {
+      properties: {
+        match: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 10 },
+      },
+    },
+    outputSchema: { type: 'object' },
+  })
   const playlist = 'PL-test'
   const video = YTF.VIDEO_ID.DEFAULT
   const loginError = {
@@ -161,6 +169,35 @@ const expectPlaylistToolContract = async (client: Client, recordPath: string) =>
     nextCursor: cursor,
   })
   expect(publicFirst.content).toStrictEqual([{ type: 'text', text: JSON.stringify(publicContent) }])
+  const matchWithCursor = await client.callTool(
+    { name: 'list-playlist-items', arguments: { cursor, match: [video] } },
+    requestOptions,
+  )
+  expectMcpErrorContaining(matchWithCursor, 'Input validation error:')
+
+  const filtered = await client.callTool(
+    {
+      name: 'list-playlist-items',
+      arguments: { playlist: 'PL-match', match: [video, 'abc', 'https://youtu.be/' + video] },
+    },
+    requestOptions,
+  )
+  expect(filtered.isError).toBe(false)
+  expect(filtered.structuredContent).toStrictEqual({
+    playlistId: 'PL-match',
+    items: [{ playlistItemId: 'matched-entry', playlistPosition: 3, videoId: video, title: null }],
+    nextCursor: null,
+    inputErrors: [
+      {
+        input: 'abc',
+        error: { code: 2001, message: 'Expected a YouTube video URL or an 11-character video ID.' },
+      },
+    ],
+  })
+  expect(filtered.content).toStrictEqual([
+    { type: 'text', text: JSON.stringify(filtered.structuredContent) },
+  ])
+
   const publicLast = await client.callTool(
     { name: 'list-playlist-items', arguments: { cursor } },
     requestOptions,

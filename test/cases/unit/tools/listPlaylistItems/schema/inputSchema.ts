@@ -6,8 +6,8 @@ export const listPlaylistItemsInputSchemaSuite = {
   cases: {
     accepted: {
       id: 'unit.listPlaylistItemsInputSchema.accepted',
-      title: 'preserves valid first and continuation arguments',
-      condition: 'The arguments describe a first page or a continuation.',
+      title: 'preserves valid page, search and continuation arguments',
+      condition: 'The arguments describe a first page, filtered search or continuation.',
       expectedResult:
         'The public schema accepts the arguments and parsing returns every supplied key and value unchanged.',
       patterns: {
@@ -20,6 +20,14 @@ export const listPlaylistItemsInputSchemaSuite = {
         minimum: { label: 'minimum size', condition: 'The first page size is one.' },
         maximum: { label: 'maximum size', condition: 'The first page size is fifty.' },
         cursor: { label: 'continuation', condition: 'A continuation supplies only a cursor.' },
+        matchMinimum: {
+          label: 'one search input',
+          condition: 'The search contains one empty string for video normalization to classify.',
+        },
+        matchMaximum: {
+          label: 'ten search inputs',
+          condition: 'The search contains ten strings, including repeated video references.',
+        },
         emptyCursor: {
           label: 'empty cursor',
           condition: 'The cursor string is empty. Its content is checked later.',
@@ -51,6 +59,32 @@ export const listPlaylistItemsInputSchemaSuite = {
         arrayInput: { label: 'array input', condition: 'The entire input is an array.' },
         empty: { label: 'empty input', condition: 'The first call omits the playlist.' },
         onlySize: { label: 'only size', condition: 'The page size is present without a playlist.' },
+        emptyMatch: { label: 'empty search', condition: 'The match array contains no references.' },
+        longMatch: {
+          label: 'eleven search inputs',
+          condition: 'The match array contains eleven strings.',
+        },
+        nullMatch: { label: 'null search', condition: 'The match value is null.' },
+        nonStringMatch: {
+          label: 'non-string search input',
+          condition: 'A match array contains a number alongside a string.',
+        },
+        matchOnly: {
+          label: 'search without playlist',
+          condition: 'Only the match array is supplied.',
+        },
+        matchWithSize: {
+          label: 'search with page size',
+          condition: 'A search contains both a match array and a page size.',
+        },
+        matchWithCursor: {
+          label: 'cursor and search',
+          condition: 'A continuation also supplies a match array.',
+        },
+        matchWithPlaylistAndCursor: {
+          label: 'search and cursor',
+          condition: 'A playlist and match are supplied with a continuation cursor.',
+        },
         nullPlaylist: { label: 'null playlist', condition: 'The playlist value is null.' },
         playlistWithCursor: {
           label: 'playlist with cursor',
@@ -72,6 +106,10 @@ export const listPlaylistItemsInputSchemaSuite = {
           label: 'undefined size',
           condition: 'The page size key is present with an undefined value.',
         },
+        match: {
+          label: 'undefined match',
+          condition: 'A playlist request explicitly supplies an undefined match.',
+        },
         cursor: {
           label: 'undefined cursor',
           condition: 'The cursor key is present with an undefined value.',
@@ -84,10 +122,10 @@ export const listPlaylistItemsInputSchemaSuite = {
     },
     parsedType: {
       id: 'unit.listPlaylistItemsInputSchema.parsedType',
-      title: 'narrows the handler input to first-page or continuation arguments',
+      title: 'distinguishes page, search and continuation arguments in the handler type',
       condition: 'TypeScript checks the inferred result and the handler input type.',
       expectedResult:
-        'Both types allow the valid alternatives and exclude mixed or explicitly undefined arguments.',
+        'The parsed and handler types allow all three forms and exclude mixed or explicitly undefined arguments. The page-only input type excludes searches.',
     },
   },
 } satisfies CaseSuite

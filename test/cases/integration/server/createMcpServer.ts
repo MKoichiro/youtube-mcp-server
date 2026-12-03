@@ -11,7 +11,7 @@ export const createMcpServerSuite = {
       condition:
         'A factory-created server connects to a real MCP client through an in-memory transport, and the client lists tools.',
       expectedResult:
-        'The client sees the configured server information, five read-only tools and two non-idempotent write tools with their inputs and outputs. Listing tools starts no authorization, metadata or subtitle retrieval.',
+        'The client sees the configured server information, five read-only tools and two non-idempotent write tools with their inputs and outputs, including both the regular page and filtered playlist item schemas. Listing tools starts no authorization, metadata or subtitle retrieval.',
     },
     sharedTranscript: {
       id: 'integration.createMcpServer.sharedTranscript',

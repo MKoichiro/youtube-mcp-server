@@ -31,6 +31,7 @@ import { transcriptPaginationSuite } from './integration/tools/getVideoTranscrip
 import { handleListMyLikedVideosSuite } from './integration/tools/listMyLikedVideos/handleListMyLikedVideos.ts'
 import { registerListMyLikedVideosSuite } from './integration/tools/listMyLikedVideos/registerListMyLikedVideos.ts'
 import { registerListMyPlaylistsSuite } from './integration/tools/listMyPlaylists/registerListMyPlaylists.ts'
+import { listMatchingPlaylistItemsSuite } from './integration/tools/listPlaylistItems/listMatchingPlaylistItems.ts'
 import { registerListPlaylistItemsSuite } from './integration/tools/listPlaylistItems/registerListPlaylistItems.ts'
 import { playlistPaginationSuite } from './integration/tools/playlistPagination/playlistPagination.ts'
 import { registerToolCancellationSuite } from './integration/tools/registerToolCancellation.ts'
@@ -72,6 +73,7 @@ export const integrationCases = {
   runHttpServer: runHttpServerSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
   handleListMyLikedVideos: handleListMyLikedVideosSuite,
+  listMatchingPlaylistItems: listMatchingPlaylistItemsSuite,
   registerAddVideosToPlaylist: registerAddVideosToPlaylistSuite,
   registerCreatePlaylist: registerCreatePlaylistSuite,
   registerGetVideoInfo: registerGetVideoInfoSuite,

@@ -180,8 +180,21 @@ API キーの不正や利用枠の超過では，該当するエラーを返し�
 
 v1.2.0 の開発ビルドでは，`list-playlist-items` の各行に `playlistItemId` と `playlistPosition` が加わります．
 `playlistItemId` は動画をリストに追加した 1 回分を識別し，`playlistPosition` はリスト全体の先頭を 1 とする位置です．
-YouTube から値を取得できなかった項目は `null` になります．
+通常一覧では，YouTube から値を取得できなかった項目は `null` になります．
 `list-my-liked-videos` の各行には `videoId` と `title` が入ります．
+
+特定の動画の収録分を 1 回で取得するには，`list-playlist-items` に `playlist` と `match` を渡します．
+`playlist` には対象リストの ID または URL を，`match` には 1〜10 件の動画 ID または URL を指定し，`pageSize` と `cursor` は省略します．
+
+```json
+{ "playlist": "PLstudy", "match": ["AAAAAAAAAAA", "https://youtu.be/BBBBBBBBBBB"] }
+```
+
+同じ動画が複数回追加されている場合も，該当する収録分が 1 行ずつリスト上の位置順に返ります．
+各行の `playlistItemId`・`playlistPosition`・`videoId` には値が入り，`title` は `null` の場合があります．
+検索に成功すると `nextCursor` は常に `null` で，`inputErrors` には動画を特定できなかった入力が入ります．
+各要素には元の文字列 `input` と，`code`・`message` を持つ `error` が入ります．
+動画入力がすべて有効なら，一致する収録分が 0 件でも `inputErrors` は空配列です．
 
 v1.1 の開発ビルドは，stdio と Streamable HTTP のどちらで接続しても，Google 連携前から 7 本の Tool を表示します．
 連携後は，たとえば次の手順で高評価の動画を 2 本選び，新しいリストに保存できます．

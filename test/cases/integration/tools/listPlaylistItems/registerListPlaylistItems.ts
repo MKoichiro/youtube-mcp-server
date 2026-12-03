@@ -9,7 +9,7 @@ export const registerListPlaylistItemsSuite = {
       title: 'publishes the read-only playlist items tool before Google is connected',
       condition: 'An MCP client lists the registered tools.',
       expectedResult:
-        'The tool explains public reading without login, the eligible first-page OAuth retry, and how pagination preserves authentication, publishes the first-page and continuation inputs and a page schema requiring the video ID, title, playlist item ID and position in each row, and does not start the runner or read authorization.',
+        'The tool explains public reading without login, the eligible first-page OAuth retry, and how pagination preserves authentication, publishes the regular page, filtered and cursor inputs, and declares separate outputs for a page and a complete search with inputErrors, and does not start the runner or read authorization.',
     },
     pages: {
       id: 'integration.registerListPlaylistItems.pages',
@@ -71,7 +71,7 @@ export const registerListPlaylistItemsSuite = {
       title: 'rejects invalid input before reading authorization',
       condition: 'The client calls with arguments outside the published input schema.',
       expectedResult:
-        'The SDK reports an input validation error without calling the runner or authorization provider.',
+        'The SDK reports an input validation error without calling the runner, reading authorization or sending any HTTP request.',
       patterns: {
         missing: { label: 'missing input', condition: 'The input object is empty.' },
         sizeAlone: { label: 'page size alone', condition: 'Only a page size is present.' },
@@ -85,7 +85,80 @@ export const registerListPlaylistItemsSuite = {
         },
         size: { label: 'invalid page size', condition: 'The initial page size exceeds 50.' },
         extra: { label: 'unknown property', condition: 'The initial input includes a channel ID.' },
+        matchOnly: { label: 'missing playlist', condition: 'The match array has no playlist.' },
+        emptyMatch: { label: 'empty match', condition: 'The match array contains no references.' },
+        longMatch: {
+          label: 'too many references',
+          condition: 'The match array contains eleven references.',
+        },
+        scalarMatch: {
+          label: 'non-array match',
+          condition: 'The match value is a single video ID string.',
+        },
+        invalidMatchElement: {
+          label: 'non-string reference',
+          condition: 'The match array contains a number after a valid ID.',
+        },
+        matchAndSize: {
+          label: 'match and size',
+          condition: 'The playlist and match inputs include pageSize.',
+        },
+        matchAndCursor: {
+          label: 'match and cursor',
+          condition: 'A continuation cursor is accompanied by match.',
+        },
       },
+    },
+    matchPrivate: {
+      id: 'integration.registerListPlaylistItems.matchPrivate',
+      title: 'returns all selected video entries and input errors for a private playlist',
+      condition:
+        'The input repeats a video by URL and ID and includes another video and an invalid string. The first API-key request is denied and OAuth can read both videos.',
+      expectedResult:
+        'The successful MCP result and JSON text contain both entries in one-based playlist order, a null cursor, and only the original invalid string with its public code and message. One API-key request and two OAuth requests are sent. Read authorization and final confirmation run once.',
+    },
+    matchEmpty: {
+      id: 'integration.registerListPlaylistItems.matchEmpty',
+      title: 'returns an empty successful search and reports individual invalid references',
+      condition: 'An MCP client asks for matching entries and there are no matching rows.',
+      expectedResult:
+        'The structured result and JSON text contain an empty items array, a null cursor and inputErrors. Authorization is not read.',
+      patterns: {
+        allInvalid: {
+          label: 'one invalid input',
+          condition: 'The one-element match array contains an invalid string.',
+          expectedResult:
+            'The successful result includes the original input and public error 2001. No HTTP request or authorization read occurs.',
+        },
+        mixed: {
+          label: 'valid and invalid',
+          condition: 'One invalid string and one valid video ID are supplied.',
+          expectedResult:
+            'One HTTP request is sent. The successful result includes the invalid input and error 2001; the valid video has no matching rows.',
+        },
+        valid: {
+          label: 'ten valid references',
+          condition: 'The maximum ten references all identify the same video.',
+          expectedResult:
+            'The call is accepted, sends one HTTP request and returns empty items and inputErrors with a null cursor.',
+        },
+      },
+    },
+    matchInterrupted: {
+      id: 'integration.registerListPlaylistItems.matchInterrupted',
+      title: 'reports a search failure without returning a partial page',
+      condition:
+        'The first page has a candidate and a continuation token. The next HTTP request fails.',
+      expectedResult:
+        'MCP returns isError with the public network error 3002 in one text block and no structured content. Two API-key requests and no authorization reads occur.',
+    },
+    matchInvalidPlaylist: {
+      id: 'integration.registerListPlaylistItems.matchInvalidPlaylist',
+      title: 'validates the playlist before returning errors for invalid match inputs',
+      condition:
+        'An invalid playlist string accompanies a one-element match array containing an invalid reference.',
+      expectedResult:
+        'The MCP call fails with 2007 and no structured content. Neither Google authorization nor YouTube is requested.',
     },
     reconnect: {
       id: 'integration.registerListPlaylistItems.reconnect',

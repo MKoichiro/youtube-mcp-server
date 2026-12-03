@@ -7,16 +7,20 @@ import { buildPlaylistItemsPage } from '#src/tools/playlistPagination/buildPlayl
 import { resolvePlaylistItemsPageRequest } from '#src/tools/playlistPagination/resolvePlaylistPageRequest'
 import { fetchPlaylistItemsPage } from '#src/youtubeDataApi/playlists/fetchPlaylistPages'
 
+import { canRetryPlaylistReadWithOAuth } from './canRetryPlaylistReadWithOAuth.ts'
+import { listMatchingPlaylistItems, type PlaylistMatchResult } from './listMatchingPlaylistItems.ts'
+import { resolvePlaylistMatchRequest } from './resolvePlaylistMatchRequest.ts'
 import type { ListPlaylistItemsInput } from './schema/inputSchema.ts'
 import type { ListPlaylistItemsPage } from './schema/structuredContentSchema.ts'
 
 /**
  * Reads the first page with the API key. If access is denied or the playlist is not found,
  * the active channel's OAuth client makes one attempt to read the same page.
- * Continuations use the authentication method recorded in the cursor.
+ * Continuations use the authentication method recorded in the cursor. A search returns all
+ * matching entries in playlist order using the first successful page's authentication.
  *
- * @param input - Initial playlist ID or URL and optional page size (default 50), or a continuation
- * with the previous cursor.
+ * @param input - Playlist with optional page size (default 50) or video references to match,
+ * or a continuation with the previous cursor.
  *
  * @param apiKeyClient - Shared API-key client for first pages and API-key continuations.
  * @param getActiveChannelClient - Resolves the channel, authorized client, and a final selection
@@ -25,7 +29,7 @@ import type { ListPlaylistItemsPage } from './schema/structuredContentSchema.ts'
  * @param signal - Cancellation signal for the playlist request.
  * @returns A promise resolving to the normalized playlist ID, ordered items, and next cursor, or an
  * authorization, input, retrieval, or channel-selection failure. Empty playlists have no items and
- * the final cursor is null.
+ * the final cursor is null. A search also returns input errors and always has a null cursor.
  * @throws Rejects with the abort reason on cancellation or with an unexpected processing error.
  */
 export const handleListPlaylistItems = async (
@@ -33,8 +37,16 @@ export const handleListPlaylistItems = async (
   apiKeyClient: youtube_v3.Youtube,
   getActiveChannelClient: GetActiveChannelClient,
   signal: AbortSignal,
-): Promise<Result<ListPlaylistItemsPage>> => {
+): Promise<Result<ListPlaylistItemsPage | PlaylistMatchResult>> => {
   signal.throwIfAborted()
+
+  if (input.match !== undefined) {
+    const resolved = resolvePlaylistMatchRequest(input.playlist, input.match)
+    if (!resolved.ok) {
+      return resolved
+    }
+    return listMatchingPlaylistItems(resolved.data, apiKeyClient, getActiveChannelClient, signal)
+  }
 
   // Resolve the input before opening the credential store.
   const resolved = resolvePlaylistItemsPageRequest(input)
@@ -50,11 +62,7 @@ export const handleListPlaylistItems = async (
       return success(buildPlaylistItemsPage(page.data, request, null))
     }
 
-    const { name, params } = page.error
-    const isPlaylistAccessError =
-      name === EN.PLAYLIST_UNAVAILABLE &&
-      (params.reason === 'access-denied' || params.reason === 'not-found')
-    if (cursorChannelId === null || !isPlaylistAccessError) {
+    if (cursorChannelId === null || !canRetryPlaylistReadWithOAuth(page.error)) {
       return page
     }
   }

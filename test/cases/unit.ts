@@ -92,7 +92,10 @@ import { handleListMyLikedVideosSuite } from './unit/tools/listMyLikedVideos/han
 import { handleListMyPlaylistsSuite } from './unit/tools/listMyPlaylists/handleListMyPlaylists.ts'
 import { listMyPlaylistsInputSchemaSuite } from './unit/tools/listMyPlaylists/schema/inputSchema.ts'
 import { listMyPlaylistsOutputSchemaSuite } from './unit/tools/listMyPlaylists/schema/structuredContentSchema.ts'
+import { canRetryPlaylistReadWithOAuthSuite } from './unit/tools/listPlaylistItems/canRetryPlaylistReadWithOAuth.ts'
 import { handleListPlaylistItemsSuite } from './unit/tools/listPlaylistItems/handleListPlaylistItems.ts'
+import { listMatchingPlaylistItemsSuite } from './unit/tools/listPlaylistItems/listMatchingPlaylistItems.ts'
+import { resolvePlaylistMatchRequestSuite } from './unit/tools/listPlaylistItems/resolvePlaylistMatchRequest.ts'
 import { listPlaylistItemsInputSchemaSuite } from './unit/tools/listPlaylistItems/schema/inputSchema.ts'
 import { listPlaylistItemsOutputSchemaSuite } from './unit/tools/listPlaylistItems/schema/structuredContentSchema.ts'
 import { buildPlaylistPagesSuite } from './unit/tools/playlistPagination/buildPlaylistPages.ts'
@@ -115,6 +118,8 @@ import { confirmPlaylistWriteTargetSuite } from './unit/youtubeDataApi/playlists
 import { createPlaylistSuite } from './unit/youtubeDataApi/playlists/createPlaylist.ts'
 import { createPlaylistListParamsSuite } from './unit/youtubeDataApi/playlists/createPlaylistListParams.ts'
 import { fetchOwnedPlaylistIdsPageSuite } from './unit/youtubeDataApi/playlists/fetchOwnedPlaylistIdsPage.ts'
+import { fetchPlaylistItemCandidatesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemCandidates.ts'
+import { fetchPlaylistItemCandidatesPageSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemCandidatesPage.ts'
 import { fetchPlaylistPagesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistPages.ts'
 import { isPlaylistOwnedByChannelSuite } from './unit/youtubeDataApi/playlists/isPlaylistOwnedByChannel.ts'
 import { parsePlaylistResponsesSuite } from './unit/youtubeDataApi/playlists/parsePlaylistResponses.ts'
@@ -238,7 +243,10 @@ export const unitCases = {
   handleListMyPlaylists: handleListMyPlaylistsSuite,
   listMyPlaylistsInputSchema: listMyPlaylistsInputSchemaSuite,
   listMyPlaylistsOutputSchema: listMyPlaylistsOutputSchemaSuite,
+  canRetryPlaylistReadWithOAuth: canRetryPlaylistReadWithOAuthSuite,
   handleListPlaylistItems: handleListPlaylistItemsSuite,
+  listMatchingPlaylistItems: listMatchingPlaylistItemsSuite,
+  resolvePlaylistMatchRequest: resolvePlaylistMatchRequestSuite,
   listPlaylistItemsInputSchema: listPlaylistItemsInputSchemaSuite,
   listPlaylistItemsOutputSchema: listPlaylistItemsOutputSchemaSuite,
   buildPlaylistPages: buildPlaylistPagesSuite,
@@ -256,6 +264,8 @@ export const unitCases = {
   createPlaylist: createPlaylistSuite,
   createPlaylistListParams: createPlaylistListParamsSuite,
   fetchOwnedPlaylistIdsPage: fetchOwnedPlaylistIdsPageSuite,
+  fetchPlaylistItemCandidates: fetchPlaylistItemCandidatesSuite,
+  fetchPlaylistItemCandidatesPage: fetchPlaylistItemCandidatesPageSuite,
   fetchPlaylistPages: fetchPlaylistPagesSuite,
   isPlaylistOwnedByChannel: isPlaylistOwnedByChannelSuite,
   parsePlaylistResponses: parsePlaylistResponsesSuite,

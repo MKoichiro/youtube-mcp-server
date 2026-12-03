@@ -183,7 +183,20 @@ first successful page. For a channel-authorized read, keep the same channel sele
 
 In the v1.2.0 development build, each `list-playlist-items` row also includes `playlistItemId` and `playlistPosition`.
 The ID identifies one occurrence of a video, and the position counts from 1 in the full playlist.
-Each field is `null` if YouTube omits its value. Rows in `list-my-liked-videos` contain `videoId` and `title`.
+On a regular page, each field is `null` if YouTube omits its value. Rows in `list-my-liked-videos` contain `videoId` and `title`.
+
+To find every occurrence of specific videos in one call, pass `playlist` and `match` to `list-playlist-items`.
+Use your playlist ID or URL and 1 to 10 video IDs or URLs. Omit `pageSize` and `cursor`.
+
+```json
+{ "playlist": "PLstudy", "match": ["AAAAAAAAAAA", "https://youtu.be/BBBBBBBBBBB"] }
+```
+
+The response lists each matching entry in playlist order, including repeated occurrences of the same video.
+Each match has a `playlistItemId`, a `playlistPosition`, and a `videoId`. The `title` can be `null`.
+A successful search always returns `nextCursor: null` and an `inputErrors` array.
+Each invalid video reference appears there with its original `input` and an `error` containing `code` and `message`.
+If all references are valid, `inputErrors` is empty even when no entries match.
 
 With the v1.1 development build, both stdio and Streamable HTTP list seven tools before Google login.
 After connecting your channel, you can save two of your liked videos to a new playlist.
