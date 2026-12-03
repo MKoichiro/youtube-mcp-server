@@ -1,0 +1,216 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  classifyPlaylistManagementResponse,
+  type PlaylistUpdateBody,
+} from '#src/youtubeDataApi/playlists/classifyPlaylistManagementResponse'
+import { caseRows } from '#test/cases/helpers'
+import { classifyPlaylistManagementResponseSuite } from '#test/cases/unit/youtubeDataApi/playlists/classifyPlaylistManagementResponse'
+
+const cases = classifyPlaylistManagementResponseSuite.cases
+
+const minimal = {
+  id: 'PL_study',
+  snippet: { title: ' Study ' },
+} as const satisfies PlaylistUpdateBody
+const full = {
+  ...minimal,
+  snippet: { ...minimal.snippet, description: 'Notes\n', defaultLanguage: 'en' },
+  status: { privacyStatus: 'unlisted', podcastStatus: 'disabled' },
+} as const satisfies PlaylistUpdateBody
+const cleared = { ...minimal, snippet: { ...minimal.snippet, description: '' } } as const
+const visibilityOnly = { ...minimal, status: { privacyStatus: 'unlisted' } } as const
+
+const remove = { method: 'playlistItems.delete' } as const
+const discard = { method: 'playlists.delete' } as const
+const update = { method: 'playlists.update', body: full } as const
+const refusal = { error: { message: 'private provider diagnostic' } }
+const itemMissing = { error: { errors: [{ reason: 'playlistItemNotFound' }] } }
+const cause = new Error('private transport failure')
+
+describe('classifyPlaylistManagementResponse', () => {
+  it.each(
+    caseRows(cases.deletion, {
+      item: { operation: remove, outcome: 'removed' },
+      playlist: { operation: discard, outcome: 'deleted' },
+    } as const),
+  )('$name', ({ data: { operation, outcome } }) => {
+    expect(
+      classifyPlaylistManagementResponse(operation, { kind: 'noContent', status: 204 }),
+    ).toStrictEqual({ kind: outcome })
+  })
+
+  it.each(
+    caseRows(cases.updated, {
+      complete: { sent: full, returned: full },
+      minimal: { sent: minimal, returned: minimal },
+      extraFields: {
+        sent: minimal,
+        returned: {
+          ...full,
+          etag: 'version',
+          snippet: { ...full.snippet, localized: { title: 'Translated' } },
+        },
+      },
+      cleared: { sent: cleared, returned: cleared },
+      clearedMissing: { sent: cleared, returned: minimal },
+      privacyOnly: { sent: visibilityOnly, returned: { ...minimal, status: full.status } },
+    } as const),
+  )('$name', ({ data: { sent, returned } }) => {
+    const result = classifyPlaylistManagementResponse(
+      { method: 'playlists.update', body: sent },
+      { kind: 'response', status: 200, body: returned },
+    )
+
+    expect(result).toStrictEqual({ kind: 'updated' })
+  })
+
+  it.each(
+    caseRows(cases.unverifiedUpdate, {
+      nullBody: { sent: minimal, returned: null },
+      missingId: { sent: minimal, returned: { snippet: minimal.snippet } },
+      differentId: { sent: minimal, returned: { ...minimal, id: 'PL_other' } },
+      missingSnippet: { sent: minimal, returned: { id: minimal.id } },
+      missingTitle: { sent: minimal, returned: { ...minimal, snippet: {} } },
+      nullTitle: { sent: minimal, returned: { ...minimal, snippet: { title: null } } },
+      trimmedTitle: { sent: minimal, returned: { ...minimal, snippet: { title: 'Study' } } },
+      missingDescription: {
+        sent: full,
+        returned: {
+          ...full,
+          snippet: { ...minimal.snippet, defaultLanguage: full.snippet.defaultLanguage },
+        },
+      },
+      changedDescription: {
+        sent: full,
+        returned: { ...full, snippet: { ...full.snippet, description: 'Notes' } },
+      },
+      clearedNull: {
+        sent: cleared,
+        returned: { ...minimal, snippet: { ...minimal.snippet, description: null } },
+      },
+      uncleared: { sent: cleared, returned: full },
+      missingLanguage: {
+        sent: full,
+        returned: {
+          ...full,
+          snippet: { ...minimal.snippet, description: full.snippet.description },
+        },
+      },
+      changedLanguage: {
+        sent: full,
+        returned: { ...full, snippet: { ...full.snippet, defaultLanguage: 'fr' } },
+      },
+      missingStatus: { sent: visibilityOnly, returned: minimal },
+      nullStatus: { sent: visibilityOnly, returned: { ...minimal, status: null } },
+      differentPrivacy: {
+        sent: full,
+        returned: { ...full, status: { ...full.status, privacyStatus: 'public' } },
+      },
+      missingPrivacy: {
+        sent: full,
+        returned: { ...full, status: { podcastStatus: full.status.podcastStatus } },
+      },
+      missingPodcast: { sent: full, returned: { ...full, status: visibilityOnly.status } },
+      changedPodcast: {
+        sent: full,
+        returned: { ...full, status: { ...full.status, podcastStatus: 'enabled' } },
+      },
+    } as const),
+  )('$name', ({ data: { sent, returned } }) => {
+    const result = classifyPlaylistManagementResponse(
+      { method: 'playlists.update', body: sent },
+      { kind: 'response', status: 200, body: returned },
+    )
+
+    expect(result).toStrictEqual({ kind: 'unconfirmed', method: 'playlists.update' })
+  })
+
+  it.each(
+    caseRows(cases.rejected, {
+      lowerBound: {
+        operation: update,
+        status: 400,
+        response: { kind: 'response', status: 400, body: refusal },
+        body: refusal,
+      },
+      itemNotFound: {
+        operation: remove,
+        status: 404,
+        response: { kind: 'response', status: 404, body: itemMissing },
+        body: itemMissing,
+      },
+      nullBody: {
+        operation: discard,
+        status: 403,
+        response: { kind: 'response', status: 403, body: null },
+        body: null,
+      },
+      unreadable: {
+        operation: discard,
+        status: 404,
+        response: { kind: 'bodyError', status: 404, cause, timedOut: false },
+        body: undefined,
+      },
+      deadlineAfterStatus: {
+        operation: update,
+        status: 412,
+        response: { kind: 'bodyError', status: 412, cause, timedOut: true },
+        body: undefined,
+      },
+      upperBound: {
+        operation: remove,
+        status: 499,
+        response: { kind: 'response', status: 499, body: refusal },
+        body: refusal,
+      },
+    } as const),
+  )('$name', ({ data: { operation, response, status, body } }) => {
+    expect(classifyPlaylistManagementResponse(operation, response)).toStrictEqual({
+      kind: 'rejected',
+      method: operation.method,
+      status,
+      body,
+    })
+  })
+
+  it.each(
+    caseRows(cases.unconfirmed, {
+      noContentUpdate: { operation: update, response: { kind: 'noContent', status: 204 } },
+      createdStatus: { operation: update, response: { kind: 'response', status: 201, body: full } },
+      itemWithBody: { operation: remove, response: { kind: 'response', status: 200, body: {} } },
+      playlistWithBody: {
+        operation: discard,
+        response: { kind: 'response', status: 200, body: null },
+      },
+      brokenSuccess: {
+        operation: update,
+        response: { kind: 'bodyError', status: 200, cause, timedOut: false },
+      },
+      expired204: {
+        operation: remove,
+        response: { kind: 'bodyError', status: 204, cause, timedOut: true },
+      },
+      redirect: { operation: discard, response: { kind: 'response', status: 307, body: {} } },
+      requestTimeout: {
+        operation: remove,
+        response: { kind: 'response', status: 408, body: refusal },
+      },
+      unreadable408: {
+        operation: update,
+        response: { kind: 'bodyError', status: 408, cause, timedOut: false },
+      },
+      serverError: { operation: update, response: { kind: 'response', status: 500, body: full } },
+      disconnect: {
+        operation: discard,
+        response: { kind: 'requestError', cause, timedOut: false },
+      },
+      deadline: { operation: remove, response: { kind: 'requestError', cause, timedOut: true } },
+    } as const),
+  )('$name', ({ data: { operation, response } }) => {
+    expect(classifyPlaylistManagementResponse(operation, response)).toStrictEqual({
+      kind: 'unconfirmed',
+      method: operation.method,
+    })
+  })
+})

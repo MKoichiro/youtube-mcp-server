@@ -6,6 +6,9 @@ import { text } from 'node:stream/consumers'
 import { youtube, type youtube_v3 } from '@googleapis/youtube'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { ERROR_NAMES as EN } from '#src/errors/index'
+import { success } from '#src/result/index'
+import { requestYoutubeApi } from '#src/youtubeDataApi/requestYoutubeApi'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { youtubeClientSuite } from '#test/cases/integration/youtubeDataApi/youtubeClient'
 import { YTF } from '#test/fixtures/youtube'
@@ -173,6 +176,32 @@ describe('YouTube SDK communication', () => {
     // For HTTP 204 the SDK returns an empty string despite its stream overload's declared type.
     expect(response.data).toBe('')
     expect(server.requests).toHaveLength(1)
+  })
+
+  it.each(
+    caseRows(cases.readResult, {
+      json: { status: 200, body: responseText },
+      noContent: { status: 204, body: undefined },
+    }),
+  )('$name', async ({ data: { status, body } }) => {
+    const { server, client } = await startFixture((_request, response) => {
+      response.writeHead(status, { 'content-type': 'application/json' })
+      response.end(body)
+    })
+
+    const result = await requestYoutubeApi((options) => client.videos.list(videoParams, options))
+
+    if (status === 204) {
+      expect(result).toMatchObject({
+        ok: false,
+        error: { name: EN.YOUTUBE_BODY_ERROR, code: 3004 },
+      })
+    } else {
+      expect(result).toStrictEqual(success(responseBody))
+    }
+    expect(server.requests.map(({ method, url }) => [method, url.pathname])).toEqual([
+      ['GET', '/youtube/v3/videos'],
+    ])
   })
 
   it(caseTitle(cases.splitUtf8Body), async () => {

@@ -80,6 +80,11 @@ export const requestYoutubeApi = async (
       return complete(success(response.body))
     }
 
+    if (response.kind === 'noContent') {
+      const cause = new SyntaxError('Expected a JSON response body but received HTTP 204.')
+      return complete(failure(EN.YOUTUBE_BODY_ERROR, causeOptions(cause)))
+    }
+
     const options = causeOptions(response.cause)
     if (response.timedOut) {
       return complete(

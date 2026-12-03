@@ -68,6 +68,57 @@ describe('Application error parameter types', () => {
     expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
   })
 
+  it(caseTitle(cases.playlistManagementTargetParameters), () => {
+    type Name = 'PLAYLIST_MANAGEMENT_TARGET_UNAVAILABLE'
+    type Reason =
+      | 'This reserved playlist cannot be managed with this tool'
+      | 'YouTube does not support this operation on the playlist'
+      | 'YouTube denied access to the playlist items'
+      | 'YouTube denied this operation on the playlist'
+      | 'YouTube could not find the playlist when the update was requested'
+      | 'YouTube could not find the playlist when deletion was requested'
+      | 'The playlist was not found among those owned by the selected channel'
+    expectTypeOf<AppErrorOptions<Name>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params: { readonly reason: Reason } }
+    >()
+    type ValidArgs = [Name, { params: { reason: Reason } }]
+    type InvalidArgs =
+      | [Name]
+      | [Name, { params: Record<string, never> }]
+      | [Name, { params: { reason: string } }]
+      | [Name, { params: { reason: null } }]
+
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+  })
+
+  it(caseTitle(cases.playlistManagementWriteParameters), () => {
+    type Update = 'PLAYLIST_UPDATE_REJECTED'
+    type Reason = 'YouTube requires a playlist title' | 'YouTube rejected the playlist details'
+    type FixedError = 'PLAYLIST_ITEM_NOT_FOUND_AT_DELETION' | 'PLAYLIST_UPDATE_CONFLICT'
+    type ValidArgs = [Update, { params: { reason: Reason } }] | [FixedError]
+    type InvalidArgs =
+      | [Update]
+      | [Update, { params: Record<string, never> }]
+      | [Update, { params: { reason: string } }]
+      | [Update, { params: { reason: null } }]
+      | [FixedError, { params: { reason: Reason } }]
+      | [FixedError, { params: undefined }]
+
+    expectTypeOf<AppErrorOptions<Update>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params: { readonly reason: Reason } }
+    >()
+    expectTypeOf<AppErrorOptions<FixedError>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params?: never }
+    >()
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+  })
+
   it(caseTitle(cases.httpConfigurationParameters), () => {
     type ValidArgs =
       | ['CONFIG_INVALID_HTTP_CONFIG', { params: { fieldName: 'HTTP_PORT' } }]

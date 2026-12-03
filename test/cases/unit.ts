@@ -106,13 +106,17 @@ import { fetchDefaultAudioLanguageSuite } from './unit/youtubeDataApi/audioLangu
 import { parseLikedPlaylistIdSuite } from './unit/youtubeDataApi/channels/parseLikedPlaylistId.ts'
 import { parseSingleChannelSuite } from './unit/youtubeDataApi/channels/parseSingleChannel.ts'
 import { mapPlaylistInsertFailureSuite } from './unit/youtubeDataApi/mapPlaylistInsertFailure.ts'
+import { mapPlaylistManagementFailureSuite } from './unit/youtubeDataApi/mapPlaylistManagementFailure.ts'
 import { mapYoutubeApiErrorSuite } from './unit/youtubeDataApi/mapYoutubeApiError.ts'
 import { addVideoToPlaylistSuite } from './unit/youtubeDataApi/playlists/addVideoToPlaylist.ts'
+import { classifyPlaylistManagementResponseSuite } from './unit/youtubeDataApi/playlists/classifyPlaylistManagementResponse.ts'
+import { confirmOwnedPlaylistTargetSuite } from './unit/youtubeDataApi/playlists/confirmOwnedPlaylistTarget.ts'
 import { confirmPlaylistWriteTargetSuite } from './unit/youtubeDataApi/playlists/confirmPlaylistWriteTarget.ts'
 import { createPlaylistSuite } from './unit/youtubeDataApi/playlists/createPlaylist.ts'
 import { createPlaylistListParamsSuite } from './unit/youtubeDataApi/playlists/createPlaylistListParams.ts'
 import { fetchOwnedPlaylistIdsPageSuite } from './unit/youtubeDataApi/playlists/fetchOwnedPlaylistIdsPage.ts'
 import { fetchPlaylistPagesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistPages.ts'
+import { isPlaylistOwnedByChannelSuite } from './unit/youtubeDataApi/playlists/isPlaylistOwnedByChannel.ts'
 import { parsePlaylistResponsesSuite } from './unit/youtubeDataApi/playlists/parsePlaylistResponses.ts'
 import { sendPlaylistInsertSuite } from './unit/youtubeDataApi/playlists/sendPlaylistInsert.ts'
 import { requestYoutubeApiSuite } from './unit/youtubeDataApi/requestYoutubeApi.ts'
@@ -246,11 +250,14 @@ export const unitCases = {
   parseLikedPlaylistId: parseLikedPlaylistIdSuite,
   parseSingleChannel: parseSingleChannelSuite,
   addVideoToPlaylist: addVideoToPlaylistSuite,
+  classifyPlaylistManagementResponse: classifyPlaylistManagementResponseSuite,
+  confirmOwnedPlaylistTarget: confirmOwnedPlaylistTargetSuite,
   confirmPlaylistWriteTarget: confirmPlaylistWriteTargetSuite,
   createPlaylist: createPlaylistSuite,
   createPlaylistListParams: createPlaylistListParamsSuite,
   fetchOwnedPlaylistIdsPage: fetchOwnedPlaylistIdsPageSuite,
   fetchPlaylistPages: fetchPlaylistPagesSuite,
+  isPlaylistOwnedByChannel: isPlaylistOwnedByChannelSuite,
   parsePlaylistResponses: parsePlaylistResponsesSuite,
   sendPlaylistInsert: sendPlaylistInsertSuite,
   createVideosListParams: createVideosListParamsSuite,
@@ -259,6 +266,7 @@ export const unitCases = {
   requestYoutubeApi: requestYoutubeApiSuite,
   sendYoutubeApiRequest: sendYoutubeApiRequestSuite,
   mapPlaylistInsertFailure: mapPlaylistInsertFailureSuite,
+  mapPlaylistManagementFailure: mapPlaylistManagementFailureSuite,
   mapYoutubeApiError: mapYoutubeApiErrorSuite,
   normalizePlaylistId: normalizePlaylistIdSuite,
   normalizeVideoId: normalizeVideoIdSuite,

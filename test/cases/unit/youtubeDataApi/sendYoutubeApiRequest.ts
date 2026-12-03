@@ -45,10 +45,38 @@ export const sendYoutubeApiRequestSuite = {
         success: { label: 'invalid success body', condition: 'The status is 200.' },
         rejected: { label: 'invalid error body', condition: 'The status is 503.' },
         empty: {
-          label: 'empty 204 body',
-          condition: 'The SDK supplies an empty string for HTTP 204.',
+          label: 'empty 200 body',
+          condition: 'The status is 200 and the stream contains no JSON.',
         },
       },
+    },
+    noContent: {
+      id: 'unit.sendYoutubeApiRequest.noContent',
+      title: 'reports HTTP 204 without parsing the SDK empty string',
+      condition: 'The SDK returns HTTP 204 with its runtime empty string.',
+      expectedResult:
+        'Returns only the noContent kind and status 204 after one request and skips JSON parsing.',
+    },
+    noContentStream: {
+      id: 'unit.sendYoutubeApiRequest.noContentStream',
+      title: 'releases a stream on HTTP 204 without reading it',
+      condition: 'The SDK supplies a readable stream for HTTP 204.',
+      expectedResult:
+        'Returns only the noContent kind and status 204, destroys the unread stream, and sends one request.',
+    },
+    noContentDeadline: {
+      id: 'unit.sendYoutubeApiRequest.noContentDeadline',
+      title: 'honors a deadline that expired before HTTP 204 was observed',
+      condition: 'The deadline expires as the SDK returns HTTP 204 and a stream.',
+      expectedResult:
+        'Returns a body error with status 204, the deadline reason, and timedOut true. Releases the stream after one request.',
+    },
+    noContentCancelledDuringCleanup: {
+      id: 'unit.sendYoutubeApiRequest.noContentCancelledDuringCleanup',
+      title: 'honors client cancellation during HTTP 204 cleanup',
+      condition: 'Releasing the unread stream after HTTP 204 cancels the client request.',
+      expectedResult:
+        'Rejects with the original client reason after releasing the stream and sends one request.',
     },
     bodyInterrupted: {
       id: 'unit.sendYoutubeApiRequest.bodyInterrupted',

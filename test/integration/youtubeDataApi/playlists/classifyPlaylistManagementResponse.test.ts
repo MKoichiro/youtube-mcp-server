@@ -1,0 +1,207 @@
+import { youtube } from '@googleapis/youtube'
+import { OAuth2Client } from 'google-auth-library'
+import { afterEach, assert, describe, expect, it } from 'vitest'
+
+import { mapPlaylistManagementFailure } from '#src/youtubeDataApi/mapYoutubeApiError'
+import {
+  classifyPlaylistManagementResponse,
+  type PlaylistManagementOperation,
+} from '#src/youtubeDataApi/playlists/classifyPlaylistManagementResponse'
+import { sendYoutubeApiRequest } from '#src/youtubeDataApi/sendYoutubeApiRequest'
+import { caseRows } from '#test/cases/helpers'
+import { classifyPlaylistManagementResponseSuite } from '#test/cases/integration/youtubeDataApi/playlists/classifyPlaylistManagementResponse'
+import { createYoutubeHttpServer, type YoutubeHttpServer } from '#test/fixtures/youtubeHttpServer'
+
+const cases = classifyPlaylistManagementResponseSuite.cases
+const fixtures: YoutubeHttpServer[] = []
+const update = {
+  method: 'playlists.update',
+  body: {
+    id: 'PL_study',
+    snippet: { title: 'Study', description: 'Lessons' },
+    status: { privacyStatus: 'private' },
+  },
+} as const satisfies PlaylistManagementOperation
+const unconfirmed = { kind: 'unconfirmed', method: update.method }
+const unconfirmedError = { code: 3304, params: { target: 'the target playlist' } }
+const refusal = { error: { errors: [{ reason: 'invalidPlaylistSnippet' }] } }
+const missingTitle = { error: { errors: [{ reason: 'playlistTitleRequired' }] } }
+const conflict = { error: { code: 412 } }
+const itemDeletion = {
+  method: 'playlistItems.delete',
+  id: 'item-A',
+  path: '/youtube/v3/playlistItems',
+} as const
+const playlistDeletion = {
+  method: 'playlists.delete',
+  id: 'PL_study',
+  path: '/youtube/v3/playlists',
+} as const
+
+/**
+ * Points the SDK and its OAuth client at a local HTTP server for one response.
+ *
+ * @param status - HTTP status observed by the SDK.
+ * @param body - Response text, omitted for a response without a body.
+ * @returns The SDK client and the server that records its requests.
+ */
+const startFixture = async (status: number, body?: string) => {
+  const server = await createYoutubeHttpServer((_request, response) => {
+    response.statusCode = status
+    if (body !== undefined) {
+      response.setHeader('content-type', 'application/json')
+    }
+    response.end(body)
+  })
+  fixtures.push(server)
+  const auth = new OAuth2Client({
+    credentials: { access_token: 'test-access-token' },
+    useAuthRequestParameters: false,
+  })
+  return { server, client: youtube({ version: 'v3', auth, rootUrl: server.rootUrl }) }
+}
+
+/**
+ * Sends the specified deletion through the SDK and checks the single DELETE received by the server.
+ *
+ * @param target - SDK method, selected resource ID and expected endpoint path.
+ * @param status - HTTP status to send from the local endpoint.
+ * @param body - Response text, omitted for an HTTP 204 response.
+ * @returns The classifier's outcome for the observed SDK response.
+ */
+const classifyDeletion = async (
+  target: typeof itemDeletion | typeof playlistDeletion,
+  status: number,
+  body?: string,
+) => {
+  const { server, client } = await startFixture(status, body)
+  const { method, id, path } = target
+  const response = await sendYoutubeApiRequest((options) => {
+    const writeOptions = { ...options, redirect: 'error' as const }
+    return method === 'playlistItems.delete'
+      ? client.playlistItems.delete({ id }, writeOptions)
+      : client.playlists.delete({ id }, writeOptions)
+  })
+  expect(
+    server.requests.map((request) => [
+      request.method,
+      request.url.pathname,
+      request.url.searchParams.get('id'),
+    ]),
+  ).toEqual([['DELETE', path, id]])
+  return classifyPlaylistManagementResponse({ method }, response)
+}
+
+afterEach(async () => {
+  await Promise.all(fixtures.splice(0).map((server) => server.close()))
+})
+
+describe('playlist management HTTP responses', () => {
+  it.each(
+    caseRows(cases.deletion, {
+      item: { target: itemDeletion, kind: 'removed' },
+      playlist: { target: playlistDeletion, kind: 'deleted' },
+    }),
+  )('$name', async ({ data: { target, kind } }) => {
+    expect(await classifyDeletion(target, 204)).toStrictEqual({ kind })
+  })
+
+  it.each(
+    caseRows(cases.deletionRejected, {
+      playlist: {
+        target: playlistDeletion,
+        reasons: ['playlistNotFound'],
+        scope: 'operation',
+        error: {
+          code: 3305,
+          params: { reason: 'YouTube could not find the playlist when deletion was requested' },
+        },
+      },
+      item: {
+        target: itemDeletion,
+        reasons: ['playlistItemNotFound'],
+        scope: 'item',
+        error: { code: 3306 },
+      },
+      mixed: {
+        target: itemDeletion,
+        reasons: ['playlistItemNotFound', 'anotherReason'],
+        scope: 'operation',
+        error: { code: 3003, params: { httpStatus: 404 } },
+      },
+    }),
+  )('$name', async ({ data: { target, reasons, scope, error } }) => {
+    const body = { error: { errors: reasons.map((reason) => ({ reason })) } }
+    const outcome = await classifyDeletion(target, 404, JSON.stringify(body))
+    assert(outcome.kind === 'rejected')
+    expect(outcome).toStrictEqual({ kind: 'rejected', method: target.method, status: 404, body })
+    expect(mapPlaylistManagementFailure(outcome)).toMatchObject({ scope, error })
+  })
+
+  it.each(
+    caseRows(cases.update, {
+      confirmed: {
+        status: 200,
+        body: JSON.stringify(update.body),
+        expected: { kind: 'updated' },
+        error: undefined,
+      },
+      mismatch: {
+        status: 200,
+        body: JSON.stringify({ ...update.body, status: { privacyStatus: 'public' } }),
+        expected: unconfirmed,
+        error: unconfirmedError,
+      },
+      noContent: { status: 204, body: undefined, expected: unconfirmed, error: unconfirmedError },
+      malformedSuccess: { status: 200, body: '{', expected: unconfirmed, error: unconfirmedError },
+      rejected: {
+        status: 400,
+        body: JSON.stringify(refusal),
+        expected: { kind: 'rejected', method: update.method, status: 400, body: refusal },
+        error: { code: 3307, params: { reason: 'YouTube rejected the playlist details' } },
+      },
+      titleRequired: {
+        status: 400,
+        body: JSON.stringify(missingTitle),
+        expected: { kind: 'rejected', method: update.method, status: 400, body: missingTitle },
+        error: { code: 3307, params: { reason: 'YouTube requires a playlist title' } },
+      },
+      malformedRejection: {
+        status: 400,
+        body: '{',
+        expected: { kind: 'rejected', method: update.method, status: 400, body: undefined },
+        error: { code: 3003, params: { httpStatus: 400 } },
+      },
+      conflict: {
+        status: 412,
+        body: JSON.stringify(conflict),
+        expected: { kind: 'rejected', method: update.method, status: 412, body: conflict },
+        error: { code: 3308 },
+      },
+      malformedConflict: {
+        status: 412,
+        body: '{',
+        expected: { kind: 'rejected', method: update.method, status: 412, body: undefined },
+        error: { code: 3308 },
+      },
+    }),
+  )('$name', async ({ data: { status, body, expected, error } }) => {
+    const { server, client } = await startFixture(status, body)
+    const response = await sendYoutubeApiRequest((options) =>
+      client.playlists.update(
+        { part: ['snippet', 'status'], requestBody: update.body },
+        { ...options, redirect: 'error' },
+      ),
+    )
+
+    const outcome = classifyPlaylistManagementResponse(update, response)
+    expect(outcome).toStrictEqual(expected)
+    if (error !== undefined) {
+      assert(outcome.kind === 'rejected' || outcome.kind === 'unconfirmed')
+      expect(mapPlaylistManagementFailure(outcome)).toMatchObject({ scope: 'operation', error })
+    }
+    expect(server.requests.map(({ method, url }) => [method, url.pathname])).toEqual([
+      ['PUT', '/youtube/v3/playlists'],
+    ])
+  })
+})

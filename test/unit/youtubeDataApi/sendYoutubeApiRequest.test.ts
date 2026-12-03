@@ -62,23 +62,82 @@ describe('sendYoutubeApiRequest', () => {
     },
   )
 
-  it.each(caseRows(cases.invalidJson, { success: 200, rejected: 503, empty: 204 }))(
-    '$name',
-    async ({ data: status }) => {
-      // The SDK types the body as Readable but returns an empty string for HTTP 204.
-      const data = status === 204 ? '' : Readable.from(['broken'])
-      const call = vi
-        .fn<YoutubeApiCall>()
-        .mockResolvedValue({ status, data } as YoutubeApiStreamResponse)
-      expect(await sendYoutubeApiRequest(call)).toStrictEqual({
-        kind: 'bodyError',
-        status,
-        cause: expect.any(SyntaxError) as unknown,
-        timedOut: false,
-      })
-      expect(call).toHaveBeenCalledOnce()
-    },
-  )
+  it.each(
+    caseRows(cases.invalidJson, {
+      success: { status: 200, body: 'broken' },
+      rejected: { status: 503, body: 'broken' },
+      empty: { status: 200, body: '' },
+    }),
+  )('$name', async ({ data: { status, body } }) => {
+    const call = vi.fn<YoutubeApiCall>().mockResolvedValue({ status, data: Readable.from([body]) })
+    expect(await sendYoutubeApiRequest(call)).toStrictEqual({
+      kind: 'bodyError',
+      status,
+      cause: expect.any(SyntaxError) as unknown,
+      timedOut: false,
+    })
+    expect(call).toHaveBeenCalledOnce()
+  })
+
+  it(caseTitle(cases.noContent), async () => {
+    // The SDK declares a Readable but supplies an empty string at runtime for HTTP 204.
+    const response = { status: 204, data: '' } as unknown as YoutubeApiStreamResponse
+    const call = vi.fn<YoutubeApiCall>().mockResolvedValue(response)
+    const parse = vi.spyOn(JSON, 'parse')
+
+    const result = await sendYoutubeApiRequest(call)
+
+    expect(parse).not.toHaveBeenCalled()
+    expect(result).toStrictEqual({ kind: 'noContent', status: 204 })
+    expect(call).toHaveBeenCalledOnce()
+  })
+
+  it(caseTitle(cases.noContentStream), async () => {
+    const stream = Readable.from(['{}'])
+    const read = vi.spyOn(stream, 'read')
+    const call = vi.fn<YoutubeApiCall>().mockResolvedValue({ status: 204, data: stream })
+
+    expect(await sendYoutubeApiRequest(call)).toStrictEqual({ kind: 'noContent', status: 204 })
+    expect(read).not.toHaveBeenCalled()
+    expect(stream.destroyed).toBe(true)
+    expect(call).toHaveBeenCalledOnce()
+  })
+
+  it(caseTitle(cases.noContentDeadline), async () => {
+    const deadline = new AbortController()
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
+    const reason = new DOMException('Request timed out', 'TimeoutError')
+    const stream = Readable.from([])
+    const call = vi.fn<YoutubeApiCall>().mockImplementation(() => {
+      deadline.abort(reason)
+      return Promise.resolve({ status: 204, data: stream })
+    })
+
+    expect(await sendYoutubeApiRequest(call)).toStrictEqual({
+      kind: 'bodyError',
+      status: 204,
+      cause: reason,
+      timedOut: true,
+    })
+    expect(stream.destroyed).toBe(true)
+    expect(call).toHaveBeenCalledOnce()
+  })
+
+  it(caseTitle(cases.noContentCancelledDuringCleanup), async () => {
+    const client = new AbortController()
+    const reason = new Error('Client cancelled during cleanup')
+    const stream = Readable.from([])
+    const destroy = stream.destroy.bind(stream)
+    vi.spyOn(stream, 'destroy').mockImplementationOnce(() => {
+      client.abort(reason)
+      return destroy()
+    })
+    const call = vi.fn<YoutubeApiCall>().mockResolvedValue({ status: 204, data: stream })
+
+    await expect(sendYoutubeApiRequest(call, client.signal)).rejects.toBe(reason)
+    expect(stream.destroyed).toBe(true)
+    expect(call).toHaveBeenCalledOnce()
+  })
 
   it.each(caseRows(cases.bodyInterrupted, { connection: false, deadline: true }))(
     '$name',

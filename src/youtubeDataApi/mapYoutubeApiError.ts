@@ -3,6 +3,10 @@ import { z } from 'zod'
 import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 
 import type {
+  PlaylistManagementOperation,
+  PlaylistManagementOutcome,
+} from './playlists/classifyPlaylistManagementResponse.ts'
+import type {
   PlaylistInsertOutcome,
   PlaylistInsertRequest,
 } from './playlists/sendPlaylistInsert.ts'
@@ -35,6 +39,13 @@ export type YoutubeApiRequestContext =
 /** OAuth insert context used when mapping a rejection received after dispatch. */
 export type PlaylistInsertContext = {
   readonly method: PlaylistInsertRequest['method']
+  readonly authMethod: 'oauth'
+  readonly hasPageToken: false
+}
+
+/** OAuth update or delete context used to classify a rejection after dispatch. */
+export type PlaylistManagementContext = {
+  readonly method: PlaylistManagementOperation['method']
   readonly authMethod: 'oauth'
   readonly hasPageToken: false
 }
@@ -192,6 +203,69 @@ const mapInsertRejection = (
 }
 
 /**
+ * Maps rejections specific to playlist updates and deletions.
+ *
+ * @param method - Management method that received the rejection.
+ * @param status - HTTP status returned for that method.
+ * @param reasons - Distinct Google reasons extracted from the response.
+ * @returns A management error, or undefined to use the common HTTP classification.
+ */
+const mapManagementRejection = (
+  method: PlaylistManagementOperation['method'],
+  status: number,
+  reasons: ReadonlySet<string>,
+): AppError | undefined => {
+  if (status === 400 && reasons.has('playlistOperationUnsupported')) {
+    return new AppError(EN.PLAYLIST_MANAGEMENT_TARGET_UNAVAILABLE, {
+      params: { reason: 'YouTube does not support this operation on the playlist' },
+    })
+  }
+
+  if (method === 'playlistItems.delete') {
+    if (status === 403 && reasons.has('playlistItemsNotAccessible')) {
+      return new AppError(EN.PLAYLIST_MANAGEMENT_TARGET_UNAVAILABLE, {
+        params: { reason: 'YouTube denied access to the playlist items' },
+      })
+    }
+    // Continue with other items only when the missing item accounts for the whole rejection.
+    if (status === 404 && reasons.size === 1 && reasons.has('playlistItemNotFound')) {
+      return new AppError(EN.PLAYLIST_ITEM_NOT_FOUND_AT_DELETION)
+    }
+    return undefined
+  }
+
+  if (status === 403 && reasons.has('playlistForbidden')) {
+    return new AppError(EN.PLAYLIST_MANAGEMENT_TARGET_UNAVAILABLE, {
+      params: { reason: 'YouTube denied this operation on the playlist' },
+    })
+  }
+  if (status === 404 && reasons.has('playlistNotFound')) {
+    const reason =
+      method === 'playlists.delete'
+        ? 'YouTube could not find the playlist when deletion was requested'
+        : 'YouTube could not find the playlist when the update was requested'
+    return new AppError(EN.PLAYLIST_MANAGEMENT_TARGET_UNAVAILABLE, { params: { reason } })
+  }
+
+  if (method === 'playlists.update') {
+    if (status === 412) {
+      return new AppError(EN.PLAYLIST_UPDATE_CONFLICT)
+    }
+    if (status === 400 && reasons.has('playlistTitleRequired')) {
+      return new AppError(EN.PLAYLIST_UPDATE_REJECTED, {
+        params: { reason: 'YouTube requires a playlist title' },
+      })
+    }
+    if (status === 400 && reasons.has('invalidPlaylistSnippet')) {
+      return new AppError(EN.PLAYLIST_UPDATE_REJECTED, {
+        params: { reason: 'YouTube rejected the playlist details' },
+      })
+    }
+  }
+  return undefined
+}
+
+/**
  * Classifies a non-successful HTTP response by status, reason, and request context.
  *
  * @remarks
@@ -214,7 +288,7 @@ const mapInsertRejection = (
 export const mapYoutubeApiError = (
   httpStatus: number,
   body: unknown,
-  context: YoutubeApiRequestContext | PlaylistInsertContext = 'api-key',
+  context: YoutubeApiRequestContext | PlaylistInsertContext | PlaylistManagementContext = 'api-key',
 ): AppError => {
   const options = { params: { httpStatus } }
 
@@ -243,6 +317,16 @@ export const mapYoutubeApiError = (
   if (typeof context === 'object') {
     if (context.method === 'playlists.insert' || context.method === 'playlistItems.insert') {
       const rejection = mapInsertRejection(context.method, httpStatus, reasons)
+      if (rejection) {
+        return rejection
+      }
+    }
+    if (
+      context.method === 'playlistItems.delete' ||
+      context.method === 'playlists.delete' ||
+      context.method === 'playlists.update'
+    ) {
+      const rejection = mapManagementRejection(context.method, httpStatus, reasons)
       if (rejection) {
         return rejection
       }
@@ -336,4 +420,31 @@ export const mapPlaylistInsertFailure = (
     hasPageToken: false,
   })
   return { error, scope: error.name === EN.PLAYLIST_VIDEO_REJECTED ? 'video' : 'operation' }
+}
+
+/**
+ * Maps a dispatched management failure and determines whether other items can still be removed.
+ *
+ * @param outcome - A confirmed rejection or an unconfirmed change from the response classifier.
+ * @returns A public error and its scope. Only a missing item at deletion time has item scope.
+ */
+export const mapPlaylistManagementFailure = (
+  outcome: Extract<PlaylistManagementOutcome, { kind: 'rejected' | 'unconfirmed' }>,
+): { readonly error: AppError; readonly scope: 'item' | 'operation' } => {
+  if (outcome.kind === 'unconfirmed') {
+    const target = outcome.method === 'playlists.delete' ? 'your playlists' : 'the target playlist'
+    return {
+      error: new AppError(EN.PLAYLIST_WRITE_UNCONFIRMED, { params: { target } }),
+      scope: 'operation',
+    }
+  }
+  const error = mapYoutubeApiError(outcome.status, outcome.body, {
+    method: outcome.method,
+    authMethod: 'oauth',
+    hasPageToken: false,
+  })
+  return {
+    error,
+    scope: error.name === EN.PLAYLIST_ITEM_NOT_FOUND_AT_DELETION ? 'item' : 'operation',
+  }
 }

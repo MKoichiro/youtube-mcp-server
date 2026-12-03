@@ -752,6 +752,22 @@ describe('requestYoutubeApi boundaries', () => {
     expect(error.cause).toBeInstanceOf(SyntaxError)
   })
 
+  it.each(
+    caseRows(cases.noContentPrivateCause, {
+      channelLogin: 'channel-login',
+      oauthPlaylist: { method: 'playlists.list', authMethod: 'oauth', hasPageToken: false },
+      apiKeyPlaylist: { method: 'playlistItems.list', authMethod: 'api-key', hasPageToken: false },
+    } as const),
+  )('$name', async ({ data: context }) => {
+    callMock.mockResolvedValue({ status: 204, data: '' })
+
+    const error = expectFailureResult(await request(undefined, context))
+
+    expect(error).toMatchObject({ name: 'YOUTUBE_BODY_ERROR', code: 3004, params: {} })
+    expect(error).not.toHaveProperty('cause')
+    expect(callMock).toHaveBeenCalledOnce()
+  })
+
   it.each(caseRows(cases.bodyCleanup, { success: '{}', invalidJson: 'invalid JSON' }))(
     '$name',
     async ({ data: content }) => {

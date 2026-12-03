@@ -18,7 +18,7 @@ export type YoutubeApiStreamResponse = {
  * Calls a YouTube API method once with the common stream options.
  *
  * @param options - Options to forward unchanged to the selected SDK method.
- * @returns A promise resolving to the HTTP status and response body stream.
+ * @returns A promise resolving to the SDK response, including its HTTP status.
  * @throws Rejects if the SDK request cannot obtain a response.
  */
 export type YoutubeApiCall = (options: StreamMethodOptions) => Promise<YoutubeApiStreamResponse>
@@ -26,6 +26,7 @@ export type YoutubeApiCall = (options: StreamMethodOptions) => Promise<YoutubeAp
 /** Observations from one SDK call, before applying read or write error rules. */
 export type YoutubeApiTransportResult =
   | { readonly kind: 'response'; readonly status: number; readonly body: unknown }
+  | { readonly kind: 'noContent'; readonly status: 204 }
   | { readonly kind: 'requestError'; readonly cause: unknown; readonly timedOut: boolean }
   | {
       readonly kind: 'bodyError'
@@ -35,12 +36,13 @@ export type YoutubeApiTransportResult =
     }
 
 /**
- * Calls a prepared YouTube SDK method once and reads its JSON response.
+ * Calls a prepared YouTube SDK method once and reads JSON when the response has a body.
  *
  * @param call - Calls the selected SDK method with its prepared arguments and the stream options.
  * @param requestSignal - Cancels the operation. If omitted, only the request deadline applies.
- * @returns The HTTP status and parsed JSON, a request error if the SDK supplied no response,
- * or a body error with the received status if the body could not be read or parsed.
+ * @returns A promise resolving to a no-content result for HTTP 204 or the status and parsed JSON.
+ * If the call fails, a request error means the SDK supplied no response. A body error includes
+ * the received status when the body could not be read or parsed.
  * Error causes are internal and may contain credentials or response data.
  * @throws The caller's abort reason on cancellation, or an exception from setting up the deadline.
  */
@@ -74,11 +76,14 @@ export const sendYoutubeApiRequest = async (
   let result: YoutubeApiTransportResult
   try {
     signal.throwIfAborted()
-    // The SDK supplies an empty string instead of a stream for HTTP 204.
-    const responseText = response.status === 204 ? '' : await text(response.data)
-    signal.throwIfAborted()
-    const body: unknown = JSON.parse(responseText)
-    result = { kind: 'response', status: response.status, body }
+    if (response.status === 204) {
+      result = { kind: 'noContent', status: 204 }
+    } else {
+      const responseText = await text(response.data)
+      signal.throwIfAborted()
+      const body: unknown = JSON.parse(responseText)
+      result = { kind: 'response', status: response.status, body }
+    }
   } catch (cause) {
     result = { kind: 'bodyError', status: response.status, cause, timedOut: timeoutSignal.aborted }
   } finally {

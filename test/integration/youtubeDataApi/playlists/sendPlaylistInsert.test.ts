@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ActiveChannelClient } from '#src/auth/channelAccess/createActiveChannelClientProvider'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, success } from '#src/result/index'
+import { addVideoToPlaylist } from '#src/youtubeDataApi/playlists/addVideoToPlaylist'
+import { createPlaylist } from '#src/youtubeDataApi/playlists/createPlaylist'
 import {
   type PlaylistInsertRequest,
   sendPlaylistInsert,
@@ -138,6 +140,33 @@ describe('playlist insert HTTP requests', () => {
       expect(refresh).not.toHaveBeenCalled()
     })
   }
+
+  it.each(caseRows(cases.noContent, requests))('$name', async ({ data: { request, path } }) => {
+    const server = await startServer((_request, response) => {
+      response.writeHead(204)
+      response.end()
+    })
+    const { channel } = createChannel(server)
+    const signal = new AbortController().signal
+    const result =
+      request.method === 'playlists.insert'
+        ? await createPlaylist(
+            { title: request.body.snippet.title, privacyStatus: request.body.status.privacyStatus },
+            channel,
+            signal,
+          )
+        : await addVideoToPlaylist(
+            {
+              playlistId: request.body.snippet.playlistId,
+              videoId: request.body.snippet.resourceId.videoId,
+            },
+            channel,
+            signal,
+          )
+
+    expect(result).toMatchObject({ status: 'unconfirmed', error: { code: 3304 } })
+    expectOnePost(server, path)
+  })
 
   it.each(caseRows(cases.disconnected, requests))('$name', async ({ data: { request, path } }) => {
     const server = await startServer((incoming) => incoming.socket.destroy())

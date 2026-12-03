@@ -38,6 +38,14 @@ export const playlistInsertHttpSuite = {
       expectedResult: 'Returns a confirmed 403 rejection after one POST and no token refresh.',
       patterns: methods,
     },
+    noContent: {
+      id: 'integration.playlistInsertHttp.noContent',
+      title: 'reports an unconfirmed insert after HTTP 204',
+      condition: 'The local endpoint returns HTTP 204 to the insert request.',
+      expectedResult:
+        'Returns unconfirmed for the requested method with public error 3304 after one POST to its endpoint.',
+      patterns: methods,
+    },
     disconnected: {
       id: 'integration.playlistInsertHttp.disconnected',
       title: 'does not retry after the endpoint receives the POST and disconnects',
