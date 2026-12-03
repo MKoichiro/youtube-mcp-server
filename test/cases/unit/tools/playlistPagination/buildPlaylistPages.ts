@@ -33,7 +33,7 @@ export const buildPlaylistPagesSuite = {
       title: 'builds a public page of playlist items',
       condition: 'The request carries a normalized playlist ID and a previous page token.',
       expectedResult:
-        'The output schema accepts the playlist ID, ordered rows and nextCursor. The request supplies the outer ID on every page. A continuation also encodes that ID, the tool, channel, original size and new token.',
+        'Rows keep the entry ID, position in the full playlist, video ID and title, including repeated videos and nulls. The page retains the requested playlist ID. A continuation encodes that ID, the tool, channel, original size and new token.',
       patterns: {
         ...pageShapes,
         apiKeyContinued: {
@@ -55,7 +55,7 @@ export const buildPlaylistPagesSuite = {
       title: 'builds a public page of Liked videos',
       condition: 'An OAuth channel retrieves a page from its verified Liked videos playlist.',
       expectedResult:
-        'The output retains the playlist ID and ordered rows, including duplicates and nulls. A next token produces a Liked videos cursor that restores the page size, new token and playlist ID for the same channel. A final page has a null cursor.',
+        'Rows contain only the video ID and title, preserving duplicates, nulls and order. A next token produces a Liked videos cursor that restores the page size, new token and playlist ID for the same channel. A final page has a null cursor.',
       patterns: pageShapes,
     },
     nullLikedChannel: {

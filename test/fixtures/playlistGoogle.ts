@@ -127,6 +127,34 @@ const createGoogleResponse = (input: string | URL | Request, options?: RequestIn
       items: [{ id: 'channel-a', contentDetails: { relatedPlaylists: { likes: 'LL-test' } } }],
     })
   }
+  if (url.pathname === '/youtube/v3/playlistItems') {
+    if (usesApiKey && url.searchParams.get('playlistId') === 'PL-match') {
+      deepStrictEqual(url.searchParams.get('videoId'), YTF.VIDEO_ID.DEFAULT)
+      deepStrictEqual(url.searchParams.get('part'), 'snippet')
+      deepStrictEqual(url.searchParams.get('maxResults'), '50')
+      deepStrictEqual(url.searchParams.get('pageToken'), null)
+      deepStrictEqual(
+        url.searchParams.get('fields'),
+        'nextPageToken,items(id,snippet(playlistId,position,title,resourceId(kind,videoId)))',
+      )
+      return Response.json({
+        items: [
+          {
+            id: 'matched-entry',
+            snippet: {
+              playlistId: 'PL-match',
+              position: 2,
+              resourceId: { kind: 'youtube#video', videoId: YTF.VIDEO_ID.DEFAULT },
+            },
+          },
+        ],
+      })
+    }
+    deepStrictEqual(
+      url.searchParams.get('fields'),
+      'nextPageToken,items(id,snippet(position,title,resourceId/videoId))',
+    )
+  }
   let rows: unknown[]
   if (
     usesOAuth &&
@@ -145,7 +173,16 @@ const createGoogleResponse = (input: string | URL | Request, options?: RequestIn
     url.pathname === '/youtube/v3/playlistItems' &&
     url.searchParams.get('playlistId') === 'LL-test'
   ) {
-    rows = [{ snippet: { title: 'Liked video', resourceId: { videoId: YTF.VIDEO_ID.DEFAULT } } }]
+    rows = [
+      {
+        id: 'liked-entry',
+        snippet: {
+          position: 0,
+          title: 'Liked video',
+          resourceId: { videoId: YTF.VIDEO_ID.DEFAULT },
+        },
+      },
+    ]
   } else if (
     url.pathname === '/youtube/v3/playlistItems' &&
     url.searchParams.get('playlistId') === 'PL-test'
@@ -157,7 +194,10 @@ const createGoogleResponse = (input: string | URL | Request, options?: RequestIn
       )
     }
     rows = [
-      { snippet: { title: 'First', resourceId: { videoId: '01234567890' } } },
+      {
+        id: 'private-entry',
+        snippet: { position: 0, title: 'First', resourceId: { videoId: '01234567890' } },
+      },
       { snippet: { title: 'Second' } },
     ]
   } else if (
@@ -166,8 +206,11 @@ const createGoogleResponse = (input: string | URL | Request, options?: RequestIn
     url.searchParams.get('playlistId') === 'PL-public'
   ) {
     rows = [
-      { snippet: { title: 'Public first', resourceId: { videoId: '00000000001' } } },
-      { snippet: { title: 'Public second', resourceId: { videoId: '00000000002' } } },
+      {
+        id: 'public-entry',
+        snippet: { title: 'Public first', resourceId: { videoId: '00000000001' } },
+      },
+      { snippet: { position: 1, title: 'Public second', resourceId: { videoId: '00000000002' } } },
     ]
   } else {
     throw new Error('Unexpected YouTube resource or list ID.')

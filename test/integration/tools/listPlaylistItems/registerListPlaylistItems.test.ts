@@ -123,24 +123,62 @@ describe('registerListPlaylistItems', () => {
         additionalProperties: false,
         if: { required: ['cursor'] },
         then: { maxProperties: 1 },
-        else: { required: ['playlist'] },
+        else: { required: ['playlist'], not: { required: ['pageSize', 'match'] } },
         properties: {
           playlist: { type: 'string' },
           pageSize: { type: 'integer', minimum: 1, maximum: 50 },
           cursor: { type: 'string' },
+          match: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string' } },
         },
       },
       outputSchema: {
         type: 'object',
-        required: ['playlistId', 'items', 'nextCursor'],
-        properties: {
-          playlistId: { type: 'string' },
-          items: { type: 'array', items: { type: 'object', required: ['videoId', 'title'] } },
-        },
+        anyOf: [
+          {
+            required: ['playlistId', 'items', 'nextCursor'],
+            additionalProperties: false,
+            properties: {
+              playlistId: { type: 'string' },
+              items: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: ['videoId', 'title', 'playlistItemId', 'playlistPosition'],
+                },
+              },
+            },
+          },
+          {
+            required: ['playlistId', 'items', 'nextCursor', 'inputErrors'],
+            additionalProperties: false,
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  properties: {
+                    videoId: { type: 'string' },
+                    playlistItemId: { type: 'string', minLength: 1 },
+                    playlistPosition: { type: 'integer', exclusiveMinimum: 0 },
+                  },
+                },
+              },
+              nextCursor: { type: 'null' },
+              inputErrors: {
+                type: 'array',
+                items: {
+                  required: ['input', 'error'],
+                  properties: { error: { required: ['code', 'message'] } },
+                },
+              },
+            },
+          },
+        ],
       },
     })
     expect(Object.keys(tool?.inputSchema.properties ?? {}).sort()).toEqual([
       'cursor',
+      'match',
       'pageSize',
       'playlist',
     ])
@@ -152,6 +190,8 @@ describe('registerListPlaylistItems', () => {
     expect(tool?.description).toContain('playlist ID or supported YouTube playlist page URL')
     expect(tool?.description).toContain('only the previous nextCursor')
     expect(tool?.description).toContain('nextCursor is null')
+    expect(tool?.description).toContain('1 to 10 video IDs or URLs')
+    expect(tool?.description).toContain('inputErrors for invalid video references')
     expect(runTool).not.toHaveBeenCalled()
     expect(getActiveChannelClient).not.toHaveBeenCalled()
   })
@@ -163,14 +203,22 @@ describe('registerListPlaylistItems', () => {
     }),
   )('$name', async ({ data: playlist }) => {
     const video = { videoId: YTF.VIDEO_ID.DEFAULT, title: 'Example' }
-    const firstRows = [video, { videoId: null, title: 'Title only' }, video]
-    const lastRows = [{ videoId: null, title: null }]
+    const firstRows = [
+      { ...video, playlistItemId: 'item.C_12-xy', playlistPosition: 1 },
+      { videoId: null, title: 'Title only', playlistItemId: null, playlistPosition: 2 },
+      { ...video, playlistItemId: 'item-B', playlistPosition: null },
+    ]
+    const lastRows = [{ videoId: null, title: null, playlistItemId: null, playlistPosition: null }]
     fetchPage.mockReset()
-    const rawVideo = { snippet: { title: video.title, resourceId: { videoId: video.videoId } } }
+    const snippet = { title: video.title, resourceId: { videoId: video.videoId } }
     sendToGoogle
       .mockResolvedValueOnce(
         Response.json({
-          items: [rawVideo, { snippet: { title: 'Title only' } }, rawVideo],
+          items: [
+            { id: 'item.C_12-xy', snippet: { ...snippet, position: 0 } },
+            { snippet: { title: 'Title only', position: 1 } },
+            { id: 'item-B', snippet },
+          ],
           nextPageToken: 'next-page',
         }),
       )
@@ -179,18 +227,22 @@ describe('registerListPlaylistItems', () => {
     const first = await client.callTool({ name, arguments: { playlist, pageSize: 3 } })
     const firstPage = listPlaylistItemsOutputSchema.parse(first.structuredContent)
     assert(typeof firstPage.nextCursor === 'string')
-    expect(firstPage).toMatchObject({ playlistId, items: firstRows })
-    expect(first).toMatchObject({
-      isError: false,
-      content: [{ type: 'text', text: JSON.stringify(firstPage) }],
+    expect(first.structuredContent).toStrictEqual({
+      playlistId,
+      items: firstRows,
+      nextCursor: firstPage.nextCursor,
     })
+    expect(first.isError).toBe(false)
+    expect(first.content).toStrictEqual([
+      { type: 'text', text: JSON.stringify(first.structuredContent) },
+    ])
     const last = await client.callTool({ name, arguments: { cursor: firstPage.nextCursor } })
     const lastPage = { playlistId, items: lastRows, nextCursor: null }
-    expect(last).toMatchObject({
-      isError: false,
-      structuredContent: lastPage,
-      content: [{ type: 'text', text: JSON.stringify(lastPage) }],
-    })
+    expect(last.structuredContent).toStrictEqual(lastPage)
+    expect(last.isError).toBe(false)
+    expect(last.content).toStrictEqual([
+      { type: 'text', text: JSON.stringify(last.structuredContent) },
+    ])
     expect(runTool).toHaveBeenCalledTimes(2)
     for (const [index, [toolName, signal]] of runTool.mock.calls.entries()) {
       expect(toolName).toBe(name)
@@ -227,7 +279,9 @@ describe('registerListPlaylistItems', () => {
     const first = await client.callTool({ name, arguments: { playlist: playlistId, pageSize: 3 } })
     const page = listPlaylistItemsOutputSchema.parse(first.structuredContent)
     assert(typeof page.nextCursor === 'string')
-    expect(page.items).toEqual([{ videoId: null, title: 'Private video' }])
+    expect(page.items).toEqual([
+      { videoId: null, title: 'Private video', playlistItemId: null, playlistPosition: null },
+    ])
     expectRequests(3, [
       [null, 'api-key'],
       [null, 'oauth'],
@@ -281,7 +335,9 @@ describe('registerListPlaylistItems', () => {
     assert(typeof page.nextCursor === 'string')
     expect(page).toStrictEqual({
       playlistId,
-      items: [{ videoId: null, title: 'Second page' }],
+      items: [
+        { videoId: null, title: 'Second page', playlistItemId: null, playlistPosition: null },
+      ],
       nextCursor: Buffer.from(JSON.stringify({ ...payload, pageToken: 'page-3' })).toString(
         'base64url',
       ),
@@ -308,11 +364,166 @@ describe('registerListPlaylistItems', () => {
       sizeAndCursor: { pageSize: 2, cursor: 'previous-page' },
       size: { playlist: playlistId, pageSize: 51 },
       extra: { playlist: playlistId, channelId: 'channel-a' },
+      matchOnly: { match: [YTF.VIDEO_ID.DEFAULT] },
+      emptyMatch: { playlist: playlistId, match: [] },
+      longMatch: {
+        playlist: playlistId,
+        match: Array.from({ length: 11 }, () => YTF.VIDEO_ID.DEFAULT),
+      },
+      scalarMatch: { playlist: playlistId, match: YTF.VIDEO_ID.DEFAULT },
+      invalidMatchElement: { playlist: playlistId, match: [YTF.VIDEO_ID.DEFAULT, 1] },
+      matchAndSize: { playlist: playlistId, match: [YTF.VIDEO_ID.DEFAULT], pageSize: 1 },
+      matchAndCursor: { cursor: 'previous-page', match: [YTF.VIDEO_ID.DEFAULT] },
     }),
   )('$name', async ({ data: input }) => {
     const response = await client.callTool({ name, arguments: input })
     expectMcpErrorContaining(response, 'Input validation error:')
     expect(runTool).not.toHaveBeenCalled()
+    expect(getActiveChannelClient).not.toHaveBeenCalled()
+    expect(sendToGoogle).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.matchPrivate), async () => {
+    const firstVideo = YTF.VIDEO_ID.DEFAULT
+    const secondVideo = '01234567890'
+    sendToGoogle
+      .mockResolvedValueOnce(googleError(403, 'playlistItemsNotAccessible'))
+      .mockResolvedValueOnce(
+        Response.json({
+          items: [
+            {
+              id: 'item-two',
+              snippet: {
+                playlistId,
+                position: 1,
+                resourceId: { kind: 'youtube#video', videoId: firstVideo },
+              },
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          items: [
+            {
+              id: 'item-one',
+              snippet: {
+                playlistId,
+                position: 0,
+                resourceId: { kind: 'youtube#video', videoId: secondVideo },
+              },
+            },
+          ],
+        }),
+      )
+    const response = await client.callTool({
+      name,
+      arguments: {
+        playlist: playlistId,
+        match: ['https://youtu.be/' + firstVideo, 'abc', secondVideo, firstVideo],
+      },
+    })
+    expect(response.structuredContent).toStrictEqual({
+      playlistId,
+      items: [
+        { playlistItemId: 'item-one', playlistPosition: 1, videoId: secondVideo, title: null },
+        { playlistItemId: 'item-two', playlistPosition: 2, videoId: firstVideo, title: null },
+      ],
+      nextCursor: null,
+      inputErrors: [
+        {
+          input: 'abc',
+          error: {
+            code: 2001,
+            message: 'Expected a YouTube video URL or an 11-character video ID.',
+          },
+        },
+      ],
+    })
+    expect(response.isError).toBe(false)
+    expect(response.content).toStrictEqual([
+      { type: 'text', text: JSON.stringify(response.structuredContent) },
+    ])
+    expectRequests(50, [
+      [null, 'api-key'],
+      [null, 'oauth'],
+      [null, 'oauth'],
+    ])
+    expect(getActiveChannelClient).toHaveBeenCalledExactlyOnceWith('read', expect.any(AbortSignal))
+    expect(confirmStillActive).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(
+    caseRows(cases.matchEmpty, {
+      allInvalid: { match: ['abc'], lookups: 0, invalid: true },
+      mixed: { match: ['abc', YTF.VIDEO_ID.DEFAULT], lookups: 1, invalid: true },
+      valid: {
+        match: Array.from({ length: 10 }, () => YTF.VIDEO_ID.DEFAULT),
+        lookups: 1,
+        invalid: false,
+      },
+    }),
+  )('$name', async ({ data: { match, lookups, invalid } }) => {
+    sendToGoogle.mockResolvedValueOnce(Response.json({ items: [] }))
+    const response = await client.callTool({ name, arguments: { playlist: playlistId, match } })
+    expect(response.structuredContent).toStrictEqual({
+      playlistId,
+      items: [],
+      nextCursor: null,
+      inputErrors: invalid
+        ? [
+            {
+              input: 'abc',
+              error: {
+                code: 2001,
+                message: 'Expected a YouTube video URL or an 11-character video ID.',
+              },
+            },
+          ]
+        : [],
+    })
+    expect(response.isError).toBe(false)
+    expect(response.content).toStrictEqual([
+      { type: 'text', text: JSON.stringify(response.structuredContent) },
+    ])
+    expect(sendToGoogle).toHaveBeenCalledTimes(lookups)
+    expect(getActiveChannelClient).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.matchInterrupted), async () => {
+    const videoId = YTF.VIDEO_ID.DEFAULT
+    sendToGoogle
+      .mockResolvedValueOnce(
+        Response.json({
+          items: [
+            {
+              id: 'item-one',
+              snippet: { playlistId, position: 0, resourceId: { kind: 'youtube#video', videoId } },
+            },
+          ],
+          nextPageToken: 'next-page',
+        }),
+      )
+      .mockRejectedValueOnce(new TypeError('Connection lost'))
+    const response = await client.callTool({
+      name,
+      arguments: { playlist: playlistId, match: [videoId] },
+    })
+    expectMcpErrorContaining(response, '[3002]')
+    expectRequests(50, [
+      [null, 'api-key'],
+      ['next-page', 'api-key'],
+    ])
+    expect(getActiveChannelClient).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.matchInvalidPlaylist), async () => {
+    const response = await client.callTool({
+      name,
+      arguments: { playlist: 'not a playlist', match: ['abc'] },
+    })
+    expectMcpErrorContaining(response, '[2007]')
+    expect(sendToGoogle).not.toHaveBeenCalled()
     expect(getActiveChannelClient).not.toHaveBeenCalled()
   })
 
@@ -422,7 +633,13 @@ describe('registerListPlaylistItems', () => {
   })
 
   it(caseTitle(cases.invalidOutput), async () => {
-    const item = { videoId: null, title: null, playlistId }
+    const item = {
+      videoId: null,
+      title: null,
+      playlistItemId: null,
+      playlistPosition: null,
+      playlistId,
+    }
     fetchPage.mockResolvedValueOnce(success({ items: [item], nextPageToken: null }))
     const response = await client.callTool({ name, arguments: { playlist: playlistId } })
     expectMcpErrorContaining(response, 'Output validation error:')

@@ -16,9 +16,9 @@ export const registerListMyLikedVideosSuite = {
       id: 'integration.registerListMyLikedVideos.pages',
       title: 'reads the first and final Liked videos pages using the returned cursor',
       condition:
-        'The client requests a first page, then passes only the returned nextCursor as cursor.',
+        'The client requests a first page, then passes only its cursor. Both upstream pages supply entry IDs and positions.',
       expectedResult:
-        'Both calls succeed. Their structured results and JSON text agree on the playlist ID, ordered video items and nextCursor. The final page has a null nextCursor.',
+        'Both calls return only videoId and title per row in structured content and JSON text. The first cursor matches the v1.1.0 wire format and reads the final page, which has a null cursor.',
     },
     invalidInput: {
       id: 'integration.registerListMyLikedVideos.invalidInput',

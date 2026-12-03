@@ -31,7 +31,7 @@ export const createPlaylistListParamsSuite = {
       title: 'builds the first request for items in the specified playlist',
       condition: 'The caller supplies a playlist ID and omits the page token.',
       expectedResult:
-        'Sets playlistId and maxResults, requests the video ID, title and next token, and omits the pageToken key.',
+        'Sets playlistId and maxResults, requests the playlist item ID, position, video ID, title and next token, and omits the pageToken key.',
       patterns: pageSizes,
     },
     nextItems: {

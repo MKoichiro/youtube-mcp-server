@@ -4,11 +4,13 @@ import type { CaseSuite } from '#test/cases/types'
 export const listPlaylistItemsOutputSchemaSuite = {
   testFile: 'test/unit/tools/listPlaylistItems/schema/structuredContentSchema.test.ts',
   cases: {
-    sharedSchema: {
-      id: 'unit.listPlaylistItemsOutputSchema.sharedSchema',
-      title: 'exports the shared playlist items page output schema and type',
-      condition: 'The tool and pagination modules expose their schema and type.',
-      expectedResult: 'Both names refer to the same schema object and the same TypeScript type.',
+    rowContracts: {
+      id: 'unit.listPlaylistItemsOutputSchema.rowContracts',
+      title: 'distinguishes regular pages, filtered results and Liked videos',
+      condition:
+        'The regular and Liked schemas validate their rows, and TypeScript checks the filtered branch of the output union.',
+      expectedResult:
+        'Regular and Liked rows allow nullable values. Filtered results require entry and video IDs, a position, a null cursor and the array of public input errors.',
     },
     accepted: {
       id: 'unit.listPlaylistItemsOutputSchema.accepted',
@@ -21,13 +23,23 @@ export const listPlaylistItemsOutputSchemaSuite = {
           label: 'empty final page',
           condition: 'The list is empty but still has a playlist ID.',
         },
+        matchEmpty: {
+          label: 'empty match result',
+          condition: 'No videos match and no input errors occurred.',
+        },
+        matchMixed: {
+          label: 'matches and input errors',
+          condition:
+            'A search includes a row with a null title and a public error for one invalid input.',
+        },
         continuation: {
           label: 'repeated entry',
-          condition: 'A continuation page contains the same entry in more than one position.',
+          condition:
+            'A page contains two occurrences of a video with distinct entry IDs and positions.',
         },
         missing: {
           label: 'partial and unknown data',
-          condition: 'Entries have only the ID, only the title, or neither value.',
+          condition: 'Individual values and all four fields can be null without omitting any key.',
         },
       },
     },
@@ -60,11 +72,79 @@ export const listPlaylistItemsOutputSchemaSuite = {
         },
         missingVideoId: { label: 'missing video ID', condition: 'An entry omits the video ID.' },
         missingTitle: { label: 'missing title', condition: 'An entry omits the title.' },
+        missingItemId: { label: 'missing entry ID', condition: 'An entry omits playlistItemId.' },
+        missingPosition: {
+          label: 'missing position',
+          condition: 'An entry omits playlistPosition.',
+        },
+        emptyItemId: { label: 'empty entry ID', condition: 'An entry ID is an empty string.' },
+        invalidItemId: { label: 'numeric entry ID', condition: 'An entry ID is a number.' },
+        zeroPosition: { label: 'zero position', condition: 'An entry reports position zero.' },
+        fractionalPosition: {
+          label: 'fractional position',
+          condition: 'An entry reports position 1.5.',
+        },
+        stringPosition: {
+          label: 'string position',
+          condition: 'An entry reports its position as a string.',
+        },
         invalidVideoId: {
           label: 'invalid video ID',
           condition: 'An entry has a numeric video ID.',
         },
         invalidTitle: { label: 'invalid title', condition: 'An entry has a boolean title.' },
+        matchCursor: {
+          label: 'search continuation',
+          condition: 'A search result has a non-null cursor.',
+        },
+        matchNullItemId: {
+          label: 'unknown search entry ID',
+          condition: 'A matched entry ID is null.',
+        },
+        matchNullPosition: {
+          label: 'unknown search position',
+          condition: 'A matched position is null.',
+        },
+        matchNullVideo: {
+          label: 'unknown matched video',
+          condition: 'A matched video ID is null.',
+        },
+        matchMalformedVideo: {
+          label: 'malformed matched video',
+          condition: 'A matched video ID is shorter than eleven characters.',
+        },
+        matchNullErrors: {
+          label: 'null input errors',
+          condition: 'The search supplies null as inputErrors.',
+        },
+        matchMissingInput: {
+          label: 'missing input string',
+          condition: 'An input error omits the original input.',
+        },
+        matchMissingError: {
+          label: 'missing error object',
+          condition: 'An input error omits its error field.',
+        },
+        matchMissingCode: {
+          label: 'missing code',
+          condition: 'An input error omits the public code.',
+        },
+        matchFractionalCode: {
+          label: 'fractional code',
+          condition: 'An input error code is fractional.',
+        },
+        matchMissingMessage: {
+          label: 'missing message',
+          condition: 'An input error omits the public message.',
+        },
+        matchExtraError: {
+          label: 'internal error field',
+          condition: 'The public error object includes the internal name.',
+        },
+        matchExtraInput: {
+          label: 'extra input field',
+          condition: 'An input error contains an additional index field.',
+        },
       },
     },
   },

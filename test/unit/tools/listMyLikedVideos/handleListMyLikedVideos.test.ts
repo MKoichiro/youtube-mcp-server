@@ -65,6 +65,35 @@ describe('handleListMyLikedVideos', () => {
     expect(fetchPage).toHaveBeenCalledBefore(confirm)
   })
 
+  it(caseTitle(cases.continuedRows), async () => {
+    const video = { videoId: YTF.VIDEO_ID.DEFAULT, title: 'Practice' }
+    fetchPage.mockResolvedValueOnce(
+      success({
+        items: [
+          { ...video, playlistItemId: 'item-A', playlistPosition: 3 },
+          { videoId: null, title: null, playlistItemId: null, playlistPosition: 4 },
+        ],
+        nextPageToken: null,
+      }),
+    )
+
+    const result = await handleListMyLikedVideos(continuation, getClient, signal)
+    expect(result).toStrictEqual(
+      success({
+        playlistId,
+        items: [video, { videoId: null, title: null }],
+        nextCursor: null,
+      }),
+    )
+    expect(fetchPage).toHaveBeenCalledExactlyOnceWith(
+      { playlistId, pageSize: cursor.pageSize, pageToken: cursor.pageToken },
+      youtubeClient,
+      'oauth',
+      signal,
+    )
+    expect(confirm).toHaveBeenCalledExactlyOnceWith()
+  })
+
   it.each(
     caseRows(cases.invalidCursor, {
       malformed: '!',
@@ -117,7 +146,12 @@ describe('handleListMyLikedVideos', () => {
   it(caseTitle(cases.confirmationFailure), async () => {
     const problem = failure(EN.AUTH_REGISTRATION_CHANGED)
     fetchPage.mockResolvedValueOnce(
-      success({ items: [{ videoId: null, title: 'Only for A' }], nextPageToken: null }),
+      success({
+        items: [
+          { videoId: null, title: 'Only for A', playlistItemId: 'item-A', playlistPosition: 1 },
+        ],
+        nextPageToken: null,
+      }),
     )
     confirm.mockResolvedValueOnce(problem)
     expect(await handleListMyLikedVideos({}, getClient, signal)).toBe(problem)

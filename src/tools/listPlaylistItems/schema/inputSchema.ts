@@ -2,13 +2,33 @@ import { z } from 'zod'
 
 import { playlistPaginationInputFields } from '#src/tools/playlistPagination/inputFields'
 
-/** Initial arguments for listing a playlist's items or a continuation of the same listing. */
+/** First page of a regular listing, or its continuation. */
+export type ListPlaylistItemsPageInput =
+  | {
+      readonly playlist: string
+      readonly pageSize?: number
+      readonly cursor?: never
+      readonly match?: never
+    }
+  | {
+      readonly cursor: string
+      readonly playlist?: never
+      readonly pageSize?: never
+      readonly match?: never
+    }
+
+/** A regular page request or a search for all occurrences of the specified videos. */
 export type ListPlaylistItemsInput =
-  | { readonly playlist: string; readonly pageSize?: number; readonly cursor?: never }
-  | { readonly playlist?: never; readonly pageSize?: never; readonly cursor: string }
+  | ListPlaylistItemsPageInput
+  | {
+      readonly playlist: string
+      readonly match: string[]
+      readonly pageSize?: never
+      readonly cursor?: never
+    }
 
 /**
- * Accepts a playlist and optional page size for the first page, or only a cursor for a continuation.
+ * Accepts a first page, a search by video references, or a continuation cursor.
  *
  * @example
  * Start with a playlist ID.
@@ -26,6 +46,12 @@ export type ListPlaylistItemsInput =
  * ```
  *
  * @example
+ * Find every occurrence of the specified videos in one response.
+ * ```json
+ * { "playlist": "PLstudy", "match": ["01234567890", "https://youtu.be/AAAAAAAAAAA"] }
+ * ```
+ *
+ * @example
  * Continue with the cursor from the previous response.
  * ```json
  * { "cursor": "videos-page-2" }
@@ -38,18 +64,25 @@ export const listPlaylistItemsInputSchema = z
       .describe('A YouTube playlist ID or playlist page URL for the first page.')
       .exactOptional(),
     ...playlistPaginationInputFields,
+    match: z
+      .array(z.string())
+      .min(1)
+      .max(10)
+      .describe('One to ten video IDs or URLs to find throughout this playlist.')
+      .exactOptional(),
   })
   .refine(
     (input): input is ListPlaylistItemsInput =>
-      input.cursor === undefined
-        ? input.playlist !== undefined
-        : input.playlist === undefined && input.pageSize === undefined,
+      input.cursor !== undefined
+        ? input.playlist === undefined && input.pageSize === undefined && input.match === undefined
+        : input.playlist !== undefined &&
+          (input.match === undefined || input.pageSize === undefined),
     {
-      error: 'Pass playlist and optional pageSize for the first page, or cursor alone to continue.',
+      error: 'Pass playlist with optional pageSize or match, or pass cursor alone.',
     },
   )
   .meta({
     if: { required: ['cursor'] },
     then: { maxProperties: 1 },
-    else: { required: ['playlist'] },
+    else: { required: ['playlist'], not: { required: ['pageSize', 'match'] } },
   })

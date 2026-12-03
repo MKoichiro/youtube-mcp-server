@@ -207,14 +207,21 @@ describe('createMcpServer', () => {
         type: 'object',
         if: { required: ['cursor'] },
         then: { maxProperties: 1 },
-        else: { required: ['playlist'] },
+        else: { required: ['playlist'], not: { required: ['pageSize', 'match'] } },
         properties: {
           playlist: { type: 'string' },
+          match: { type: 'array', minItems: 1, maxItems: 10 },
           pageSize: { type: 'integer' },
           cursor: { type: 'string' },
         },
       },
-      outputSchema: { type: 'object', required: ['playlistId', 'items', 'nextCursor'] },
+      outputSchema: {
+        type: 'object',
+        anyOf: [
+          { required: ['playlistId', 'items', 'nextCursor'] },
+          { required: ['playlistId', 'items', 'nextCursor', 'inputErrors'] },
+        ],
+      },
     })
     expect(tools.find((tool) => tool.name === 'list-my-liked-videos')).toMatchObject({
       title: 'List my liked YouTube videos',

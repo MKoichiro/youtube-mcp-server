@@ -233,8 +233,20 @@ describe('HTTP transport', () => {
     })
     expect(tools.find((tool) => tool.name === 'list-playlist-items')).toMatchObject({
       annotations: { readOnlyHint: true },
-      inputSchema: { properties: { playlist: { type: 'string' }, cursor: { type: 'string' } } },
-      outputSchema: { type: 'object', required: ['playlistId', 'items', 'nextCursor'] },
+      inputSchema: {
+        properties: {
+          playlist: { type: 'string' },
+          match: { type: 'array', minItems: 1, maxItems: 10 },
+          cursor: { type: 'string' },
+        },
+      },
+      outputSchema: {
+        type: 'object',
+        anyOf: [
+          { required: ['playlistId', 'items', 'nextCursor'] },
+          { required: ['playlistId', 'items', 'nextCursor', 'inputErrors'] },
+        ],
+      },
     })
     expect(tools.find((tool) => tool.name === 'list-my-liked-videos')).toMatchObject({
       annotations: { readOnlyHint: true },

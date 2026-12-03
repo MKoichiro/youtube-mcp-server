@@ -11,6 +11,13 @@ export const handleListMyLikedVideosSuite = {
       expectedResult:
         'Uses read access, the same client and signal, and size 50. Returns the verified ID, empty items and a null cursor after the final channel check.',
     },
+    continuedRows: {
+      id: 'unit.handleListMyLikedVideos.continuedRows',
+      title: 'returns only video IDs and titles on the final continuation page',
+      condition: 'The API returns entry IDs and positions for a Liked videos cursor.',
+      expectedResult:
+        'Fetches with the saved settings and confirms the channel. Each returned row contains only videoId and title, including nulls, and the final cursor is null.',
+    },
     invalidCursor: {
       id: 'unit.handleListMyLikedVideos.invalidCursor',
       title: 'rejects an invalid continuation before either YouTube request',

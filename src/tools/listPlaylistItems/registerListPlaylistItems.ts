@@ -42,7 +42,10 @@ export const registerListPlaylistItems = (
         'Later pages use the same authentication method. ' +
         'For the first page, pass a playlist ID or supported YouTube playlist page URL in playlist, ' +
         'with an optional pageSize. To list all items, keep calling this tool with only ' +
-        'the previous nextCursor in cursor until nextCursor is null.',
+        'the previous nextCursor in cursor until nextCursor is null. ' +
+        'To find every occurrence of specific videos, pass playlist and match (1 to 10 video IDs ' +
+        'or URLs) together. The response includes entries in playlist order, a null nextCursor, ' +
+        'and inputErrors for invalid video references.',
       inputSchema: listPlaylistItemsInputSchema,
       outputSchema: listPlaylistItemsOutputSchema,
       annotations: {

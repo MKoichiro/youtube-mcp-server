@@ -31,15 +31,20 @@ import { transcriptPaginationSuite } from './integration/tools/getVideoTranscrip
 import { handleListMyLikedVideosSuite } from './integration/tools/listMyLikedVideos/handleListMyLikedVideos.ts'
 import { registerListMyLikedVideosSuite } from './integration/tools/listMyLikedVideos/registerListMyLikedVideos.ts'
 import { registerListMyPlaylistsSuite } from './integration/tools/listMyPlaylists/registerListMyPlaylists.ts'
+import { listMatchingPlaylistItemsSuite } from './integration/tools/listPlaylistItems/listMatchingPlaylistItems.ts'
 import { registerListPlaylistItemsSuite } from './integration/tools/listPlaylistItems/registerListPlaylistItems.ts'
 import { playlistPaginationSuite } from './integration/tools/playlistPagination/playlistPagination.ts'
 import { registerToolCancellationSuite } from './integration/tools/registerToolCancellation.ts'
+import { handleRemoveVideosFromPlaylistSuite } from './integration/tools/removeVideosFromPlaylist/handleRemoveVideosFromPlaylist.ts'
 import { connectLegacyHttpSessionSuite } from './integration/transport/connectLegacyHttpSession.ts'
 import { createRoutedMcpHttpHandlerSuite } from './integration/transport/createRoutedMcpHttpHandler.ts'
 import { httpTransportSuite } from './integration/transport/http.ts'
 import { trackLegacyHttpResponseSuite } from './integration/transport/trackLegacyHttpResponse.ts'
 import { fetchLikedPlaylistIdSuite } from './integration/youtubeDataApi/channels/fetchLikedPlaylistId.ts'
 import { classifyPlaylistManagementResponseSuite } from './integration/youtubeDataApi/playlists/classifyPlaylistManagementResponse.ts'
+import { fetchPlaylistItemMembershipPageSuite } from './integration/youtubeDataApi/playlists/fetchPlaylistItemMembershipPage.ts'
+import { findPlaylistItemIdsInPlaylistSuite } from './integration/youtubeDataApi/playlists/findPlaylistItemIdsInPlaylist.ts'
+import { removePlaylistItemSuite } from './integration/youtubeDataApi/playlists/removePlaylistItem.ts'
 import { playlistInsertHttpSuite } from './integration/youtubeDataApi/playlists/sendPlaylistInsert.ts'
 import { youtubeClientSuite } from './integration/youtubeDataApi/youtubeClient.ts'
 import type { CaseCatalog } from './types.ts'
@@ -72,6 +77,8 @@ export const integrationCases = {
   runHttpServer: runHttpServerSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
   handleListMyLikedVideos: handleListMyLikedVideosSuite,
+  listMatchingPlaylistItems: listMatchingPlaylistItemsSuite,
+  handleRemoveVideosFromPlaylist: handleRemoveVideosFromPlaylistSuite,
   registerAddVideosToPlaylist: registerAddVideosToPlaylistSuite,
   registerCreatePlaylist: registerCreatePlaylistSuite,
   registerGetVideoInfo: registerGetVideoInfoSuite,
@@ -88,6 +95,9 @@ export const integrationCases = {
   trackLegacyHttpResponse: trackLegacyHttpResponseSuite,
   fetchLikedPlaylistId: fetchLikedPlaylistIdSuite,
   classifyPlaylistManagementResponse: classifyPlaylistManagementResponseSuite,
+  fetchPlaylistItemMembershipPage: fetchPlaylistItemMembershipPageSuite,
+  findPlaylistItemIdsInPlaylist: findPlaylistItemIdsInPlaylistSuite,
+  removePlaylistItem: removePlaylistItemSuite,
   playlistInsertHttp: playlistInsertHttpSuite,
   youtubeClient: youtubeClientSuite,
 } as const satisfies CaseCatalog

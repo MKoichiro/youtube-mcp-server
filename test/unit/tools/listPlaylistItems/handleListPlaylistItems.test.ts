@@ -4,9 +4,10 @@ import type {
   ActiveChannelClient,
   GetActiveChannelClient,
 } from '#src/auth/channelAccess/createActiveChannelClientProvider'
-import { ERROR_NAMES as EN } from '#src/errors/index'
+import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, success } from '#src/result/index'
 import { handleListPlaylistItems } from '#src/tools/listPlaylistItems/handleListPlaylistItems'
+import { listMatchingPlaylistItems } from '#src/tools/listPlaylistItems/listMatchingPlaylistItems'
 import { encodePlaylistCursor } from '#src/tools/playlistPagination/playlistCursorCodec'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { fetchPlaylistItemsPage } from '#src/youtubeDataApi/playlists/fetchPlaylistPages'
@@ -16,6 +17,7 @@ import { YTF } from '#test/fixtures/youtube'
 import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 vi.mock('#src/youtubeDataApi/playlists/fetchPlaylistPages')
+vi.mock('#src/tools/listPlaylistItems/listMatchingPlaylistItems')
 
 const cases = handleListPlaylistItemsSuite.cases
 const channelId = 'channel-a'
@@ -26,8 +28,13 @@ const youtubeClient = createYoutubeClient(YTF.API_KEY.DUMMY)
 const confirm = vi.fn<ActiveChannelClient['confirmStillActive']>()
 const getClient = vi.fn<GetActiveChannelClient>()
 const fetchPage = vi.mocked(fetchPlaylistItemsPage)
+const search = vi.mocked(listMatchingPlaylistItems)
 const signal = new AbortController().signal
 const empty = { items: [], nextPageToken: null }
+const invalidInput = {
+  input: 'broken',
+  error: { code: 2001, message: new AppError(EN.INPUT_INVALID_VIDEO).message },
+}
 const cursor = {
   version: 1,
   tool: 'list-playlist-items',
@@ -54,6 +61,48 @@ beforeEach(() => {
 
 describe('handleListPlaylistItems', () => {
   it.each(
+    caseRows(cases.match, {
+      success: success({ playlistId, items: [], nextCursor: null, inputErrors: [invalidInput] }),
+      failure: failure(EN.YOUTUBE_NETWORK_ERROR),
+    }),
+  )('$name', async ({ data: outcome }) => {
+    const videoId = YTF.VIDEO_ID.DEFAULT
+    search.mockResolvedValueOnce(outcome)
+    const result = await handleListPlaylistItems(
+      {
+        playlist: 'https://www.youtube.com/playlist?list=' + playlistId,
+        match: ['https://youtu.be/' + videoId, invalidInput.input, videoId],
+      },
+      apiKeyClient,
+      getClient,
+      signal,
+    )
+    expect(result).toBe(outcome)
+    expect(search).toHaveBeenCalledExactlyOnceWith(
+      { playlistId, videoIds: [videoId], inputErrors: [invalidInput] },
+      apiKeyClient,
+      getClient,
+      signal,
+    )
+    expect(search.mock.calls[0]?.[1]).toBe(apiKeyClient)
+    expect(fetchPage).not.toHaveBeenCalled()
+    expect(getClient).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.invalidMatchPlaylist), async () => {
+    const result = await handleListPlaylistItems(
+      { playlist: 'https://www.youtube.com/playlist', match: [YTF.VIDEO_ID.DEFAULT] },
+      apiKeyClient,
+      getClient,
+      signal,
+    )
+    expect(expectFailureResult(result).code).toBe(2007)
+    expect(search).not.toHaveBeenCalled()
+    expect(fetchPage).not.toHaveBeenCalled()
+    expect(getClient).not.toHaveBeenCalled()
+  })
+
+  it.each(
     caseRows(cases.empty, {
       id: playlistId,
       url: `https://www.youtube.com/playlist?list=${playlistId}&si=share`,
@@ -75,7 +124,11 @@ describe('handleListPlaylistItems', () => {
 
   it(caseTitle(cases.continuation), async () => {
     const video = { videoId: '01234567890', title: 'Example' }
-    const rows = [video, { videoId: null, title: 'Title only' }, video]
+    const rows = [
+      { ...video, playlistItemId: 'item-A', playlistPosition: 1 },
+      { videoId: null, title: 'Title only', playlistItemId: null, playlistPosition: null },
+      { ...video, playlistItemId: 'item-C', playlistPosition: 3 },
+    ]
     fetchPage.mockResolvedValueOnce(success({ items: rows, nextPageToken: cursor.pageToken }))
 
     const first = await handleListPlaylistItems(
@@ -197,7 +250,14 @@ describe('handleListPlaylistItems', () => {
   })
 
   it(caseTitle(cases.apiKeyContinuation), async () => {
-    const rows = [{ videoId: YTF.VIDEO_ID.DEFAULT, title: 'Example' }]
+    const rows = [
+      {
+        videoId: YTF.VIDEO_ID.DEFAULT,
+        title: 'Example',
+        playlistItemId: 'item-D',
+        playlistPosition: 4,
+      },
+    ]
     const nextToken = 'page-3'
     fetchPage.mockResolvedValueOnce(success({ items: rows, nextPageToken: nextToken }))
 

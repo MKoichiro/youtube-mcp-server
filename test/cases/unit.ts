@@ -92,13 +92,19 @@ import { handleListMyLikedVideosSuite } from './unit/tools/listMyLikedVideos/han
 import { handleListMyPlaylistsSuite } from './unit/tools/listMyPlaylists/handleListMyPlaylists.ts'
 import { listMyPlaylistsInputSchemaSuite } from './unit/tools/listMyPlaylists/schema/inputSchema.ts'
 import { listMyPlaylistsOutputSchemaSuite } from './unit/tools/listMyPlaylists/schema/structuredContentSchema.ts'
+import { canRetryPlaylistReadWithOAuthSuite } from './unit/tools/listPlaylistItems/canRetryPlaylistReadWithOAuth.ts'
 import { handleListPlaylistItemsSuite } from './unit/tools/listPlaylistItems/handleListPlaylistItems.ts'
+import { listMatchingPlaylistItemsSuite } from './unit/tools/listPlaylistItems/listMatchingPlaylistItems.ts'
+import { resolvePlaylistMatchRequestSuite } from './unit/tools/listPlaylistItems/resolvePlaylistMatchRequest.ts'
 import { listPlaylistItemsInputSchemaSuite } from './unit/tools/listPlaylistItems/schema/inputSchema.ts'
 import { listPlaylistItemsOutputSchemaSuite } from './unit/tools/listPlaylistItems/schema/structuredContentSchema.ts'
 import { buildPlaylistPagesSuite } from './unit/tools/playlistPagination/buildPlaylistPages.ts'
 import { playlistCursorCodecSuite } from './unit/tools/playlistPagination/playlistCursorCodec.ts'
 import { resolvePlaylistPageRequestSuite } from './unit/tools/playlistPagination/resolvePlaylistPageRequest.ts'
 import { registerToolsSuite } from './unit/tools/registerTools.ts'
+import { handleRemoveVideosFromPlaylistSuite } from './unit/tools/removeVideosFromPlaylist/handleRemoveVideosFromPlaylist.ts'
+import { removeVideosFromPlaylistInputSchemaSuite } from './unit/tools/removeVideosFromPlaylist/schema/inputSchema.ts'
+import { removeVideosFromPlaylistOutputSchemaSuite } from './unit/tools/removeVideosFromPlaylist/schema/structuredContentSchema.ts'
 import { runToolSuite } from './unit/tools/runTool.ts'
 import { createLegacyHttpSessionRegistrySuite } from './unit/transport/createLegacyHttpSessionRegistry.ts'
 import { trackLegacyHttpResponseSuite } from './unit/transport/trackLegacyHttpResponse.ts'
@@ -115,9 +121,14 @@ import { confirmPlaylistWriteTargetSuite } from './unit/youtubeDataApi/playlists
 import { createPlaylistSuite } from './unit/youtubeDataApi/playlists/createPlaylist.ts'
 import { createPlaylistListParamsSuite } from './unit/youtubeDataApi/playlists/createPlaylistListParams.ts'
 import { fetchOwnedPlaylistIdsPageSuite } from './unit/youtubeDataApi/playlists/fetchOwnedPlaylistIdsPage.ts'
+import { fetchPlaylistItemCandidatesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemCandidates.ts'
+import { fetchPlaylistItemCandidatesPageSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemCandidatesPage.ts'
+import { fetchPlaylistItemMembershipPageSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemMembershipPage.ts'
 import { fetchPlaylistPagesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistPages.ts'
+import { findPlaylistItemIdsInPlaylistSuite } from './unit/youtubeDataApi/playlists/findPlaylistItemIdsInPlaylist.ts'
 import { isPlaylistOwnedByChannelSuite } from './unit/youtubeDataApi/playlists/isPlaylistOwnedByChannel.ts'
 import { parsePlaylistResponsesSuite } from './unit/youtubeDataApi/playlists/parsePlaylistResponses.ts'
+import { removePlaylistItemSuite } from './unit/youtubeDataApi/playlists/removePlaylistItem.ts'
 import { sendPlaylistInsertSuite } from './unit/youtubeDataApi/playlists/sendPlaylistInsert.ts'
 import { requestYoutubeApiSuite } from './unit/youtubeDataApi/requestYoutubeApi.ts'
 import { requestYoutubeApiCancellationSuite } from './unit/youtubeDataApi/requestYoutubeApiCancellation.ts'
@@ -224,6 +235,9 @@ export const unitCases = {
   createToolDependencies: createToolDependenciesSuite,
   getToolRequestSignal: getToolRequestSignalSuite,
   registerTools: registerToolsSuite,
+  handleRemoveVideosFromPlaylist: handleRemoveVideosFromPlaylistSuite,
+  removeVideosFromPlaylistInputSchema: removeVideosFromPlaylistInputSchemaSuite,
+  removeVideosFromPlaylistOutputSchema: removeVideosFromPlaylistOutputSchemaSuite,
   runTool: runToolSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
   handleGetVideoTranscript: handleGetVideoTranscriptSuite,
@@ -238,7 +252,10 @@ export const unitCases = {
   handleListMyPlaylists: handleListMyPlaylistsSuite,
   listMyPlaylistsInputSchema: listMyPlaylistsInputSchemaSuite,
   listMyPlaylistsOutputSchema: listMyPlaylistsOutputSchemaSuite,
+  canRetryPlaylistReadWithOAuth: canRetryPlaylistReadWithOAuthSuite,
   handleListPlaylistItems: handleListPlaylistItemsSuite,
+  listMatchingPlaylistItems: listMatchingPlaylistItemsSuite,
+  resolvePlaylistMatchRequest: resolvePlaylistMatchRequestSuite,
   listPlaylistItemsInputSchema: listPlaylistItemsInputSchemaSuite,
   listPlaylistItemsOutputSchema: listPlaylistItemsOutputSchemaSuite,
   buildPlaylistPages: buildPlaylistPagesSuite,
@@ -256,9 +273,14 @@ export const unitCases = {
   createPlaylist: createPlaylistSuite,
   createPlaylistListParams: createPlaylistListParamsSuite,
   fetchOwnedPlaylistIdsPage: fetchOwnedPlaylistIdsPageSuite,
+  fetchPlaylistItemCandidates: fetchPlaylistItemCandidatesSuite,
+  fetchPlaylistItemCandidatesPage: fetchPlaylistItemCandidatesPageSuite,
+  fetchPlaylistItemMembershipPage: fetchPlaylistItemMembershipPageSuite,
   fetchPlaylistPages: fetchPlaylistPagesSuite,
+  findPlaylistItemIdsInPlaylist: findPlaylistItemIdsInPlaylistSuite,
   isPlaylistOwnedByChannel: isPlaylistOwnedByChannelSuite,
   parsePlaylistResponses: parsePlaylistResponsesSuite,
+  removePlaylistItem: removePlaylistItemSuite,
   sendPlaylistInsert: sendPlaylistInsertSuite,
   createVideosListParams: createVideosListParamsSuite,
   createLegacyHttpSessionRegistry: createLegacyHttpSessionRegistrySuite,

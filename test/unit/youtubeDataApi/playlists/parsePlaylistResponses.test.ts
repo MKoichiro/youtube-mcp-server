@@ -91,9 +91,12 @@ describe('parseMyPlaylistsResponse', () => {
 
 describe('parsePlaylistItemsResponse', () => {
   it(caseTitle(cases.items), () => {
-    const first = { id: 'entry', snippet: { title: '演習', resourceId: { videoId } } }
-    const listed = { videoId, title: '演習' }
-    const empty = { videoId: null, title: null }
+    const first = {
+      id: 'item.C_12-xy',
+      snippet: { position: 0, title: '演習', resourceId: { videoId } },
+    }
+    const listed = { playlistItemId: 'item.C_12-xy', playlistPosition: 1, videoId, title: '演習' }
+    const empty = { playlistItemId: null, playlistPosition: null, videoId: null, title: null }
 
     expect(
       parsePlaylistItemsResponse({
@@ -104,8 +107,10 @@ describe('parsePlaylistItemsResponse', () => {
             contentDetails: { videoId },
             snippet: { title: '題名', resourceId: null },
           },
-          { snippet: { resourceId: { videoId } } },
-          { snippet: { title: '', resourceId: { videoId: null } } },
+          { snippet: { position: 9, resourceId: { videoId } } },
+          { id: null, snippet: { position: 14, title: '', resourceId: { videoId: null } } },
+          { id: 'item-B', snippet: { position: null } },
+          { id: null, snippet: { position: null } },
           { snippet: null },
           {},
           first,
@@ -117,9 +122,11 @@ describe('parsePlaylistItemsResponse', () => {
       data: {
         items: [
           listed,
-          { videoId: null, title: '題名' },
-          { videoId, title: null },
-          { videoId: null, title: '' },
+          { ...empty, playlistItemId: videoId, title: '題名' },
+          { ...empty, playlistPosition: 10, videoId },
+          { ...empty, playlistPosition: 15, title: '' },
+          { ...empty, playlistItemId: 'item-B' },
+          empty,
           empty,
           empty,
           listed,
@@ -129,25 +136,56 @@ describe('parsePlaylistItemsResponse', () => {
     })
   })
 
+  it(caseTitle(cases.largestPosition), () => {
+    expect(
+      parsePlaylistItemsResponse({
+        items: [{ snippet: { position: Number.MAX_SAFE_INTEGER - 1 } }],
+        nextPageToken: pageToken,
+      }),
+    ).toStrictEqual({
+      ok: true,
+      data: {
+        items: [
+          {
+            playlistItemId: null,
+            playlistPosition: Number.MAX_SAFE_INTEGER,
+            videoId: null,
+            title: null,
+          },
+        ],
+        nextPageToken: pageToken,
+      },
+    })
+  })
+
   it.each(
     caseRows(cases.invalidItem, {
       idLength: {
-        snippet: { resourceId: { videoId: 'short' } },
+        item: { snippet: { resourceId: { videoId: 'short' } } },
         field: 'snippet.resourceId.videoId',
       },
       idCharacters: {
-        snippet: { resourceId: { videoId: '1234567890/' } },
+        item: { snippet: { resourceId: { videoId: '1234567890/' } } },
         field: 'snippet.resourceId.videoId',
       },
-      idType: { snippet: { resourceId: { videoId: 42 } }, field: 'snippet.resourceId.videoId' },
-      title: { snippet: { title: false }, field: 'snippet.title' },
-      resource: { snippet: { resourceId: 42 }, field: 'snippet.resourceId' },
+      idType: {
+        item: { snippet: { resourceId: { videoId: 42 } } },
+        field: 'snippet.resourceId.videoId',
+      },
+      title: { item: { snippet: { title: false } }, field: 'snippet.title' },
+      resource: { item: { snippet: { resourceId: 42 } }, field: 'snippet.resourceId' },
+      itemIdEmpty: { item: { id: '' }, field: 'id' },
+      itemIdType: { item: { id: 42 }, field: 'id' },
+      positionNegative: { item: { snippet: { position: -1 } }, field: 'snippet.position' },
+      positionFraction: { item: { snippet: { position: 0.5 } }, field: 'snippet.position' },
+      positionString: { item: { snippet: { position: '0' } }, field: 'snippet.position' },
+      positionOverflow: {
+        item: { snippet: { position: Number.MAX_SAFE_INTEGER } },
+        field: 'snippet.position',
+      },
     }),
-  )('$name', ({ data: { snippet, field } }) => {
-    expectInvalidResponse(
-      parsePlaylistItemsResponse({ items: [{}, { snippet }] }),
-      '$.items.1.' + field,
-    )
+  )('$name', ({ data: { item, field } }) => {
+    expectInvalidResponse(parsePlaylistItemsResponse({ items: [{}, item] }), '$.items.1.' + field)
   })
 })
 

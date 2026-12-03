@@ -18,28 +18,63 @@ const validatePublicOutput = new AjvJsonSchemaValidator().getValidator(
 )
 const playlistId = 'PL1234567890abcdefghijklmnopqrstuv'
 const emptyPage = { playlistId, items: [], nextCursor: null }
-const item = { videoId: '01234567890', title: 'Exercise' }
+const video = { videoId: '01234567890', title: 'Exercise' }
+const occurrence = { playlistItemId: 'item-A', playlistPosition: 1 }
+const item = { ...video, ...occurrence }
+const inputError = { input: 'broken', error: { code: 2001, message: 'Invalid video.' } }
+const matchResult = { ...emptyPage, items: [item], inputErrors: [] }
 
 describe('listPlaylistItemsOutputSchema', () => {
-  it(caseTitle(cases.sharedSchema), () => {
-    expect(listPlaylistItemsOutputSchema).toBe(playlistItemsPageSchema)
-    expectTypeOf<ListPlaylistItemsPage>().toEqualTypeOf<PlaylistItemsPage>()
+  it(caseTitle(cases.rowContracts), () => {
+    expectTypeOf<PlaylistItemsPage['items'][number]>().toEqualTypeOf<{
+      videoId: string | null
+      title: string | null
+    }>()
+    expectTypeOf<ListPlaylistItemsPage['items'][number]>().toEqualTypeOf<{
+      playlistItemId: string | null
+      playlistPosition: number | null
+      videoId: string | null
+      title: string | null
+    }>()
+    type Output = ReturnType<typeof listPlaylistItemsOutputSchema.parse>
+    type Search = Extract<Output, { inputErrors: unknown[] }>
+    expectTypeOf<Exclude<Output, Search>>().toEqualTypeOf<ListPlaylistItemsPage>()
+    expectTypeOf<Search['nextCursor']>().toBeNull()
+    expectTypeOf<Search['items'][number]>().toEqualTypeOf<{
+      playlistItemId: string
+      playlistPosition: number
+      videoId: string
+      title: string | null
+    }>()
+    expectTypeOf<Search['inputErrors'][number]>().toEqualTypeOf<{
+      input: string
+      error: { code: number; message: string }
+    }>()
+    const likedPage = { ...emptyPage, items: [video] }
+    const regularPage = { ...emptyPage, items: [item] }
+    expect(playlistItemsPageSchema.safeParse(likedPage).success).toBe(true)
+    expect(playlistItemsPageSchema.safeParse(regularPage).success).toBe(false)
+    expect(listPlaylistItemsOutputSchema.safeParse(likedPage).success).toBe(false)
+    expect(listPlaylistItemsOutputSchema.safeParse(regularPage).success).toBe(true)
   })
 
   it.each(
     caseRows(cases.accepted, {
       empty: emptyPage,
+      matchEmpty: { ...emptyPage, inputErrors: [] },
+      matchMixed: { ...matchResult, items: [{ ...item, title: null }], inputErrors: [inputError] },
       continuation: {
         playlistId,
-        items: [item, { videoId: null, title: 'Notes' }, item],
+        items: [item, { ...video, playlistItemId: 'item-B', playlistPosition: 3 }],
         nextCursor: 'videos-page-2',
       },
       missing: {
         ...emptyPage,
         items: [
           { ...item, title: null },
-          { videoId: null, title: 'Notes' },
-          { videoId: null, title: null },
+          { ...item, playlistItemId: null, videoId: null },
+          { ...item, playlistPosition: null },
+          { playlistItemId: null, playlistPosition: null, videoId: null, title: null },
         ],
       },
     }),
@@ -59,10 +94,44 @@ describe('listPlaylistItemsOutputSchema', () => {
       unknownRowKey: { ...emptyPage, items: [{ ...item, extra: true }] },
       missingPlaylistId: { items: [], nextCursor: null },
       nullPlaylistId: { ...emptyPage, playlistId: null },
-      missingVideoId: { ...emptyPage, items: [{ title: 'Study' }] },
-      missingTitle: { ...emptyPage, items: [{ videoId: null }] },
+      missingVideoId: { ...emptyPage, items: [{ ...occurrence, title: 'Study' }] },
+      missingTitle: { ...emptyPage, items: [{ ...occurrence, videoId: null }] },
+      missingItemId: { ...emptyPage, items: [{ ...video, playlistPosition: 1 }] },
+      missingPosition: { ...emptyPage, items: [{ ...video, playlistItemId: 'item-A' }] },
+      emptyItemId: { ...emptyPage, items: [{ ...item, playlistItemId: '' }] },
+      invalidItemId: { ...emptyPage, items: [{ ...item, playlistItemId: 1 }] },
+      zeroPosition: { ...emptyPage, items: [{ ...item, playlistPosition: 0 }] },
+      fractionalPosition: { ...emptyPage, items: [{ ...item, playlistPosition: 1.5 }] },
+      stringPosition: { ...emptyPage, items: [{ ...item, playlistPosition: '1' }] },
       invalidVideoId: { ...emptyPage, items: [{ ...item, videoId: 42 }] },
       invalidTitle: { ...emptyPage, items: [{ ...item, title: false }] },
+      matchCursor: { ...matchResult, nextCursor: 'next' },
+      matchNullItemId: { ...matchResult, items: [{ ...item, playlistItemId: null }] },
+      matchNullPosition: { ...matchResult, items: [{ ...item, playlistPosition: null }] },
+      matchNullVideo: { ...matchResult, items: [{ ...item, videoId: null }] },
+      matchMalformedVideo: { ...matchResult, items: [{ ...item, videoId: 'short' }] },
+      matchNullErrors: { ...matchResult, inputErrors: null },
+      matchMissingInput: { ...matchResult, inputErrors: [{ error: inputError.error }] },
+      matchMissingError: { ...matchResult, inputErrors: [{ input: 'broken' }] },
+      matchMissingCode: {
+        ...matchResult,
+        inputErrors: [{ ...inputError, error: { message: 'Invalid video.' } }],
+      },
+      matchFractionalCode: {
+        ...matchResult,
+        inputErrors: [{ ...inputError, error: { ...inputError.error, code: 1.5 } }],
+      },
+      matchMissingMessage: {
+        ...matchResult,
+        inputErrors: [{ ...inputError, error: { code: 2001 } }],
+      },
+      matchExtraError: {
+        ...matchResult,
+        inputErrors: [
+          { ...inputError, error: { ...inputError.error, name: 'INPUT_INVALID_VIDEO' } },
+        ],
+      },
+      matchExtraInput: { ...matchResult, inputErrors: [{ ...inputError, index: 1 }] },
     }),
   )('$name', ({ data }) => {
     expect(validatePublicOutput(data).valid).toBe(false)
