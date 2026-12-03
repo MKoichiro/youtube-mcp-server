@@ -120,9 +120,12 @@ import { createPlaylistListParamsSuite } from './unit/youtubeDataApi/playlists/c
 import { fetchOwnedPlaylistIdsPageSuite } from './unit/youtubeDataApi/playlists/fetchOwnedPlaylistIdsPage.ts'
 import { fetchPlaylistItemCandidatesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemCandidates.ts'
 import { fetchPlaylistItemCandidatesPageSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemCandidatesPage.ts'
+import { fetchPlaylistItemMembershipPageSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemMembershipPage.ts'
 import { fetchPlaylistPagesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistPages.ts'
+import { findPlaylistItemIdsInPlaylistSuite } from './unit/youtubeDataApi/playlists/findPlaylistItemIdsInPlaylist.ts'
 import { isPlaylistOwnedByChannelSuite } from './unit/youtubeDataApi/playlists/isPlaylistOwnedByChannel.ts'
 import { parsePlaylistResponsesSuite } from './unit/youtubeDataApi/playlists/parsePlaylistResponses.ts'
+import { removePlaylistItemSuite } from './unit/youtubeDataApi/playlists/removePlaylistItem.ts'
 import { sendPlaylistInsertSuite } from './unit/youtubeDataApi/playlists/sendPlaylistInsert.ts'
 import { requestYoutubeApiSuite } from './unit/youtubeDataApi/requestYoutubeApi.ts'
 import { requestYoutubeApiCancellationSuite } from './unit/youtubeDataApi/requestYoutubeApiCancellation.ts'
@@ -266,9 +269,12 @@ export const unitCases = {
   fetchOwnedPlaylistIdsPage: fetchOwnedPlaylistIdsPageSuite,
   fetchPlaylistItemCandidates: fetchPlaylistItemCandidatesSuite,
   fetchPlaylistItemCandidatesPage: fetchPlaylistItemCandidatesPageSuite,
+  fetchPlaylistItemMembershipPage: fetchPlaylistItemMembershipPageSuite,
   fetchPlaylistPages: fetchPlaylistPagesSuite,
+  findPlaylistItemIdsInPlaylist: findPlaylistItemIdsInPlaylistSuite,
   isPlaylistOwnedByChannel: isPlaylistOwnedByChannelSuite,
   parsePlaylistResponses: parsePlaylistResponsesSuite,
+  removePlaylistItem: removePlaylistItemSuite,
   sendPlaylistInsert: sendPlaylistInsertSuite,
   createVideosListParams: createVideosListParamsSuite,
   createLegacyHttpSessionRegistry: createLegacyHttpSessionRegistrySuite,

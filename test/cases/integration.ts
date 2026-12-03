@@ -41,6 +41,9 @@ import { httpTransportSuite } from './integration/transport/http.ts'
 import { trackLegacyHttpResponseSuite } from './integration/transport/trackLegacyHttpResponse.ts'
 import { fetchLikedPlaylistIdSuite } from './integration/youtubeDataApi/channels/fetchLikedPlaylistId.ts'
 import { classifyPlaylistManagementResponseSuite } from './integration/youtubeDataApi/playlists/classifyPlaylistManagementResponse.ts'
+import { fetchPlaylistItemMembershipPageSuite } from './integration/youtubeDataApi/playlists/fetchPlaylistItemMembershipPage.ts'
+import { findPlaylistItemIdsInPlaylistSuite } from './integration/youtubeDataApi/playlists/findPlaylistItemIdsInPlaylist.ts'
+import { removePlaylistItemSuite } from './integration/youtubeDataApi/playlists/removePlaylistItem.ts'
 import { playlistInsertHttpSuite } from './integration/youtubeDataApi/playlists/sendPlaylistInsert.ts'
 import { youtubeClientSuite } from './integration/youtubeDataApi/youtubeClient.ts'
 import type { CaseCatalog } from './types.ts'
@@ -90,6 +93,9 @@ export const integrationCases = {
   trackLegacyHttpResponse: trackLegacyHttpResponseSuite,
   fetchLikedPlaylistId: fetchLikedPlaylistIdSuite,
   classifyPlaylistManagementResponse: classifyPlaylistManagementResponseSuite,
+  fetchPlaylistItemMembershipPage: fetchPlaylistItemMembershipPageSuite,
+  findPlaylistItemIdsInPlaylist: findPlaylistItemIdsInPlaylistSuite,
+  removePlaylistItem: removePlaylistItemSuite,
   playlistInsertHttp: playlistInsertHttpSuite,
   youtubeClient: youtubeClientSuite,
 } as const satisfies CaseCatalog
