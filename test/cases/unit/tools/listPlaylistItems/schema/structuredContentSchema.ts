@@ -4,11 +4,12 @@ import type { CaseSuite } from '#test/cases/types'
 export const listPlaylistItemsOutputSchemaSuite = {
   testFile: 'test/unit/tools/listPlaylistItems/schema/structuredContentSchema.test.ts',
   cases: {
-    sharedSchema: {
-      id: 'unit.listPlaylistItemsOutputSchema.sharedSchema',
-      title: 'exports the shared playlist items page output schema and type',
-      condition: 'The tool and pagination modules expose their schema and type.',
-      expectedResult: 'Both names refer to the same schema object and the same TypeScript type.',
+    rowContracts: {
+      id: 'unit.listPlaylistItemsOutputSchema.rowContracts',
+      title: 'exposes the row fields for regular playlists and Liked videos',
+      condition: 'A regular page contains a four-field row and a Liked page a two-field row.',
+      expectedResult:
+        'Each schema accepts only its own row shape. Its TypeScript type requires each field and permits null values.',
     },
     accepted: {
       id: 'unit.listPlaylistItemsOutputSchema.accepted',
@@ -23,11 +24,12 @@ export const listPlaylistItemsOutputSchemaSuite = {
         },
         continuation: {
           label: 'repeated entry',
-          condition: 'A continuation page contains the same entry in more than one position.',
+          condition:
+            'A page contains two occurrences of a video with distinct entry IDs and positions.',
         },
         missing: {
           label: 'partial and unknown data',
-          condition: 'Entries have only the ID, only the title, or neither value.',
+          condition: 'Individual values and all four fields can be null without omitting any key.',
         },
       },
     },
@@ -60,6 +62,22 @@ export const listPlaylistItemsOutputSchemaSuite = {
         },
         missingVideoId: { label: 'missing video ID', condition: 'An entry omits the video ID.' },
         missingTitle: { label: 'missing title', condition: 'An entry omits the title.' },
+        missingItemId: { label: 'missing entry ID', condition: 'An entry omits playlistItemId.' },
+        missingPosition: {
+          label: 'missing position',
+          condition: 'An entry omits playlistPosition.',
+        },
+        emptyItemId: { label: 'empty entry ID', condition: 'An entry ID is an empty string.' },
+        invalidItemId: { label: 'numeric entry ID', condition: 'An entry ID is a number.' },
+        zeroPosition: { label: 'zero position', condition: 'An entry reports position zero.' },
+        fractionalPosition: {
+          label: 'fractional position',
+          condition: 'An entry reports position 1.5.',
+        },
+        stringPosition: {
+          label: 'string position',
+          condition: 'An entry reports its position as a string.',
+        },
         invalidVideoId: {
           label: 'invalid video ID',
           condition: 'An entry has a numeric video ID.',

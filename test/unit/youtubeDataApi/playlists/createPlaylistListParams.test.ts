@@ -20,7 +20,7 @@ const myPlaylistsParams = {
 const playlistItemsParams = {
   playlistId,
   part: ['snippet'],
-  fields: 'nextPageToken,items(snippet(title,resourceId/videoId))',
+  fields: 'nextPageToken,items(id,snippet(position,title,resourceId/videoId))',
 }
 
 describe('createMyPlaylistsListParams', () => {

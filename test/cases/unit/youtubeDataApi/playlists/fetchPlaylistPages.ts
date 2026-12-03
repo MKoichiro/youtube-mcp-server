@@ -14,7 +14,7 @@ export const fetchPlaylistPagesSuite = {
       title: 'requests a single page with the right SDK method and parses the returned body',
       condition: 'The request specifies a page size and the SDK returns a valid response.',
       expectedResult:
-        'Passes the caller signal, SDK method, authentication method, and actual token presence to the shared request. The SDK receives the matching parameters and stream options with redirects disabled. Only the matching parser receives the body and its result is returned.',
+        'Passes the caller signal, SDK method, authentication method, and actual token presence to the shared request. The SDK receives the matching parameters and stream options with redirects disabled. Only the matching parser receives the body and its result is returned. Playlist item results include the item ID, one-based position, video ID, and title.',
       patterns: {
         firstPlaylists: {
           label: 'first playlists page',

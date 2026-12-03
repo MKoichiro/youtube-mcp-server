@@ -178,6 +178,11 @@ API キーの不正や利用枠の超過では，該当するエラーを返し�
 続きは，前の応答の `nextCursor` だけを `cursor` に渡します．
 後続のページも最初に取得できたページと同じ認証方法を使うため，チャンネルの認可で読んだ場合は同じチャンネルを選択しておいてください．
 
+v1.2.0 の開発ビルドでは，`list-playlist-items` の各行に `playlistItemId` と `playlistPosition` が加わります．
+`playlistItemId` は動画をリストに追加した 1 回分を識別し，`playlistPosition` はリスト全体の先頭を 1 とする位置です．
+YouTube から値を取得できなかった項目は `null` になります．
+`list-my-liked-videos` の各行には `videoId` と `title` が入ります．
+
 v1.1 の開発ビルドは，stdio と Streamable HTTP のどちらで接続しても，Google 連携前から 7 本の Tool を表示します．
 連携後は，たとえば次の手順で高評価の動画を 2 本選び，新しいリストに保存できます．
 

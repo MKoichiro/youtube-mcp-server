@@ -23,9 +23,9 @@ export const handleListPlaylistItemsSuite = {
       id: 'unit.handleListPlaylistItems.continuation',
       title: 'uses the public cursor to continue with the original request settings',
       condition:
-        'A first page has a repeated video and a row with a missing ID, plus a next page token. The client passes the returned cursor alone.',
+        'One video occurs at positions 1 and 3 with distinct entry IDs. Another row has unknown IDs and position. The client passes the returned cursor alone.',
       expectedResult:
-        'Keeps all rows in order. The cursor carries a null channel ID, the playlist ID, size and token. Both pages use the API-key client without OAuth or channel confirmation. The empty final page still identifies the playlist.',
+        'Keeps all four fields on each row in order. The cursor carries a null channel ID, the playlist ID, size and token. Both pages use the API-key client without OAuth or channel confirmation. The empty final page still identifies the playlist.',
     },
     oauthFallback: {
       id: 'unit.handleListPlaylistItems.oauthFallback',

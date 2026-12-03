@@ -135,7 +135,14 @@ describe('registerListPlaylistItems', () => {
         required: ['playlistId', 'items', 'nextCursor'],
         properties: {
           playlistId: { type: 'string' },
-          items: { type: 'array', items: { type: 'object', required: ['videoId', 'title'] } },
+          items: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['videoId', 'title', 'playlistItemId', 'playlistPosition'],
+            },
+          },
         },
       },
     })
@@ -163,14 +170,22 @@ describe('registerListPlaylistItems', () => {
     }),
   )('$name', async ({ data: playlist }) => {
     const video = { videoId: YTF.VIDEO_ID.DEFAULT, title: 'Example' }
-    const firstRows = [video, { videoId: null, title: 'Title only' }, video]
-    const lastRows = [{ videoId: null, title: null }]
+    const firstRows = [
+      { ...video, playlistItemId: 'item.C_12-xy', playlistPosition: 1 },
+      { videoId: null, title: 'Title only', playlistItemId: null, playlistPosition: 2 },
+      { ...video, playlistItemId: 'item-B', playlistPosition: null },
+    ]
+    const lastRows = [{ videoId: null, title: null, playlistItemId: null, playlistPosition: null }]
     fetchPage.mockReset()
-    const rawVideo = { snippet: { title: video.title, resourceId: { videoId: video.videoId } } }
+    const snippet = { title: video.title, resourceId: { videoId: video.videoId } }
     sendToGoogle
       .mockResolvedValueOnce(
         Response.json({
-          items: [rawVideo, { snippet: { title: 'Title only' } }, rawVideo],
+          items: [
+            { id: 'item.C_12-xy', snippet: { ...snippet, position: 0 } },
+            { snippet: { title: 'Title only', position: 1 } },
+            { id: 'item-B', snippet },
+          ],
           nextPageToken: 'next-page',
         }),
       )
@@ -179,18 +194,22 @@ describe('registerListPlaylistItems', () => {
     const first = await client.callTool({ name, arguments: { playlist, pageSize: 3 } })
     const firstPage = listPlaylistItemsOutputSchema.parse(first.structuredContent)
     assert(typeof firstPage.nextCursor === 'string')
-    expect(firstPage).toMatchObject({ playlistId, items: firstRows })
-    expect(first).toMatchObject({
-      isError: false,
-      content: [{ type: 'text', text: JSON.stringify(firstPage) }],
+    expect(first.structuredContent).toStrictEqual({
+      playlistId,
+      items: firstRows,
+      nextCursor: firstPage.nextCursor,
     })
+    expect(first.isError).toBe(false)
+    expect(first.content).toStrictEqual([
+      { type: 'text', text: JSON.stringify(first.structuredContent) },
+    ])
     const last = await client.callTool({ name, arguments: { cursor: firstPage.nextCursor } })
     const lastPage = { playlistId, items: lastRows, nextCursor: null }
-    expect(last).toMatchObject({
-      isError: false,
-      structuredContent: lastPage,
-      content: [{ type: 'text', text: JSON.stringify(lastPage) }],
-    })
+    expect(last.structuredContent).toStrictEqual(lastPage)
+    expect(last.isError).toBe(false)
+    expect(last.content).toStrictEqual([
+      { type: 'text', text: JSON.stringify(last.structuredContent) },
+    ])
     expect(runTool).toHaveBeenCalledTimes(2)
     for (const [index, [toolName, signal]] of runTool.mock.calls.entries()) {
       expect(toolName).toBe(name)
@@ -227,7 +246,9 @@ describe('registerListPlaylistItems', () => {
     const first = await client.callTool({ name, arguments: { playlist: playlistId, pageSize: 3 } })
     const page = listPlaylistItemsOutputSchema.parse(first.structuredContent)
     assert(typeof page.nextCursor === 'string')
-    expect(page.items).toEqual([{ videoId: null, title: 'Private video' }])
+    expect(page.items).toEqual([
+      { videoId: null, title: 'Private video', playlistItemId: null, playlistPosition: null },
+    ])
     expectRequests(3, [
       [null, 'api-key'],
       [null, 'oauth'],
@@ -281,7 +302,9 @@ describe('registerListPlaylistItems', () => {
     assert(typeof page.nextCursor === 'string')
     expect(page).toStrictEqual({
       playlistId,
-      items: [{ videoId: null, title: 'Second page' }],
+      items: [
+        { videoId: null, title: 'Second page', playlistItemId: null, playlistPosition: null },
+      ],
       nextCursor: Buffer.from(JSON.stringify({ ...payload, pageToken: 'page-3' })).toString(
         'base64url',
       ),
@@ -422,7 +445,13 @@ describe('registerListPlaylistItems', () => {
   })
 
   it(caseTitle(cases.invalidOutput), async () => {
-    const item = { videoId: null, title: null, playlistId }
+    const item = {
+      videoId: null,
+      title: null,
+      playlistItemId: null,
+      playlistPosition: null,
+      playlistId,
+    }
     fetchPage.mockResolvedValueOnce(success({ items: [item], nextPageToken: null }))
     const response = await client.callTool({ name, arguments: { playlist: playlistId } })
     expectMcpErrorContaining(response, 'Output validation error:')

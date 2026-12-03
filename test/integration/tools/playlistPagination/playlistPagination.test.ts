@@ -175,13 +175,17 @@ describe('playlist pagination', () => {
     const expected = Array.from({ length: 120 }, (_, index) => {
       const video = index === 50 ? 49 : index
       return {
+        playlistItemId: index === 100 ? null : 'entry-' + index,
+        playlistPosition: index === 99 ? null : index + 1,
         videoId: index === 100 || index === 101 ? null : String(video).padStart(11, '0'),
         title: index === 99 || index === 101 ? null : 'Video ' + video,
       }
     })
     const { client, urls } = createPagedClient(
-      expected.map((row) => ({
+      expected.map((row, index) => ({
+        id: row.playlistItemId,
         snippet: {
+          position: index === 99 ? null : index,
           title: row.title ?? undefined,
           resourceId: row.videoId === null ? {} : { videoId: row.videoId },
         },

@@ -18,12 +18,28 @@ const validatePublicOutput = new AjvJsonSchemaValidator().getValidator(
 )
 const playlistId = 'PL1234567890abcdefghijklmnopqrstuv'
 const emptyPage = { playlistId, items: [], nextCursor: null }
-const item = { videoId: '01234567890', title: 'Exercise' }
+const video = { videoId: '01234567890', title: 'Exercise' }
+const occurrence = { playlistItemId: 'item-A', playlistPosition: 1 }
+const item = { ...video, ...occurrence }
 
 describe('listPlaylistItemsOutputSchema', () => {
-  it(caseTitle(cases.sharedSchema), () => {
-    expect(listPlaylistItemsOutputSchema).toBe(playlistItemsPageSchema)
-    expectTypeOf<ListPlaylistItemsPage>().toEqualTypeOf<PlaylistItemsPage>()
+  it(caseTitle(cases.rowContracts), () => {
+    expectTypeOf<PlaylistItemsPage['items'][number]>().toEqualTypeOf<{
+      videoId: string | null
+      title: string | null
+    }>()
+    expectTypeOf<ListPlaylistItemsPage['items'][number]>().toEqualTypeOf<{
+      playlistItemId: string | null
+      playlistPosition: number | null
+      videoId: string | null
+      title: string | null
+    }>()
+    const likedPage = { ...emptyPage, items: [video] }
+    const regularPage = { ...emptyPage, items: [item] }
+    expect(playlistItemsPageSchema.safeParse(likedPage).success).toBe(true)
+    expect(playlistItemsPageSchema.safeParse(regularPage).success).toBe(false)
+    expect(listPlaylistItemsOutputSchema.safeParse(likedPage).success).toBe(false)
+    expect(listPlaylistItemsOutputSchema.safeParse(regularPage).success).toBe(true)
   })
 
   it.each(
@@ -31,15 +47,16 @@ describe('listPlaylistItemsOutputSchema', () => {
       empty: emptyPage,
       continuation: {
         playlistId,
-        items: [item, { videoId: null, title: 'Notes' }, item],
+        items: [item, { ...video, playlistItemId: 'item-B', playlistPosition: 3 }],
         nextCursor: 'videos-page-2',
       },
       missing: {
         ...emptyPage,
         items: [
           { ...item, title: null },
-          { videoId: null, title: 'Notes' },
-          { videoId: null, title: null },
+          { ...item, playlistItemId: null, videoId: null },
+          { ...item, playlistPosition: null },
+          { playlistItemId: null, playlistPosition: null, videoId: null, title: null },
         ],
       },
     }),
@@ -59,8 +76,15 @@ describe('listPlaylistItemsOutputSchema', () => {
       unknownRowKey: { ...emptyPage, items: [{ ...item, extra: true }] },
       missingPlaylistId: { items: [], nextCursor: null },
       nullPlaylistId: { ...emptyPage, playlistId: null },
-      missingVideoId: { ...emptyPage, items: [{ title: 'Study' }] },
-      missingTitle: { ...emptyPage, items: [{ videoId: null }] },
+      missingVideoId: { ...emptyPage, items: [{ ...occurrence, title: 'Study' }] },
+      missingTitle: { ...emptyPage, items: [{ ...occurrence, videoId: null }] },
+      missingItemId: { ...emptyPage, items: [{ ...video, playlistPosition: 1 }] },
+      missingPosition: { ...emptyPage, items: [{ ...video, playlistItemId: 'item-A' }] },
+      emptyItemId: { ...emptyPage, items: [{ ...item, playlistItemId: '' }] },
+      invalidItemId: { ...emptyPage, items: [{ ...item, playlistItemId: 1 }] },
+      zeroPosition: { ...emptyPage, items: [{ ...item, playlistPosition: 0 }] },
+      fractionalPosition: { ...emptyPage, items: [{ ...item, playlistPosition: 1.5 }] },
+      stringPosition: { ...emptyPage, items: [{ ...item, playlistPosition: '1' }] },
       invalidVideoId: { ...emptyPage, items: [{ ...item, videoId: 42 }] },
       invalidTitle: { ...emptyPage, items: [{ ...item, title: false }] },
     }),

@@ -75,7 +75,11 @@ describe('handleListPlaylistItems', () => {
 
   it(caseTitle(cases.continuation), async () => {
     const video = { videoId: '01234567890', title: 'Example' }
-    const rows = [video, { videoId: null, title: 'Title only' }, video]
+    const rows = [
+      { ...video, playlistItemId: 'item-A', playlistPosition: 1 },
+      { videoId: null, title: 'Title only', playlistItemId: null, playlistPosition: null },
+      { ...video, playlistItemId: 'item-C', playlistPosition: 3 },
+    ]
     fetchPage.mockResolvedValueOnce(success({ items: rows, nextPageToken: cursor.pageToken }))
 
     const first = await handleListPlaylistItems(
@@ -197,7 +201,14 @@ describe('handleListPlaylistItems', () => {
   })
 
   it(caseTitle(cases.apiKeyContinuation), async () => {
-    const rows = [{ videoId: YTF.VIDEO_ID.DEFAULT, title: 'Example' }]
+    const rows = [
+      {
+        videoId: YTF.VIDEO_ID.DEFAULT,
+        title: 'Example',
+        playlistItemId: 'item-D',
+        playlistPosition: 4,
+      },
+    ]
     const nextToken = 'page-3'
     fetchPage.mockResolvedValueOnce(success({ items: rows, nextPageToken: nextToken }))
 

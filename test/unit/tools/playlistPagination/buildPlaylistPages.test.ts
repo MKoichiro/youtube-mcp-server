@@ -30,11 +30,11 @@ const playlists = [
   { playlistId: 'PL_z', title: 'Last', itemCount: 0 },
 ]
 const items = [
-  { videoId, title: '動画' },
-  { videoId: null, title: '補足' },
-  { videoId: 'abcdefghijk', title: null },
-  { videoId: null, title: null },
-  { videoId, title: '動画' },
+  { playlistItemId: 'item-A', playlistPosition: 6, videoId, title: '動画' },
+  { playlistItemId: null, playlistPosition: 7, videoId: null, title: '補足' },
+  { playlistItemId: 'item-C', playlistPosition: null, videoId: 'abcdefghijk', title: null },
+  { playlistItemId: null, playlistPosition: null, videoId: null, title: null },
+  { playlistItemId: 'item-E', playlistPosition: 10, videoId, title: '動画' },
 ]
 
 describe('buildMyPlaylistsPage', () => {
@@ -122,7 +122,7 @@ describe('buildMyLikedVideosPage', () => {
 
     expect(playlistItemsPageSchema.safeParse(page).success).toBe(true)
     expect(page.playlistId).toBe(likedPlaylistId)
-    expect(page.items).toStrictEqual(rows)
+    expect(page.items).toStrictEqual(rows.map(({ videoId, title }) => ({ videoId, title })))
     if (nextPageToken === null) {
       expect(page.nextCursor).toBeNull()
     } else {

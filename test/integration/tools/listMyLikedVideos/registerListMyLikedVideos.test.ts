@@ -105,30 +105,48 @@ describe('registerListMyLikedVideos', () => {
       .mockResolvedValueOnce(Response.json({ items: [channel] }))
       .mockResolvedValueOnce(
         Response.json({
-          items: [{ snippet: { title: 'First', resourceId: { videoId } } }],
+          items: [
+            { id: 'liked-one', snippet: { position: 0, title: 'First', resourceId: { videoId } } },
+          ],
           nextPageToken: 'page-2',
         }),
       )
       .mockResolvedValueOnce(Response.json({ items: [channel] }))
-      .mockResolvedValueOnce(Response.json({ items: [{}] }))
+      .mockResolvedValueOnce(
+        Response.json({ items: [{ id: 'liked-two', snippet: { position: 1 } }] }),
+      )
 
     const first = await client.callTool({ name, arguments: { pageSize: 1 } })
     const firstPage = playlistItemsPageSchema.parse(first.structuredContent)
     assert(typeof firstPage.nextCursor === 'string')
-    expect(firstPage.playlistId).toBe(playlistId)
-    expect(firstPage.items).toEqual([{ videoId, title: 'First' }])
-    expect(first).toMatchObject({
-      isError: false,
-      content: [{ type: 'text', text: JSON.stringify(firstPage) }],
+    // Compare the wire value with the cursor format already published in v1.1.0.
+    const legacyCursor = Buffer.from(
+      JSON.stringify({
+        version: 1,
+        channelId,
+        pageSize: 1,
+        pageToken: 'page-2',
+        tool: name,
+        playlistId,
+      }),
+    ).toString('base64url')
+    expect(first.structuredContent).toStrictEqual({
+      playlistId,
+      items: [{ videoId, title: 'First' }],
+      nextCursor: legacyCursor,
     })
+    expect(first.isError).toBe(false)
+    expect(first.content).toStrictEqual([
+      { type: 'text', text: JSON.stringify(first.structuredContent) },
+    ])
 
     const last = await client.callTool({ name, arguments: { cursor: firstPage.nextCursor } })
     const lastPage = { playlistId, items: [{ videoId: null, title: null }], nextCursor: null }
-    expect(last).toMatchObject({
-      isError: false,
-      structuredContent: lastPage,
-      content: [{ type: 'text', text: JSON.stringify(lastPage) }],
-    })
+    expect(last.structuredContent).toStrictEqual(lastPage)
+    expect(last.isError).toBe(false)
+    expect(last.content).toStrictEqual([
+      { type: 'text', text: JSON.stringify(last.structuredContent) },
+    ])
     expect(runTool).toHaveBeenCalledTimes(2)
     for (const [index, [toolName, signal]] of runTool.mock.calls.entries()) {
       expect(toolName).toBe(name)

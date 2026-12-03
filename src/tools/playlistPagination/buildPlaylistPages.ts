@@ -1,4 +1,5 @@
 import type { ListMyPlaylistsPage } from '#src/tools/listMyPlaylists/schema/structuredContentSchema'
+import type { ListPlaylistItemsPage } from '#src/tools/listPlaylistItems/schema/structuredContentSchema'
 import type {
   PlaylistItemsPageRequest,
   PlaylistPageRequest,
@@ -44,32 +45,28 @@ type PlaylistItemsCursorIdentity =
   | { readonly tool: 'list-my-liked-videos'; readonly channelId: string }
 
 /**
- * Builds an ordered page of items and encodes its next cursor when YouTube supplies a token.
+ * Encodes the next cursor for a playlist items page or a Liked videos page.
  *
- * @param page - Ordered items and next page token parsed from playlistItems.list.
+ * @param nextPageToken - Token returned by YouTube, or null on the last page.
  * @param request - Playlist ID and page settings used to retrieve this page.
  * @param identity - Tool name and channel ID for the cursor, including null for API key access.
- * @returns The playlist ID, items in response order, and a cursor or null on the final page.
+ * @returns A cursor for the next page, or null on the final page.
  * @throws A ZodError if the next cursor's fields fail validation.
  */
-const buildItemsPage = (
-  page: PlaylistItemsApiPage,
+const buildItemsNextCursor = (
+  nextPageToken: string | null,
   request: PlaylistItemsPageRequest,
   identity: PlaylistItemsCursorIdentity,
-): PlaylistItemsPage => ({
-  playlistId: request.playlistId,
-  items: page.items,
-  nextCursor:
-    page.nextPageToken === null
-      ? null
-      : encodePlaylistCursor({
-          version: 1,
-          ...identity,
-          playlistId: request.playlistId,
-          pageSize: request.pageSize,
-          pageToken: page.nextPageToken,
-        }),
-})
+): string | null =>
+  nextPageToken === null
+    ? null
+    : encodePlaylistCursor({
+        version: 1,
+        ...identity,
+        playlistId: request.playlistId,
+        pageSize: request.pageSize,
+        pageToken: nextPageToken,
+      })
 
 /**
  * Builds the public page of items from one playlist.
@@ -77,14 +74,22 @@ const buildItemsPage = (
  * @param page - Ordered items and next page token parsed from playlistItems.list.
  * @param request - Normalized playlist ID and page settings for this request.
  * @param channelId - Channel ID for an OAuth request, or null if this page was retrieved with an API key.
- * @returns The playlist ID, ordered items, and a cursor, or a null cursor on the final page.
+ * @returns The playlist ID, ordered entries with their IDs and positions, and the next cursor
+ * (null on the final page).
  * @throws A ZodError if the next cursor's fields fail validation.
  */
 export const buildPlaylistItemsPage = (
   page: PlaylistItemsApiPage,
   request: PlaylistItemsPageRequest,
   channelId: string | null,
-): PlaylistItemsPage => buildItemsPage(page, request, { tool: 'list-playlist-items', channelId })
+): ListPlaylistItemsPage => ({
+  playlistId: request.playlistId,
+  items: page.items,
+  nextCursor: buildItemsNextCursor(page.nextPageToken, request, {
+    tool: 'list-playlist-items',
+    channelId,
+  }),
+})
 
 /**
  * Builds the public page of Liked videos for the selected channel.
@@ -92,11 +97,19 @@ export const buildPlaylistItemsPage = (
  * @param page - Ordered items and next page token parsed from playlistItems.list.
  * @param request - Verified Liked videos playlist ID and page settings used for this request.
  * @param channelId - ID of the OAuth channel used to retrieve the items.
- * @returns The Liked videos playlist ID, ordered items, and a cursor or null on the final page.
+ * @returns The Liked videos playlist ID, ordered video IDs and titles, and the next cursor
+ * (null on the final page).
  * @throws A ZodError if the next cursor's fields fail validation.
  */
 export const buildMyLikedVideosPage = (
   page: PlaylistItemsApiPage,
   request: PlaylistItemsPageRequest,
   channelId: string,
-): PlaylistItemsPage => buildItemsPage(page, request, { tool: 'list-my-liked-videos', channelId })
+): PlaylistItemsPage => ({
+  playlistId: request.playlistId,
+  items: page.items.map(({ videoId, title }) => ({ videoId, title })),
+  nextCursor: buildItemsNextCursor(page.nextPageToken, request, {
+    tool: 'list-my-liked-videos',
+    channelId,
+  }),
+})

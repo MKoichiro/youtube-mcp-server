@@ -9,7 +9,7 @@ export const registerListPlaylistItemsSuite = {
       title: 'publishes the read-only playlist items tool before Google is connected',
       condition: 'An MCP client lists the registered tools.',
       expectedResult:
-        'The tool explains public reading without login, the eligible first-page OAuth retry, and how pagination preserves authentication, publishes the first-page and continuation inputs and the page schema, and does not start the runner or read authorization.',
+        'The tool explains public reading without login, the eligible first-page OAuth retry, and how pagination preserves authentication, publishes the first-page and continuation inputs and a page schema requiring the video ID, title, playlist item ID and position in each row, and does not start the runner or read authorization.',
     },
     pages: {
       id: 'integration.registerListPlaylistItems.pages',
@@ -17,7 +17,7 @@ export const registerListPlaylistItemsSuite = {
       condition:
         'The client requests a playlist with page size three, then passes only the returned cursor.',
       expectedResult:
-        'Both results contain the normalized playlist ID and preserve row order, duplicates and missing values in structured content and JSON text. Both HTTP requests use only the API key and the specified playlist and page size. The runner signal reaches the fetch and the active channel is never read or confirmed.',
+        'Both results have exactly three page keys and four keys per row in structured content and JSON text. The repeated video keeps its two entry IDs. Position zero becomes one, and missing entry IDs and positions become null independently. Both HTTP requests use only the API key and the specified playlist and page size. The runner signal reaches the fetch and the active channel is never read or confirmed.',
       patterns: {
         id: { label: 'raw ID', condition: 'The first call specifies the playlist ID.' },
         url: {

@@ -181,6 +181,10 @@ follow the login command in error `3201`. API key errors and quota limits return
 To continue, pass only the previous `nextCursor` in `cursor`. Each page uses the same authentication method as the
 first successful page. For a channel-authorized read, keep the same channel selected.
 
+In the v1.2.0 development build, each `list-playlist-items` row also includes `playlistItemId` and `playlistPosition`.
+The ID identifies one occurrence of a video, and the position counts from 1 in the full playlist.
+Each field is `null` if YouTube omits its value. Rows in `list-my-liked-videos` contain `videoId` and `title`.
+
 With the v1.1 development build, both stdio and Streamable HTTP list seven tools before Google login.
 After connecting your channel, you can save two of your liked videos to a new playlist.
 

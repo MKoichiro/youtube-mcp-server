@@ -13,10 +13,19 @@ export const parsePlaylistResponsesSuite = {
     },
     items: {
       id: 'unit.parsePlaylistResponses.items',
-      title: 'keeps videos in playlist order using the nested resource ID',
-      condition: 'Repeated and incomplete items include entry IDs and unrelated content details.',
+      title: 'keeps ordered playlist items with distinct item and video IDs',
+      condition:
+        'Repeated rows include opaque item IDs, nested video IDs, zero-based positions, and omitted or null values.',
       expectedResult:
-        'Returns every row, including those with only a title or video ID, uses only the nested video ID and marks the page final.',
+        'Returns four keys per row, maps item and video IDs independently, adds one to each known position, preserves duplicates and empty titles, and returns null for missing fields and the final token.',
+    },
+    largestPosition: {
+      id: 'unit.parsePlaylistResponses.largestPosition',
+      title: 'converts the largest supported zero-based position',
+      condition:
+        'The position is one less than the largest safe integer, the item ID is missing, and there is a next page token.',
+      expectedResult:
+        'Returns the largest safe integer as the one-based position, a null item ID, and the original token.',
     },
     invalidPlaylist: {
       id: 'unit.parsePlaylistResponses.invalidPlaylist',
@@ -53,6 +62,24 @@ export const parsePlaylistResponsesSuite = {
         idType: { label: 'numeric video ID', condition: 'The video ID is a number.' },
         title: { label: 'boolean title', condition: 'The item title is a boolean.' },
         resource: { label: 'invalid resource', condition: 'The resource ID object is a number.' },
+        itemIdEmpty: { label: 'empty item ID', condition: 'The playlist item ID is empty.' },
+        itemIdType: { label: 'numeric item ID', condition: 'The playlist item ID is a number.' },
+        positionNegative: {
+          label: 'negative position',
+          condition: 'The raw position is negative.',
+        },
+        positionFraction: {
+          label: 'fractional position',
+          condition: 'The raw position is fractional.',
+        },
+        positionString: {
+          label: 'string position',
+          condition: 'The raw position is a numeric string.',
+        },
+        positionOverflow: {
+          label: 'unsafe one-based position',
+          condition: 'Adding one to the raw position would exceed the largest safe integer.',
+        },
       },
     },
     emptyPage: {

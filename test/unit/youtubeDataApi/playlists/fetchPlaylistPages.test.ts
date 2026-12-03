@@ -116,7 +116,11 @@ describe('fetchPlaylistPages', () => {
     sdk.mockResolvedValueOnce(sdkResponse)
     const raw = isMine
       ? { items: [{ id: playlistId, contentDetails: { itemCount: 0 } }], nextPageToken: 'next' }
-      : { items: [{ id: 'entry', snippet: { title: '動画', resourceId: { videoId } } }] }
+      : {
+          items: [
+            { id: 'entry', snippet: { position: 8, title: '動画', resourceId: { videoId } } },
+          ],
+        }
     requestApi.mockImplementationOnce(async (call) => {
       expect(await call(sdkOptions)).toBe(sdkResponse)
       return success(raw)
@@ -139,7 +143,7 @@ describe('fetchPlaylistPages', () => {
       : {
           playlistId,
           part: ['snippet'],
-          fields: 'nextPageToken,items(snippet(title,resourceId/videoId))',
+          fields: 'nextPageToken,items(id,snippet(position,title,resourceId/videoId))',
         }
     expect(sdk.mock.calls).toStrictEqual([
       [
@@ -161,7 +165,10 @@ describe('fetchPlaylistPages', () => {
       ok: true,
       data: isMine
         ? { playlists: [{ playlistId, title: null, itemCount: 0 }], nextPageToken: 'next' }
-        : { items: [{ videoId, title: '動画' }], nextPageToken: null },
+        : {
+            items: [{ playlistItemId: 'entry', playlistPosition: 9, videoId, title: '動画' }],
+            nextPageToken: null,
+          },
     })
   })
 
