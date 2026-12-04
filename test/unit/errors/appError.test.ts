@@ -121,6 +121,27 @@ describe('AppError', () => {
     expect(Object.hasOwn(error, 'cause')).toBe(false)
   })
 
+  it(caseTitle(cases.unverifiedPlaylistPrivacy), () => {
+    const params = { reason: 'unverified-playlist-privacy' } as const
+    const error = new AppError('YOUTUBE_RESPONSE_INVALID', { params })
+
+    expect(error.name).toBe('YOUTUBE_RESPONSE_INVALID')
+    expect(error.code).toBe(3006)
+    expect(error.level).toBe('error')
+    expect(error.message).toBe('Could not verify the privacy status of a playlist.')
+    expect(error.params).toBe(params)
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+  })
+
+  it(caseTitle(cases.inheritedPrivacyReason), () => {
+    const params = { details: [] }
+    Object.setPrototypeOf(params, { reason: 'unverified-playlist-privacy' })
+    const error = new AppError('YOUTUBE_RESPONSE_INVALID', { params })
+
+    expect(error.message).toBe('Invalid YouTube API response.')
+    expect(error.params).toBe(params)
+  })
+
   // Provide only the setting name and omit its value from public text and diagnostics.
   it.each(
     caseRows(cases.httpConfigurationFields, {
@@ -219,6 +240,30 @@ describe('AppError', () => {
     expect(error.message).toBe(
       'Invalid playlist cursor. Check the selected channel and restart this tool with its first-page arguments.',
     )
+  })
+
+  it(caseTitle(cases.invalidChannelReference), () => {
+    const error = new AppError('INPUT_INVALID_CHANNEL_REFERENCE')
+    expect(error.name).toBe('INPUT_INVALID_CHANNEL_REFERENCE')
+    expect(error.code).toBe(2009)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe('Pass a YouTube channel ID, an @handle, or a YouTube channel URL.')
+  })
+
+  it.each(
+    caseRows(cases.publicChannelUnavailable, {
+      notFound: 'Channel not found. Check the channel ID, handle, or URL',
+      closed: 'The requested channel is closed',
+      suspended: 'The requested channel is suspended',
+    } as const),
+  )('$name', ({ data: reason }) => {
+    const error = new AppError('PUBLIC_CHANNEL_UNAVAILABLE', { params: { reason } })
+
+    expect(error.name).toBe('PUBLIC_CHANNEL_UNAVAILABLE')
+    expect(error.code).toBe(3235)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(`${reason}.`)
+    expect(error.params).toStrictEqual({ reason })
   })
 
   it.each(

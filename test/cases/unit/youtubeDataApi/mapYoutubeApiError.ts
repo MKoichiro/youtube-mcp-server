@@ -321,6 +321,93 @@ export const mapYoutubeApiErrorSuite = {
         },
       },
     },
+    publicChannelLookup: {
+      id: 'unit.mapYoutubeApiError.publicChannelLookup',
+      title: 'classifies a public channel lookup using the server API key',
+      condition: 'An API-key channels.list request receives an HTTP error for a handle lookup.',
+      expectedResult:
+        'Returns the fixed public error with only the HTTP status in params and no upstream message or cause.',
+      patterns: {
+        unauthorized: {
+          label: 'unauthorized without a reason',
+          condition: 'HTTP 401 contains no structured reason.',
+          expectedResult: 'Returns API-key authentication error 3008.',
+        },
+        invalidKey: {
+          label: 'invalid API key',
+          condition: 'HTTP 400 contains keyInvalid.',
+          expectedResult: 'Returns API-key authentication error 3008.',
+        },
+        quota: {
+          label: 'quota exceeded together with an invalid key',
+          condition: 'HTTP 403 contains keyInvalid and quotaExceeded.',
+          expectedResult: 'Returns quota error 3007.',
+        },
+      },
+    },
+    publicChannelUnavailable: {
+      id: 'unit.mapYoutubeApiError.publicChannelUnavailable',
+      title: 'classifies an explicit channel rejection only for public channel requests',
+      condition:
+        'The same structured rejection is passed to API-key channel and playlist listings and to other request contexts.',
+      expectedResult:
+        'Public channel requests return 3235 with only the fixed reason. OAuth, playlist item and generic API-key requests keep their HTTP or permission classification.',
+      patterns: {
+        missing: { label: 'missing channel', condition: 'HTTP 404 contains channelNotFound.' },
+        closed: { label: 'closed channel', condition: 'HTTP 403 contains channelClosed.' },
+        suspended: { label: 'suspended channel', condition: 'HTTP 403 contains channelSuspended.' },
+      },
+    },
+    publicChannelFallback: {
+      id: 'unit.mapYoutubeApiError.publicChannelFallback',
+      title: 'preserves common errors for public channel requests',
+      condition:
+        'API-key channel and playlist listings receive a misleading message and the given structured reasons.',
+      expectedResult:
+        'Uses the existing classification with the actual HTTP status and no upstream cause.',
+      patterns: {
+        wrongForbidden: {
+          label: 'not found on HTTP 403',
+          condition: 'Only channelNotFound is present.',
+          expectedResult: 'Returns permission error 3009.',
+        },
+        wrongNotFound: {
+          label: 'closed on HTTP 404',
+          condition: 'Only channelClosed is present.',
+          expectedResult: 'Returns HTTP error 3003.',
+        },
+        noReason: {
+          label: 'message without a reason',
+          condition: 'HTTP 404 mentions channelNotFound only in the message.',
+          expectedResult: 'Returns HTTP error 3003.',
+        },
+        quota: {
+          label: 'quota takes precedence',
+          condition: 'HTTP 403 includes channelClosed and quotaExceeded.',
+          expectedResult: 'Returns quota error 3007.',
+        },
+        rate: {
+          label: 'rate limit takes precedence',
+          condition: 'HTTP 403 includes channelClosed and rateLimitExceeded.',
+          expectedResult: 'Returns rate error 3011.',
+        },
+        auth: {
+          label: 'API key takes precedence',
+          condition: 'HTTP 403 includes channelClosed and keyInvalid.',
+          expectedResult: 'Returns authentication error 3008.',
+        },
+        config: {
+          label: 'API configuration takes precedence',
+          condition: 'HTTP 403 includes channelClosed and SERVICE_DISABLED.',
+          expectedResult: 'Returns permission error 3009.',
+        },
+        server: {
+          label: 'server failure takes precedence',
+          condition: 'HTTP 503 includes channelClosed.',
+          expectedResult: 'Returns server error 3010.',
+        },
+      },
+    },
     playlistFallback: {
       id: 'unit.mapYoutubeApiError.playlistFallback',
       title: 'uses the appropriate HTTP or permission error for listing requests',

@@ -19,6 +19,25 @@ export const createAppErrorClassSuite = {
       expectedResult:
         'Constructor names and instance levels are inferred as the exact literal unions from each definition.',
     },
+    messageSelection: {
+      id: 'unit.createAppError.messageSelection',
+      title: 'interpolates the template selected for the supplied params',
+      condition: 'A read error defines a default template and a selector for a locked resource.',
+      expectedResult:
+        'Formats the chosen template with the original params and retains their reference.',
+      patterns: {
+        selected: {
+          label: 'alternative template',
+          condition: 'The selector returns a template with a resource placeholder.',
+          expectedResult: 'Formats the alternative template as Unlock archive first.',
+        },
+        fallback: {
+          label: 'default template',
+          condition: 'The selector returns undefined for a resource that is not locked.',
+          expectedResult: 'Formats the default template as Cannot read archive.',
+        },
+      },
+    },
     missingPlaceholder: {
       id: 'unit.errors.missingPlaceholder',
       title: 'preserves missing placeholders without inventing parameter values',

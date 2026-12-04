@@ -27,6 +27,7 @@ export type ErrorParams = {
   INPUT_INVALID_TRANSCRIPT_CURSOR: undefined
   INPUT_INVALID_PLAYLIST: undefined
   INPUT_INVALID_PLAYLIST_CURSOR: undefined
+  INPUT_INVALID_CHANNEL_REFERENCE: undefined
   YOUTUBE_TIMEOUT: {
     readonly timeoutMs: number
   }
@@ -36,14 +37,16 @@ export type ErrorParams = {
   }
   YOUTUBE_BODY_ERROR: undefined
   VIDEO_UNAVAILABLE: undefined
-  // The params object is optional, but details is required when it is present.
+  // Supply diagnostic details, a known public reason, or no params.
   YOUTUBE_RESPONSE_INVALID:
     | {
         readonly details: readonly {
           readonly path: string
           readonly message: string
         }[]
+        readonly reason?: never
       }
+    | { readonly reason: 'unverified-playlist-privacy'; readonly details?: never }
     | undefined
   YOUTUBE_QUOTA_EXCEEDED: {
     readonly httpStatus: number
@@ -148,6 +151,12 @@ export type ErrorParams = {
   AUTH_LOGOUT_ABORTED: undefined
   AUTH_WRITE_SCOPE_NOT_GRANTED: undefined
   LIKED_PLAYLIST_ID_UNAVAILABLE: undefined
+  PUBLIC_CHANNEL_UNAVAILABLE: {
+    readonly reason:
+      | 'Channel not found. Check the channel ID, handle, or URL'
+      | 'The requested channel is closed'
+      | 'The requested channel is suspended'
+  }
   PLAYLIST_VIDEO_REJECTED: {
     readonly reason:
       'video not found' | 'already in this playlist' | 'already in another series playlist'
@@ -266,6 +275,11 @@ export const errorConfigs = {
     message:
       'Invalid playlist cursor. Check the selected channel and restart this tool with its first-page arguments.',
   },
+  INPUT_INVALID_CHANNEL_REFERENCE: {
+    code: 2009,
+    level: 'info',
+    message: 'Pass a YouTube channel ID, an @handle, or a YouTube channel URL.',
+  },
   YOUTUBE_TIMEOUT: {
     code: 3001,
     level: 'warn',
@@ -295,8 +309,17 @@ export const errorConfigs = {
   YOUTUBE_RESPONSE_INVALID: {
     code: 3006,
     level: 'error',
-    // Keep individual paths and descriptions in params.details and use a fixed public message.
     message: 'Invalid YouTube API response.',
+    /**
+     * Selects the public message when a playlist in a channel listing has unknown visibility.
+     *
+     * @param params - Diagnostic details, a known public reason, or an empty object.
+     * @returns The fixed privacy message for that reason, or undefined to use the default template.
+     */
+    selectMessage: (params) =>
+      Object.hasOwn(params, 'reason') && params.reason === 'unverified-playlist-privacy'
+        ? 'Could not verify the privacy status of a playlist.'
+        : undefined,
   },
   YOUTUBE_QUOTA_EXCEEDED: {
     code: 3007,
@@ -610,6 +633,11 @@ export const errorConfigs = {
     level: 'info',
     message:
       'The YouTube API did not provide a Liked videos playlist ID for the selected channel. Check Liked videos on YouTube.',
+  },
+  PUBLIC_CHANNEL_UNAVAILABLE: {
+    code: 3235,
+    level: 'info',
+    message: '{reason}.',
   },
   PLAYLIST_VIDEO_REJECTED: {
     code: 3301,
