@@ -36,6 +36,19 @@ import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
 
 const cases = httpTransportSuite.cases
 const protocols = { legacy: 'legacy', modern: 'modern' } as const
+const publishedNames = [
+  'add-videos-to-playlist',
+  'create-playlist',
+  'delete-playlist',
+  'get-video-info',
+  'get-video-transcript',
+  'list-channel-playlists',
+  'list-my-liked-videos',
+  'list-my-playlists',
+  'list-playlist-items',
+  'remove-videos-from-playlist',
+  'update-playlist',
+]
 const requestOptions = { timeout: 3_000 }
 const config = {
   port: 0,
@@ -193,15 +206,7 @@ describe('HTTP transport', () => {
       name: SERVER_INFO.NAME,
       version: SERVER_INFO.VERSION,
     })
-    expect(tools.map((tool) => tool.name).sort()).toEqual([
-      'add-videos-to-playlist',
-      'create-playlist',
-      'get-video-info',
-      'get-video-transcript',
-      'list-my-liked-videos',
-      'list-my-playlists',
-      'list-playlist-items',
-    ])
+    expect(tools.map((tool) => tool.name).sort()).toEqual(publishedNames)
     expect(tools.find((tool) => tool.name === 'get-video-info')).toMatchObject({
       name: 'get-video-info',
       annotations: { readOnlyHint: true },
@@ -272,6 +277,45 @@ describe('HTTP transport', () => {
         required: ['playlistId', 'playlistUrl', 'items', 'stopReason'],
       },
     })
+    expect(tools.find((tool) => tool.name === 'list-channel-playlists')).toMatchObject({
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        if: { required: ['cursor'] },
+        then: { maxProperties: 1 },
+        else: { required: ['channel'] },
+      },
+      outputSchema: { type: 'object', required: ['channelId', 'playlists', 'nextCursor'] },
+    })
+    const destructive = { readOnlyHint: false, destructiveHint: true }
+    expect(tools.find((tool) => tool.name === 'remove-videos-from-playlist')).toMatchObject({
+      annotations: destructive,
+      inputSchema: { required: ['playlist', 'playlistItemIds'] },
+      outputSchema: { type: 'object', required: ['playlistId', 'items', 'stopReason'] },
+    })
+    expect(tools.find((tool) => tool.name === 'update-playlist')).toMatchObject({
+      annotations: destructive,
+      inputSchema: { required: ['playlist'], minProperties: 2 },
+      outputSchema: {
+        type: 'object',
+        oneOf: [
+          { properties: { status: { const: 'updated' } } },
+          { properties: { status: { enum: ['notExecuted', 'failed'] } } },
+          { properties: { status: { const: 'unconfirmed' } } },
+        ],
+      },
+    })
+    expect(tools.find((tool) => tool.name === 'delete-playlist')).toMatchObject({
+      annotations: destructive,
+      inputSchema: { required: ['playlist'], additionalProperties: false },
+      outputSchema: {
+        type: 'object',
+        oneOf: [
+          { properties: { status: { const: 'deleted' } } },
+          { properties: { status: { enum: ['notExecuted', 'failed'] } } },
+          { properties: { status: { const: 'unconfirmed' } } },
+        ],
+      },
+    })
     expect(getActiveChannelClient).not.toHaveBeenCalled()
     expect(youtubeServer.requests).toHaveLength(0)
 
@@ -321,7 +365,8 @@ describe('HTTP transport', () => {
       requestOptions,
     )
     expectMcpErrorContaining(failedLookup, '[3009]')
-    expect((await client.listTools(undefined, requestOptions)).tools).toHaveLength(7)
+    const available = await client.listTools(undefined, requestOptions)
+    expect(available.tools.map((tool) => tool.name).sort()).toEqual(publishedNames)
     expect(youtubeServer.requests).toHaveLength(2)
     expect(factory.mock.calls.every(([context]) => context.era === protocol)).toBe(true)
     const instances = factory.mock.results
@@ -459,7 +504,8 @@ describe('HTTP transport', () => {
     expect(secondEntry.response.destroyed).toBe(false)
     respondWithYoutubeVideo(secondEntry.request, secondEntry.response)
     expect((await secondPending).isError).toBe(false)
-    expect((await second.listTools(undefined, requestOptions)).tools).toHaveLength(7)
+    const available = await second.listTools(undefined, requestOptions)
+    expect(available.tools.map((tool) => tool.name).sort()).toEqual(publishedNames)
     expect(youtubeServer.requests).toHaveLength(2)
     expect(lifecycle.stopping).toBe(false)
     expect(onServerError).not.toHaveBeenCalled()

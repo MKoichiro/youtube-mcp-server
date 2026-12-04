@@ -1,6 +1,7 @@
 import { authCliSuite } from './e2e/authCli.ts'
 import { httpSuite } from './e2e/http.ts'
 import { httpShutdownSuite } from './e2e/httpShutdown.ts'
+import { playlistManagementSuite } from './e2e/playlistManagement.ts'
 import { serverSuite } from './e2e/server.ts'
 import { shutdownSuite } from './e2e/shutdown.ts'
 import type { CaseCatalog } from './types.ts'
@@ -10,6 +11,7 @@ export const e2eCases = {
   authCli: authCliSuite,
   http: httpSuite,
   httpShutdown: httpShutdownSuite,
+  playlistManagement: playlistManagementSuite,
   server: serverSuite,
   shutdown: shutdownSuite,
 } as const satisfies CaseCatalog

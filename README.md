@@ -198,7 +198,12 @@ A successful search always returns `nextCursor: null` and an `inputErrors` array
 Each invalid video reference appears there with its original `input` and an `error` containing `code` and `message`.
 If all references are valid, `inputErrors` is empty even when no entries match.
 
-With the v1.1 development build, both stdio and Streamable HTTP list seven tools before Google login.
+In the v1.2.0 development build, stdio and Streamable HTTP list 11 tools before Google login.
+Use `list-channel-playlists` with a channel ID, @handle, or channel URL to list public playlists with the server API key.
+With write access, you can manage playlists created by the selected channel.
+Use `remove-videos-from-playlist` to remove entries by `playlistItemId`, `update-playlist` to edit a playlist,
+or `delete-playlist` to delete the entire playlist.
+
 After connecting your channel, you can save two of your liked videos to a new playlist.
 
 1. Call `list-my-liked-videos` with `{}`. Choose two entries from `items` that have a `videoId`.
@@ -242,11 +247,15 @@ If you find YouTube MCP Server useful, you can [support its development on Ko-fi
 - [x] Create a playlist on your channel.
 - [x] Add videos to one of your playlists or to Liked videos.
 
+**Added in the v1.2.0 development build**
+
+- [x] List a channel’s public playlists by ID, handle, or channel URL.
+- [x] Edit the title, description, or visibility of your playlists.
+- [x] Remove selected entries from a playlist, including a single occurrence of a repeated video.
+- [x] Delete a playlist you created.
+
 **Features I’d like to explore with enough support**
 
-- [ ] Rename your playlists.
-- [ ] Remove selected videos from a playlist.
-- [ ] Delete playlists you no longer need.
 - [ ] Upload a local video to your YouTube channel.
 - [ ] Ask questions about what's on screen in public videos, such as a diagram in a lecture or the steps in a demo.
 

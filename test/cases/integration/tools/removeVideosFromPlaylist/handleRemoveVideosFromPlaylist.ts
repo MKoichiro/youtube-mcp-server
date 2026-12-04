@@ -21,6 +21,14 @@ export const handleRemoveVideosFromPlaylistSuite = {
       expectedResult:
         'Only members receive DELETE, in input order. The first yields failed/3306, the last is removed, absent entries are notFound and the MCP result is successful.',
     },
+    disconnectedAfterFirst: {
+      id: 'integration.handleRemoveVideosFromPlaylist.disconnectedAfterFirst',
+      title: 'preserves the first removal when the second DELETE loses its connection',
+      condition:
+        'The loopback server confirms all three entries, answers the first DELETE with 204, and closes the socket upon receiving the second DELETE.',
+      expectedResult:
+        'Returns removed, unconfirmed (3304), and notExecuted in order. The receiving server records only the first two DELETE requests, once each.',
+    },
     stopped: {
       id: 'integration.handleRemoveVideosFromPlaylist.stopped',
       title: 'returns a partial result after stopping at the second deletion',

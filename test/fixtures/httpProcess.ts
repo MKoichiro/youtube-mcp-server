@@ -24,7 +24,7 @@ export const parseHttpRecords = (output: string): Record<string, unknown>[] =>
 /**
  * Start an HTTP process and observe its state and exit through IPC and process events.
  *
- * @param options - Optional launch mode, YouTube endpoint, playlist record and initial exit code.
+ * @param options - Optional launch mode, YouTube endpoint, playlist record, request log and initial exit code.
  * Defaults to the application entry point. A playlist record enables the child-local Google response fixture.
  * @returns The child, captured output, wait operations and cleanup function.
  */
@@ -33,6 +33,7 @@ export const startHttpProcess = (
     mode?: 'entrypoint' | 'youtube' | 'controlled' | 'stalled'
     rootUrl?: string
     playlistRecordPath?: string
+    playlistRequestsPath?: string
     exitCode?: number
   } = {},
 ) => {
@@ -64,6 +65,7 @@ export const startHttpProcess = (
         HTTP_ALLOWED_HOSTS: 'localhost,127.0.0.1,[::1]',
         HTTP_ALLOWED_ORIGINS: 'localhost,127.0.0.1,[::1]',
         PLAYLIST_TEST_RECORD: options.playlistRecordPath,
+        PLAYLIST_TEST_REQUESTS: options.playlistRequestsPath,
         HTTP_FIXTURE_MODE: mode,
         HTTP_FIXTURE_ROOT_URL: options.rootUrl ?? '',
         HTTP_FIXTURE_EXIT_CODE: options.exitCode?.toString() ?? '',

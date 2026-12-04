@@ -24,12 +24,14 @@ import { createMcpServerSuite } from './integration/server/createMcpServer.ts'
 import { registerAddVideosToPlaylistSuite } from './integration/tools/addVideosToPlaylist/registerAddVideosToPlaylist.ts'
 import { registerCreatePlaylistSuite } from './integration/tools/createPlaylist/registerCreatePlaylist.ts'
 import { handleDeletePlaylistSuite } from './integration/tools/deletePlaylist/handleDeletePlaylist.ts'
+import { registerDeletePlaylistSuite } from './integration/tools/deletePlaylist/registerDeletePlaylist.ts'
 import { getVideoInfoCancellationSuite } from './integration/tools/getVideoInfo/getVideoInfoCancellation.ts'
 import { handleGetVideoInfoSuite } from './integration/tools/getVideoInfo/handleGetVideoInfo.ts'
 import { registerGetVideoInfoSuite } from './integration/tools/getVideoInfo/registerGetVideoInfo.ts'
 import { registerGetVideoTranscriptSuite } from './integration/tools/getVideoTranscript/registerGetVideoTranscript.ts'
 import { transcriptPaginationSuite } from './integration/tools/getVideoTranscript/transcriptPagination.ts'
 import { handleListChannelPlaylistsSuite } from './integration/tools/listChannelPlaylists/handleListChannelPlaylists.ts'
+import { registerListChannelPlaylistsSuite } from './integration/tools/listChannelPlaylists/registerListChannelPlaylists.ts'
 import { handleListMyLikedVideosSuite } from './integration/tools/listMyLikedVideos/handleListMyLikedVideos.ts'
 import { registerListMyLikedVideosSuite } from './integration/tools/listMyLikedVideos/registerListMyLikedVideos.ts'
 import { registerListMyPlaylistsSuite } from './integration/tools/listMyPlaylists/registerListMyPlaylists.ts'
@@ -38,7 +40,9 @@ import { registerListPlaylistItemsSuite } from './integration/tools/listPlaylist
 import { playlistPaginationSuite } from './integration/tools/playlistPagination/playlistPagination.ts'
 import { registerToolCancellationSuite } from './integration/tools/registerToolCancellation.ts'
 import { handleRemoveVideosFromPlaylistSuite } from './integration/tools/removeVideosFromPlaylist/handleRemoveVideosFromPlaylist.ts'
+import { registerRemoveVideosFromPlaylistSuite } from './integration/tools/removeVideosFromPlaylist/registerRemoveVideosFromPlaylist.ts'
 import { handleUpdatePlaylistSuite } from './integration/tools/updatePlaylist/handleUpdatePlaylist.ts'
+import { registerUpdatePlaylistSuite } from './integration/tools/updatePlaylist/registerUpdatePlaylist.ts'
 import { connectLegacyHttpSessionSuite } from './integration/transport/connectLegacyHttpSession.ts'
 import { createRoutedMcpHttpHandlerSuite } from './integration/transport/createRoutedMcpHttpHandler.ts'
 import { httpTransportSuite } from './integration/transport/http.ts'
@@ -92,12 +96,16 @@ export const integrationCases = {
   handleUpdatePlaylist: handleUpdatePlaylistSuite,
   registerAddVideosToPlaylist: registerAddVideosToPlaylistSuite,
   registerCreatePlaylist: registerCreatePlaylistSuite,
+  registerDeletePlaylist: registerDeletePlaylistSuite,
   registerGetVideoInfo: registerGetVideoInfoSuite,
   registerGetVideoTranscript: registerGetVideoTranscriptSuite,
+  registerListChannelPlaylists: registerListChannelPlaylistsSuite,
   registerListMyLikedVideos: registerListMyLikedVideosSuite,
   registerListMyPlaylists: registerListMyPlaylistsSuite,
   registerListPlaylistItems: registerListPlaylistItemsSuite,
+  registerRemoveVideosFromPlaylist: registerRemoveVideosFromPlaylistSuite,
   registerToolCancellation: registerToolCancellationSuite,
+  registerUpdatePlaylist: registerUpdatePlaylistSuite,
   transcriptPagination: transcriptPaginationSuite,
   playlistPagination: playlistPaginationSuite,
   connectLegacyHttpSession: connectLegacyHttpSessionSuite,

@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs'
 import { Server } from 'node:http'
 import type { Readable } from 'node:stream'
 
@@ -32,6 +33,17 @@ const notify = (message: object, disconnect = false): void => {
 // eslint-disable-next-line @typescript-eslint/unbound-method
 const originalListen = Server.prototype.listen
 Server.prototype.listen = function (this: Server): Server {
+  const requestsPath = process.env.PLAYLIST_TEST_REQUESTS
+  if (requestsPath) {
+    // Capture the protocol header received by the real HTTP server, without recording bodies.
+    this.on('request', (request) => {
+      const version = request.headers['mcp-protocol-version']
+      if (request.method === 'POST') {
+        const header = typeof version === 'string' ? version : 'missing'
+        appendFileSync(requestsPath + '.protocol', header + '\n')
+      }
+    })
+  }
   this.once('listening', () => {
     const address = this.address()
     if (address === null || typeof address === 'string') {

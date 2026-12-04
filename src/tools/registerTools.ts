@@ -3,12 +3,16 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { registerAddVideosToPlaylist } from './addVideosToPlaylist/registerAddVideosToPlaylist.ts'
 import { registerCreatePlaylist } from './createPlaylist/registerCreatePlaylist.ts'
 import type { ToolDependencies } from './createToolDependencies.ts'
+import { registerDeletePlaylist } from './deletePlaylist/registerDeletePlaylist.ts'
 import { registerGetVideoInfo } from './getVideoInfo/registerGetVideoInfo.ts'
 import { registerGetVideoTranscript } from './getVideoTranscript/registerGetVideoTranscript.ts'
+import { registerListChannelPlaylists } from './listChannelPlaylists/registerListChannelPlaylists.ts'
 import { registerListMyLikedVideos } from './listMyLikedVideos/registerListMyLikedVideos.ts'
 import { registerListMyPlaylists } from './listMyPlaylists/registerListMyPlaylists.ts'
 import { registerListPlaylistItems } from './listPlaylistItems/registerListPlaylistItems.ts'
+import { registerRemoveVideosFromPlaylist } from './removeVideosFromPlaylist/registerRemoveVideosFromPlaylist.ts'
 import { createToolRunner } from './runTool.ts'
+import { registerUpdatePlaylist } from './updatePlaylist/registerUpdatePlaylist.ts'
 
 /**
  * Registers every public tool on one MCP instance, using a shared {@link createToolRunner} to track all executions.
@@ -36,8 +40,12 @@ export const registerTools = (
     runTool,
   )
   registerListMyLikedVideos(server, dependencies.getActiveChannelClient, runTool)
+  registerListChannelPlaylists(server, dependencies.youtubeClient, runTool)
   registerCreatePlaylist(server, dependencies.getActiveChannelClient, runTool)
   registerAddVideosToPlaylist(server, dependencies.getActiveChannelClient, runTool)
+  registerRemoveVideosFromPlaylist(server, dependencies.getActiveChannelClient, runTool)
+  registerUpdatePlaylist(server, dependencies.getActiveChannelClient, runTool)
+  registerDeletePlaylist(server, dependencies.getActiveChannelClient, runTool)
 
   return waitForTools
 }

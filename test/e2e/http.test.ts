@@ -24,26 +24,36 @@ const requestOptions = { timeout: 3_000 }
 const startupRequestOptions = { timeout: 15_000 }
 
 /**
- * Check discovery and playlist calls before linking, with a read-only grant, and with a writable grant.
+ * Check discovery and the existing tools before linking, with a read-only grant, and with a writable grant.
  * @param client - MCP client connected to the built CLI.
  * @param recordPath - Path to the child process's dummy store record, created by the parent test.
+ * @param protocol - MCP version used for the transport-specific video information result shape.
  * @returns The tools advertised by the initial list request, after all checks finish.
  */
-const expectPlaylistToolContract = async (client: Client, recordPath: string) => {
+const expectPlaylistToolContract = async (
+  client: Client,
+  recordPath: string,
+  protocol: '2025-11-25' | '2026-07-28',
+) => {
   const result = await client.listTools(undefined, requestOptions)
   const read = { readOnlyHint: true }
   const write = { readOnlyHint: false, idempotentHint: false }
-  expect(result.tools).toHaveLength(7)
+  const destructive = { readOnlyHint: false, destructiveHint: true }
+  expect(result.tools).toHaveLength(11)
   expect(
     Object.fromEntries(result.tools.map(({ name, annotations }) => [name, annotations])),
   ).toEqual({
     'get-video-info': read,
     'get-video-transcript': read,
+    'list-channel-playlists': read,
     'list-my-liked-videos': read,
     'list-my-playlists': read,
     'list-playlist-items': read,
     'create-playlist': write,
     'add-videos-to-playlist': write,
+    'remove-videos-from-playlist': destructive,
+    'update-playlist': destructive,
+    'delete-playlist': destructive,
   })
   expect(result.tools.find(({ name }) => name === 'list-playlist-items')).toMatchObject({
     inputSchema: {
@@ -53,6 +63,27 @@ const expectPlaylistToolContract = async (client: Client, recordPath: string) =>
     },
     outputSchema: { type: 'object' },
   })
+  const input = 'not-a-valid-video'
+  const inputError = {
+    code: 2001,
+    message: 'Expected a YouTube video URL or an 11-character video ID.',
+  }
+  const invalidVideo = await client.callTool(
+    { name: 'get-video-info', arguments: { videos: [{ video: input }] } },
+    requestOptions,
+  )
+  const rows = [{ input, result: null, error: inputError }]
+  expect(invalidVideo.isError).toBe(false)
+  expect(invalidVideo.structuredContent).toStrictEqual(
+    protocol === '2025-11-25' ? { result: rows } : rows,
+  )
+  expect(invalidVideo.content).toStrictEqual([{ type: 'text', text: JSON.stringify(rows) }])
+
+  const invalidTranscript = await client.callTool(
+    { name: 'get-video-transcript', arguments: { video: input } },
+    requestOptions,
+  )
+  expectMcpErrorContaining(invalidTranscript, `${inputError.message} [2001]`)
   const playlist = 'PL-test'
   const video = YTF.VIDEO_ID.DEFAULT
   const loginError = {
@@ -447,7 +478,7 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
     })
     try {
       await client.connect(transport, { timeout: 15_000 })
-      await expectPlaylistToolContract(client, recordPath)
+      await expectPlaylistToolContract(client, recordPath, '2025-11-25')
     } finally {
       try {
         await client.close()
@@ -458,15 +489,21 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
   })
 
   // Verify CLI selection and HTTP runner wiring over an actual MCP connection.
-  it(caseTitle(cases.commonEntrypoint), async () => {
+  it.each([
+    { name: caseTitle(cases.commonEntrypoint), protocol: '2025-11-25' },
+    { name: caseTitle(cases.modernPlaylistContract), protocol: '2026-07-28' },
+  ] as const)('$name', async ({ protocol }) => {
     await using directory = await mkdtempDisposable(join(tmpdir(), 'youtube-mcp-playlists-'))
     const recordPath = join(directory.path, 'record.json')
     const server = startHttpProcess({ playlistRecordPath: recordPath })
-    const client = new Client({ name: 'http-entrypoint-e2e', version: '1.0.0' })
+    const client = new Client(
+      { name: 'http-entrypoint-e2e', version: '1.0.0' },
+      { versionNegotiation: { mode: protocol === '2025-11-25' ? 'legacy' : { pin: protocol } } },
+    )
     try {
       const endpoint = await server.endpoint()
       await client.connect(new StreamableHTTPClientTransport(endpoint), { timeout: 15_000 })
-      const tools = await expectPlaylistToolContract(client, recordPath)
+      const tools = await expectPlaylistToolContract(client, recordPath, protocol)
       const tool = tools.find((entry) => entry.name === 'get-video-info')
 
       expect(client.getServerVersion()).toMatchObject({
@@ -478,7 +515,9 @@ describe('HTTP and common CLI startup', { timeout: 20_000 }, () => {
         required: ['videos'],
         properties: { videos: { type: 'array' } },
       })
-      expect(tool?.outputSchema).toMatchObject({ type: 'object' })
+      expect(tool?.outputSchema).toMatchObject({
+        type: protocol === '2025-11-25' ? 'object' : 'array',
+      })
       const records = await server.waitForRecords('server.started', 1)
       expect(records[0]).toMatchObject({
         variables: { host: '127.0.0.1', port: Number(endpoint.port), path: '/mcp' },

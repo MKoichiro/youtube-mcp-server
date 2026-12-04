@@ -7,11 +7,46 @@ export const createMcpServerSuite = {
     publishedTools: {
       id: 'integration.createMcpServer.publishedTools',
       title:
-        'publishes server information and all seven registered tools without reading authorization or requesting YouTube',
+        'publishes server information and all eleven registered tools without reading authorization or requesting YouTube',
       condition:
         'A factory-created server connects to a real MCP client through an in-memory transport, and the client lists tools.',
       expectedResult:
-        'The client sees the configured server information, five read-only tools and two non-idempotent write tools with their inputs and outputs, including both the regular page and filtered playlist item schemas. Listing tools starts no authorization, metadata or subtitle retrieval.',
+        'The client sees the configured server information, six read-only and five write tools, including three destructive tools. Their input and output schemas cover public channel playlists, both regular and filtered playlist items, and status-specific management results. Listing tools starts no authorization, metadata or subtitle retrieval.',
+    },
+    publishedInput: {
+      id: 'integration.createMcpServer.publishedInput',
+      title: 'applies the input contract advertised by the complete server',
+      condition:
+        'A client checks paired inputs against the schema from tools/list and calls the same tool with both. References are intentionally invalid so accepted shapes can be distinguished from SDK rejection without reading YouTube.',
+      expectedResult:
+        'The advertised schema accepts the first shape and rejects the second. The first call returns its application-level reference or cursor error, and the second returns an SDK input validation error. Neither reads authorization.',
+      patterns: {
+        regular: { label: 'regular item page', condition: 'The page size is one or zero.' },
+        match: {
+          label: 'filtered item search',
+          condition: 'The search includes match alone or combines it with pageSize.',
+        },
+        channel: {
+          label: 'channel first page',
+          condition: 'The channel is passed with a page size or with a cursor.',
+        },
+        continuation: {
+          label: 'channel continuation',
+          condition: 'A cursor is supplied alone or with a page size.',
+        },
+        remove: {
+          label: 'entry removal',
+          condition: 'The entry ID array contains one entry or is empty.',
+        },
+        update: {
+          label: 'playlist update',
+          condition: 'The playlist reference includes an empty description edit or no edits.',
+        },
+        delete: {
+          label: 'playlist deletion',
+          condition: 'The playlist is supplied alone or with an extra list of entry IDs.',
+        },
+      },
     },
     sharedTranscript: {
       id: 'integration.createMcpServer.sharedTranscript',
@@ -46,6 +81,18 @@ export const createMcpServerSuite = {
           label: 'playlist creation',
           condition: 'The create-playlist request is waiting for write access.',
         },
+        remove: {
+          label: 'entry removal',
+          condition: 'The remove-videos-from-playlist request is waiting for write access.',
+        },
+        update: {
+          label: 'playlist update',
+          condition: 'The update-playlist request is waiting for write access.',
+        },
+        delete: {
+          label: 'playlist deletion',
+          condition: 'The delete-playlist request is waiting for write access.',
+        },
         add: {
           label: 'video addition',
           condition: 'The add-videos-to-playlist request is waiting for write access.',
@@ -66,7 +113,7 @@ export const createMcpServerSuite = {
       condition:
         'Two factory-created servers share a lifecycle and YouTube client; one has a pending tool call while the other closes, and SDK rejection is held until explicitly released after lifecycle shutdown.',
       expectedResult:
-        'Closing the idle server leaves the active request and all seven tools accessible on the remaining connection. Lifecycle shutdown aborts the request and waits for tool cleanup without a runtime error.',
+        'Closing the idle server leaves the active request and all eleven tools accessible on the remaining connection. Lifecycle shutdown aborts the request and waits for tool cleanup without a runtime error.',
     },
   },
 } as const satisfies CaseSuite
