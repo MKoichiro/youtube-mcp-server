@@ -43,6 +43,17 @@ const swapped = {
   snippet: { ...english, defaultLanguage: 'en' },
   localizations: { ja: { title: snippet.title, description: 'Updated notes' }, fr: french },
 }
+const frenchOriginal = {
+  id,
+  snippet: { ...french, defaultLanguage: 'fr' },
+  localizations: { en: english, ja: { title: snippet.title, description: snippet.description } },
+}
+const frenchWithEmptyDescription = { ...french, description: '' }
+const returnedFrenchOriginal = {
+  ...frenchOriginal,
+  snippet: { ...frenchOriginal.snippet, description: '' },
+  localizations: { ...frenchOriginal.localizations, fr: frenchWithEmptyDescription },
+}
 const added = { id, snippet, localizations: { fr: french } }
 const visibilityWithTranslations = {
   id,
@@ -154,6 +165,18 @@ describe('updatePlaylist', () => {
         expected: swapped,
         returned: swapped,
       },
+      promoteWithoutDescription: {
+        current: translated,
+        edits: { originalLanguage: 'FR' },
+        expected: frenchOriginal,
+        returned: returnedFrenchOriginal,
+      },
+      restoreWithoutDescription: {
+        current: { etag, ...returnedFrenchOriginal },
+        edits: { originalLanguage: 'ja' },
+        expected: { id, snippet, localizations: { en: english, fr: frenchWithEmptyDescription } },
+        returned: { id, snippet, localizations: translations },
+      },
       translatedVisibility: {
         current: { ...translated, status: { podcastStatus: 'enabled' } },
         edits: { privacyStatus: 'unlisted' },
@@ -216,6 +239,24 @@ describe('updatePlaylist', () => {
 
     expect(result).toMatchObject({ status: 'notExecuted', error: { code } })
     expect(send).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.relabelWithNewTranslation), async () => {
+    const current = { id, etag, snippet: { title: snippet.title, defaultLanguage: 'ja' } }
+    const edits = { originalLanguage: 'de', targetLanguage: 'ja', title: 'Japanese title' }
+    const expected = {
+      id,
+      snippet: { title: snippet.title, defaultLanguage: 'de' },
+      localizations: { ja: { title: edits.title } },
+    }
+    send.mockResolvedValueOnce(
+      Response.json({ ...expected, snippet: { ...expected.snippet, description: '' } }),
+    )
+
+    const result = await updatePlaylist(current, edits, channel, new AbortController().signal)
+
+    expect(result).toMatchObject({ status: 'unconfirmed', error: { code: 3304 } })
+    expectSingleUpdate(expected)
   })
 
   it(caseTitle(cases.lostTranslation), async () => {

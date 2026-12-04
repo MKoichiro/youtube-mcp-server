@@ -152,4 +152,75 @@ describe('matchesPlaylistUpdateText', () => {
   )('$name', ({ data: { sent, response, edit, matches } }) => {
     expect(matchesPlaylistUpdateText(sent, response, edit)).toBe(matches)
   })
+
+  const swap = {
+    snippet: withoutDescription,
+    localizations: { 'en-US': blankEnglish, fr: { title: 'Cours' } },
+  }
+  const savedSwap = {
+    snippet: blankOriginal,
+    localizations: {
+      'EN-us': english,
+      JA: { title: japanese.title, description: '' },
+      fr: { title: 'Cours' },
+    },
+  }
+
+  it.each(
+    caseRows(cases.swappedDescriptions, {
+      bothMoved: { sent: swap, response: savedSwap, matches: true },
+      withoutDisplayCopy: {
+        sent: {
+          snippet: blankOriginal,
+          localizations: { 'en-US': english, fr: { title: 'Cours' } },
+        },
+        response: { snippet: withoutDescription, localizations: swap.localizations },
+        matches: true,
+      },
+      thirdLanguage: {
+        sent: swap,
+        response: {
+          ...savedSwap,
+          localizations: { ...savedSwap.localizations, fr: { title: 'Cours', description: '' } },
+        },
+        matches: false,
+      },
+      lostNewOriginal: {
+        sent: { ...swap, snippet: { ...swap.snippet, description: ' \n ' } },
+        response: savedSwap,
+        matches: false,
+      },
+      lostFormerOriginal: {
+        sent: {
+          ...swap,
+          localizations: { ...swap.localizations, 'en-US': { ...english, description: 'Notes' } },
+        },
+        response: savedSwap,
+        matches: false,
+      },
+      missingFormerOriginal: {
+        sent: swap,
+        response: {
+          ...savedSwap,
+          localizations: { JA: savedSwap.localizations.JA, fr: { title: 'Cours' } },
+        },
+        matches: false,
+      },
+      staleDisplayTitle: {
+        sent: swap,
+        response: {
+          ...savedSwap,
+          localizations: { ...savedSwap.localizations, JA: { title: 'Other', description: '' } },
+        },
+        matches: false,
+      },
+      nullDescription: {
+        sent: swap,
+        response: { ...savedSwap, snippet: { ...blankOriginal, description: null } },
+        matches: false,
+      },
+    }),
+  )('$name', ({ data: { sent, response, matches } }) => {
+    expect(matchesPlaylistUpdateText(sent, response, undefined, 'EN-US')).toBe(matches)
+  })
 })

@@ -16,13 +16,15 @@ export interface PlaylistUpdateBody {
   }
 }
 
-/** Evidence for the dispatched method. Update edits identify an explicitly cleared description. */
+/** Evidence for the dispatched method and for comparing its response with the expected update. */
 export type PlaylistManagementOperation =
   | { readonly method: 'playlistItems.delete' | 'playlists.delete' }
   | {
       readonly method: 'playlists.update'
       readonly body: PlaylistUpdateBody
       readonly edits?: PlaylistTextFields
+      /** Original language before a swap with an existing translation. */
+      readonly swappedFromLanguage?: string
     }
 
 /** The rejection body is internal input to the error mapper. */
@@ -67,21 +69,20 @@ const updatedStatusSchema = z.object({
 /**
  * Checks the ID, text in every language, and any submitted status.
  *
- * @param sent - Resource body passed to the SDK.
+ * @param operation - Submitted update and the information used to compare its text.
  * @param body - Parsed JSON from the update response.
- * @param edits - Requested text edits. Without these, an empty description must remain present.
  * @returns True when the response confirms the submitted values.
  */
 const matchesPlaylistUpdate = (
-  sent: PlaylistUpdateBody,
+  operation: Extract<PlaylistManagementOperation, { method: 'playlists.update' }>,
   body: unknown,
-  edits?: PlaylistTextFields,
 ): boolean => {
+  const { body: sent, edits, swappedFromLanguage } = operation
   const parsed = updatedPlaylistSchema.safeParse(body)
   if (
     !parsed.success ||
     parsed.data.id !== sent.id ||
-    !matchesPlaylistUpdateText(sent, body, edits)
+    !matchesPlaylistUpdateText(sent, body, edits, swappedFromLanguage)
   ) {
     return false
   }
@@ -117,7 +118,7 @@ export const classifyPlaylistManagementResponse = (
     method === 'playlists.update' &&
     response.kind === 'response' &&
     response.status === 200 &&
-    matchesPlaylistUpdate(operation.body, response.body, operation.edits)
+    matchesPlaylistUpdate(operation, response.body)
   ) {
     return { kind: 'updated' }
   }

@@ -77,6 +77,29 @@ ESLint の依存方向と構文別の禁止規則は，
 `lib/`・`src/` の禁止方向だけでなく，許可する参照と既存の `../` 禁止も確認します．
 この試験では参照規則を検証し，型情報を必要とする検査は通常の `npm run lint` が担当します．
 
+## 再生リスト管理のテスト
+
+v1.2.0 で追加した収録項目の選択，本人のリストの編集・削除，チャンネルの公開一覧について，テストと実装の対応を示します．
+表のリンク先では，各関数に対してローカルの試験データを使い，次の動作を確かめています．
+
+| ツール                        | 確認する動作                                                                                                                                                        | 対応するテスト                                                                                                                                                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list-playlist-items`         | 各動画の収録候補を全ページから集め，同じ動画を複数回収録していても，各回の `playlistItemId` と 1 から始まる位置を返す．                                             | [listMatchingPlaylistItems](../../../test/integration/tools/listPlaylistItems/listMatchingPlaylistItems.test.ts)                                                                                                                    |
+| `remove-videos-from-playlist` | 並べ替え後も選んだ収録項目だけを外す．2 件目の削除応答が失われた場合は，1 件目の成功，2 件目の結果未確認，残りの未実行を区別する．                                  | [handleRemoveVideosFromPlaylist](../../../test/integration/tools/removeVideosFromPlaylist/handleRemoveVideosFromPlaylist.test.ts)                                                                                                   |
+| `update-playlist`             | 原文・訳の編集で SDK が送った本文と回数を確かめる．説明の消去や原文と訳の入れ替えでは，応答で空の説明が省略されても，他の文言や言語が失われていないことを確かめる． | [updatePlaylist](../../../test/integration/youtubeDataApi/playlists/updatePlaylist.test.ts)，[matchesPlaylistUpdateText](../../../test/unit/youtubeDataApi/playlists/matchesPlaylistUpdateText.test.ts)                             |
+| `delete-playlist`             | 同名の 2 件から指定されたリスト ID だけを削除する．対象を所有していないときは DELETE を送らず，送信後に応答が失われたときは再送しない．                             | [handleDeletePlaylist](../../../test/integration/tools/deletePlaylist/handleDeletePlaylist.test.ts)                                                                                                                                 |
+| `list-channel-playlists`      | API キーで公開分だけを読み，空の途中ページと末尾を区別する．ハンドルに対応するチャンネルがない場合は `3235` を返す．                                                | [handleListChannelPlaylists](../../../test/integration/tools/listChannelPlaylists/handleListChannelPlaylists.test.ts)，[fetchChannelIdForHandle](../../../test/integration/youtubeDataApi/channels/fetchChannelIdForHandle.test.ts) |
+
+[再生リスト管理の E2E テスト](../../../test/e2e/playlistManagement.test.ts) は，ビルド済みのサーバーを stdio と HTTP で起動します．
+HTTP ではプロトコルの `2025-11-25` と `2026-07-28` の両方を使用します．
+YouTube の応答を返すローカルの試験環境で要求を記録し，どの変更が送信され，失敗時に MCP クライアントへどの結果が届くかを確認します．
+
+2026 年 12 月 4 日・5 日の実機試験では，選んだ収録項目を外した後の残りの項目，同名リストの片方を削除した後のもう一方のリスト，
+限定公開に変えた後の原文と訳の説明を，それぞれ別の読み取りで確認しました．
+読み取り専用の連携では，本人のリストを取得でき，編集・削除・収録項目の取り外しはどれも YouTube Data API への要求が 0 回で `3233` を返しました．
+ポッドキャストが有効なリストの公開範囲を変えても有効設定が保たれることは，SDK の結合テストで確認しました．
+実機では準備に必要なカバー画像の登録を YouTube が拒否したため，この条件は未確認です．
+
 ## ケースの説明定義
 
 ケース名・条件・期待する振る舞いの説明は，1 テストファイルに対応する定義を 1 ファイルにまとめます．

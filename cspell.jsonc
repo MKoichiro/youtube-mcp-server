@@ -45,7 +45,11 @@
   // French playlist title used in the translation examples.
   "overrides": [
     {
-      "filename": ["cspell.jsonc", "src/youtubeDataApi/playlists/parsePlaylistForUpdate.ts"],
+      "filename": [
+        "cspell.jsonc",
+        "src/youtubeDataApi/playlists/parsePlaylistForUpdate.ts",
+        "test/unit/youtubeDataApi/playlists/matchesPlaylistUpdateText.test.ts",
+      ],
       "words": ["Cours"],
     },
   ],

@@ -86,7 +86,7 @@ export const matchesPlaylistUpdateTextSuite = {
         unexpectedField: {
           label: 'added empty description',
           condition:
-            'The formerly absent description of the English translation is now an empty string.',
+            'The response adds an empty description to the English translation and the comparison received no swap information.',
         },
         nullEntry: {
           label: 'null translation',
@@ -142,13 +142,61 @@ export const matchesPlaylistUpdateTextSuite = {
         },
       },
     },
+    swappedDescriptions: {
+      id: 'unit.matchesPlaylistUpdateText.swappedDescriptions',
+      title:
+        'checks blank descriptions when an existing translation trades places with the original',
+      condition:
+        'Japanese becomes the original, the former English original moves to a translation, and French stays a translation.',
+      expectedResult: 'Returns false.',
+      patterns: {
+        bothMoved: {
+          label: 'both moved descriptions and the original display copy',
+          condition:
+            'The new original and its display copy return empty strings for an omitted description. The former original translation omits its empty description.',
+          expectedResult: 'Returns true.',
+        },
+        withoutDisplayCopy: {
+          label: 'optional original display copy absent',
+          condition:
+            'The new original omits its empty description and the English translation returns an empty string for an omitted key. The dictionary contains only translations.',
+          expectedResult: 'Returns true.',
+        },
+        thirdLanguage: {
+          label: 'unchanged translation gains an empty field',
+          condition: 'The French translation gains a description key with an empty value.',
+        },
+        lostNewOriginal: {
+          label: 'whitespace in the new original is lost',
+          condition:
+            'The submitted description contains spaces and a newline. The response returns an empty string.',
+        },
+        lostFormerOriginal: {
+          label: 'former original loses a written description',
+          condition: 'The English translation omits its submitted nonempty description.',
+        },
+        missingFormerOriginal: {
+          label: 'former original translation is missing',
+          condition: 'The dictionary omits the English row, including its title.',
+        },
+        staleDisplayTitle: {
+          label: 'original display copy has the wrong title',
+          condition:
+            'The snippet has the expected title, but the Japanese display row has another title.',
+        },
+        nullDescription: {
+          label: 'null description in the new original',
+          condition: 'The new original returns a null description for an omitted key.',
+        },
+      },
+    },
     clear: {
       id: 'unit.matchesPlaylistUpdateText.clear',
       title: 'distinguishes an explicit clear from a preserved empty description',
       condition:
         'The requested language and the submitted description determine whether a missing response field can confirm the operation.',
       expectedResult:
-        'Only the explicitly cleared description may be represented by an omitted key.',
+        'Without a reported language swap, only the explicitly cleared description may be represented by an omitted key.',
       patterns: {
         noDefault: {
           label: 'clear without any language codes',

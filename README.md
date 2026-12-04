@@ -1,23 +1,29 @@
 # youtube-mcp-server
 
-English · [日本語][readme-ja]
-
-[readme-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/README.ja.md
+English · [日本語](./README.ja.md)
 
 This Model Context Protocol (MCP) server lets an AI client read YouTube video information, timestamped captions, and
 playlists. For example, ask your client to pick two videos from your study playlist and find where each one discusses
 water temperature. The client can use the video IDs from the playlist to look up details and quote existing captions
 with timestamps.
 
-The table covers the v1.0.0 npm package. The [v1.1 development build](#development) can also read public playlists
-without Google login and save videos from your Liked videos to a playlist you create.
+The [v1.2.0 development build](#development) provides the following 11 tools. For example, if your playlist contains
+a video twice, you can ask the client to remove the second entry and keep the first. The `npx` setup below uses the
+v1.0.0 package, which provides four tools.
 
-| Task                                                            | Tool                   | Google login required |
-| --------------------------------------------------------------- | ---------------------- | --------------------- |
-| Look up the title, description, or duration of a public video   | `get-video-info`       | No                    |
-| Read existing captions and their timestamps for a public video  | `get-video-transcript` | No                    |
-| Find playlists your channel owns, including private playlists   | `list-my-playlists`    | Yes                   |
-| Read the videos in a playlist you can access, in playlist order | `list-playlist-items`  | Yes                   |
+| Task                                                               | Tool                          | Google access                                                   |
+| ------------------------------------------------------------------ | ----------------------------- | --------------------------------------------------------------- |
+| Look up a public video's title, description, or duration           | `get-video-info`              | No login                                                        |
+| Read existing captions with timestamps                             | `get-video-transcript`        | No login                                                        |
+| Find a channel's public playlists                                  | `list-channel-playlists`      | No login                                                        |
+| Find playlists your channel owns, including private playlists      | `list-my-playlists`           | Read                                                            |
+| Read playlist entries in order or find every occurrence of a video | `list-playlist-items`         | No login with API-key access, read access for private playlists |
+| List your Liked videos                                             | `list-my-liked-videos`        | Read                                                            |
+| Create a playlist on your channel                                  | `create-playlist`             | Write                                                           |
+| Add videos to your playlist or Liked videos                        | `add-videos-to-playlist`      | Write                                                           |
+| Remove selected entries from a playlist you created                | `remove-videos-from-playlist` | Write                                                           |
+| Edit a playlist's original text, translations, or visibility       | `update-playlist`             | Write                                                           |
+| Delete a playlist you created                                      | `delete-playlist`             | Write                                                           |
 
 ## Connect an MCP client with npx
 
@@ -112,15 +118,16 @@ Pass a returned `playlistId` as the `playlist` argument to `list-playlist-items`
 
 ## User guides
 
-These guides cover v1.1.0. For the v1.0.0 npm package, see the [v1.0.0 guides][guides-v1-0].
-The [latest documentation on GitHub Pages][pages] follows the `main` branch.
+The guides in this checkout cover the v1.2.0 development build.
 
-- [Tool reference][github-tools] — supported URLs, input and output examples for all seven tools,
-  and pagination for captions and playlists.
-- [Error codes and recovery][github-errors] — interpret errors for a whole request or a single video,
-  and look up recovery steps by code.
-- [Windows and WSL2 connections][github-connections] — connect a local client, add or switch channels,
-  and disconnect Google.
+- [Tool reference](docs/guides/tools.md) — examples for all 11 tools, including how to choose a playlist entry to
+  remove and how to edit one language.
+- [Error codes and recovery](docs/guides/errors.md) — partial results and what to check before retrying.
+- [Windows and WSL2 connections](docs/guides/connections.md) — how to connect a client and select a channel with
+  the read or write access you need.
+
+For a tagged version, open the [v1.0.0 guides][guides-v1-0] or the [v1.1.0 guides][guides-v1-1].
+The [documentation on GitHub Pages][pages] follows the `main` branch.
 
 The npm package includes this README and all three guides in English and Japanese.
 To read the bundled guides locally, run the following commands in an empty directory.
@@ -154,9 +161,7 @@ and 5 seconds of idle time on a connection after a response.
 
 [guides-v1-0]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs/guides
 [pages]: https://mkoichiro.github.io/youtube-mcp-server/
-[github-tools]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/guides/tools.md
-[github-errors]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/guides/errors.md
-[github-connections]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/guides/connections.md
+[guides-v1-1]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.1.0/docs/guides
 [youtube-api]: https://developers.google.com/youtube/data/getting-started
 [google-consent]: https://developers.google.com/workspace/guides/configure-oauth-consent
 [google-desktop]: https://developers.google.com/identity/protocols/oauth2/native-app
@@ -170,11 +175,13 @@ You can then run `node dist/src/index.js` from the root with the same server or 
 `npm run docs:build` generates HTML for the user guides, developer guides, and internal API in `docs/api/`.
 Open `docs/api/index.html` to browse it.
 
-In the v1.1 development build, `auth login` requests YouTube read and write access (`youtube.force-ssl`).
+In the v1.2.0 development build, `auth login` requests YouTube read and write access (`youtube.force-ssl`).
 An existing v1.0.0 read-only grant can still list playlists and their items while the grant is valid.
-To grant write access, run `node dist/src/index.js auth login`, select the same channel, and approve the request.
+A channel with a valid v1.1.0 write grant can use the same connection.
+To grant write access to a read-only connection, run `node dist/src/index.js auth login`, select the same channel,
+and approve the request.
 
-To read a public playlist in the v1.1 development build, call `list-playlist-items` with its ID or URL in `playlist`.
+To read a public playlist in this build, call `list-playlist-items` with its ID or URL in `playlist`.
 The server uses the API key first. If YouTube reports that access to the playlist items was denied or the playlist
 was not found, the server tries the same page once with the selected Google channel. If a connection is required,
 follow the login command in error `3201`. API key errors and quota limits return directly.
@@ -198,11 +205,22 @@ A successful search always returns `nextCursor: null` and an `inputErrors` array
 Each invalid video reference appears there with its original `input` and an `error` containing `code` and `message`.
 If all references are valid, `inputErrors` is empty even when no entries match.
 
-In the v1.2.0 development build, stdio and Streamable HTTP list 11 tools before Google login.
+For example, if the same video has two matches and you want to remove the second one, copy that row's
+`playlistItemId` into `playlistItemIds` in a call to `remove-videos-from-playlist`.
+Use the actual ID from the search result in place of `second-entry-id`.
+
+```json
+{ "playlist": "PLstudy", "playlistItemIds": ["second-entry-id"] }
+```
+
+On success, the other entry and the YouTube video remain available.
+If the operation stops partway through, check `items` and `stopReason`, then search the playlist again
+to see which entries remain.
+
 Use `list-channel-playlists` with a channel ID, @handle, or channel URL to list public playlists with the server API key.
 With write access, you can manage playlists created by the selected channel.
-Use `remove-videos-from-playlist` to remove entries by `playlistItemId`, `update-playlist` to edit a playlist,
-or `delete-playlist` to delete the entire playlist.
+Use `remove-videos-from-playlist` to remove entries by `playlistItemId`. Use `update-playlist` to edit original text,
+translations, or visibility. To delete the entire playlist, use `delete-playlist`.
 
 With `update-playlist`, omit `targetLanguage` to edit the original title or description.
 For example, `{"playlist":"PLstudy","targetLanguage":"ja","description":""}` clears only the existing Japanese

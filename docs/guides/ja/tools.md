@@ -2,22 +2,27 @@
 
 [English](../tools.md)
 
-v1.1.0 開発版の 7 本の Tool は stdio と Streamable HTTP の両方で使えます．
+v1.2.0 開発版の 11 本の Tool は stdio と Streamable HTTP の両方で使えます．
 サーバーの起動には YouTube Data API の API キー（`YOUTUBE_API_KEY`）が必要です．
-Google 連携前も 7 本すべてが Tool 一覧に表示されます．
-v1.0.0 で連携したチャンネルは引き続き読み取りに使えます．
+Google 連携前も 11 本すべてが Tool 一覧に表示されます．
+v1.1.0 で書き込み権限を付与したチャンネルは，同じ連携で再生リストを編集できます．
+読み取り専用の連携でも，引き続き再生リストを読めます．
 書き込むときは同じチャンネルで書き込み権限を付与してください．
 [導入手順](../../../README.ja.md)・[Google との連携手順](./connections.md)
 
-| したいこと                                             | Tool                     | 必要な Google 連携の権限                                                   |
-| ------------------------------------------------------ | ------------------------ | -------------------------------------------------------------------------- |
-| 公開動画のタイトル・説明・長さなどを調べる             | `get-video-info`         | 不要                                                                       |
-| 公開動画の既存字幕と発言時刻を調べる                   | `get-video-transcript`   | 不要                                                                       |
-| 自分のチャンネルが所有する非公開を含む再生リストを探す | `list-my-playlists`      | 読み取り                                                                   |
-| ID・URL が分かる通常の再生リストを読む                 | `list-playlist-items`    | API キーで読めるリストは不要．チャンネルが閲覧できる非公開リストは読み取り |
-| 自分のチャンネルの「高く評価した動画」を読む           | `list-my-liked-videos`   | 読み取り                                                                   |
-| 自分のチャンネルに空の再生リストを作る                 | `create-playlist`        | 書き込み                                                                   |
-| 自分の再生リストまたは「高く評価した動画」に追加する   | `add-videos-to-playlist` | 書き込み                                                                   |
+| したいこと                                             | Tool                          | 必要な Google 連携の権限                                                   |
+| ------------------------------------------------------ | ----------------------------- | -------------------------------------------------------------------------- |
+| 公開動画のタイトル・説明・長さなどを調べる             | `get-video-info`              | 不要                                                                       |
+| 公開動画の既存字幕と発言時刻を調べる                   | `get-video-transcript`        | 不要                                                                       |
+| 自分のチャンネルが所有する非公開を含む再生リストを探す | `list-my-playlists`           | 読み取り                                                                   |
+| ID・URL が分かる通常の再生リストを読む                 | `list-playlist-items`         | API キーで読めるリストは不要．チャンネルが閲覧できる非公開リストは読み取り |
+| 自分のチャンネルの「高く評価した動画」を読む           | `list-my-liked-videos`        | 読み取り                                                                   |
+| 自分のチャンネルに空の再生リストを作る                 | `create-playlist`             | 書き込み                                                                   |
+| 自分の再生リストまたは「高く評価した動画」に追加する   | `add-videos-to-playlist`      | 書き込み                                                                   |
+| 指定したチャンネルの公開リストを探す                   | `list-channel-playlists`      | 不要                                                                       |
+| 自分の通常のリストから選んだ収録分を外す               | `remove-videos-from-playlist` | 書き込み                                                                   |
+| 自分のリストの原文・訳・公開範囲を編集する             | `update-playlist`             | 書き込み                                                                   |
+| 自分が作成したリスト全体を削除する                     | `delete-playlist`             | 書き込み                                                                   |
 
 たとえば「自分の『勉強用』リストから，お茶のいれ方を説明した動画とその発言時刻を教えて」という依頼には，次の順で使えます．
 
@@ -230,6 +235,39 @@ Google 連携で選択中のチャンネルが所有する通常の再生リス�
 同名のリストは `playlistId` で識別します．
 ID が `null` の行からは，次の Tool に渡すリストを指定できません．
 
+## list-channel-playlists
+
+指定したチャンネルの公開再生リストを，サーバーの API キーで取得します．
+`channel` にチャンネル ID，`@ハンドル`，または YouTube チャンネルの URL を渡します．
+`youtube.com/@handle` と `youtube.com/channel/ID` のトップページのほか，
+末尾が `/playlists`，`/videos`，`/shorts`，`/streams` のタブ URL も使えます．
+動画の投稿者を調べる場合は `get-video-info` が返す `result.channelId` を使います．
+利用者が表示名だけを伝えた場合は，チャンネル URL を尋ねます．
+
+```json
+{ "channel": "@lectures", "pageSize": 1 }
+```
+
+次は公開リストが 1 件のときの出力例です．
+
+```json
+{
+  "channelId": "UCabcdefghijklmnopqrstuv",
+  "playlists": [{ "playlistId": "PL-study", "title": "Study", "itemCount": 3 }],
+  "nextCursor": null
+}
+```
+
+結果には対象の `channelId`，`playlists`，`nextCursor` が入ります．
+公開リストの各行は `list-my-playlists` と同じ 3 項目です．
+`playlistId` がある行を選び，その ID を `list-playlist-items` に渡すと収録動画を読めます．
+途中のページが `playlists: []` でも，`nextCursor` があれば続きを取得します．
+最後の `nextCursor` が `null` になるまですべてのページが空なら，このチャンネルの公開リストは 0 件です．
+チャンネルを取得できない場合は `3235` などのエラーが返ります．
+
+2026-12-04 の v1.2.0 開発版では，あるチャンネルの公開リストを 5 ページ目の末尾まで読めました．
+限定公開と非公開のリストだけを持つチャンネルでは空の一覧が返り，1 件を公開にした後はそのリストの ID だけを取得できました．
+
 ## list-playlist-items
 
 通常の再生リストから収録順に動画を取得します．
@@ -255,22 +293,71 @@ API キーの無効，利用枠超過，通信障害では Google 連携に切�
 ```json
 {
   "playlistId": "PL-123",
-  "items": [{ "videoId": "abcdefghijk", "title": "お茶のいれ方" }],
+  "items": [
+    {
+      "playlistItemId": "item-A",
+      "playlistPosition": 1,
+      "videoId": "abcdefghijk",
+      "title": "お茶のいれ方"
+    }
+  ],
   "nextCursor": "example-cursor"
 }
 ```
 
 例では全 2 件のうち先頭の 1 件を取得しています．
 `playlistId` は全ページに入る文字列です．
-`items` は収録順と同じ動画の重複を保ちます．
-各要素は `videoId` と `title` の両方のキーを持ちます．
-それぞれ文字列または `null` で，両方が `null` の行も残ります．
+`items` の各行が動画を収録した 1 回分に当たり，同じ動画を複数回収録すると収録順に別々の行が返ります．
+各行には必ず 4 つのキーがあります．
+`playlistItemId` は収録項目の ID，`videoId` は動画の ID，`title` は動画のタイトルで，いずれも文字列です．
+`playlistPosition` はリスト全体で何番目かを 1 から数えた整数で，ページが変わっても通算します．
+取得できない値は個別に `null` になり，欠損値を含む行も一覧に残ります．
 閲覧できる空のリストは `items: []` で成功し，存在しないリストや閲覧できないリストでは Tool が失敗します．
 
 リスト ID に使える文字は ASCII 英数字・`_`・`-` で，長さと接頭辞は固定しません．
 URL は `https://www.youtube.com/playlist` に有効な `list` パラメーターが 1 個ある形式です．
 ほかのクエリやフラグメントは無視します．
 動画ページの `/watch?v=ID&list=…` は `playlist` として指定できません．
+
+### 動画を指定してすべての収録分を探す
+
+`playlist` と，探す動画の ID または URL を 1〜10 件並べた `match` を渡します．
+検索では `pageSize` と `cursor` を省きます．
+たとえば，あるリストに「お茶のいれ方」が何回，どの位置に入っているかを一度に調べられます．
+
+```json
+{ "playlist": "PL-study", "match": ["abcdefghijk"] }
+```
+
+```json
+{
+  "playlistId": "PL-study",
+  "items": [
+    {
+      "playlistItemId": "item-A",
+      "playlistPosition": 1,
+      "videoId": "abcdefghijk",
+      "title": "お茶のいれ方"
+    },
+    {
+      "playlistItemId": "item-C",
+      "playlistPosition": 3,
+      "videoId": "abcdefghijk",
+      "title": "お茶のいれ方"
+    }
+  ],
+  "nextCursor": null,
+  "inputErrors": []
+}
+```
+
+結果はリストの収録順で，該当する各行に収録項目 ID，リスト全体での位置，動画 ID が入り，タイトルだけは `null` になり得ます．
+有効な動画 ID でもリストに含まれていなければ，その動画の行はありません．
+不正な動画指定は `inputErrors` に元の `input` と `error`（`code` と `message`）が入り，有効な動画の検索結果は返ります．
+すべての指定が不正なら YouTube への照会を省き，`items` は空になります．
+検索中の取得に失敗した場合は，途中の候補を返さずエラーになります．
+検索でリストの内容は変わりません．
+取り除きたい収録項目を選んだら，その ID を `remove-videos-from-playlist` に渡します．
 
 ## list-my-liked-videos
 
@@ -294,7 +381,8 @@ URL は `https://www.youtube.com/playlist` に有効な `list` パラメータ�
 }
 ```
 
-各ページの項目と，順序・重複・欠損値の扱いは `list-playlist-items` と同じです．
+高評価動画の各行には `videoId` と `title` の 2 キーが入り，値はそれぞれ文字列または取得できなかった場合の `null` です．
+一覧は収録順と重複を保ちます．
 `nextCursor: null` は API で読める範囲の末尾を表します．
 途中のページ取得に失敗するとエラーを返します．
 YouTube がそのチャンネルの高評価リスト ID を提供しなかった場合は，エラー `3234` を返します．
@@ -305,7 +393,7 @@ YouTube がそのチャンネルの高評価リスト ID を提供しなかっ�
 
 ## 再生リストの次のページを読む
 
-一覧を読む 3 本の Tool とも，初回の `pageSize` は 1〜50 の整数で，省略時は 50 です．
+ページ単位で一覧を読むときは，4 本の Tool とも初回の `pageSize` は 1〜50 の整数で，省略時は 50 です．
 返った件数が上限より少なくても，終了は `nextCursor` が `null` かどうかで判断します．
 たとえば，`list-playlist-items` の続きは，同じ Tool に直前の値をそのまま渡します．
 
@@ -324,7 +412,9 @@ Google 連携で読み始めた場合は，最初と同じチャンネルを選�
 ```json
 {
   "playlistId": "PL-123",
-  "items": [{ "videoId": null, "title": "補足" }],
+  "items": [
+    { "playlistItemId": "item-B", "playlistPosition": 2, "videoId": null, "title": "補足" }
+  ],
   "nextCursor": null
 }
 ```
@@ -428,3 +518,109 @@ Google 連携で読み始めた場合は，最初と同じチャンネルを選�
 サーバーが中断を受け取ると，それ以降の送信は止まります．
 すでに送った操作は反映されることがあります．
 サーバーによる書き込みの自動再送や，再接続後の残りの自動実行はありません．
+
+## remove-videos-from-playlist
+
+書き込み権限を持つチャンネルが作成した通常のリストから，選んだ収録分を外します．
+元の動画，選ばなかった収録分，ほかのリストにある同じ動画は残ります．
+最後の収録分を外しても，空になったリストは残ります．
+
+1. `list-playlist-items` の `match` で動画を探します．該当する収録分が 1 件なら，その `playlistItemId` で特定できます．
+2. 複数ある場合は，`playlistPosition` を示してどれを外すか利用者に確認します．
+   上の例で「2 回目だけ」なら 3 番目の `item-C`，「この動画の収録分を全部」ならその動画の全収録項目 ID を選びます．
+3. `playlist` にリストの ID または URL を，`playlistItemIds` に選んだ収録項目 ID を渡します．
+   同じ ID を複数回指定した場合は，最初に指定された順に，その ID を 1 回だけ処理します．
+
+```json
+{ "playlist": "PL-study", "playlistItemIds": ["item-C"] }
+```
+
+```json
+{
+  "playlistId": "PL-study",
+  "items": [{ "playlistItemId": "item-C", "status": "removed", "error": null }],
+  "stopReason": null
+}
+```
+
+| 項目の `status` | 意味                                                                                               |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| `removed`       | YouTube が指定した収録分の削除を確認しました．                                                     |
+| `notFound`      | 所属を照会した時点でこのリストに収録項目がなかったため，削除要求を送りませんでした．               |
+| `failed`        | YouTube が削除を拒否しました．所属の照会後に項目が消えていた場合（`3306`）は，次の項目に進みます． |
+| `unconfirmed`   | 削除要求は送りましたが，結果を確認できませんでした（`3304`）．                                     |
+| `notExecuted`   | この項目の削除要求を送る前に処理が止まりました．                                                   |
+
+各行に `playlistItemId`，`status`，`error` が入り，`failed` と `unconfirmed` の場合だけ `error` に公開エラーが入ります．
+`stopReason` は処理が最後まで進めば `null`，途中停止なら処理全体のエラーです．
+停止や切断の後は同じ `match` で `list-playlist-items` を呼び，選んだ収録項目 ID のうち，どれが残ったかを確認します．
+削除後は収録位置がずれることがあるため，ID で照合してから残りを外すか判断します．
+
+## update-playlist
+
+書き込み権限を持つチャンネルが作った通常のリストを編集します．
+`playlist` にリストの ID または URL を渡し，`title`，`description`，`originalLanguage`，`privacyStatus` のうち 1 つ以上を指定します．
+リストの元のタイトルと説明を「原文」と呼びます．
+訳には，言語ごとにタイトルと説明があります．
+たとえば次の入力は，原文のタイトルだけを変更します．
+
+```json
+{ "playlist": "PL-study", "title": "Summer lectures" }
+```
+
+原文を編集するときは `targetLanguage` を省略し，登録済みの日本語訳を編集するときは `"targetLanguage": "ja"` を指定します．
+タイトルと説明はどちらか片方だけでも，両方を 1 回の呼び出しで指定しても構いません．
+省略した項目の値を保ち，`description` に空文字を指定すると対象言語の説明を消去します．
+`title` には空白以外の文字を 1 つ以上含めます．
+
+| 変更したい内容                       | `playlist` と一緒に渡す引数                                                |
+| ------------------------------------ | -------------------------------------------------------------------------- |
+| 日本語訳の説明だけを変える           | `{"targetLanguage":"ja","description":"夏学期の資料"}`                     |
+| 日本語訳のタイトルと説明を両方変える | `{"targetLanguage":"ja","title":"夏学期","description":"第1回からの講義"}` |
+| 日本語訳の説明だけを消す             | `{"targetLanguage":"ja","description":""}`                                 |
+| 原文の説明だけを消す                 | `{"description":""}`                                                       |
+| リストを限定公開にする               | `{"privacyStatus":"unlisted"}`                                             |
+
+言語には `en` や `ja` のような BCP 47 言語タグを使います．
+原文の言語だけを設定・変更するには `{"playlist":"PL-study","originalLanguage":"en"}` のように指定します．
+指定先の言語に訳がなければ，元のタイトルと説明を保ったまま原文の言語が変わります．
+すでに訳があれば，その訳が新しい原文になり，旧原文は元の言語の訳として残ります．
+同じ呼び出しで文言も編集する場合，`targetLanguage` は言語を切り替えた後の編集先を表します．
+省略するか，新しい原文の言語を指定すると，新しい原文を編集します．
+
+新しい訳を追加するときは，追加する言語と，その訳のタイトルを指定します．
+訳の説明は省略できます．
+原文の言語が未設定なら，`originalLanguage` も同じ呼び出しで指定します．
+たとえば，英語の原文に初めて日本語訳を登録する場合は次の入力です．
+
+```json
+{ "playlist": "PL-study", "originalLanguage": "en", "targetLanguage": "ja", "title": "夏学期" }
+```
+
+日本語訳の登録後は，説明だけでも編集できます．
+新しい訳に必要なタイトル，または訳を追加するために必要な原文の言語が不足すると，更新を送る前に `3309` が返ります．
+`privacyStatus` はリスト全体の公開範囲で，`private`，`unlisted`，`public` から選びます．
+
+成功時は `{"playlistId":"PL-study","status":"updated","error":null}` が返ります．
+有効なリスト ID への更新が成功しなかったときは，`error.code` と `error.message` を確認します．
+`notExecuted` は更新送信前の停止，`failed` は YouTube による拒否，`unconfirmed`（`3304`）は送信後の結果が不明であることを表します．
+YouTube が更新の競合を返した場合（`3308`）や結果が不明な場合は，YouTube でそのリストを開き，現在の設定を確かめてから次の編集を判断します．
+
+## delete-playlist
+
+書き込み権限を持つチャンネルが作った通常のリスト全体を削除します．
+同名のリストがある場合は `list-my-playlists` で目的の ID を特定し，`playlist` にその ID または URL を渡します．
+
+```json
+{ "playlist": "PL-study" }
+```
+
+YouTube が削除を確認すると `{"playlistId":"PL-study","status":"deleted","error":null}` が返ります．
+元の動画やほかのリストでの収録分は残ります．
+リストを残して一部の収録分を外す場合は `remove-videos-from-playlist` を使います．
+
+有効なリスト ID に対するほかの状態は，`update-playlist` と同じ `notExecuted`，`failed`，`unconfirmed` で，`error` に公開エラーが入ります．
+`unconfirmed` や切断の後は，`list-my-playlists` を末尾まで読んで対象 ID の有無を調べ，YouTube 上でも確認してから再実行を判断します．
+
+2026-12-04 の Windows での v1.2.0 開発版の実測では，同名リスト 2 件のうち一方を削除すると，YouTube が HTTP `204` を返しました．
+別の読み取りで，選択した ID のリストが消え，もう一方のリストとその収録分が残ったことを確認しました．

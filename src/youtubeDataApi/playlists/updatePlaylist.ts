@@ -99,8 +99,19 @@ export const updatePlaylist = async (
   }, signal)
   signal.throwIfAborted()
 
+  const previousLanguage = original.snippet.defaultLanguage
+  const nextLanguage = body.snippet.defaultLanguage
+  // The builder uses the stored translation key when it moves that text into the original.
+  const swapped =
+    previousLanguage !== undefined &&
+    nextLanguage !== undefined &&
+    previousLanguage.toLowerCase() !== nextLanguage.toLowerCase() &&
+    Object.hasOwn(original.localizations ?? {}, nextLanguage)
   const method = 'playlists.update'
-  const outcome = classifyPlaylistManagementResponse({ method, body, edits }, response)
+  const outcome = classifyPlaylistManagementResponse(
+    { method, body, edits, ...(swapped ? { swappedFromLanguage: previousLanguage } : {}) },
+    response,
+  )
   if (outcome.kind === 'updated') {
     return { status: 'updated' }
   }

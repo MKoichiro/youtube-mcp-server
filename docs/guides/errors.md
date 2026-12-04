@@ -2,7 +2,7 @@
 
 [日本語](./ja/errors.md)
 
-Use this guide to interpret the error codes in the v1.1.0 development build of YouTube MCP Server.
+Use this guide to interpret the error codes in the v1.2.0 development build of YouTube MCP Server.
 For tool arguments and output examples, see the [tool reference](./tools.md).
 For installation, see the [README](../../README.md).
 For help connecting your Google account, see the [connection guide](./connections.md).
@@ -35,27 +35,29 @@ The same validation rejects an addition with zero videos or more than ten before
 
 ### Recovering a playlist write
 
-The two write tools return the same result in `structuredContent` and as JSON in `content[0].text` when an outcome
-is available, including when `isError` is true. If `add-videos-to-playlist` cannot parse the destination ID or URL,
-it sends no additions and returns only the text error (`2007`).
+All five write tools return the same outcome in `structuredContent` and as JSON in `content[0].text`, including when
+`isError` is true. If a tool cannot parse its `playlist` ID or URL, it sends no write and returns a text error (`2007`).
 
-| Tool                     | Where to find the outcome                                                                                             | How to recover                                                                                                                                                             |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `create-playlist`        | `status` is `created` on success. Otherwise, `error` gives the code and message.                                      | `notExecuted` means the request was never sent. With `failed`, YouTube rejected it. Correct the cause before trying again. With `unconfirmed`, check your playlists first. |
-| `add-videos-to-playlist` | `items` reports the status of each input in order. If the operation stopped, `stopReason` gives the code and message. | Keep each `added` entry. Check the error on each `failed` entry and verify any `unconfirmed` entry in the playlist. Entries marked `notExecuted` were never sent.          |
+| Tool                          | Where to find the outcome                                                                                                               | How to recover                                                                                                                                                             |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `create-playlist`             | `status` is `created` on success. Otherwise, `error` gives the code and message.                                                        | `notExecuted` means the request was never sent. With `failed`, YouTube rejected it. Correct the cause before trying again. With `unconfirmed`, check your playlists first. |
+| `add-videos-to-playlist`      | `items` reports the status of each input in order. If the operation stopped, `stopReason` gives the code and message.                   | Keep each `added` entry. Check the error on each `failed` entry and verify any `unconfirmed` entry in the playlist. Entries marked `notExecuted` were never sent.          |
+| `update-playlist`             | `updated` confirms the edit. Other statuses include an `error`.                                                                         | With `unconfirmed`, open the playlist by ID and check the affected language or visibility.                                                                                 |
+| `remove-videos-from-playlist` | `items` reports each distinct `playlistItemId`. `removed` confirms removal. `notFound` means the entry was already absent when checked. | After a stop, keep the completed rows. Use `list-playlist-items` with `match` and the original video IDs to see which selected entry IDs remain.                           |
+| `delete-playlist`             | `deleted` confirms deletion of the whole playlist. Other statuses include an `error`.                                                   | With `unconfirmed`, check the original playlist ID in your owned playlists or on YouTube. A playlist with the same name can have a different ID.                           |
 
-An individual video can fail while the next video is added. If only individual videos failed, `isError` is false and
-`stopReason` is null, even if every video failed. An operation-wide stop returns `isError: true` and preserves
-completed entries.
+For additions and removals, a failure confined to one item allows processing to continue. When there are only
+individual failures, `isError` is false and `stopReason` is null. An operation-wide stop returns `isError: true`
+and preserves completed entries.
 For example, if the channel changes after the first of two videos is added, the first stays `added`, the second is
 `notExecuted`, and `stopReason.code` is `3210`. Select the intended channel before sending the second video.
 
-After `3304` or a cancellation or disconnection with no result, a write already sent may have taken effect.
-The server sends no further additions once it receives the cancellation or detects the disconnection.
-Check the channel used when the call began. For creation, look in `list-my-playlists` or your playlists on YouTube.
-For additions, open the destination playlist using `playlistUrl` if available and check the videos and their counts.
-YouTube can store the same video more than once, and changes may take time to appear.
-Check again if necessary, then submit only the creations or additions you can confirm are still needed.
+After `3304`, cancellation, or disconnection, a write already sent may have taken effect. Reconnect to the channel
+used when the call began and check the outcome before you retry. For a creation, check `list-my-playlists`. For an
+addition, open the destination using `playlistUrl` if available and count the occurrences of the video.
+For example, if two removals were requested and only the first is confirmed, look up the second `playlistItemId`
+in the same playlist. Retry just that entry if it is still present and you still want to remove it.
+Changes can take time to appear. Recheck if the results disagree.
 
 ## Server configuration (1001–1002)
 
@@ -64,10 +66,10 @@ Check again if necessary, then submit only the creations or additions you can co
 | 1001 | `YOUTUBE_API_KEY` is unset, empty, or contains only whitespace. | Set the API key in the environment your MCP client uses to start the server, then restart it. |
 | 1002 | An HTTP connection setting is invalid.                          | Check `HTTP_PORT`, `HTTP_ALLOWED_HOSTS`, and `HTTP_ALLOWED_ORIGINS`, then restart the server. |
 
-## Inputs and cursors (2001–2008)
+## Inputs and cursors (2001–2009)
 
 Codes `2001`–`2005` apply to one video in `get-video-info` or `add-videos-to-playlist`, and to the entire call in
-`get-video-transcript`.
+`get-video-transcript`. A `list-playlist-items` search reports invalid `match` references in `inputErrors`.
 A cursor is the `nextCursor` string returned on the previous page.
 
 | Code | Cause                                                                                                                          | What to do                                                                                                          |
@@ -80,6 +82,7 @@ A cursor is the `nextCursor` string returned on the previous page.
 | 2006 | The transcript cursor has an invalid format or position.                                                                       | Pass the transcript page's `nextCursor` unchanged or start again with the original `video`.                         |
 | 2007 | The playlist ID or playlist page URL has an invalid format.                                                                    | Use an ID from `list-my-playlists` or a URL of the form `https://www.youtube.com/playlist?list=ID`.                 |
 | 2008 | The playlist cursor is invalid, does not match the tool, channel, or Liked videos playlist, or contains a rejected page token. | For a Google-connected read, check the active channel. Start again with the first-page arguments for the same tool. |
+| 2009 | The channel reference is not a supported channel ID, @handle or channel URL.                                                   | If you know only the display name, ask for the channel URL.                                                         |
 
 ## YouTube Data API (3001–3012)
 
@@ -136,7 +139,7 @@ With `3109`, the server checked the list and found no eligible subtitles.
 | 3117 | The server no longer holds the transcript referenced by the cursor.                               | Start again with the original `video`. The result may have expired or been removed after a restart or to free up space. |
 | 3118 | The transcript request reached its 50-second deadline, including any first-time executable setup. | Check the connection and the stage the request had reached, then retry.                                                 |
 
-## Google connections and playlists (3201–3234)
+## Google connections and playlists (3201–3235)
 
 The connection and credential-store errors below apply when a playlist tool uses the selected Google channel.
 `list-playlist-items` first reads with the API key. Public and unlisted playlists readable with the key need no login.
@@ -160,7 +163,7 @@ Use `auth use` to select the active channel and `auth logout` to disconnect all 
 | 3207 | The server could not interpret a stored connection record (playlist tools or terminal).                                                  | Check the server version and report the code if the problem persists.                                                                                            |
 | 3208 | Login was interrupted (login).                                                                                                           | To connect the account, restart login from the beginning.                                                                                                        |
 | 3209 | A logout that disconnects all channels is in progress (playlist tools or terminal).                                                      | Finish `auth logout`, then run `auth login` for any channel you want to use again.                                                                               |
-| 3210 | The active channel or its registration changed during the operation (playlist tools or terminal).                                        | Check the intended channel. For an addition, keep the completed entries and resume with only the outstanding videos.                                             |
+| 3210 | The active channel or its registration changed during the operation (playlist tools or terminal).                                        | Select the intended channel. For an interrupted batch, check the entries in the original playlist before continuing.                                             |
 | 3211 | The authorization does not match the registration for the requested channel (playlist tools or terminal).                                | Select the intended channel and repeat login.                                                                                                                    |
 
 ### Login, token refresh, channel selection, and logout
@@ -189,21 +192,35 @@ Use `auth use` to select the active channel and `auth logout` to disconnect all 
 | 3231 | The server could not confirm that Google revoked the tokens (logout).                                         | Check the connection and rerun `auth logout` to finish the remaining revocations.                                        |
 | 3232 | Logout was interrupted before all channels were disconnected (logout).                                        | Run `auth logout` again to finish.                                                                                       |
 
-### Write access and Liked videos
+### Write access, Liked videos, and public channels
 
-| Code | Cause                                                                                              | What to do                                                                                                                                                        |
-| ---- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 3233 | Write access was not granted for the selected channel (write tool or login).                       | Run `auth login` in the v1.1.0 development build for the same channel and grant the requested access. A valid v1.0.0 read-only grant can still be used for reads. |
-| 3234 | YouTube identified the channel but supplied no Liked videos playlist ID to `list-my-liked-videos`. | Check Liked videos on YouTube for that channel. The number of liked videos is unknown.                                                                            |
+| Code | Cause                                                                                              | What to do                                                                                                                                |
+| ---- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 3233 | The selected channel has no verified write permission.                                             | Run `auth login` for that channel and grant read and write access. A valid read-only grant can still be used for reads.                   |
+| 3234 | YouTube identified the channel but supplied no Liked videos playlist ID to `list-my-liked-videos`. | Check Liked videos on YouTube for that channel. The number of liked videos is unknown.                                                    |
+| 3235 | YouTube could not find the public channel or reported that it was closed or suspended.             | Read the reason. For a missing channel, confirm its ID, @handle or URL. For a closed or suspended channel the public list is unavailable. |
 
-## Playlist writes (3301–3304)
+A successful `list-channel-playlists` call can return an empty `playlists` array and a `nextCursor`.
+Follow the cursor until it is null. If no public playlists appeared on any page, the public count is zero.
+An error such as `3235` means the list could not be retrieved.
+
+## Playlist writes (3301–3309)
 
 | Code | Cause                                                                                                                                                  | What to do                                                                                                                                                |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 3301 | YouTube rejected one video. The message distinguishes a missing video, a video already in the playlist, or a video in another series playlist.         | Check the affected input and its message. The tool continues with later videos.                                                                           |
 | 3302 | The destination could not be verified as a playlist created by the selected channel or its Liked videos playlist, or YouTube rejected the destination. | Check the playlist ID, owner, access and capacity. Watch Later is unsupported. If the playlist was just created, check that it appears in your playlists. |
 | 3303 | YouTube rejected creation because the title was missing, the playlist details were invalid, or the channel reached its playlist limit.                 | Check the returned reason and correct the title or details, or check the channel limit.                                                                   |
-| 3304 | A write was sent but its outcome could not be confirmed, for example after a timeout, HTTP 5xx, or a response missing the new ID.                      | The server does not resend the write. For creation check your playlists. For an addition open the destination and verify the entries before retrying.     |
+| 3304 | YouTube may have applied a write, but the server could not confirm the result.                                                                         | Check the affected playlist or entry IDs as described under [Recovering a playlist write](#recovering-a-playlist-write) before deciding whether to retry. |
+| 3305 | The management tool could not confirm an ordinary playlist owned by the selected channel, or YouTube rejected access to the target.                    | Check the channel and playlist ID using `list-my-playlists`. Liked videos and Watch Later are outside the scope of these management tools.                |
+| 3306 | YouTube reported that the entry no longer existed when its deletion was sent.                                                                          | This entry has `status: "failed"`. Check the other rows for their own results.                                                                            |
+| 3307 | YouTube rejected the submitted playlist title or metadata.                                                                                             | Check the title and description for the intended language before submitting a corrected edit.                                                             |
+| 3308 | YouTube rejected the edit because the playlist version had changed (HTTP 412).                                                                         | Read the current settings and decide whether the change is still needed. The tool sends the update only once.                                             |
+| 3309 | The requested language edit needs more input. The update was not sent.                                                                                 | Supply the field named in the message and repeat the edit.                                                                                                |
+
+For `3309`, adding a translation to a playlist with no original language set requires `originalLanguage`.
+Adding a new translation requires its `title`. If the translation becoming the original has no usable title,
+supply a `title` containing a non-whitespace character. Omit `targetLanguage` or set it to `originalLanguage`.
 
 ## Server, MCP, and HTTP failures (9001–9003)
 

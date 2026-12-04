@@ -2,20 +2,26 @@
 
 [日本語](./ja/tools.md) · [Setup](../../README.md)
 
-The v1.1.0 development build exposes seven tools over stdio and Streamable HTTP.
-The server needs a YouTube Data API key (`YOUTUBE_API_KEY`). All seven tools appear before you connect a Google account.
-A channel connected with v1.0.0 can still read its playlists. To write, grant access for that same channel.
+The v1.2.0 development build exposes eleven tools over stdio and Streamable HTTP.
+The server needs a YouTube Data API key (`YOUTUBE_API_KEY`).
+All eleven tools appear before you connect a Google account.
+An existing v1.1.0 connection with write access can also manage playlists in this build. A read-only connection can
+still read its playlists. To write, grant write access for that same channel.
 See [Google connection instructions](./connections.md).
 
-| Task                                                                 | Tool                     | Google access                                                                                           |
-| -------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------- |
-| Get the title, description, or duration of a public video            | `get-video-info`         | None                                                                                                    |
-| Read existing subtitles with timestamps                              | `get-video-transcript`   | None                                                                                                    |
-| Find playlists owned by your channel, including private playlists    | `list-my-playlists`      | Read                                                                                                    |
-| Read a regular playlist by ID or URL                                 | `list-playlist-items`    | None for playlists accessible with the API key. Read access for private playlists the channel can view. |
-| Read Liked videos for your channel                                   | `list-my-liked-videos`   | Read                                                                                                    |
-| Create an empty playlist for your channel                            | `create-playlist`        | Write                                                                                                   |
-| Add videos to one of your channel's playlists or to its Liked videos | `add-videos-to-playlist` | Write                                                                                                   |
+| Task                                                                 | Tool                          | Google access                                                                                           |
+| -------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Get the title, description, or duration of a public video            | `get-video-info`              | None                                                                                                    |
+| Read existing subtitles with timestamps                              | `get-video-transcript`        | None                                                                                                    |
+| Find playlists owned by your channel, including private playlists    | `list-my-playlists`           | Read                                                                                                    |
+| Read a regular playlist by ID or URL                                 | `list-playlist-items`         | None for playlists accessible with the API key. Read access for private playlists the channel can view. |
+| Read Liked videos for your channel                                   | `list-my-liked-videos`        | Read                                                                                                    |
+| Create an empty playlist for your channel                            | `create-playlist`             | Write                                                                                                   |
+| Add videos to one of your channel's playlists or to its Liked videos | `add-videos-to-playlist`      | Write                                                                                                   |
+| List a channel’s public playlists                                    | `list-channel-playlists`      | None                                                                                                    |
+| Remove selected entries from your regular playlist                   | `remove-videos-from-playlist` | Write                                                                                                   |
+| Edit your playlist’s original text, translations, or visibility      | `update-playlist`             | Write                                                                                                   |
+| Delete a whole playlist your channel created                         | `delete-playlist`             | Write                                                                                                   |
 
 For example, a user might ask which video in their study playlist explains how to brew tea, and when.
 The client can answer in four steps.
@@ -227,6 +233,37 @@ Each can independently be `null` if unavailable. A count of `0` means empty, whi
 If the channel owns no playlists, `playlists` is `[]`.
 Use the ID to distinguish playlists with identical titles. If a row has a null ID, you cannot pass it to the next tool.
 
+## list-channel-playlists
+
+List a channel's public playlists using the server's API key. Pass the channel ID, its `@handle`, or its YouTube
+channel URL in `channel`. Channel home URLs and the `/playlists`, `/videos`, `/shorts`, and `/streams` tabs work with
+either `youtube.com/@handle` or `youtube.com/channel/ID`. For a video's creator, use `result.channelId` from
+`get-video-info`. If the user gives only a display name, ask for the channel URL.
+
+```json
+{ "channel": "@lectures", "pageSize": 1 }
+```
+
+A page with one public playlist looks like this.
+
+```json
+{
+  "channelId": "UCabcdefghijklmnopqrstuv",
+  "playlists": [{ "playlistId": "PL-study", "title": "Study", "itemCount": 3 }],
+  "nextCursor": null
+}
+```
+
+The result contains the resolved `channelId`, `playlists`, and `nextCursor`. Each public playlist has the same three
+fields as a `list-my-playlists` row. Pass a non-null `playlistId` to `list-playlist-items` to open that playlist.
+Keep following `nextCursor` even if a page contains `playlists: []`. If all pages are empty and the final cursor is
+`null`, the channel has no public playlists.
+If the channel cannot be retrieved, the call returns an error such as `3235`.
+
+On December 4, 2026, the v1.2.0 development build followed a public channel through five pages. A channel with only
+unlisted and private playlists returned an empty list.
+After one playlist was made public, the public list contained its ID.
+
 ## list-playlist-items
 
 Read videos in playlist order. The first page uses the API key. A public playlist or an unlisted playlist
@@ -251,19 +288,66 @@ Here is the first page.
 ```json
 {
   "playlistId": "PL-123",
-  "items": [{ "videoId": "abcdefghijk", "title": "お茶のいれ方" }],
+  "items": [
+    {
+      "playlistItemId": "item-A",
+      "playlistPosition": 1,
+      "videoId": "abcdefghijk",
+      "title": "お茶のいれ方"
+    }
+  ],
   "nextCursor": "example-cursor"
 }
 ```
 
 The example retrieves the first of two items. `playlistId` is a string on every page.
-`items` preserves both playlist order and duplicates. Each entry has both `videoId` and `title`.
-Each field is a string or `null`. Even entries with two null fields stay in the array.
+Each row in `items` represents one occurrence in playlist order. Every row has four keys.
+`playlistItemId` identifies this entry, `videoId` identifies the video, and `title` is its title. These three values
+are strings. `playlistPosition` is an integer counting from 1 in the full playlist, including entries on earlier pages.
+Each of the four values can independently be `null` when unavailable. Entries with missing values stay in the array.
 An accessible but empty playlist returns `items: []`. A missing or inaccessible playlist fails the call.
 
 A playlist ID can contain ASCII letters, digits, `_`, and `-`. It has no required prefix or fixed length.
 For a URL, use `https://www.youtube.com/playlist` with exactly one valid `list` parameter.
 Other query parameters and fragments are ignored. A watch URL such as `/watch?v=ID&list=…` is not a playlist page URL.
+
+### Find every occurrence of a video
+
+Pass `playlist` and a `match` array of 1–10 video IDs or URLs. The search reads all matching entries in playlist order
+in one call. Leave out `pageSize` and `cursor`. This example finds both occurrences of the tea video in a playlist.
+
+```json
+{ "playlist": "PL-study", "match": ["abcdefghijk"] }
+```
+
+```json
+{
+  "playlistId": "PL-study",
+  "items": [
+    {
+      "playlistItemId": "item-A",
+      "playlistPosition": 1,
+      "videoId": "abcdefghijk",
+      "title": "お茶のいれ方"
+    },
+    {
+      "playlistItemId": "item-C",
+      "playlistPosition": 3,
+      "videoId": "abcdefghijk",
+      "title": "お茶のいれ方"
+    }
+  ],
+  "nextCursor": null,
+  "inputErrors": []
+}
+```
+
+Each match includes an entry ID, a position in the full playlist, and a video ID. Only the title can be `null`.
+A valid video with no occurrences contributes no rows. For each invalid reference, `inputErrors` contains the original
+`input` and an `error` with `code` and `message`. Valid references still return their matches.
+If every reference is invalid,
+`items` is empty and the server skips the lookup. A lookup failure returns an error without a partial list.
+Searching leaves the playlist unchanged. Use the selected entry IDs with `remove-videos-from-playlist`.
 
 ## list-my-liked-videos
 
@@ -286,7 +370,8 @@ This example page contains two Liked videos.
 }
 ```
 
-Each page has the same fields and rules for order, duplicates, and missing values as `list-playlist-items`.
+Each Liked videos row has two required keys, `videoId` and `title`. Each value is a string or `null` if unavailable.
+The array preserves playlist order and duplicate entries.
 `nextCursor: null` means you reached the end available through the API. A failure getting a page is an error.
 If YouTube supplies no Liked videos playlist ID for the channel, the tool returns error `3234`.
 
@@ -296,7 +381,8 @@ in size and in how much of their history the API exposes.
 
 ## Read subsequent playlist pages
 
-All three playlist listing tools accept an integer `pageSize` from 1 to 50 on the first call. The default is 50.
+For a paginated listing, all four playlist reading tools accept an integer `pageSize` from 1 to 50 on the first call.
+The default is 50.
 A short page can still have a successor. Stop when `nextCursor` is `null`.
 For example, pass the exact cursor from `list-playlist-items` back to the same tool.
 
@@ -313,7 +399,9 @@ On this final page, YouTube returned a title but no video ID for the second item
 ```json
 {
   "playlistId": "PL-123",
-  "items": [{ "videoId": null, "title": "補足" }],
+  "items": [
+    { "playlistItemId": "item-B", "playlistPosition": 2, "videoId": null, "title": "補足" }
+  ],
   "nextCursor": null
 }
 ```
@@ -410,3 +498,110 @@ deciding which videos still need adding. For an interrupted creation, check `lis
 An existing title or duplicate video alone cannot confirm which request created it.
 Cancellation stops further sends once received. A request already sent can still take effect.
 The server never sends a write again automatically or resumes the remaining entries after reconnection.
+
+## remove-videos-from-playlist
+
+Remove selected occurrences of videos from a regular playlist created by the connected channel.
+This requires write access.
+The source videos, other occurrences, and entries in other playlists remain available. An empty playlist still exists.
+
+1. Find the video with `list-playlist-items` using `match`. If there is one match, its `playlistItemId` identifies it.
+2. If the request could mean several occurrences, show their `playlistPosition` values and ask which to remove.
+   In the example above, “the second occurrence” is at position 3 and has ID `item-C`. For “all occurrences of this
+   video,” select every entry ID for that video.
+3. Pass the list ID or URL and the selected `playlistItemIds`. The tool processes each distinct ID once, in order
+   of first appearance.
+
+```json
+{ "playlist": "PL-study", "playlistItemIds": ["item-C"] }
+```
+
+```json
+{
+  "playlistId": "PL-study",
+  "items": [{ "playlistItemId": "item-C", "status": "removed", "error": null }],
+  "stopReason": null
+}
+```
+
+| Item `status` | Meaning                                                                                                                                |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `removed`     | YouTube confirmed removal of the selected entry.                                                                                       |
+| `notFound`    | The entry was absent from this playlist at the membership check. No deletion was sent for it.                                          |
+| `failed`      | YouTube rejected the deletion. If the entry disappeared after the membership check (`3306`), processing continues with the next entry. |
+| `unconfirmed` | The server sent the deletion and could not establish its outcome (`3304`).                                                             |
+| `notExecuted` | The server stopped before sending a deletion for this entry.                                                                           |
+
+Each row has `playlistItemId`, `status`, and `error`. Only `failed` and `unconfirmed` carry a public error.
+`stopReason` is `null` on completion or contains the operation-wide error. After a stop or disconnection, repeat
+`list-playlist-items` with the same `match` and compare the remaining entry IDs with your selection before retrying.
+Position numbers can shift after a removal.
+
+## update-playlist
+
+Edit a regular playlist created by the selected channel with write access. Supply `playlist` (ID or URL) and at least
+one of `title`, `description`, `originalLanguage`, or `privacyStatus`.
+The original text is the playlist's main title and description. Translations have their own titles and descriptions.
+This example changes only the original title.
+
+```json
+{ "playlist": "PL-study", "title": "Summer lectures" }
+```
+
+Omit `targetLanguage` to edit the original. To edit an existing Japanese translation, specify `"targetLanguage": "ja"`.
+The title and description can be changed separately or together in one call. Omit a field to keep it. An empty string
+clears the selected description. A supplied title must contain a non-whitespace character.
+
+| Requested change                     | Arguments besides `playlist`                                               |
+| ------------------------------------ | -------------------------------------------------------------------------- |
+| Change only the Japanese description | `{"targetLanguage":"ja","description":"夏学期の資料"}`                     |
+| Change both Japanese text fields     | `{"targetLanguage":"ja","title":"夏学期","description":"第1回からの講義"}` |
+| Clear only the Japanese description  | `{"targetLanguage":"ja","description":""}`                                 |
+| Clear only the original description  | `{"description":""}`                                                       |
+| Make the playlist accessible by link | `{"privacyStatus":"unlisted"}`                                             |
+
+Use a BCP 47 language tag such as `en` or `ja`. To set or change the original language on its own, pass
+`{"playlist":"PL-study","originalLanguage":"en"}`. If the new language has no translation, the original text keeps
+its title and description under the new language. If it already has a translation, that translation becomes the
+original and the former original is kept as a translation in its previous language. When the same call also edits
+text, `targetLanguage` selects the text **after** the language change. Omitting it or specifying the new original
+language edits the new original.
+
+To add a translation, supply its language and title. The description is optional. If the original language is unset,
+specify it too. This example adds the first Japanese translation to an English original.
+
+```json
+{ "playlist": "PL-study", "originalLanguage": "en", "targetLanguage": "ja", "title": "夏学期" }
+```
+
+Once Japanese is registered, you can edit its description alone. A missing title for a new translation or a missing
+original language needed to add it returns `3309` before the update is sent. `privacyStatus` accepts `private`,
+`unlisted`, or `public` and applies to the whole playlist.
+
+On success the result is `{"playlistId":"PL-study","status":"updated","error":null}`. On failure, the result for a
+valid playlist ID has `error.code` and `error.message`. `notExecuted` means the update was never sent, `failed` means
+YouTube rejected it, and `unconfirmed` (`3304`) means the outcome is unknown after sending. For `3308` (YouTube
+rejected a conflicting update) or an unconfirmed result, open that playlist on YouTube and check the current
+settings before deciding which changes are still needed.
+
+## delete-playlist
+
+Delete a whole regular playlist created by the selected channel. This requires write access. If several playlists
+share a title, use `list-my-playlists` and identify the intended playlist by ID before deletion.
+Pass its ID or URL in `playlist`.
+
+```json
+{ "playlist": "PL-study" }
+```
+
+YouTube's confirmation gives `{"playlistId":"PL-study","status":"deleted","error":null}`. The videos remain on
+YouTube and other playlists keep their entries. To retain the playlist and remove selected entries, use
+`remove-videos-from-playlist`.
+
+For a valid playlist ID the other statuses are `notExecuted`, `failed`, and `unconfirmed`, with a public `error` as
+for `update-playlist`. After `unconfirmed` or a disconnection, check all pages of `list-my-playlists` for that ID
+and open the playlist on YouTube before deciding whether to send another deletion.
+
+On December 4, 2026, the v1.2.0 development build on Windows received HTTP `204` when deleting one of two
+playlists with the same title. A separate read confirmed that the selected ID was gone and the other playlist and its
+entries were still available.

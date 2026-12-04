@@ -62,6 +62,20 @@ export const updatePlaylistSuite = {
           expectedResult:
             'The PUT promotes the stored text, moves the old original under its language with the edited description and keeps the other translation.',
         },
+        promoteWithoutDescription: {
+          label: 'promote a title-only translation',
+          condition:
+            'The French translation has no description. The response adds an empty string to the new original and its French display row.',
+          expectedResult:
+            'The PUT omits the French description and keeps the Japanese and English text. The result is updated.',
+        },
+        restoreWithoutDescription: {
+          label: 'move an empty original description back to its translation',
+          condition:
+            'Japanese becomes the original again. The response omits the empty description from the French translation.',
+          expectedResult:
+            'The PUT sends an empty French description and restores the Japanese original. The result is updated.',
+        },
         translatedVisibility: {
           label: 'change visibility with translations and podcast settings',
           condition:
@@ -89,6 +103,14 @@ export const updatePlaylistSuite = {
           expectedResult: 'Returns invalid response error 3006 without a PUT.',
         },
       },
+    },
+    relabelWithNewTranslation: {
+      id: 'integration.updatePlaylist.relabelWithNewTranslation',
+      title: 'keeps strict description matching when relabeling and adding a translation',
+      condition:
+        'A German original is assigned with no German translation in the lookup, and a new Japanese title is added. The response adds an empty description to the original.',
+      expectedResult:
+        'The PUT omits the original description. An update without a swap returns unconfirmed with error 3304 after one request.',
     },
     lostTranslation: {
       id: 'integration.updatePlaylist.lostTranslation',

@@ -79,10 +79,56 @@ the `server.stopping` event.
 
 `runApplication` selects `readStdioConfig` or `readHttpConfig` and passes its result and the corresponding runner to
 `launch`. Once the API key passes validation, `launch` creates the YouTube client once. Both transports use the same
-startup failure reporting. `createMcpServer` passes the client to `registerTools`, which passes it to each tool's
-registration function so calls can share the client. `runApplication` uses `createYoutubeClient` by default. End-to-end
+startup failure reporting. `createToolDependencies` supplies the API-key client and a provider for the selected
+channel's OAuth client. `createMcpServer` passes these dependencies to `registerTools`, which gives each tool the
+ones it uses. `runApplication` uses `createYoutubeClient` by default. End-to-end
 tests supply a factory that connects to a local HTTP server. Only the test setup selects this endpoint. It is not
 a user-facing environment setting.
+
+## Playlist management
+
+A playlist entry identifies one occurrence of a video. For example, if a video appears twice in one playlist, both
+entries share a `videoId` but have distinct `playlistItemId` values. The following tools use that distinction to
+read a playlist, remove selected entries, edit playlist settings, or delete the playlist.
+
+### Reading playlists and selecting entries
+
+`list-channel-playlists` lists a channel's public playlists with the server's API key. `handleListChannelPlaylists`
+normalizes a channel ID, handle, or channel URL. For a handle it first resolves the channel ID with `channels.list`.
+`fetchChannelPlaylistsPage` calls `playlists.list` for that ID and returns one page of verified public playlists.
+After all pages, an empty list means the lookup succeeded with no public playlists. A failed lookup returns an error.
+
+`list-playlist-items` returns one page per call for ordinary listing. With `match`, `listMatchingPlaylistItems`
+tries the first page with the API key. If YouTube denies access or reports that the playlist is missing, it retries
+that page with the selected channel's read access. It uses the first successful page's credentials to find every
+occurrence of the requested videos and returns the entries in playlist order. `playlistPosition`
+counts from one in the full playlist. To remove the second copy of a video, the client selects the second matching
+entry and passes its `playlistItemId` to `remove-videos-from-playlist`.
+
+### Writing to an owned playlist
+
+`remove-videos-from-playlist`, `update-playlist`, and `delete-playlist` request write access for the selected channel.
+`confirmOwnedPlaylistTarget` checks that the channel owns the playlist.
+Each write function calls `confirmStillActive` to verify the channel selection immediately before sending its request.
+
+| Tool                          | API operation and result                                                                                                                                                                                                                             |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `remove-videos-from-playlist` | `handleRemoveVideosFromPlaylist` checks which entry IDs belong to the playlist, then calls `playlistItems.delete` once per distinct matching ID. The result records the outcome for each entry.                                                      |
+| `update-playlist`             | `handleUpdatePlaylist` reads the current settings with `fetchPlaylistForUpdate`. `buildPlaylistUpdateText` applies the requested edits to the original text and translations. `updatePlaylist` sends the resulting resource with `playlists.update`. |
+| `delete-playlist`             | `deletePlaylist` passes the playlist ID to `playlists.delete`. This removes the playlist and its entries. The videos remain on YouTube.                                                                                                              |
+
+For example, to edit the description of an existing Japanese translation, pass `ja` as `targetLanguage` and the new
+description. The update keeps the Japanese title and other translations.
+It also sends the original title read from `snippet.title`, which YouTube requires when
+updating the snippet. When changing visibility, `updatePlaylist` includes the existing podcast status if present.
+
+`classifyPlaylistManagementResponse` returns `updated` for HTTP 200 when the playlist ID, text in every language,
+and any submitted status match the response. For an explicitly cleared description or for text moved between the
+original and a translation, `matchesPlaylistUpdateText` accepts either an empty string or an omitted description
+field for the affected text. HTTP 204 confirms an entry removal (`removed`) or a playlist deletion (`deleted`).
+If the server cannot determine the effect after sending a write, it returns `unconfirmed` and does not resend it.
+
+The [playlist management tests](./testing.md#playlist-management-tests) cover these reads, writes, and outcomes.
 
 ## Transports and shutdown
 
