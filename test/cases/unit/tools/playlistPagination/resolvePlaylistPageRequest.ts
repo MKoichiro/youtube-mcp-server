@@ -87,15 +87,30 @@ export const resolvePlaylistPageRequestSuite = {
         },
       },
     },
+    channelPlaylistsContinuation: {
+      id: 'unit.resolvePlaylistPageRequest.channelPlaylistsContinuation',
+      title: 'restores the next page of public channel playlists',
+      condition: 'The cursor stores a target channel ID, a page size, and an opaque YouTube token.',
+      expectedResult:
+        'Returns the target ID as channelId, the stored page size, and the exact token including whitespace and punctuation.',
+      patterns: {
+        minimum: { label: 'minimum', condition: 'The stored page size is 1.' },
+        maximum: { label: 'maximum', condition: 'The stored page size is 50.' },
+      },
+    },
     invalidCursor: {
       id: 'unit.resolvePlaylistPageRequest.invalidCursor',
       title: 'rejects a cursor that cannot be decoded',
       condition: 'Each tool receives a cursor string without any first page fields.',
       expectedResult:
-        'All three resolvers return INPUT_INVALID_PLAYLIST_CURSOR with public code 2008.',
+        'All four resolvers return INPUT_INVALID_PLAYLIST_CURSOR with public code 2008.',
       patterns: {
         empty: { label: 'empty', condition: 'The cursor is an empty string.' },
         malformed: { label: 'malformed', condition: 'The cursor does not encode a valid payload.' },
+        missingTargetChannel: {
+          label: 'missing public channel playlists target',
+          condition: 'The public channel playlists payload omits targetChannelId.',
+        },
         nullLikedChannel: {
           label: 'null channel for Liked videos',
           condition: 'The Liked videos cursor contains an explicit null channel ID.',
@@ -146,6 +161,38 @@ export const resolvePlaylistPageRequestSuite = {
         apiKeyItemsToLiked: {
           label: 'API-key playlist items cursor for Liked videos',
           condition: 'A Liked videos request receives an API-key cursor for playlist items.',
+        },
+        playlistsToChannelPlaylists: {
+          label: 'owned playlists cursor for public channel playlists',
+          condition: 'The public listing receives an owned playlists cursor.',
+        },
+        likedToChannelPlaylists: {
+          label: 'Liked videos cursor for public channel playlists',
+          condition: 'The public listing receives a Liked videos cursor.',
+        },
+        itemsToChannelPlaylists: {
+          label: 'OAuth playlist items cursor for public channel playlists',
+          condition:
+            'The public listing receives a playlist items cursor bound to an OAuth channel.',
+        },
+        apiKeyItemsToChannelPlaylists: {
+          label: 'API-key playlist items cursor for public channel playlists',
+          condition: 'The public listing receives a playlist items cursor with a null channel ID.',
+        },
+        channelPlaylistsToPlaylists: {
+          label: 'public channel playlists cursor for owned playlists',
+          condition:
+            'The active channel owns the public listing, but the cursor belongs to the public channel playlists tool.',
+        },
+        channelPlaylistsToItems: {
+          label: 'public channel playlists cursor for playlist items',
+          condition:
+            'A playlist items request receives an API-key cursor for public channel playlists.',
+        },
+        channelPlaylistsToLiked: {
+          label: 'public channel playlists cursor for Liked videos',
+          condition:
+            'The public listing targets the active channel, but the cursor does not belong to the Liked videos tool.',
         },
         likedChannel: {
           label: 'other channel for Liked videos',

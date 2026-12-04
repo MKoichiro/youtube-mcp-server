@@ -29,6 +29,7 @@ import { handleGetVideoInfoSuite } from './integration/tools/getVideoInfo/handle
 import { registerGetVideoInfoSuite } from './integration/tools/getVideoInfo/registerGetVideoInfo.ts'
 import { registerGetVideoTranscriptSuite } from './integration/tools/getVideoTranscript/registerGetVideoTranscript.ts'
 import { transcriptPaginationSuite } from './integration/tools/getVideoTranscript/transcriptPagination.ts'
+import { handleListChannelPlaylistsSuite } from './integration/tools/listChannelPlaylists/handleListChannelPlaylists.ts'
 import { handleListMyLikedVideosSuite } from './integration/tools/listMyLikedVideos/handleListMyLikedVideos.ts'
 import { registerListMyLikedVideosSuite } from './integration/tools/listMyLikedVideos/registerListMyLikedVideos.ts'
 import { registerListMyPlaylistsSuite } from './integration/tools/listMyPlaylists/registerListMyPlaylists.ts'
@@ -83,6 +84,7 @@ export const integrationCases = {
   createMcpServer: createMcpServerSuite,
   runHttpServer: runHttpServerSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
+  handleListChannelPlaylists: handleListChannelPlaylistsSuite,
   handleListMyLikedVideos: handleListMyLikedVideosSuite,
   listMatchingPlaylistItems: listMatchingPlaylistItemsSuite,
   handleDeletePlaylist: handleDeletePlaylistSuite,
