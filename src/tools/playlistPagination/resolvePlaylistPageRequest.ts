@@ -3,6 +3,7 @@ import { normalizePlaylistId } from '#src/playlistId'
 import { failure, type Result, success } from '#src/result/index'
 import type { ListMyPlaylistsInput } from '#src/tools/listMyPlaylists/schema/inputSchema'
 import type { ListPlaylistItemsPageInput } from '#src/tools/listPlaylistItems/schema/inputSchema'
+import type { ChannelPlaylistsPageRequest } from '#src/youtubeDataApi/playlists/fetchChannelPlaylistsPage'
 import type {
   PlaylistItemsPageRequest,
   PlaylistPageRequest,
@@ -112,5 +113,26 @@ export const resolveMyLikedVideosPageRequest = (
   return success({
     request: { pageSize: cursor.pageSize, pageToken: cursor.pageToken },
     cursorPlaylistId: cursor.playlistId,
+  })
+}
+
+/**
+ * Restores the request for the next page of a specified channel's public playlists.
+ *
+ * @param cursor - Cursor supplied as the only input to list-channel-playlists.
+ * @returns The target channel ID, page size, and YouTube page token, or error 2008 if the
+ * cursor is invalid or belongs to another tool.
+ */
+export const resolveChannelPlaylistsContinuation = (
+  cursor: string,
+): Result<ChannelPlaylistsPageRequest> => {
+  const payload = decodePlaylistCursor(cursor)
+  if (payload?.tool !== 'list-channel-playlists') {
+    return failure(EN.INPUT_INVALID_PLAYLIST_CURSOR)
+  }
+  return success({
+    channelId: payload.targetChannelId,
+    pageSize: payload.pageSize,
+    pageToken: payload.pageToken,
   })
 }

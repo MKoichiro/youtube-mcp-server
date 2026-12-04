@@ -22,12 +22,12 @@ export type YoutubeApiRequestContext =
   | 'channel-login'
   | {
       readonly method: 'channels.list'
-      readonly authMethod: 'oauth'
+      readonly authMethod: 'api-key' | 'oauth'
       readonly hasPageToken: false
     }
   | {
       readonly method: 'playlists.list'
-      readonly authMethod: 'oauth'
+      readonly authMethod: 'api-key' | 'oauth'
       readonly hasPageToken: boolean
     }
   | {
@@ -111,6 +111,20 @@ const UNAVAILABLE_PLAYLIST_REASONS = [
   { httpStatus: 403, googleReason: 'watchLaterNotAccessible', reason: 'unsupported' },
   { httpStatus: 403, googleReason: 'playlistItemsNotAccessible', reason: 'access-denied' },
   { httpStatus: 404, googleReason: 'playlistNotFound', reason: 'not-found' },
+] as const
+
+const UNAVAILABLE_CHANNEL_REASONS = [
+  {
+    httpStatus: 404,
+    googleReason: 'channelNotFound',
+    reason: 'Channel not found. Check the channel ID, handle, or URL',
+  },
+  { httpStatus: 403, googleReason: 'channelClosed', reason: 'The requested channel is closed' },
+  {
+    httpStatus: 403,
+    googleReason: 'channelSuspended',
+    reason: 'The requested channel is suspended',
+  },
 ] as const
 
 const LANGUAGE_REASONS = ['invalidLanguage', 'unsupportedLanguageCode']
@@ -340,6 +354,14 @@ export const mapYoutubeApiError = (
         API_CONFIGURATION_REASONS.some((reason) => reasons.has(reason))
       ) {
         return new AppError(EN.YOUTUBE_PERMISSION_ERROR, options)
+      }
+      if (context.method === 'channels.list' || context.method === 'playlists.list') {
+        const match = UNAVAILABLE_CHANNEL_REASONS.find(
+          (rule) => rule.httpStatus === httpStatus && reasons.has(rule.googleReason),
+        )
+        if (match) {
+          return new AppError(EN.PUBLIC_CHANNEL_UNAVAILABLE, { params: { reason: match.reason } })
+        }
       }
     }
 

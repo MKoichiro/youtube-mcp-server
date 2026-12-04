@@ -20,6 +20,14 @@ export const errorParamsSuite = {
       expectedResult:
         'Both signatures require a numeric httpStatus and one of access-denied, not-found, or unsupported. Both fields are readonly and cause is optional.',
     },
+    publicChannelUnavailableParameters: {
+      id: 'unit.error-params.publicChannelUnavailableParameters',
+      title: 'requires a supported reason for an unavailable public channel',
+      condition:
+        'The AppError constructor and failure signatures receive a supported reason, omit options or reason, or supply an arbitrary string, null, or undefined.',
+      expectedResult:
+        'Both signatures require one of the three public reasons for a missing, closed, or suspended channel.',
+    },
     playlistManagementTargetParameters: {
       id: 'unit.error-params.playlistManagementTargetParameters',
       title: 'requires a supported reason for an unavailable management target',
@@ -123,17 +131,17 @@ export const errorParamsSuite = {
     },
     optionalParameters: {
       id: 'unit.error-params.optionalParameters',
-      title: 'allows omitted response diagnostics and validates their supplied shape',
+      title: 'allows response diagnostics or the public playlist privacy reason',
       condition:
-        'Response validation error arguments omit params or provide valid and invalid detail arrays.',
+        'Response validation arguments omit params, supply details, supply a reason, or combine both fields.',
       expectedResult:
-        'Omitted params are accepted; supplied params require details containing string paths and messages.',
+        'Both creation signatures accept omitted params, valid details, or the known reason. They reject unknown reasons, malformed details, and a reason combined with details.',
     },
     noParameters: {
       id: 'unit.error-params.noParameters',
       title: 'rejects parameters for classifications that only accept an optional cause',
       condition:
-        'Classifications without parameters receive omitted options, arbitrary causes, or unexpected params.',
+        'Fixed errors, including INPUT_INVALID_CHANNEL_REFERENCE, receive omitted options, arbitrary causes, or unexpected params.',
       expectedResult:
         'Omitted options and arbitrary causes are accepted, while params objects are rejected.',
     },
@@ -151,7 +159,7 @@ export const errorParamsSuite = {
       condition:
         'AppErrorOptions for individual classifications and the public constructor and failure argument types are compared.',
       expectedResult:
-        'Options preserve required and optional fields, and both creation signatures use AppErrorArgs.',
+        'Options preserve required and optional fields, including the two exclusive parameter shapes for response validation. Both creation signatures use AppErrorArgs.',
     },
   },
 } as const satisfies CaseSuite

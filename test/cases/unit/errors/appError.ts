@@ -89,6 +89,21 @@ export const appErrorSuite = {
       expectedResult:
         'The classification and fixed message are retained, params is empty, and cause is absent.',
     },
+    unverifiedPlaylistPrivacy: {
+      id: 'unit.errors.unverifiedPlaylistPrivacy',
+      title: 'selects the public message for unverified playlist privacy',
+      condition:
+        'A response validation error receives the explicit unverified-playlist-privacy reason.',
+      expectedResult:
+        'Keeps the response error name, code 3006, error level and original params, and gives the fixed playlist privacy message with no cause.',
+    },
+    inheritedPrivacyReason: {
+      id: 'unit.errors.inheritedPrivacyReason',
+      title: 'uses the standard validation message for an inherited privacy reason',
+      condition:
+        'The params object has its own validation details and inherits the privacy reason.',
+      expectedResult: 'Uses the standard response validation message and retains the diagnostics.',
+    },
     httpConfigurationFields: {
       id: 'unit.errors.httpConfigurationFields',
       title: 'retains each HTTP configuration field with a fixed public error',
@@ -221,6 +236,31 @@ export const appErrorSuite = {
       condition: 'An INPUT_INVALID_PLAYLIST_CURSOR error is constructed.',
       expectedResult:
         'The code is 2008, the level is info, and the public message explains how to restart the same tool.',
+    },
+    invalidChannelReference: {
+      id: 'unit.errors.invalidChannelReference',
+      title: 'guides the user to a channel ID, handle, or channel URL',
+      condition: 'An INPUT_INVALID_CHANNEL_REFERENCE error is constructed.',
+      expectedResult:
+        'The name is retained, the code is 2009, the level is info, and the message lists all three supported reference forms.',
+    },
+    publicChannelUnavailable: {
+      id: 'unit.errors.publicChannelUnavailable',
+      title: 'reports why the requested public channel is unavailable',
+      condition: 'PUBLIC_CHANNEL_UNAVAILABLE is constructed with a supported reason.',
+      expectedResult:
+        'Each reason produces code 3235, level info, and the corresponding message ending in a period. The reason is retained in params.',
+      patterns: {
+        notFound: {
+          label: 'channel not found',
+          condition: 'The reason says to check the channel ID, handle, or URL.',
+        },
+        closed: { label: 'channel closed', condition: 'The reason says the channel is closed.' },
+        suspended: {
+          label: 'channel suspended',
+          condition: 'The reason says the channel is suspended.',
+        },
+      },
     },
     playlistUnavailable: {
       id: 'unit.errors.playlistUnavailable',

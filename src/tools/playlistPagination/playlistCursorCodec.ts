@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { CHANNEL_ID_REGEX } from '#src/channelReference'
 import { PLAYLIST_ID_REGEX } from '#src/playlistId'
 
 import { playlistPaginationInputFields } from './inputFields.ts'
@@ -14,7 +15,8 @@ const commonFields = {
 // cspell:ignore CAMQAA
 /**
  * Validates the fields for a playlist tool's next page. Both item listings require a playlist ID.
- * OAuth cursors require a channel ID. Only list-playlist-items accepts null for API key access.
+ * OAuth cursors carry the selected channel ID. API-key cursors use null for channelId.
+ * A public channel listing carries the resolved channel ID in targetChannelId.
  *
  * @example
  * ```json
@@ -45,6 +47,19 @@ const commonFields = {
  *   "playlistId": "LL123"
  * }
  * ```
+ *
+ * @example
+ * Continue listing a specified channel's public playlists.
+ * ```json
+ * {
+ *   "version": 1,
+ *   "channelId": null,
+ *   "pageSize": 20,
+ *   "pageToken": "from-youtube",
+ *   "tool": "list-channel-playlists",
+ *   "targetChannelId": "UCabcdefghijklmnopqrstuv"
+ * }
+ * ```
  */
 export const playlistCursorSchema = z.discriminatedUnion('tool', [
   z.strictObject({ ...commonFields, tool: z.literal('list-my-playlists') }),
@@ -58,6 +73,12 @@ export const playlistCursorSchema = z.discriminatedUnion('tool', [
     ...commonFields,
     tool: z.literal('list-my-liked-videos'),
     playlistId: z.string().regex(PLAYLIST_ID_REGEX),
+  }),
+  z.strictObject({
+    ...commonFields,
+    channelId: z.null(),
+    tool: z.literal('list-channel-playlists'),
+    targetChannelId: z.string().regex(CHANNEL_ID_REGEX),
   }),
 ])
 
@@ -81,7 +102,7 @@ const serializeCursor = (payload: PlaylistCursorPayload): string =>
  * Validates and encodes the conditions for the next page.
  *
  * @param payload - Tool name, channel ID (null for API key access), page size, and next page token,
- * plus the playlist ID for an item listing.
+ * plus the playlist ID for an item listing or the target channel ID for a public channel listing.
  * @returns The cursor to publish as nextCursor.
  * @throws A ZodError if the fields fail validation.
  */

@@ -29,6 +29,7 @@ import { handleGetVideoInfoSuite } from './integration/tools/getVideoInfo/handle
 import { registerGetVideoInfoSuite } from './integration/tools/getVideoInfo/registerGetVideoInfo.ts'
 import { registerGetVideoTranscriptSuite } from './integration/tools/getVideoTranscript/registerGetVideoTranscript.ts'
 import { transcriptPaginationSuite } from './integration/tools/getVideoTranscript/transcriptPagination.ts'
+import { handleListChannelPlaylistsSuite } from './integration/tools/listChannelPlaylists/handleListChannelPlaylists.ts'
 import { handleListMyLikedVideosSuite } from './integration/tools/listMyLikedVideos/handleListMyLikedVideos.ts'
 import { registerListMyLikedVideosSuite } from './integration/tools/listMyLikedVideos/registerListMyLikedVideos.ts'
 import { registerListMyPlaylistsSuite } from './integration/tools/listMyPlaylists/registerListMyPlaylists.ts'
@@ -42,9 +43,11 @@ import { connectLegacyHttpSessionSuite } from './integration/transport/connectLe
 import { createRoutedMcpHttpHandlerSuite } from './integration/transport/createRoutedMcpHttpHandler.ts'
 import { httpTransportSuite } from './integration/transport/http.ts'
 import { trackLegacyHttpResponseSuite } from './integration/transport/trackLegacyHttpResponse.ts'
+import { fetchChannelIdForHandleSuite } from './integration/youtubeDataApi/channels/fetchChannelIdForHandle.ts'
 import { fetchLikedPlaylistIdSuite } from './integration/youtubeDataApi/channels/fetchLikedPlaylistId.ts'
 import { classifyPlaylistManagementResponseSuite } from './integration/youtubeDataApi/playlists/classifyPlaylistManagementResponse.ts'
 import { deletePlaylistSuite } from './integration/youtubeDataApi/playlists/deletePlaylist.ts'
+import { fetchChannelPlaylistsPageSuite } from './integration/youtubeDataApi/playlists/fetchChannelPlaylistsPage.ts'
 import { fetchPlaylistForUpdateSuite } from './integration/youtubeDataApi/playlists/fetchPlaylistForUpdate.ts'
 import { fetchPlaylistItemMembershipPageSuite } from './integration/youtubeDataApi/playlists/fetchPlaylistItemMembershipPage.ts'
 import { findPlaylistItemIdsInPlaylistSuite } from './integration/youtubeDataApi/playlists/findPlaylistItemIdsInPlaylist.ts'
@@ -81,6 +84,7 @@ export const integrationCases = {
   createMcpServer: createMcpServerSuite,
   runHttpServer: runHttpServerSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
+  handleListChannelPlaylists: handleListChannelPlaylistsSuite,
   handleListMyLikedVideos: handleListMyLikedVideosSuite,
   listMatchingPlaylistItems: listMatchingPlaylistItemsSuite,
   handleDeletePlaylist: handleDeletePlaylistSuite,
@@ -100,9 +104,11 @@ export const integrationCases = {
   createRoutedMcpHttpHandler: createRoutedMcpHttpHandlerSuite,
   httpTransport: httpTransportSuite,
   trackLegacyHttpResponse: trackLegacyHttpResponseSuite,
+  fetchChannelIdForHandle: fetchChannelIdForHandleSuite,
   fetchLikedPlaylistId: fetchLikedPlaylistIdSuite,
   classifyPlaylistManagementResponse: classifyPlaylistManagementResponseSuite,
   deletePlaylist: deletePlaylistSuite,
+  fetchChannelPlaylistsPage: fetchChannelPlaylistsPageSuite,
   fetchPlaylistForUpdate: fetchPlaylistForUpdateSuite,
   fetchPlaylistItemMembershipPage: fetchPlaylistItemMembershipPageSuite,
   findPlaylistItemIdsInPlaylist: findPlaylistItemIdsInPlaylistSuite,

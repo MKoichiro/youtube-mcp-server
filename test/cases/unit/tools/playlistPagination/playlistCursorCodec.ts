@@ -7,9 +7,10 @@ export const playlistCursorCodecSuite = {
     examples: {
       id: 'unit.playlistCursorCodec.examples',
       title: 'matches the fixed version 1 cursor representation',
-      condition: 'The caller encodes a payload or decodes its independently encoded cursor.',
+      condition:
+        'The caller reads a fixed cursor emitted by the v1.1.0 encoder and encodes the restored fields.',
       expectedResult:
-        'Encodes to canonical base64url without padding and restores the same fields from the fixed JSON.',
+        'Restores the same fields and produces the exact original version 1 cursor from both the payload and its decoded value.',
       patterns: {
         playlists: {
           label: 'v1.0.0 owned playlists',
@@ -29,12 +30,20 @@ export const playlistCursorCodecSuite = {
         },
       },
     },
+    publicChannel: {
+      id: 'unit.playlistCursorCodec.publicChannel',
+      title: 'restores the target channel and enforces canonical field order',
+      condition:
+        'A public channel payload, with channelId set to null, is supplied in a different key order.',
+      expectedResult:
+        'Encoding produces the fixed JSON order and decoding restores the fields. A wire cursor containing the reordered JSON is rejected.',
+    },
     validValues: {
       id: 'unit.playlistCursorCodec.validValues',
       title: 'preserves page settings',
       condition: 'The payload contains supported but non-default retrieval conditions.',
       expectedResult:
-        'Decoding restores the exact page size, channel ID, upstream token, and optional playlist ID.',
+        'Decoding restores the page settings and the channel and playlist identities carried by the cursor.',
       patterns: {
         minimum: {
           label: 'minimum page size',
@@ -51,6 +60,11 @@ export const playlistCursorCodecSuite = {
         longToken: {
           label: 'long upstream token',
           condition: 'The token contains more than a thousand characters.',
+        },
+        publicTarget: {
+          label: 'target channel ID with punctuation',
+          condition:
+            'The public target ID has a 22-character suffix made of underscores and hyphens.',
         },
       },
     },
@@ -120,6 +134,51 @@ export const playlistCursorCodecSuite = {
         extraLikedField: {
           label: 'unknown liked videos field',
           condition: 'The liked videos payload includes an extra field.',
+        },
+        missingPublicTarget: {
+          label: 'missing public target',
+          condition: 'The public channel listing omits its target channel ID.',
+        },
+        missingPublicAuth: {
+          label: 'missing authorization identity',
+          condition: 'The public channel listing omits the required null channelId.',
+        },
+        publicWithOAuth: {
+          label: 'OAuth channel for a public listing',
+          condition: 'The public channel listing supplies a channelId string.',
+        },
+        nullPublicTarget: {
+          label: 'null public target',
+          condition: 'The target channel ID is null.',
+        },
+        shortPublicTarget: {
+          label: 'short public target',
+          condition: 'The target has the UC prefix but its suffix is too short.',
+        },
+        handlePublicTarget: {
+          label: 'unresolved handle',
+          condition:
+            'A public channel cursor contains a handle in place of the resolved channel ID.',
+        },
+        malformedPublicTarget: {
+          label: 'malformed target of valid length',
+          condition: 'The 22-character suffix includes a slash.',
+        },
+        playlistOnPublic: {
+          label: 'playlist ID on a public listing',
+          condition: 'The public playlist listing contains an extra playlist ID.',
+        },
+        targetOnOwned: {
+          label: 'target on an owned listing',
+          condition: 'An owned playlist listing includes the public target field.',
+        },
+        targetOnItems: {
+          label: 'target on an item listing',
+          condition: 'An API-key item listing includes the public target field.',
+        },
+        targetOnLiked: {
+          label: 'target on a Liked videos listing',
+          condition: 'A Liked videos listing includes the public target field.',
         },
         zero: { label: 'zero page size', condition: 'The page size is zero.' },
         large: { label: 'excessive page size', condition: 'The page size is 51.' },

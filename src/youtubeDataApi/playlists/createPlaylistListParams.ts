@@ -20,6 +20,27 @@ export const createMyPlaylistsListParams = (
 })
 
 /**
+ * Builds SDK arguments for one page of playlists from the specified channel.
+ *
+ * @param channelId - Resolved channel ID used to filter the listing.
+ * @param pageSize - Maximum number of playlists to request, from 1 to 50.
+ * @param pageToken - YouTube token from the previous page. Omit for the first page.
+ * @returns playlists.list arguments requesting the next token and the fields needed to verify
+ * visibility and display public playlists.
+ */
+export const createChannelPlaylistsListParams = (
+  channelId: string,
+  pageSize: number,
+  pageToken?: string,
+): youtube_v3.Params$Resource$Playlists$List => ({
+  channelId,
+  part: ['snippet', 'status', 'contentDetails'],
+  fields: 'nextPageToken,items(id,snippet/title,status/privacyStatus,contentDetails/itemCount)',
+  maxResults: pageSize,
+  ...(pageToken === undefined ? {} : { pageToken }),
+})
+
+/**
  * Builds SDK arguments for one page of playlist items.
  *
  * @param playlistId - Normalized playlist ID shared by all pages.

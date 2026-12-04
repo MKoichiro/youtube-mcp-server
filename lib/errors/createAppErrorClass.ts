@@ -11,6 +11,13 @@ export type ErrorDefinition<Level extends string = string> = {
   readonly code: number
   readonly level: Level
   readonly message: string
+  /**
+   * Selects an alternative message template for this category.
+   *
+   * @param params - The supplied parameters, or an empty object if omitted.
+   * @returns A template, or undefined to use the default message.
+   */
+  readonly selectMessage?: (params: MessageParams) => string | undefined
 }
 
 /** Message parameters and the original cause of a failure. */
@@ -66,12 +73,14 @@ export const createAppErrorClass = <Name extends string, Level extends string>(
      * @throws Propagates exceptions raised when formatting message parameters.
      */
     constructor(name: Name, options: AppErrorOptions = {}) {
-      // Format the message once during construction.
+      const params = options.params ?? {}
+      const definition = configs[name]
+      const template = definition.selectMessage?.(params) ?? definition.message
       // Forward options so that Error preserves the presence or absence of cause.
-      super(formatMessage(configs[name].message, options.params), options)
+      super(formatMessage(template, params), options)
 
       this.name = name
-      this.params = options.params ?? {}
+      this.params = params
 
       // Start the stack trace at the constructor's call site.
       Error.captureStackTrace(this, AppError)

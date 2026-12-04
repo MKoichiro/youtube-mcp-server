@@ -16,6 +16,12 @@ const firstApiKeyItemPage = {
   hasPageToken: false,
 } as const
 
+const publicChannelRequests = [
+  { method: 'channels.list', authMethod: 'api-key', hasPageToken: false },
+  { method: 'playlists.list', authMethod: 'api-key', hasPageToken: false },
+  { method: 'playlists.list', authMethod: 'api-key', hasPageToken: true },
+] as const satisfies readonly YoutubeApiRequestContext[]
+
 // Define expected public codes and log levels independently of the production catalog.
 const classifications = {
   cursor: { name: 'INPUT_INVALID_PLAYLIST_CURSOR', code: 2008, level: 'info' },
@@ -346,6 +352,100 @@ describe('mapYoutubeApiError', () => {
       authMethod: 'oauth',
       hasPageToken: false,
     })
+  })
+
+  it.each(
+    caseRows(cases.publicChannelLookup, {
+      unauthorized: { status: 401, reasons: [], expected: 'auth' },
+      invalidKey: { status: 400, reasons: ['keyInvalid'], expected: 'auth' },
+      quota: { status: 403, reasons: ['keyInvalid', 'quotaExceeded'], expected: 'quota' },
+    } as const),
+  )('$name', ({ data: { status, reasons, expected } }) => {
+    const body = {
+      error: { message: 'private upstream message', errors: reasons.map((reason) => ({ reason })) },
+    }
+    const error = expectClassification(status, body, expected, {
+      method: 'channels.list',
+      authMethod: 'api-key',
+      hasPageToken: false,
+    })
+    expect(error.message).not.toContain(body.error.message)
+  })
+
+  it.each(
+    caseRows(cases.publicChannelUnavailable, {
+      missing: {
+        status: 404,
+        googleReason: 'channelNotFound',
+        publicReason: 'Channel not found. Check the channel ID, handle, or URL',
+      },
+      closed: {
+        status: 403,
+        googleReason: 'channelClosed',
+        publicReason: 'The requested channel is closed',
+      },
+      suspended: {
+        status: 403,
+        googleReason: 'channelSuspended',
+        publicReason: 'The requested channel is suspended',
+      },
+    }),
+  )('$name', ({ data: { status, googleReason, publicReason } }) => {
+    for (const entries of [
+      { errors: [{ reason: googleReason }] },
+      { details: [{ '@type': errorInfoType, domain: 'googleapis.com', reason: googleReason }] },
+    ]) {
+      const body = { error: { message: 'private upstream message', ...entries } }
+      for (const context of publicChannelRequests) {
+        const error = mapYoutubeApiError(status, body, context)
+        expect(error).toMatchObject({
+          name: 'PUBLIC_CHANNEL_UNAVAILABLE',
+          code: 3235,
+          level: 'info',
+          message: `${publicReason}.`,
+        })
+        expect(error.params).toStrictEqual({ reason: publicReason })
+        expect(Object.hasOwn(error, 'cause')).toBe(false)
+      }
+      const fallback = status === 404 ? 'http' : 'permission'
+      for (const method of ['channels.list', 'playlists.list'] as const) {
+        expectClassification(status, body, fallback, {
+          method,
+          authMethod: 'oauth',
+          hasPageToken: false,
+        })
+      }
+      expectClassification(status, body, fallback, firstApiKeyItemPage)
+      expectClassification(status, body, fallback, 'api-key')
+    }
+  })
+
+  it.each(
+    caseRows(cases.publicChannelFallback, {
+      wrongForbidden: { status: 403, reasons: ['channelNotFound'], expected: 'permission' },
+      wrongNotFound: { status: 404, reasons: ['channelClosed'], expected: 'http' },
+      noReason: { status: 404, reasons: [], expected: 'http' },
+      quota: { status: 403, reasons: ['channelClosed', 'quotaExceeded'], expected: 'quota' },
+      rate: { status: 403, reasons: ['channelClosed', 'rateLimitExceeded'], expected: 'rate' },
+      auth: { status: 403, reasons: ['channelClosed', 'keyInvalid'], expected: 'auth' },
+      config: {
+        status: 403,
+        reasons: ['channelClosed', 'SERVICE_DISABLED'],
+        expected: 'permission',
+      },
+      server: { status: 503, reasons: ['channelClosed'], expected: 'server' },
+    } as const),
+  )('$name', ({ data: { status, reasons, expected } }) => {
+    const body = {
+      error: {
+        message: 'private upstream message: channelNotFound',
+        errors: reasons.map((reason) => ({ reason })),
+      },
+    }
+    for (const context of publicChannelRequests) {
+      const error = expectClassification(status, body, expected, context)
+      expect(error.message).not.toContain(body.error.message)
+    }
   })
 
   it.each(

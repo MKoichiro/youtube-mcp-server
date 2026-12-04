@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { encodePlaylistCursor } from '#src/tools/playlistPagination/playlistCursorCodec'
 import {
+  resolveChannelPlaylistsContinuation,
   resolveMyLikedVideosPageRequest,
   resolveMyPlaylistsPageRequest,
   resolvePlaylistItemsPageRequest,
@@ -35,6 +36,16 @@ const likedVideosCursor = encodePlaylistCursor({
   playlistId: 'LL123',
   ...page,
 })
+
+const targetChannelId = 'UC' + 'a'.repeat(22)
+const channelPlaylistsPayload = {
+  version: 1,
+  tool: 'list-channel-playlists',
+  channelId: null,
+  targetChannelId,
+  ...page,
+} as const
+const channelPlaylistsCursor = encodePlaylistCursor(channelPlaylistsPayload)
 
 const apiKeyItemsCursor = encodePlaylistCursor({
   version: 1,
@@ -102,6 +113,19 @@ describe('resolvePlaylistItemsPageRequest', () => {
   })
 })
 
+describe('resolveChannelPlaylistsContinuation', () => {
+  it.each(caseRows(cases.channelPlaylistsContinuation, { minimum: 1, maximum: 50 }))(
+    '$name',
+    ({ data: pageSize }) => {
+      const cursor = encodePlaylistCursor({ ...channelPlaylistsPayload, pageSize })
+      expect(resolveChannelPlaylistsContinuation(cursor)).toStrictEqual({
+        ok: true,
+        data: { channelId: targetChannelId, pageSize, pageToken },
+      })
+    },
+  )
+})
+
 describe('playlist page continuation', () => {
   it.each(
     caseRows(cases.continuation, {
@@ -133,6 +157,9 @@ describe('playlist page continuation', () => {
     caseRows(cases.invalidCursor, {
       empty: '',
       malformed: 'not-a-valid-cursor',
+      missingTargetChannel: Buffer.from(
+        JSON.stringify({ version: 1, tool: 'list-channel-playlists', channelId: null, ...page }),
+      ).toString('base64url'),
       nullLikedChannel: Buffer.from(
         JSON.stringify({
           version: 1,
@@ -151,6 +178,7 @@ describe('playlist page continuation', () => {
     }),
   )('$name', ({ data }) => {
     for (const result of [
+      resolveChannelPlaylistsContinuation(data),
       resolveMyPlaylistsPageRequest({ cursor: data }, channelId),
       resolvePlaylistItemsPageRequest({ cursor: data }),
       resolveMyLikedVideosPageRequest({ cursor: data }, channelId),
@@ -173,6 +201,16 @@ describe('playlist page continuation', () => {
       itemsToLiked: () => resolveMyLikedVideosPageRequest({ cursor: itemsCursor }, channelId),
       apiKeyItemsToLiked: () =>
         resolveMyLikedVideosPageRequest({ cursor: apiKeyItemsCursor }, channelId),
+      playlistsToChannelPlaylists: () => resolveChannelPlaylistsContinuation(playlistsCursor),
+      likedToChannelPlaylists: () => resolveChannelPlaylistsContinuation(likedVideosCursor),
+      itemsToChannelPlaylists: () => resolveChannelPlaylistsContinuation(itemsCursor),
+      apiKeyItemsToChannelPlaylists: () => resolveChannelPlaylistsContinuation(apiKeyItemsCursor),
+      channelPlaylistsToPlaylists: () =>
+        resolveMyPlaylistsPageRequest({ cursor: channelPlaylistsCursor }, targetChannelId),
+      channelPlaylistsToItems: () =>
+        resolvePlaylistItemsPageRequest({ cursor: channelPlaylistsCursor }),
+      channelPlaylistsToLiked: () =>
+        resolveMyLikedVideosPageRequest({ cursor: channelPlaylistsCursor }, targetChannelId),
       likedChannel: () => resolveMyLikedVideosPageRequest({ cursor: likedVideosCursor }, 'uc123'),
       playlistsChannel: () => resolveMyPlaylistsPageRequest({ cursor: playlistsCursor }, 'uc123'),
     }),

@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 
 import { createAppErrorClass } from '#lib/errors/createAppErrorClass'
-import { caseTitle } from '#test/cases/helpers'
+import { caseRows, caseTitle } from '#test/cases/helpers'
 import { createAppErrorClassSuite } from '#test/cases/unit/lib/errors/createAppErrorClass'
 
 const cases = createAppErrorClassSuite.cases
@@ -51,6 +51,28 @@ describe('createAppErrorClass', () => {
     >()
     expectTypeOf<ConstructorParameters<typeof DeliveryError>[0]>().toEqualTypeOf<'REQUEST_FAILED'>()
     expectTypeOf<InstanceType<typeof DeliveryError>['level']>().toEqualTypeOf<'retry'>()
+  })
+
+  it.each(
+    caseRows(cases.messageSelection, {
+      selected: { locked: true, message: 'Unlock archive first.' },
+      fallback: { locked: false, message: 'Cannot read archive.' },
+    }),
+  )('$name', ({ data: { locked, message } }) => {
+    const ReadError = createAppErrorClass({
+      READ_FAILED: {
+        code: 41,
+        level: 'critical',
+        message: 'Cannot read {resource}.',
+        selectMessage: (params) =>
+          params.locked === true ? 'Unlock {resource} first.' : undefined,
+      },
+    })
+    const params = { resource: 'archive', locked }
+    const error = new ReadError('READ_FAILED', { params })
+
+    expect(error.message).toBe(message)
+    expect(error.params).toBe(params)
   })
 
   // Let the application determine required fields and preserve unprovided named placeholders.

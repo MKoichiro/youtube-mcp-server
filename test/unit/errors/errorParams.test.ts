@@ -68,6 +68,29 @@ describe('Application error parameter types', () => {
     expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
   })
 
+  it(caseTitle(cases.publicChannelUnavailableParameters), () => {
+    type Name = 'PUBLIC_CHANNEL_UNAVAILABLE'
+    type Reason =
+      | 'Channel not found. Check the channel ID, handle, or URL'
+      | 'The requested channel is closed'
+      | 'The requested channel is suspended'
+    type ValidArgs = [Name, { params: { reason: Reason } }]
+    type InvalidArgs =
+      | [Name]
+      | [Name, { params: Record<string, never> }]
+      | [Name, { params: { reason: string } }]
+      | [Name, { params: { reason: null } }]
+      | [Name, { params: { reason: undefined } }]
+
+    expectTypeOf<AppErrorOptions<Name>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params: { readonly reason: Reason } }
+    >()
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+  })
+
   it(caseTitle(cases.playlistManagementTargetParameters), () => {
     type Name = 'PLAYLIST_MANAGEMENT_TARGET_UNAVAILABLE'
     type Reason =
@@ -347,6 +370,7 @@ describe('Application error parameter types', () => {
       | ['YOUTUBE_RESPONSE_INVALID', undefined]
       | ['YOUTUBE_RESPONSE_INVALID', Record<string, never>]
       | ['YOUTUBE_RESPONSE_INVALID', { cause: unknown }]
+      | ['YOUTUBE_RESPONSE_INVALID', { params: { reason: 'unverified-playlist-privacy' } }]
       | [
           'YOUTUBE_RESPONSE_INVALID',
           {
@@ -363,6 +387,12 @@ describe('Application error parameter types', () => {
       | ['YOUTUBE_RESPONSE_INVALID', { params: undefined }]
       | ['YOUTUBE_RESPONSE_INVALID', { params: null }]
       | ['YOUTUBE_RESPONSE_INVALID', { params: Record<string, never> }]
+      | ['YOUTUBE_RESPONSE_INVALID', { params: { reason: string } }]
+      | ['YOUTUBE_RESPONSE_INVALID', { params: { reason: undefined } }]
+      | [
+          'YOUTUBE_RESPONSE_INVALID',
+          { params: { reason: 'unverified-playlist-privacy'; details: [] } },
+        ]
       | ['YOUTUBE_RESPONSE_INVALID', { params: { details: string } }]
       | ['YOUTUBE_RESPONSE_INVALID', { params: { details: { message: string }[] } }]
       | ['YOUTUBE_RESPONSE_INVALID', { params: { details: { path: string }[] } }]
@@ -378,12 +408,16 @@ describe('Application error parameter types', () => {
     type ValidArgs =
       | ['INPUT_INVALID_VIDEO']
       | ['INPUT_INVALID_VIDEO', undefined]
+      | ['INPUT_INVALID_CHANNEL_REFERENCE']
+      | ['INPUT_INVALID_CHANNEL_REFERENCE', { cause: unknown }]
       | ['YOUTUBE_NETWORK_ERROR', { cause: unknown }]
       | ['UNEXPECTED_ERROR', { cause: undefined }]
 
     type InvalidArgs =
       | ['INPUT_INVALID_VIDEO', { params: Record<string, never> }]
       | ['INPUT_INVALID_VIDEO', { params: undefined }]
+      | ['INPUT_INVALID_CHANNEL_REFERENCE', { params: Record<string, never> }]
+      | ['INPUT_INVALID_CHANNEL_REFERENCE', { params: undefined }]
       | ['YOUTUBE_NETWORK_ERROR', { params: { httpStatus: number } }]
       | ['UNEXPECTED_ERROR', { params: { details: string } }]
 
@@ -416,9 +450,12 @@ describe('Application error parameter types', () => {
     >()
     expectTypeOf<AppErrorOptions<'YOUTUBE_RESPONSE_INVALID'>>().toEqualTypeOf<
       { readonly cause?: unknown } & {
-        readonly params?: {
-          readonly details: readonly { readonly path: string; readonly message: string }[]
-        }
+        readonly params?:
+          | {
+              readonly details: readonly { readonly path: string; readonly message: string }[]
+              readonly reason?: never
+            }
+          | { readonly reason: 'unverified-playlist-privacy'; readonly details?: never }
       }
     >()
     expectTypeOf<AppErrorOptions<'INPUT_INVALID_VIDEO'>>().toEqualTypeOf<

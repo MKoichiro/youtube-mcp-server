@@ -26,6 +26,20 @@ export const createPlaylistListParamsSuite = {
         'Keeps the ownership filter, fields and requested size, and passes the token unchanged.',
       patterns: pageSizes,
     },
+    firstChannelPlaylists: {
+      id: 'unit.createPlaylistListParams.firstChannelPlaylists',
+      title: 'builds the first playlist request for the specified channel',
+      condition: 'The caller supplies a resolved channel ID, a size of 1 and no page token.',
+      expectedResult:
+        'Sets channelId and maxResults, requests the ID, title, privacy status, item count and next token, and omits both mine and pageToken.',
+    },
+    nextChannelPlaylists: {
+      id: 'unit.createPlaylistListParams.nextChannelPlaylists',
+      title: 'continues listing playlists for the specified channel',
+      condition: 'The caller supplies a resolved channel ID, a size of 50 and an upstream token.',
+      expectedResult:
+        'Keeps the channel filter and fields, sets maxResults to 50, and passes the exact token including whitespace and punctuation.',
+    },
     firstItems: {
       id: 'unit.createPlaylistListParams.firstItems',
       title: 'builds the first request for items in the specified playlist',
