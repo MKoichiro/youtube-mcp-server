@@ -22,6 +22,16 @@ const update = {
     status: { privacyStatus: 'private' },
   },
 } as const satisfies PlaylistManagementOperation
+const japaneseOriginal = { title: '講義', description: '春の資料' }
+const languageChange = {
+  method: 'playlists.update',
+  body: {
+    id: update.body.id,
+    snippet: { ...japaneseOriginal, defaultLanguage: 'ja' },
+    localizations: { en: { title: 'Lectures', description: 'Spring notes' } },
+  },
+  edits: { originalLanguage: 'ja' },
+} as const satisfies PlaylistManagementOperation
 const unconfirmed = { kind: 'unconfirmed', method: update.method }
 const unconfirmedError = { code: 3304, params: { target: 'the target playlist' } }
 const refusal = { error: { errors: [{ reason: 'invalidPlaylistSnippet' }] } }
@@ -43,22 +53,35 @@ const playlistDeletion = {
  *
  * @param status - HTTP status observed by the SDK.
  * @param body - Response text, omitted for a response without a body.
- * @returns The SDK client and the server that records its requests.
+ * @returns The SDK client, the server and the request bodies received by the server.
  */
 const startFixture = async (status: number, body?: string) => {
-  const server = await createYoutubeHttpServer((_request, response) => {
-    response.statusCode = status
-    if (body !== undefined) {
-      response.setHeader('content-type', 'application/json')
-    }
-    response.end(body)
+  const requestBodies: string[] = []
+  const server = await createYoutubeHttpServer((request, response) => {
+    request.setEncoding('utf8')
+    let received = ''
+    request.on('data', (chunk: string) => {
+      received += chunk
+    })
+    request.once('end', () => {
+      requestBodies.push(received)
+      response.statusCode = status
+      if (body !== undefined) {
+        response.setHeader('content-type', 'application/json')
+      }
+      response.end(body)
+    })
   })
   fixtures.push(server)
   const auth = new OAuth2Client({
     credentials: { access_token: 'test-access-token' },
     useAuthRequestParameters: false,
   })
-  return { server, client: youtube({ version: 'v3', auth, rootUrl: server.rootUrl }) }
+  return {
+    server,
+    requestBodies,
+    client: youtube({ version: 'v3', auth, rootUrl: server.rootUrl }),
+  }
 }
 
 /**
@@ -146,6 +169,23 @@ describe('playlist management HTTP responses', () => {
         expected: { kind: 'updated' },
         error: undefined,
       },
+      previousLanguageRetained: {
+        operation: languageChange,
+        status: 200,
+        body: JSON.stringify({
+          ...languageChange.body,
+          localizations: { ja: japaneseOriginal, ...languageChange.body.localizations },
+        }),
+        expected: { kind: 'updated' },
+        error: undefined,
+      },
+      previousLanguageMissing: {
+        operation: languageChange,
+        status: 200,
+        body: JSON.stringify({ ...languageChange.body, localizations: { ja: japaneseOriginal } }),
+        expected: unconfirmed,
+        error: unconfirmedError,
+      },
       mismatch: {
         status: 200,
         body: JSON.stringify({ ...update.body, status: { privacyStatus: 'public' } }),
@@ -185,23 +225,35 @@ describe('playlist management HTTP responses', () => {
         error: { code: 3308 },
       },
     }),
-  )('$name', async ({ data: { status, body, expected, error } }) => {
-    const { server, client } = await startFixture(status, body)
+  )('$name', async ({ data }) => {
+    const { status, body, expected, error } = data
+    const operation = 'operation' in data ? data.operation : update
+    const part =
+      'localizations' in operation.body ? ['snippet', 'localizations'] : ['snippet', 'status']
+    const { server, requestBodies, client } = await startFixture(status, body)
     const response = await sendYoutubeApiRequest((options) =>
       client.playlists.update(
-        { part: ['snippet', 'status'], requestBody: update.body },
+        { part, requestBody: operation.body },
         { ...options, redirect: 'error' },
       ),
     )
 
-    const outcome = classifyPlaylistManagementResponse(update, response)
+    expect(response).toMatchObject({ status })
+    const outcome = classifyPlaylistManagementResponse(operation, response)
     expect(outcome).toStrictEqual(expected)
     if (error !== undefined) {
       assert(outcome.kind === 'rejected' || outcome.kind === 'unconfirmed')
       expect(mapPlaylistManagementFailure(outcome)).toMatchObject({ scope: 'operation', error })
     }
-    expect(server.requests.map(({ method, url }) => [method, url.pathname])).toEqual([
-      ['PUT', '/youtube/v3/playlists'],
+    expect(
+      server.requests.map(({ method, url }) => [
+        method,
+        url.pathname,
+        url.searchParams.getAll('part'),
+      ]),
+    ).toStrictEqual([['PUT', '/youtube/v3/playlists', part]])
+    expect(requestBodies.map((received): unknown => JSON.parse(received))).toStrictEqual([
+      operation.body,
     ])
   })
 })

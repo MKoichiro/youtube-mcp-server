@@ -84,7 +84,7 @@ const requestHistory = () =>
   })
 
 const ownership = ['GET', 'true', null, ['id'], null]
-const lookup = ['GET', null, id, ['snippet'], null]
+const lookup = ['GET', null, id, ['snippet', 'localizations'], null]
 const put = ['PUT', null, null, ['snippet'], '"resource-tag"']
 
 /** @returns A page confirming ownership of the fixture playlist. */
@@ -99,7 +99,8 @@ describe('handleUpdatePlaylist with the YouTube SDK', () => {
       rename: {
         input: rename,
         expected: { id, snippet: { ...snippet, title: rename.title } },
-        parts: ['snippet'],
+        lookupParts: ['snippet', 'localizations'],
+        updateParts: ['snippet'],
       },
       visibility: {
         input: { playlist: id, description: '', privacyStatus: 'unlisted' },
@@ -108,10 +109,11 @@ describe('handleUpdatePlaylist with the YouTube SDK', () => {
           snippet: { ...snippet, description: '' },
           status: { privacyStatus: 'unlisted', podcastStatus: 'enabled' },
         },
-        parts: ['snippet', 'status'],
+        lookupParts: ['snippet', 'localizations', 'status'],
+        updateParts: ['snippet', 'status'],
       },
     } as const),
-  )('$name', async ({ data: { input, expected, parts } }) => {
+  )('$name', async ({ data: { input, expected, lookupParts, updateParts } }) => {
     send
       .mockResolvedValueOnce(owned())
       .mockResolvedValueOnce(current())
@@ -123,8 +125,8 @@ describe('handleUpdatePlaylist with the YouTube SDK', () => {
     })
     expect(requestHistory()).toStrictEqual([
       ownership,
-      ['GET', null, id, parts, null],
-      ['PUT', null, null, parts, '"resource-tag"'],
+      ['GET', null, id, lookupParts, null],
+      ['PUT', null, null, updateParts, '"resource-tag"'],
     ])
     const requestBody = send.mock.calls[2]?.[1]?.body
     assert(typeof requestBody === 'string')
@@ -148,6 +150,19 @@ describe('handleUpdatePlaylist with the YouTube SDK', () => {
     const result = await update(rename, true)
     expect(result).toMatchObject({ status: 'notExecuted', error: { code: 3305 } })
     expect(result.error?.message).toContain('when its current settings were requested')
+    expect(requestHistory()).toStrictEqual([ownership, lookup])
+    expect(confirmStillActive).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.invalidTranslation), async () => {
+    send.mockResolvedValueOnce(owned()).mockResolvedValueOnce(
+      Response.json({
+        items: [{ ...original, localizations: { en: { description: null } } }],
+      }),
+    )
+
+    const result = await update(rename, true)
+    expect(result).toMatchObject({ status: 'notExecuted', error: { code: 3006 } })
     expect(requestHistory()).toStrictEqual([ownership, lookup])
     expect(confirmStillActive).not.toHaveBeenCalled()
   })

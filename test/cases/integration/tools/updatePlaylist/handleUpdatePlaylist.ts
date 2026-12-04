@@ -8,7 +8,7 @@ export const handleUpdatePlaylistSuite = {
       id: 'integration.handleUpdatePlaylist.updated',
       title: 'returns the normalized playlist ID after one conditional update',
       condition:
-        'The selected channel owns the playlist. The lookup returns the original settings and resource tag.',
+        'The selected channel owns the playlist. The lookup requests translations and returns the original settings and resource tag for a playlist without translations.',
       expectedResult:
         'After both reads the selection is confirmed. A single PUT uses the resource tag and original authorization, and the MCP result reports updated with no error.',
       patterns: {
@@ -37,6 +37,13 @@ export const handleUpdatePlaylistSuite = {
       condition: 'Ownership is confirmed but the ID lookup returns no items.',
       expectedResult:
         'The two GET requests are followed by no PUT. The result reports notExecuted and code 3305 with a message identifying the settings lookup.',
+    },
+    invalidTranslation: {
+      id: 'integration.handleUpdatePlaylist.invalidTranslation',
+      title: 'stops before writing when a translation cannot be preserved',
+      condition: 'The settings lookup returns a translation with a null description.',
+      expectedResult:
+        'Returns notExecuted and code 3006 after the two reads. No final channel check or PUT is made.',
     },
     changedChannel: {
       id: 'integration.handleUpdatePlaylist.changedChannel',

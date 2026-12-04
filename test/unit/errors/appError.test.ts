@@ -819,6 +819,32 @@ describe('AppError', () => {
     expect(error.params).toStrictEqual({})
   })
 
+  it.each(
+    caseRows(cases.playlistUpdateInputIncomplete, {
+      originalLanguage: {
+        reason: 'originalLanguageRequired',
+        message: 'Specify originalLanguage before adding a translation to this playlist.',
+      },
+      translationTitle: {
+        reason: 'translationTitleRequired',
+        message: 'Specify title when adding a translation in a new language.',
+      },
+      originalTitle: {
+        reason: 'originalTitleRequired',
+        message:
+          'Supply a title with at least one non-whitespace character for the new original language. Omit targetLanguage or set it to originalLanguage.',
+      },
+    } as const),
+  )('$name', ({ data: { reason, message } }) => {
+    const error = new AppError('PLAYLIST_UPDATE_INPUT_INCOMPLETE', { params: { reason } })
+
+    expect(error.name).toBe('PLAYLIST_UPDATE_INPUT_INCOMPLETE')
+    expect(error.code).toBe(3309)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(message)
+    expect(error.params).toStrictEqual({ reason })
+  })
+
   it(caseTitle(cases.uniqueCodes), () => {
     const codes = Object.values(errorConfigs).map(({ code }) => code)
 

@@ -28,7 +28,75 @@ export const updatePlaylistSuite = {
           condition:
             'The title and visibility change on a playlist without a description, default language or podcast setting.',
         },
+        renameWithTranslations: {
+          label: 'rename the original with translations',
+          condition:
+            'The edit omits the target language and the lookup includes two translations and a copy of the original.',
+          expectedResult:
+            'The original title changes. Both translations appear in the PUT and the copy of the original is omitted from the dictionary.',
+        },
+        clearTranslation: {
+          label: 'clear a translated description',
+          condition:
+            'The target language differs in case from its stored key. The response omits the explicitly cleared description.',
+          expectedResult:
+            'The PUT keeps the stored language key, its title, the original and the other translation. The edit is confirmed.',
+        },
+        firstTranslation: {
+          label: 'assign an original language and add the first translation',
+          condition:
+            'The original has no language. The edit sets it and provides a title for a new translation.',
+          expectedResult:
+            'A single PUT preserves the original text, sets its language and adds the translated title without inventing a description.',
+        },
+        relabelOriginal: {
+          label: 'assign an unregistered language to the original',
+          condition: 'The new original language has no stored translation.',
+          expectedResult:
+            'The PUT changes the default language and preserves the original text and both stored translations.',
+        },
+        swapOriginal: {
+          label: 'promote a translation and edit the former original',
+          condition:
+            'The new original language matches a stored translation and a description targets the former original.',
+          expectedResult:
+            'The PUT promotes the stored text, moves the old original under its language with the edited description and keeps the other translation.',
+        },
+        translatedVisibility: {
+          label: 'change visibility with translations and podcast settings',
+          condition:
+            'Only visibility changes on a playlist with translations and an enabled podcast setting.',
+          expectedResult:
+            'The PUT includes snippet, localizations and status, preserving all text and the podcast setting.',
+        },
       },
+    },
+    notSent: {
+      id: 'integration.updatePlaylist.notSent',
+      title: 'stops before the SDK sends an invalid edit',
+      condition:
+        'The text cannot be prepared from the edit and the playlist returned by the lookup.',
+      expectedResult: 'Returns notExecuted and the HTTP transport receives no request.',
+      patterns: {
+        newTranslationNeedsTitle: {
+          label: 'missing title for a new translation',
+          condition: 'Only a description is provided for an unregistered language.',
+          expectedResult: 'Returns incomplete input error 3309 without a PUT.',
+        },
+        ambiguousTranslation: {
+          label: 'ambiguous language in the lookup',
+          condition: 'Two stored language keys match the target when case is ignored.',
+          expectedResult: 'Returns invalid response error 3006 without a PUT.',
+        },
+      },
+    },
+    lostTranslation: {
+      id: 'integration.updatePlaylist.lostTranslation',
+      title: 'reports a missing translated row after a description clear',
+      condition:
+        'The response omits the entire target language after the edit clears only that description.',
+      expectedResult:
+        'One PUT preserves the translated title in its body. The result is unconfirmed with error 3304 and the SDK does not retry.',
     },
     rejection: {
       id: 'integration.updatePlaylist.rejection',

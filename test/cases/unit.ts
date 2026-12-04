@@ -126,6 +126,7 @@ import { mapPlaylistInsertFailureSuite } from './unit/youtubeDataApi/mapPlaylist
 import { mapPlaylistManagementFailureSuite } from './unit/youtubeDataApi/mapPlaylistManagementFailure.ts'
 import { mapYoutubeApiErrorSuite } from './unit/youtubeDataApi/mapYoutubeApiError.ts'
 import { addVideoToPlaylistSuite } from './unit/youtubeDataApi/playlists/addVideoToPlaylist.ts'
+import { buildPlaylistUpdateTextSuite } from './unit/youtubeDataApi/playlists/buildPlaylistUpdateText.ts'
 import { classifyPlaylistManagementResponseSuite } from './unit/youtubeDataApi/playlists/classifyPlaylistManagementResponse.ts'
 import { confirmOwnedPlaylistTargetSuite } from './unit/youtubeDataApi/playlists/confirmOwnedPlaylistTarget.ts'
 import { confirmPlaylistWriteTargetSuite } from './unit/youtubeDataApi/playlists/confirmPlaylistWriteTarget.ts'
@@ -140,6 +141,7 @@ import { fetchPlaylistItemMembershipPageSuite } from './unit/youtubeDataApi/play
 import { fetchPlaylistPagesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistPages.ts'
 import { findPlaylistItemIdsInPlaylistSuite } from './unit/youtubeDataApi/playlists/findPlaylistItemIdsInPlaylist.ts'
 import { isPlaylistOwnedByChannelSuite } from './unit/youtubeDataApi/playlists/isPlaylistOwnedByChannel.ts'
+import { matchesPlaylistUpdateTextSuite } from './unit/youtubeDataApi/playlists/matchesPlaylistUpdateText.ts'
 import { parseChannelPlaylistRowSuite } from './unit/youtubeDataApi/playlists/parseChannelPlaylistRow.ts'
 import { parseChannelPlaylistsResponseSuite } from './unit/youtubeDataApi/playlists/parseChannelPlaylistsResponse.ts'
 import { parsePlaylistForUpdateSuite } from './unit/youtubeDataApi/playlists/parsePlaylistForUpdate.ts'
@@ -294,6 +296,7 @@ export const unitCases = {
   parseLikedPlaylistId: parseLikedPlaylistIdSuite,
   parseSingleChannel: parseSingleChannelSuite,
   addVideoToPlaylist: addVideoToPlaylistSuite,
+  buildPlaylistUpdateText: buildPlaylistUpdateTextSuite,
   classifyPlaylistManagementResponse: classifyPlaylistManagementResponseSuite,
   confirmOwnedPlaylistTarget: confirmOwnedPlaylistTargetSuite,
   confirmPlaylistWriteTarget: confirmPlaylistWriteTargetSuite,
@@ -308,6 +311,7 @@ export const unitCases = {
   fetchPlaylistPages: fetchPlaylistPagesSuite,
   findPlaylistItemIdsInPlaylist: findPlaylistItemIdsInPlaylistSuite,
   isPlaylistOwnedByChannel: isPlaylistOwnedByChannelSuite,
+  matchesPlaylistUpdateText: matchesPlaylistUpdateTextSuite,
   parseChannelPlaylistRow: parseChannelPlaylistRowSuite,
   parseChannelPlaylistsResponse: parseChannelPlaylistsResponseSuite,
   parsePlaylistForUpdate: parsePlaylistForUpdateSuite,

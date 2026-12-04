@@ -57,6 +57,18 @@ export const classifyPlaylistManagementResponseSuite = {
           condition: 'HTTP 200 returns the submitted ID, snippet and status.',
           expectedResult: 'Returns updated.',
         },
+        previousLanguageRetained: {
+          label: 'former original retained as an English translation',
+          condition:
+            'The PUT sets the Japanese original and sends the former English text as a translation. HTTP 200 returns both languages.',
+          expectedResult: 'Returns updated after one PUT with snippet and localizations.',
+        },
+        previousLanguageMissing: {
+          label: 'former original missing from the translations',
+          condition:
+            'The same PUT receives HTTP 200 with the Japanese original but without the submitted English translation.',
+          expectedResult: 'Returns unconfirmed and operation error 3304 after one PUT.',
+        },
         mismatch: {
           label: 'different privacy setting',
           condition: 'HTTP 200 returns the expected playlist with a different privacy setting.',

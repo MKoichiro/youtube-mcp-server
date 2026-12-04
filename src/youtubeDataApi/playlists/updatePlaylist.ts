@@ -4,30 +4,42 @@ import { mapPlaylistManagementFailure } from '#src/youtubeDataApi/mapYoutubeApiE
 import { sendYoutubeApiRequest } from '#src/youtubeDataApi/sendYoutubeApiRequest'
 
 import {
+  buildPlaylistUpdateText,
+  type PlaylistTextEdit,
+  type PlaylistTextFields,
+} from './buildPlaylistUpdateText.ts'
+import {
   classifyPlaylistManagementResponse,
   type PlaylistUpdateBody,
 } from './classifyPlaylistManagementResponse.ts'
 import type { PlaylistForUpdate } from './parsePlaylistForUpdate.ts'
 
 /** Editable values after the tool has validated the user's input. */
-export interface PlaylistEditFields {
+export interface PlaylistEditFields extends PlaylistTextFields {
   readonly title: string
   readonly description: string
   readonly privacyStatus: NonNullable<PlaylistUpdateBody['status']>['privacyStatus']
 }
 
-/** One or more edits. Omitted fields retain their current values. */
+/** One or more edits. A target language selects the text to edit. */
 export type PlaylistEdits = Partial<PlaylistEditFields> &
-  (
-    | Pick<PlaylistEditFields, 'title'>
-    | Pick<PlaylistEditFields, 'description'>
-    | Pick<PlaylistEditFields, 'privacyStatus'>
-  )
+  (PlaylistTextEdit | Pick<PlaylistEditFields, 'privacyStatus'>)
 
 /** Result of one conditional update, retaining the application error on failure. */
 export type UpdatePlaylistOutcome =
   | { readonly status: 'updated' }
   | { readonly status: 'notExecuted' | 'failed' | 'unconfirmed'; readonly error: AppError }
+
+/**
+ * Checks whether the request changes text or assigns an original language.
+ *
+ * @param edits - Validated changes, which may only set visibility.
+ * @returns True if the text builder needs the edit, including an explicitly empty description.
+ */
+const hasTextEdit = (edits: PlaylistEdits): edits is PlaylistEdits & PlaylistTextEdit =>
+  edits.originalLanguage !== undefined ||
+  edits.title !== undefined ||
+  edits.description !== undefined
 
 /**
  * Updates an owned playlist once if its resource tag still matches.
@@ -36,8 +48,8 @@ export type UpdatePlaylistOutcome =
  * @param edits - Validated changes. An empty description explicitly clears it.
  * @param channel - OAuth client and channel check obtained at the start of the operation.
  * @param signal - Cancels the channel check, update request, and response-body read.
- * @returns The confirmed update or its failure. Missing required status data or a failed
- * channel check prevents dispatch. A rejection is failed and an unknown effect is unconfirmed.
+ * @returns The confirmed update or its failure. Insufficient input, unusable playlist data or a
+ * failed channel check prevents dispatch. A rejection is failed and an unknown effect is unconfirmed.
  * @throws Propagates cancellation and unexpected setup errors.
  */
 export const updatePlaylist = async (
@@ -52,23 +64,24 @@ export const updatePlaylist = async (
     return { status: 'notExecuted', error: new AppError(EN.YOUTUBE_RESPONSE_INVALID) }
   }
 
-  const description = edits.description ?? original.snippet.description
-  const { defaultLanguage } = original.snippet
+  const text = buildPlaylistUpdateText(original, hasTextEdit(edits) ? edits : undefined)
+  if (!text.ok) {
+    const reason = text.error
+    const error =
+      reason === 'ambiguousTranslation' || reason === 'previousLanguageUnknown'
+        ? new AppError(EN.YOUTUBE_RESPONSE_INVALID)
+        : new AppError(EN.PLAYLIST_UPDATE_INPUT_INCOMPLETE, { params: { reason } })
+    return { status: 'notExecuted', error }
+  }
+
   const podcastStatus = original.status?.podcastStatus
   const status =
     privacyStatus === undefined
       ? undefined
       : { privacyStatus, ...(podcastStatus === undefined ? {} : { podcastStatus }) }
-  const body: PlaylistUpdateBody = {
-    id: original.id,
-    snippet: {
-      title: edits.title ?? original.snippet.title,
-      ...(description === undefined ? {} : { description }),
-      ...(defaultLanguage === undefined ? {} : { defaultLanguage }),
-    },
-    ...(status === undefined ? {} : { status }),
-  }
-  const part = body.status === undefined ? ['snippet'] : ['snippet', 'status']
+  const parts = { ...text.data, ...(status === undefined ? {} : { status }) }
+  const body: PlaylistUpdateBody = { id: original.id, ...parts }
+  const part = Object.keys(parts)
 
   const confirmed = await channel.confirmStillActive()
   signal.throwIfAborted()
@@ -87,7 +100,7 @@ export const updatePlaylist = async (
   signal.throwIfAborted()
 
   const method = 'playlists.update'
-  const outcome = classifyPlaylistManagementResponse({ method, body }, response)
+  const outcome = classifyPlaylistManagementResponse({ method, body, edits }, response)
   if (outcome.kind === 'updated') {
     return { status: 'updated' }
   }

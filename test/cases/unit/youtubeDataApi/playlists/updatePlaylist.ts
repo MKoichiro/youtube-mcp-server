@@ -10,14 +10,14 @@ export const updatePlaylistSuite = {
       condition:
         'The channel check completes later. The transport supplies headers including an older If-Match value.',
       expectedResult:
-        'Sends an update once on the original client with the resource tag and other supplied options. Keeps the original headers and passes the same submitted values to the classifier.',
+        'Sends an update once on the original client with the resource tag and other supplied options. Keeps the original headers and passes both the submitted body and the requested edits to the classifier.',
     },
     mergeValues: {
       id: 'unit.updatePlaylist.mergeValues',
       title: 'combines requested edits with the original resource',
       condition: 'The user changes one or more fields on an owned playlist.',
       expectedResult:
-        'Submits the intended parts and values to response validation, preserving the distinction between omitted and empty fields.',
+        'Passes the merged body and the requested edits to response validation so it can identify an explicit clear.',
       patterns: {
         originalEmpty: {
           label: 'preserve the empty description',
@@ -33,6 +33,67 @@ export const updatePlaylistSuite = {
           label: 'keep the podcast setting',
           condition:
             'Changing visibility and supplying multiline text preserves the original podcast setting.',
+        },
+      },
+    },
+    absentDescription: {
+      id: 'unit.updatePlaylist.absentDescription',
+      title: 'uses the requested edits to interpret an omitted response description',
+      condition:
+        'The original description is empty. The response confirms the new title but omits the description.',
+      expectedResult:
+        'Dispatches once and distinguishes a requested clear from preserving an empty description.',
+      patterns: {
+        explicitClear: {
+          label: 'rename with an explicit clear',
+          condition: 'The caller requests the new title and an empty description.',
+          expectedResult: 'Returns updated.',
+        },
+        preserved: {
+          label: 'rename without changing the description',
+          condition: 'The caller requests only the new title.',
+          expectedResult: 'Returns unconfirmed with error 3304.',
+        },
+      },
+    },
+    preparationFailure: {
+      id: 'unit.updatePlaylist.preparationFailure',
+      title: 'stops before channel confirmation and dispatch when text cannot be prepared',
+      condition: 'The requested edit cannot be applied to the retrieved playlist text.',
+      expectedResult:
+        'Returns notExecuted with the stated error. Neither the channel check nor the update request runs.',
+      patterns: {
+        firstTranslation: {
+          label: 'first translation without an original language',
+          condition: 'Adding the first translation requires an original language.',
+          expectedResult:
+            'Stops before confirmation and dispatch with error 3309 and reason originalLanguageRequired.',
+        },
+        newTranslation: {
+          label: 'new translation without a title',
+          condition: 'Only a description is supplied for a new translation.',
+          expectedResult:
+            'Stops before confirmation and dispatch with error 3309 and reason translationTitleRequired.',
+        },
+        promotionWithoutTitle: {
+          label: 'new original without a title',
+          condition:
+            'A translation with only a description is promoted without a replacement title.',
+          expectedResult:
+            'Stops before confirmation and dispatch with error 3309 and reason originalTitleRequired.',
+        },
+        ambiguousTranslation: {
+          label: 'ambiguous saved language keys',
+          condition: 'Two retrieved keys match the requested translation after case folding.',
+          expectedResult:
+            'Stops before confirmation and dispatch with error 3006 and no parameters.',
+        },
+        previousLanguageUnknown: {
+          label: 'unknown previous original language',
+          condition:
+            'A saved translation is promoted on a playlist without a known original language.',
+          expectedResult:
+            'Stops before confirmation and dispatch with error 3006 and no parameters.',
         },
       },
     },
@@ -94,7 +155,7 @@ export const updatePlaylistSuite = {
       condition:
         'The tool input type and sample empty and invalid edit types are compared with PlaylistEdits.',
       expectedResult:
-        'Validated inputs and a description clear are assignable. Empty or invalid edits are excluded.',
+        'Validated inputs, assigning the original language alone, and clearing a selected description are assignable. An empty edit, a target language alone, or an invalid value is excluded.',
     },
   },
 } as const satisfies CaseSuite

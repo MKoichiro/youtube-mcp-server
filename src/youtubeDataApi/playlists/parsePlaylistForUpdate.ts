@@ -22,6 +22,25 @@ const strongEtagSchema = z
   .pipe(z.string().regex(/^"[!#-~\x80-\xFF]*"$/u, 'Invalid entity tag.'))
 
 /**
+ * Reads the title and description present in one registered translation.
+ *
+ * @example
+ * ```ts
+ * playlistLocalizationSchema.parse({ title: 'Cours' })
+ * playlistLocalizationSchema.parse({ title: 'Cours', description: '' })
+ * ```
+ */
+const playlistLocalizationSchema = z
+  .object({
+    title: z.string().exactOptional(),
+    description: z.string().exactOptional(),
+  })
+  .refine(
+    (entry) => entry.title !== undefined || entry.description !== undefined,
+    'Expected a translated title or description.',
+  )
+
+/**
  * Reads the original values used to build an update. The tag is ready to send in If-Match.
  *
  * @example
@@ -37,6 +56,7 @@ const playlistForUpdateSchema = z.object({
     description: z.string().exactOptional(),
     defaultLanguage: z.string().exactOptional(),
   }),
+  localizations: z.record(z.string().regex(/^\S+$/u), playlistLocalizationSchema).exactOptional(),
   status: z
     .object({
       podcastStatus: z.enum(['enabled', 'disabled', 'unspecified']).exactOptional(),
@@ -45,7 +65,7 @@ const playlistForUpdateSchema = z.object({
 })
 
 /**
- * Reads the requested snippet and ignores any status or localized display values.
+ * Reads the original text and registered translations when status was not requested.
  *
  * @example
  * ```ts
@@ -105,6 +125,22 @@ export const parsePlaylistForUpdate = (
   if (playlist.id !== playlistId) {
     return failure(EN.YOUTUBE_RESPONSE_INVALID, {
       params: { details: [{ path: '$.items.0.id', message: 'Unexpected playlist ID.' }] },
+    })
+  }
+  if (
+    playlist.localizations !== undefined &&
+    Object.keys(playlist.localizations).length > 0 &&
+    !playlist.snippet.defaultLanguage?.trim()
+  ) {
+    return failure(EN.YOUTUBE_RESPONSE_INVALID, {
+      params: {
+        details: [
+          {
+            path: '$.items.0.snippet.defaultLanguage',
+            message: 'A default language is required to preserve playlist translations.',
+          },
+        ],
+      },
     })
   }
   return success(playlist)

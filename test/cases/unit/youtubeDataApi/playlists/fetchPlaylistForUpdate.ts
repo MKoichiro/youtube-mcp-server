@@ -9,10 +9,10 @@ export const fetchPlaylistForUpdateSuite = {
       title: 'returns the original playlist values and resource tag',
       condition: 'The selected channel can read the owned playlist by ID.',
       expectedResult:
-        'Uses the OAuth listing context and returns the parsed fields for the requested parts.',
+        'Uses the OAuth listing context and returns the original text, translations, and resource tag for the requested playlist.',
       patterns: {
         snippet: {
-          label: 'snippet only',
+          label: 'without status',
           condition: 'The update leaves the visibility unchanged.',
         },
         withStatus: {

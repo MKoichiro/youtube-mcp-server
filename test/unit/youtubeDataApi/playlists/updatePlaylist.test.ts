@@ -90,7 +90,10 @@ describe('updatePlaylist', () => {
       },
     )
     expect(headers.get('If-Match')).toBe('"another-version"')
-    expect(classify).toHaveBeenCalledExactlyOnceWith({ method: 'playlists.update', body }, response)
+    expect(classify).toHaveBeenCalledExactlyOnceWith(
+      { method: 'playlists.update', body, edits },
+      response,
+    )
   })
 
   it.each(
@@ -134,9 +137,77 @@ describe('updatePlaylist', () => {
       updatePlaylist(current, changes, channel, new AbortController().signal),
     ).resolves.toStrictEqual({ status: 'updated' })
     expect(classify).toHaveBeenCalledExactlyOnceWith(
-      { method: 'playlists.update', body: expected },
+      { method: 'playlists.update', body: expected, edits: changes },
       response,
     )
+  })
+
+  it.each(
+    caseRows(cases.absentDescription, {
+      explicitClear: { changes: { title: 'Exam', description: '' }, outcome: 'updated' },
+      preserved: { changes: { title: 'Exam' }, outcome: 'unconfirmed' },
+    } as const),
+  )('$name', async ({ data: { changes, outcome } }) => {
+    const { channel, send } = createFixture()
+    const current = { ...original, snippet: { title: 'Study', description: '' } }
+    send.mockResolvedValueOnce({
+      kind: 'response',
+      status: 200,
+      body: { id: current.id, snippet: { title: 'Exam' } },
+    })
+    const result = await updatePlaylist(current, changes, channel, new AbortController().signal)
+    expect(result.status).toBe(outcome)
+    if (result.status === 'unconfirmed') {
+      expect(result.error.code).toBe(3304)
+    }
+    expect(send).toHaveBeenCalledOnce()
+  })
+
+  const english: PlaylistForUpdate = {
+    ...original,
+    snippet: { ...original.snippet, defaultLanguage: 'en' },
+  }
+  it.each(
+    caseRows(cases.preparationFailure, {
+      firstTranslation: {
+        current: original,
+        changes: { targetLanguage: 'ja', title: '初回' },
+        reason: 'originalLanguageRequired',
+      },
+      newTranslation: {
+        current: english,
+        changes: { targetLanguage: 'ja', description: '' },
+        reason: 'translationTitleRequired',
+      },
+      promotionWithoutTitle: {
+        current: { ...english, localizations: { ja: { description: '説明' } } },
+        changes: { originalLanguage: 'ja' },
+        reason: 'originalTitleRequired',
+      },
+      ambiguousTranslation: {
+        current: { ...english, localizations: { ja: { title: '一' }, JA: { title: '二' } } },
+        changes: { targetLanguage: 'ja', title: '更新' },
+        reason: undefined,
+      },
+      previousLanguageUnknown: {
+        current: { ...original, localizations: { ja: { title: '翻訳' } } },
+        changes: { originalLanguage: 'ja' },
+        reason: undefined,
+      },
+    } as const),
+  )('$name', async ({ data: { current, changes, reason } }) => {
+    const { channel, confirm, send } = createFixture()
+    const put = vi.spyOn(channel.youtubeClient.playlists, 'update')
+    const result = await updatePlaylist(current, changes, channel, new AbortController().signal)
+    assert(result.status === 'notExecuted')
+    expect(result.error.name).toBe(
+      reason === undefined ? EN.YOUTUBE_RESPONSE_INVALID : EN.PLAYLIST_UPDATE_INPUT_INCOMPLETE,
+    )
+    expect(result.error.code).toBe(reason === undefined ? 3006 : 3309)
+    expect(result.error.params).toStrictEqual(reason === undefined ? {} : { reason })
+    expect(confirm).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
+    expect(put).not.toHaveBeenCalled()
   })
 
   it(caseTitle(cases.missingStatus), async () => {
@@ -217,6 +288,13 @@ describe('updatePlaylist', () => {
 
   it(caseTitle(cases.inputType), () => {
     expectTypeOf<UpdatePlaylistInput>().toExtend<PlaylistEdits>()
+    expectTypeOf<{ originalLanguage: string }>().toExtend<PlaylistEdits>()
+    expectTypeOf<{
+      targetLanguage: string
+      description: ''
+      privacyStatus: 'private'
+    }>().toExtend<PlaylistEdits>()
+    expectTypeOf<{ targetLanguage: string }>().not.toExtend<PlaylistEdits>()
     expectTypeOf<{ description: '' }>().toExtend<PlaylistEdits>()
     expectTypeOf<
       Extract<Record<string, never> | { title: null } | { privacyStatus: 'unknown' }, PlaylistEdits>

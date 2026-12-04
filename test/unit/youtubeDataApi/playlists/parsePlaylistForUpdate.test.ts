@@ -14,15 +14,40 @@ const parsedItem = { ...item, etag: '"revision-1"' }
 describe('parsePlaylistForUpdate', () => {
   it(caseTitle(cases.originalValues), () => {
     const snippet = { title, description: '  first line\nsecond line  ', defaultLanguage: 'ja' }
+    const localizations = {
+      ja: { title, description: snippet.description },
+      'en-GB': { title: '  English title  ', description: ' First line\nnext line ' },
+    }
     const resource = {
       ...item,
-      snippet: { ...snippet, localized: { title: 'Translation' } },
-      localizations: { en: { title: 'Translation' } },
+      snippet: { ...snippet, localized: { title: 'Display title' } },
+      localizations,
       status: { podcastStatus: 'invalid' },
     }
     expect(
       parsePlaylistForUpdate({ etag: 'list-tag', items: [resource] }, playlistId, false),
-    ).toStrictEqual({ ok: true, data: { ...parsedItem, snippet } })
+    ).toStrictEqual({ ok: true, data: { ...parsedItem, snippet, localizations } })
+  })
+
+  it.each(
+    caseRows(cases.translations, {
+      emptyMap: { snippet: { title }, localizations: {} },
+      titleOnly: { snippet: { title, defaultLanguage: 'en' }, localizations: { ja: { title } } },
+      descriptionOnly: {
+        snippet: { title, defaultLanguage: 'en' },
+        localizations: { ja: { description: 'Notes' } },
+      },
+      clearedDescription: {
+        snippet: { title, defaultLanguage: 'en' },
+        localizations: { ja: { title, description: '' } },
+      },
+    }),
+  )('$name', ({ data }) => {
+    const resource = { ...item, ...data, status: { privacyStatus: 'private' } }
+    expect(parsePlaylistForUpdate({ items: [resource] }, playlistId, true)).toStrictEqual({
+      ok: true,
+      data: { ...parsedItem, ...data, status: {} },
+    })
   })
 
   it.each(
@@ -124,6 +149,22 @@ describe('parsePlaylistForUpdate', () => {
         body: { items: [{ ...item, snippet: { title, description: null } }] },
         path: '$.items.0.snippet.description',
       },
+      missingDefaultWithTranslations: {
+        body: { items: [{ ...item, localizations: { ja: { title } } }] },
+        path: '$.items.0.snippet.defaultLanguage',
+      },
+      blankDefaultWithTranslations: {
+        body: {
+          items: [
+            {
+              ...item,
+              snippet: { title, defaultLanguage: '  ' },
+              localizations: { ja: { title } },
+            },
+          ],
+        },
+        path: '$.items.0.snippet.defaultLanguage',
+      },
       numericLanguage: {
         body: { items: [{ ...item, snippet: { title, defaultLanguage: 1 } }] },
         path: '$.items.0.snippet.defaultLanguage',
@@ -135,6 +176,32 @@ describe('parsePlaylistForUpdate', () => {
     }),
   )('$name', ({ data: { body, path } }) => {
     const error = expectFailureResult(parsePlaylistForUpdate(body, playlistId, false))
+    expect(error.code).toBe(3006)
+    expect(error.params.details).toMatchObject([{ path }])
+  })
+
+  it.each(
+    caseRows(cases.badTranslations, {
+      nullMap: { localizations: null, path: '$.items.0.localizations' },
+      arrayMap: { localizations: [], path: '$.items.0.localizations' },
+      emptyKey: { localizations: { '': { title } }, path: '$.items.0.localizations.' },
+      spaceInKey: { localizations: { 'en GB': { title } }, path: '$.items.0.localizations.en GB' },
+      nullEntry: { localizations: { ja: null }, path: '$.items.0.localizations.ja' },
+      emptyEntry: { localizations: { ja: {} }, path: '$.items.0.localizations.ja' },
+      numericTitle: {
+        localizations: { ja: { title: 0 } },
+        path: '$.items.0.localizations.ja.title',
+      },
+      nullDescription: {
+        localizations: { ja: { title, description: null } },
+        path: '$.items.0.localizations.ja.description',
+      },
+    }),
+  )('$name', ({ data: { localizations, path } }) => {
+    const resource = { ...item, snippet: { title, defaultLanguage: 'en' }, localizations }
+    const error = expectFailureResult(
+      parsePlaylistForUpdate({ items: [resource] }, playlistId, false),
+    )
     expect(error.code).toBe(3006)
     expect(error.params.details).toMatchObject([{ path }])
   })

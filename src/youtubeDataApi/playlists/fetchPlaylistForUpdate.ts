@@ -7,7 +7,7 @@ import { requestYoutubeApi } from '#src/youtubeDataApi/requestYoutubeApi'
 import { parsePlaylistForUpdate, type PlaylistForUpdate } from './parsePlaylistForUpdate.ts'
 
 /**
- * Reads the original playlist values and resource tag for a conditional update.
+ * Reads the original text, registered translations, and resource tag for a conditional update.
  *
  * @param playlistId - Normalized ID already confirmed to belong to the selected channel.
  * @param includeStatus - Whether the update will change visibility and must preserve podcast status.
@@ -24,8 +24,8 @@ export const fetchPlaylistForUpdate = async (
   signal: AbortSignal,
 ): Promise<Result<PlaylistForUpdate>> => {
   signal.throwIfAborted()
-  const part = ['snippet']
-  const fields = ['id', 'etag', 'snippet(title,description,defaultLanguage)']
+  const part = ['snippet', 'localizations']
+  const fields = ['id', 'etag', 'snippet(title,description,defaultLanguage)', 'localizations']
   if (includeStatus) {
     part.push('status')
     // Request visibility so the status object is present even when podcastStatus is absent.

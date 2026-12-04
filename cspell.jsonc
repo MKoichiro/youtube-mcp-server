@@ -42,6 +42,13 @@
     "tmp/**",
     "**/*.log",
   ],
+  // French playlist title used in the translation examples.
+  "overrides": [
+    {
+      "filename": ["cspell.jsonc", "src/youtubeDataApi/playlists/parsePlaylistForUpdate.ts"],
+      "words": ["Cours"],
+    },
+  ],
   // Share only proper names and technical terms. Handle intentionally invalid inputs in the tests.
   "words": [
     "aarch64",
