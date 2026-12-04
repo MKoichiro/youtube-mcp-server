@@ -16,6 +16,28 @@ export const handleUpdatePlaylistSuite = {
           condition:
             'The URL identifies the target and the empty description requests a clear without reading status.',
         },
+        originalLanguage: {
+          label: 'set the original language alone',
+          condition: 'Only the original language is supplied with non-canonical letter case.',
+        },
+        originalText: {
+          label: 'edit both original text fields',
+          condition: 'A title and description are provided without a target language.',
+        },
+        translatedTitle: {
+          label: 'edit a translated title',
+          condition: 'A target language and title are supplied with no description.',
+        },
+        translatedClear: {
+          label: 'clear a translated description while assigning the original language',
+          condition:
+            'Both language tags and an empty description are supplied without a title or visibility.',
+        },
+        translatedText: {
+          label: 'edit both translated text fields and visibility',
+          condition:
+            'The target language, title, description and visibility require the lookup to include status.',
+        },
         visibility: {
           label: 'change visibility by ID',
           condition:

@@ -2,6 +2,7 @@ import type { Readable } from 'node:stream'
 
 import type { StreamMethodOptions, youtube_v3 } from '@googleapis/youtube'
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
+import { AjvJsonSchemaValidator } from '@modelcontextprotocol/server/validators/ajv'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { GetActiveChannelClient } from '#src/auth/channelAccess/createActiveChannelClientProvider'
@@ -26,6 +27,7 @@ import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { createMcpServerSuite } from '#test/cases/integration/server/createMcpServer'
 import { YTF } from '#test/fixtures/youtube'
+import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
 
 const cases = createMcpServerSuite.cases
 
@@ -55,11 +57,15 @@ const getActiveChannelClient = vi.fn<GetActiveChannelClient>()
 const publishedNames = [
   'add-videos-to-playlist',
   'create-playlist',
+  'delete-playlist',
   'get-video-info',
   'get-video-transcript',
+  'list-channel-playlists',
   'list-my-liked-videos',
   'list-my-playlists',
   'list-playlist-items',
+  'remove-videos-from-playlist',
+  'update-playlist',
 ]
 const clients: Client[] = []
 const pendingCalls: Promise<unknown>[] = []
@@ -247,11 +253,168 @@ describe('createMcpServer', () => {
       inputSchema: { required: ['playlist', 'videos'] },
       outputSchema: { required: ['playlistId', 'playlistUrl', 'items', 'stopReason'] },
     })
+    expect(tools.find((tool) => tool.name === 'list-channel-playlists')).toMatchObject({
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        additionalProperties: false,
+        if: { required: ['cursor'] },
+        then: { maxProperties: 1 },
+        else: { required: ['channel'] },
+        properties: {
+          channel: { type: 'string' },
+          pageSize: { type: 'integer' },
+          cursor: { type: 'string' },
+        },
+      },
+      outputSchema: { required: ['channelId', 'playlists', 'nextCursor'] },
+    })
+    const destructive = { readOnlyHint: false, destructiveHint: true }
+    expect(tools.find((tool) => tool.name === 'remove-videos-from-playlist')).toMatchObject({
+      annotations: destructive,
+      inputSchema: {
+        required: ['playlist', 'playlistItemIds'],
+        properties: { playlistItemIds: { type: 'array', minItems: 1 } },
+      },
+      outputSchema: {
+        required: ['playlistId', 'items', 'stopReason'],
+        properties: {
+          items: {
+            items: {
+              oneOf: [
+                {
+                  required: ['playlistItemId', 'status', 'error'],
+                  properties: {
+                    status: { enum: ['removed', 'notFound', 'notExecuted'] },
+                    error: { type: 'null' },
+                  },
+                },
+                {
+                  required: ['playlistItemId', 'status', 'error'],
+                  properties: {
+                    status: { enum: ['failed', 'unconfirmed'] },
+                    error: { required: ['code', 'message'] },
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
+    })
+    for (const [name, status, inputSchema] of [
+      [
+        'update-playlist',
+        'updated',
+        {
+          required: ['playlist'],
+          anyOf: ['title', 'description', 'privacyStatus', 'originalLanguage'].map((field) => ({
+            required: [field],
+          })),
+          properties: { originalLanguage: { type: 'string' }, targetLanguage: { type: 'string' } },
+        },
+      ],
+      ['delete-playlist', 'deleted', { required: ['playlist'], additionalProperties: false }],
+    ] as const) {
+      expect(tools.find((tool) => tool.name === name)).toMatchObject({
+        annotations: destructive,
+        inputSchema,
+        outputSchema: {
+          oneOf: [
+            {
+              required: ['playlistId', 'status', 'error'],
+              properties: { status: { const: status }, error: { type: 'null' } },
+            },
+            {
+              properties: {
+                status: { enum: ['notExecuted', 'failed'] },
+                error: { required: ['code', 'message'] },
+              },
+            },
+            {
+              properties: {
+                status: { const: 'unconfirmed' },
+                error: { properties: { code: { const: 3304 } } },
+              },
+            },
+          ],
+        },
+      })
+    }
     expect(getActiveChannelClient).not.toHaveBeenCalled()
     expect(fetchVideoSubtitles).not.toHaveBeenCalled()
     expect(JSON.stringify(tools)).not.toContain(YTF.API_KEY.DUMMY)
     expect(videos.list).not.toHaveBeenCalled()
     expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it.each(
+    caseRows(cases.publishedInput, {
+      regular: {
+        name: 'list-playlist-items',
+        accepted: { playlist: 'invalid playlist', pageSize: 1 },
+        rejected: { playlist: 'invalid playlist', pageSize: 0 },
+        code: 2007,
+      },
+      match: {
+        name: 'list-playlist-items',
+        accepted: { playlist: 'invalid playlist', match: [YTF.VIDEO_ID.DEFAULT] },
+        rejected: { playlist: 'invalid playlist', match: [YTF.VIDEO_ID.DEFAULT], pageSize: 1 },
+        code: 2007,
+      },
+      channel: {
+        name: 'list-channel-playlists',
+        accepted: { channel: 'display name', pageSize: 1 },
+        rejected: { channel: 'display name', cursor: 'invalid' },
+        code: 2009,
+      },
+      continuation: {
+        name: 'list-channel-playlists',
+        accepted: { cursor: 'invalid' },
+        rejected: { cursor: 'invalid', pageSize: 1 },
+        code: 2008,
+      },
+      remove: {
+        name: 'remove-videos-from-playlist',
+        accepted: { playlist: 'invalid playlist', playlistItemIds: ['item-A'] },
+        rejected: { playlist: 'invalid playlist', playlistItemIds: [] },
+        code: 2007,
+      },
+      update: {
+        name: 'update-playlist',
+        accepted: { playlist: 'invalid playlist', description: '' },
+        rejected: { playlist: 'invalid playlist' },
+        code: 2007,
+      },
+      updateLanguage: {
+        name: 'update-playlist',
+        accepted: { playlist: 'invalid playlist', originalLanguage: 'ja' },
+        rejected: { playlist: 'invalid playlist', targetLanguage: 'ja' },
+        code: 2007,
+      },
+      delete: {
+        name: 'delete-playlist',
+        accepted: { playlist: 'invalid playlist' },
+        rejected: { playlist: 'invalid playlist', playlistItemIds: ['item-A'] },
+        code: 2007,
+      },
+    }),
+  )('$name', async ({ data: { name, accepted, rejected, code } }) => {
+    const { client } = await connectServer()
+    const { tools } = await client.listTools()
+    const tool = tools.find((entry) => entry.name === name)
+    assert(tool)
+    const publishedSchema: Record<string, unknown> = tool.inputSchema
+    const validateInput = new AjvJsonSchemaValidator().getValidator(publishedSchema)
+    expect(validateInput(accepted).valid).toBe(true)
+    expect(validateInput(rejected).valid).toBe(false)
+
+    // Invalid references let accepted input reach the handler without making any external call.
+    expectMcpErrorContaining(await client.callTool({ name, arguments: accepted }), `[${code}]`)
+    expectMcpErrorContaining(
+      await client.callTool({ name, arguments: rejected }),
+      'Input validation error:',
+    )
+    expect(getActiveChannelClient).not.toHaveBeenCalled()
   })
 
   it(caseTitle(cases.sharedTranscript), async () => {
@@ -343,6 +506,12 @@ describe('createMcpServer', () => {
         name: 'add-videos-to-playlist',
         arguments: { playlist: 'PL-owned', videos: [YTF.VIDEO_ID.DEFAULT] },
       },
+      remove: {
+        name: 'remove-videos-from-playlist',
+        arguments: { playlist: 'PL-owned', playlistItemIds: ['item-A'] },
+      },
+      update: { name: 'update-playlist', arguments: { playlist: 'PL-owned', title: 'Review' } },
+      delete: { name: 'delete-playlist', arguments: { playlist: 'PL-owned' } },
       items: {
         name: 'list-playlist-items',
         arguments: {

@@ -80,6 +80,31 @@ paths to `ESLint.lintText`. It covers the forbidden directions for `lib/` and `s
 and the existing ban on `../`. This test checks reference rules.
 `npm run lint` runs checks that require type information.
 
+## Playlist management tests
+
+The v1.2.0 tests below cover selecting individual playlist entries, editing or deleting an owned playlist,
+and listing a channel's public playlists. The linked tests exercise the named implementation using local fixtures.
+
+| Tool                          | What the test verifies                                                                                                                                                                                                                                                                  | Test for the implementation                                                                                                                                                                                                   |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list-playlist-items`         | Search all pages for each video. Repeated occurrences keep distinct `playlistItemId` values and one-based positions.                                                                                                                                                                    | [listMatchingPlaylistItems](../../test/integration/tools/listPlaylistItems/listMatchingPlaylistItems.test.ts)                                                                                                                 |
+| `remove-videos-from-playlist` | Remove the selected entries after a reorder. If the second deletion loses its response, report the first as removed, the second as unconfirmed, and the remaining entries as not executed.                                                                                              | [handleRemoveVideosFromPlaylist](../../test/integration/tools/removeVideosFromPlaylist/handleRemoveVideosFromPlaylist.test.ts)                                                                                                |
+| `update-playlist`             | Check the SDK request body and write count for edits to originals and translations. When clearing a description or exchanging an original and a translation, check that an omitted empty description is accepted only when the other expected text and languages are present and match. | [updatePlaylist](../../test/integration/youtubeDataApi/playlists/updatePlaylist.test.ts), [matchesPlaylistUpdateText](../../test/unit/youtubeDataApi/playlists/matchesPlaylistUpdateText.test.ts)                             |
+| `delete-playlist`             | Delete only the specified ID when two playlists share a title. An ownership failure sends no DELETE, and a lost deletion response does not trigger a second request.                                                                                                                    | [handleDeletePlaylist](../../test/integration/tools/deletePlaylist/handleDeletePlaylist.test.ts)                                                                                                                              |
+| `list-channel-playlists`      | Use the API key to list public playlists. Distinguish an empty intermediate page from the end of the list. An unknown handle returns error `3235`.                                                                                                                                      | [handleListChannelPlaylists](../../test/integration/tools/listChannelPlaylists/handleListChannelPlaylists.test.ts), [fetchChannelIdForHandle](../../test/integration/youtubeDataApi/channels/fetchChannelIdForHandle.test.ts) |
+
+The [playlist management E2E test](../../test/e2e/playlistManagement.test.ts) runs the compiled server over stdio
+and HTTP with protocol versions `2025-11-25` and `2026-07-28`.
+A local YouTube fixture records the requests so the test can check which writes reached it and what the MCP client
+received after a write failed.
+
+Live checks on December 4 and 5, 2026 also used independent reads to verify the selected entries after removal,
+the surviving playlist after deletion, and the original and translated descriptions after changing visibility to unlisted.
+With a read-only grant, the server could list owned playlists and all three management tools returned `3233`
+before sending any request to the YouTube Data API.
+The SDK integration test verifies that changing visibility retains an enabled podcast setting.
+That case remains unverified on YouTube because the API rejected the cover image needed to set up the test playlist.
+
 ## Defining test cases
 
 Keep the names, conditions, and expected behavior for one test file in a single case definition file.

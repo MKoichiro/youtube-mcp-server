@@ -12,6 +12,11 @@ import { expectFailureResult } from '#test/helpers/resultAssertions'
 const cases = fetchPlaylistForUpdateSuite.cases
 const playlistId = 'PL_study-1'
 const snippet = { title: ' Study ', description: '', defaultLanguage: 'ja' }
+const localizations = {
+  ja: { title: snippet.title, description: snippet.description },
+  en: { title: ' English title ', description: '' },
+  fr: { title: 'French title' },
+}
 const send = vi.fn<typeof fetch>()
 const auth = new OAuth2Client({
   credentials: { access_token: 'example-token' },
@@ -29,26 +34,26 @@ describe('fetchPlaylistForUpdate', () => {
     caseRows(cases.request, {
       snippet: {
         includeStatus: false,
-        parts: ['snippet'],
-        fields: 'items(id,etag,snippet(title,description,defaultLanguage))',
-        returned: {},
-        expected: {},
+        parts: ['snippet', 'localizations'],
+        fields: 'items(id,etag,snippet(title,description,defaultLanguage),localizations)',
+        returned: { localizations },
+        expected: { localizations },
       },
       visibilityOnly: {
         includeStatus: true,
-        parts: ['snippet', 'status'],
+        parts: ['snippet', 'localizations', 'status'],
         fields:
-          'items(id,etag,snippet(title,description,defaultLanguage),status(privacyStatus,podcastStatus))',
+          'items(id,etag,snippet(title,description,defaultLanguage),localizations,status(privacyStatus,podcastStatus))',
         returned: { status: { privacyStatus: 'private' } },
         expected: { status: {} },
       },
       podcast: {
         includeStatus: true,
-        parts: ['snippet', 'status'],
+        parts: ['snippet', 'localizations', 'status'],
         fields:
-          'items(id,etag,snippet(title,description,defaultLanguage),status(privacyStatus,podcastStatus))',
-        returned: { status: { privacyStatus: 'private', podcastStatus: 'enabled' } },
-        expected: { status: { podcastStatus: 'enabled' } },
+          'items(id,etag,snippet(title,description,defaultLanguage),localizations,status(privacyStatus,podcastStatus))',
+        returned: { localizations, status: { privacyStatus: 'private', podcastStatus: 'enabled' } },
+        expected: { localizations, status: { podcastStatus: 'enabled' } },
       },
     }),
   )('$name', async ({ data: { includeStatus, parts, fields, returned, expected } }) => {
@@ -101,6 +106,21 @@ describe('fetchPlaylistForUpdate', () => {
         code: 3003,
       },
       malformed: { status: 200, body: '{', name: EN.YOUTUBE_BODY_ERROR, code: 3004 },
+      invalidTranslation: {
+        status: 200,
+        body: JSON.stringify({
+          items: [
+            {
+              id: playlistId,
+              etag: 'item-version',
+              snippet,
+              localizations: { ...localizations, fr: { title: 'French title', description: null } },
+            },
+          ],
+        }),
+        name: EN.YOUTUBE_RESPONSE_INVALID,
+        code: 3006,
+      },
       quota: {
         status: 403,
         body: '{"error":{"errors":[{"reason":"quotaExceeded"}]}}',

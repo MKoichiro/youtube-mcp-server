@@ -20,10 +20,12 @@ const client = youtube({ version: 'v3' })
 const signal = new AbortController().signal
 const playlistId = 'PLstudy'
 const snippet = { title: 'Study', description: '', defaultLanguage: 'ja' }
+const localizations = { en: { title: 'Study' } }
 const item = {
   id: playlistId,
   etag: 'revision-1',
   snippet,
+  localizations,
   status: { privacyStatus: 'private', podcastStatus: 'enabled' },
 }
 
@@ -50,7 +52,7 @@ describe('fetchPlaylistForUpdate', () => {
     })
     expect(parse).toHaveBeenCalledExactlyOnceWith(body, playlistId, includeStatus)
     expect(result).toStrictEqual(
-      success({ id: playlistId, etag: '"revision-1"', snippet, ...extra }),
+      success({ id: playlistId, etag: '"revision-1"', snippet, localizations, ...extra }),
     )
   })
 

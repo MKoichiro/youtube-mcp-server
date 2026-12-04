@@ -89,11 +89,15 @@ describe('createRoutedMcpHttpHandler', () => {
         expect(tools.map((tool) => tool.name).sort()).toEqual([
           'add-videos-to-playlist',
           'create-playlist',
+          'delete-playlist',
           'get-video-info',
           'get-video-transcript',
+          'list-channel-playlists',
           'list-my-liked-videos',
           'list-my-playlists',
           'list-playlist-items',
+          'remove-videos-from-playlist',
+          'update-playlist',
         ])
         expect(transport.protocolVersion).toBe(version)
         if (legacy) {

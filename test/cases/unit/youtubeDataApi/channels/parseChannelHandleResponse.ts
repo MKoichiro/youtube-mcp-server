@@ -42,6 +42,10 @@ export const parseChannelHandleResponseSuite = {
           label: 'zero reported results',
           condition: 'The reported total matches the empty array.',
         },
+        omittedItemsWithZero: {
+          label: 'omitted items with zero reported results',
+          condition: 'The response contains only pageInfo with totalResults equal to zero.',
+        },
         emptyPrevious: {
           label: 'empty previous token',
           condition: 'The previous token is empty and the next token is null.',
@@ -60,8 +64,20 @@ export const parseChannelHandleResponseSuite = {
         'Returns YOUTUBE_RESPONSE_INVALID (3006) with a validation detail for the invalid field.',
       patterns: {
         nullBody: { label: 'null body', condition: 'The response body is null.' },
-        missingItems: { label: 'missing items', condition: 'No items array is present.' },
+        missingItems: { label: 'missing items and count', condition: 'The response is empty.' },
         nullItems: { label: 'null items', condition: 'The items property is null.' },
+        nullItemsWithZero: {
+          label: 'null items with zero reported results',
+          condition: 'The items property is explicitly null and the reported total is zero.',
+        },
+        omittedItemsWithMatch: {
+          label: 'omitted items with a reported match',
+          condition: 'The response omits items but reports one result.',
+        },
+        omittedItemsWithNext: {
+          label: 'omitted items with a next page',
+          condition: 'The response omits items and reports zero results but includes a next token.',
+        },
         objectItems: {
           label: 'object in place of an array',
           condition: 'The items property is a channel object.',

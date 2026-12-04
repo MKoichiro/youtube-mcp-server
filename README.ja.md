@@ -6,16 +6,23 @@ YouTube の公開動画の情報，時刻付き字幕，再生リストを AI �
 たとえば「勉強用の再生リストから動画を 2 本選び，お湯の温度について話している箇所を時刻付きで教えて」と頼めます．
 クライアントはリストから動画 ID を取り出し，動画情報と既存の字幕を使って回答できます．
 
-次の表は v1.0.0 の npm 配布版が対象です．
-[v1.1 の開発ビルド](#開発) では，Google 未連携で公開リストを読めます．
-連携すると，高評価の動画を新しく作ったリストに保存できます．
+[v1.2.0 の開発ビルド](#開発) では，次の 11 本の Tool を使えます．
+たとえば「同じ動画が 2 回入っているので，2 回目だけリストから外して」と頼めます．
+この後の `npx` の導入例は，4 本の Tool を備えた v1.0.0 の配布版を使います．
 
-| したいこと                                             | 使う Tool              | Google 連携 |
-| ------------------------------------------------------ | ---------------------- | ----------- |
-| 公開動画のタイトル・説明・長さなどを調べる             | `get-video-info`       | 不要        |
-| 公開動画の既存字幕を発言時刻と一緒に読む               | `get-video-transcript` | 不要        |
-| 自分のチャンネルの再生リストを非公開のものも含めて探す | `list-my-playlists`    | 必要        |
-| 閲覧できる再生リストから収録順に動画を取得する         | `list-playlist-items`  | 必要        |
+| したいこと                                                 | 使う Tool                     | Google 連携                                          |
+| ---------------------------------------------------------- | ----------------------------- | ---------------------------------------------------- |
+| 公開動画のタイトル・説明・長さなどを調べる                 | `get-video-info`              | 不要                                                 |
+| 公開動画の既存字幕を発言時刻と一緒に読む                   | `get-video-transcript`        | 不要                                                 |
+| チャンネルの公開再生リストを探す                           | `list-channel-playlists`      | 不要                                                 |
+| 自分のチャンネルが所有するリストを非公開分も含めて探す     | `list-my-playlists`           | 読み取り                                             |
+| リストの動画を収録順に読む，特定の動画の収録分をすべて探す | `list-playlist-items`         | API キーで読めるリストは不要．非公開リストは読み取り |
+| 自分の「高く評価した動画」を読む                           | `list-my-liked-videos`        | 読み取り                                             |
+| 自分のチャンネルにリストを作る                             | `create-playlist`             | 書き込み                                             |
+| 自分のリストや「高く評価した動画」に動画を追加する         | `add-videos-to-playlist`      | 書き込み                                             |
+| 自分が作成したリストから選んだ収録分を外す                 | `remove-videos-from-playlist` | 書き込み                                             |
+| 自分が作成したリストの原文・訳・公開範囲を編集する         | `update-playlist`             | 書き込み                                             |
+| 自分が作成したリストを削除する                             | `delete-playlist`             | 書き込み                                             |
 
 ## npm 配布版を npx で登録する場合
 
@@ -111,14 +118,14 @@ npx -y '@bird-at-nemo/youtube-mcp-server@1.0.0' auth login --client-file '/path/
 
 ## 利用者向けガイド
 
-リポジトリの公開後は，各項目の「GitHub で読む」から v1.0.0 の日本語ガイドをブラウザーで開けます．
+この作業ツリーのガイドは v1.2.0 の開発ビルドに対応しています．
 
-- [Tool リファレンス](docs/guides/ja/tools.md) — 対応 URL，4 本の Tool の入出力例，字幕や再生リストの続きを取得する方法．
-  [GitHub で読む][github-tools]
-- [エラー番号と対処](docs/guides/ja/errors.md) — 呼び出し全体の失敗と動画ごとの失敗の読み方，番号別の復旧操作．
-  [GitHub で読む][github-errors]
-- [Windows・WSL2 での接続と Google 連携](docs/guides/ja/connections.md) — ローカル接続，チャンネルの追加・切り替え・一括解除．
-  [GitHub で読む][github-connections]
+- [Tool リファレンス](docs/guides/ja/tools.md) — 全 11 本の使い方，リストから外す収録分の選び方，言語を指定した編集例．
+- [エラー番号と対処](docs/guides/ja/errors.md) — 途中まで処理した結果の読み方と，再試行前に変更内容を確かめる方法．
+- [Windows・WSL2 での接続と Google 連携](docs/guides/ja/connections.md) — クライアントの接続と，読み取り・書き込みに必要なチャンネル連携．
+
+タグごとのガイドは [v1.0.0 版][guides-v1-0] と [v1.1.0 版][guides-v1-1] で読めます．
+[GitHub Pages の文書][pages] は `main` ブランチに対応します．
 
 日英両方の README と，各言語のガイド 3 本を npm パッケージにも同梱しています．
 同梱のガイドを手元で読むには，空の作業用ディレクトリで次のコマンドを実行してください．
@@ -151,9 +158,9 @@ npx -y '@bird-at-nemo/youtube-mcp-server@1.0.0' --transport http
 HTTP 要求本文の上限は 4 MiB，ヘッダーの上限は 16 KiB です．
 ヘッダーの受信期限は 60 秒，要求全体の受信期限は 300 秒，応答後に接続を維持する待機時間は 5 秒です．
 
-[github-tools]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.0.0/docs/guides/ja/tools.md
-[github-errors]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.0.0/docs/guides/ja/errors.md
-[github-connections]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.0.0/docs/guides/ja/connections.md
+[guides-v1-0]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs/guides/ja
+[guides-v1-1]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.1.0/docs/guides/ja
+[pages]: https://mkoichiro.github.io/youtube-mcp-server/
 [youtube-api]: https://developers.google.com/youtube/data/getting-started
 [google-consent]: https://developers.google.com/workspace/guides/configure-oauth-consent
 [google-desktop]: https://developers.google.com/identity/protocols/oauth2/native-app
@@ -166,11 +173,12 @@ HTTP 要求本文の上限は 4 MiB，ヘッダーの上限は 16 KiB です．
 `npm run docs:build` は，利用者向けガイド，開発資料，内部 API をまとめた HTML を `docs/api/` に生成します．
 入口は `docs/api/index.html` です．
 
-v1.1 の開発ビルドで `auth login` を実行すると，YouTube の読み書き権限（`youtube.force-ssl`）を求めます．
+v1.2.0 の開発ビルドで `auth login` を実行すると，YouTube の読み書き権限（`youtube.force-ssl`）を求めます．
 v1.0.0 の読み取り専用の連携が有効な間は，再生リストとその収録項目を引き続き取得できます．
-そのチャンネルに書き込み権限を追加するには，`node dist/src/index.js auth login` を実行し，同じチャンネルを選んで同意します．
+v1.1.0 で書き込みを許可済みのチャンネルは，既存の連携をそのまま使えます．
+読み取り専用のチャンネルに書き込み権限を追加するには，`node dist/src/index.js auth login` を実行し，同じチャンネルを選んで同意します．
 
-v1.1 の開発ビルドで公開再生リストを読むには，`list-playlist-items` の `playlist` にリストの ID または URL を渡します．
+このビルドで公開再生リストを読むには，`list-playlist-items` の `playlist` にリストの ID または URL を渡します．
 サーバーは最初のページを API キーで取得します．
 YouTube が収録項目へのアクセス拒否またはリストの未検出を返した場合は，選択中のチャンネルで同じページを 1 回だけ読み直します．
 Google 連携が必要な場合は，エラー `3201` に表示されるログインコマンドを実行してください．
@@ -196,7 +204,27 @@ v1.2.0 の開発ビルドでは，`list-playlist-items` の各行に `playlistIt
 各要素には元の文字列 `input` と，`code`・`message` を持つ `error` が入ります．
 動画入力がすべて有効なら，一致する収録分が 0 件でも `inputErrors` は空配列です．
 
-v1.1 の開発ビルドは，stdio と Streamable HTTP のどちらで接続しても，Google 連携前から 7 本の Tool を表示します．
+たとえば同じ動画が 2 件見つかり，2 回目だけを外したい場合は，該当する行の `playlistItemId` を選びます．
+次の例の `second-entry-id` をその ID に置き換え，`remove-videos-from-playlist` に渡します．
+
+```json
+{ "playlist": "PLstudy", "playlistItemIds": ["second-entry-id"] }
+```
+
+1 回目の収録分と YouTube 上の元動画は残ります．
+途中で処理が止まった場合は `items` と `stopReason` を確認し，同じリストをもう一度検索して残った収録分を確かめます．
+
+`list-channel-playlists` にチャンネル ID・ハンドル・チャンネル URL のいずれかを渡すと，サーバーの API キーで公開リストを取得できます．
+選択中のチャンネルに書き込み権限があれば，そのチャンネルが作成したリストを整理できます．
+`remove-videos-from-playlist` は選んだ `playlistItemId` の収録分を外し，`update-playlist` はリストの原文・訳・公開範囲を編集し，
+`delete-playlist` はリスト全体を削除します．
+
+`update-playlist` で原文のタイトルや説明を編集するときは，`targetLanguage` を省略します．
+例えば `{"playlist":"PLstudy","targetLanguage":"ja","description":""}` は，登録済みの日本語訳の説明だけを消します．
+訳を追加するときはその訳のタイトルを指定し，原文の言語が未設定なら `originalLanguage` も指定します．
+登録済みの訳を原文にするには，リスト ID を `playlist` に，その訳の言語タグを `originalLanguage` に指定します．
+旧原文のタイトルと説明は，元の言語の訳として残ります．
+
 連携後は，たとえば次の手順で高評価の動画を 2 本選び，新しいリストに保存できます．
 
 1. `list-my-liked-videos` に `{}` を渡し，返った `items` の中から `videoId` がある項目を 2 本選びます．
@@ -238,11 +266,15 @@ YouTube MCP Server が役に立ったら，[Ko-fi で開発を応援](https://ko
 - [x] 自分のチャンネルに再生リストを作る．
 - [x] 自分の再生リストや「高く評価した動画」に動画を追加する．
 
+**v1.2.0 開発版で追加した機能**
+
+- [x] チャンネル ID・ハンドル・チャンネル URL から，そのチャンネルの公開再生リストを一覧する．
+- [x] 自分の再生リストの原文・訳のタイトルや説明，公開範囲を変更する．
+- [x] 同じ動画を複数回追加した場合も，選んだ収録分だけをリストから外す．
+- [x] 自分が作成した再生リストを削除する．
+
 **ご支援が集まれば検討したい機能**
 
-- [ ] 自分の再生リストの名前を変更する．
-- [ ] 再生リストから選んだ動画を外す．
-- [ ] 不要になった自分の再生リストを削除する．
 - [ ] 手元の動画を自分の YouTube チャンネルにアップロードする．
 - [ ] 公開動画の映像を解析し，講義で示された図や実演中の画面操作について質問できるようにする．
 

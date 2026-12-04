@@ -4,14 +4,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SERVER_INFO } from '#src/serverInfo'
 import { registerAddVideosToPlaylist } from '#src/tools/addVideosToPlaylist/registerAddVideosToPlaylist'
 import { registerCreatePlaylist } from '#src/tools/createPlaylist/registerCreatePlaylist'
+import { registerDeletePlaylist } from '#src/tools/deletePlaylist/registerDeletePlaylist'
 import { registerGetVideoInfo } from '#src/tools/getVideoInfo/registerGetVideoInfo'
 import { createTranscriptStore } from '#src/tools/getVideoTranscript/createTranscriptStore'
 import { registerGetVideoTranscript } from '#src/tools/getVideoTranscript/registerGetVideoTranscript'
+import { registerListChannelPlaylists } from '#src/tools/listChannelPlaylists/registerListChannelPlaylists'
 import { registerListMyLikedVideos } from '#src/tools/listMyLikedVideos/registerListMyLikedVideos'
 import { registerListMyPlaylists } from '#src/tools/listMyPlaylists/registerListMyPlaylists'
 import { registerListPlaylistItems } from '#src/tools/listPlaylistItems/registerListPlaylistItems'
 import { registerTools } from '#src/tools/registerTools'
+import { registerRemoveVideosFromPlaylist } from '#src/tools/removeVideosFromPlaylist/registerRemoveVideosFromPlaylist'
 import { createToolRunner, type ToolRunner } from '#src/tools/runTool'
+import { registerUpdatePlaylist } from '#src/tools/updatePlaylist/registerUpdatePlaylist'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { caseTitle } from '#test/cases/helpers'
 import { registerToolsSuite } from '#test/cases/unit/tools/registerTools'
@@ -22,12 +26,16 @@ const cases = registerToolsSuite.cases
 // Stub tool registration and runner creation to isolate how registerTools connects them.
 vi.mock('#src/tools/addVideosToPlaylist/registerAddVideosToPlaylist')
 vi.mock('#src/tools/createPlaylist/registerCreatePlaylist')
+vi.mock('#src/tools/deletePlaylist/registerDeletePlaylist')
 vi.mock('#src/tools/getVideoInfo/registerGetVideoInfo')
 vi.mock('#src/tools/getVideoTranscript/registerGetVideoTranscript')
+vi.mock('#src/tools/listChannelPlaylists/registerListChannelPlaylists')
 vi.mock('#src/tools/listMyLikedVideos/registerListMyLikedVideos')
 vi.mock('#src/tools/listMyPlaylists/registerListMyPlaylists')
 vi.mock('#src/tools/listPlaylistItems/registerListPlaylistItems')
+vi.mock('#src/tools/removeVideosFromPlaylist/registerRemoveVideosFromPlaylist')
 vi.mock('#src/tools/runTool')
+vi.mock('#src/tools/updatePlaylist/registerUpdatePlaylist')
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -50,11 +58,9 @@ describe('registerTools', () => {
     const waitForTools = registerTools(server, dependencies)
 
     expect(createToolRunner).toHaveBeenCalledExactlyOnceWith()
-    expect(registerGetVideoInfo).toHaveBeenCalledExactlyOnceWith(
-      server,
-      youtubeClient,
-      runner.runTool,
-    )
+    for (const register of [registerGetVideoInfo, registerListChannelPlaylists]) {
+      expect(register).toHaveBeenCalledExactlyOnceWith(server, youtubeClient, runner.runTool)
+    }
     expect(registerGetVideoTranscript).toHaveBeenCalledExactlyOnceWith(
       server,
       dependencies,
@@ -66,6 +72,9 @@ describe('registerTools', () => {
       registerListMyLikedVideos,
       registerCreatePlaylist,
       registerAddVideosToPlaylist,
+      registerRemoveVideosFromPlaylist,
+      registerUpdatePlaylist,
+      registerDeletePlaylist,
     ]) {
       expect(register).toHaveBeenCalledExactlyOnceWith(
         server,

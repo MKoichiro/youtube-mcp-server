@@ -8,7 +8,7 @@ export const handleUpdatePlaylistSuite = {
       id: 'integration.handleUpdatePlaylist.updated',
       title: 'returns the normalized playlist ID after one conditional update',
       condition:
-        'The selected channel owns the playlist. The lookup returns the original settings and resource tag.',
+        'The selected channel owns the playlist. The lookup requests translations and returns the original settings and resource tag for the playlist.',
       expectedResult:
         'After both reads the selection is confirmed. A single PUT uses the resource tag and original authorization, and the MCP result reports updated with no error.',
       patterns: {
@@ -16,6 +16,13 @@ export const handleUpdatePlaylistSuite = {
           label: 'rename by URL',
           condition:
             'Only the title changes. Both reads and the write use the normalized ID where needed, preserving the original description and language.',
+        },
+        changeOriginalLanguage: {
+          label: 'select a registered translation as the new original',
+          condition:
+            'Only the new original language is supplied. The Japanese display row differs from the original text.',
+          expectedResult:
+            'The PUT makes the English translation the original and preserves the old Japanese title and description in the translation dictionary.',
         },
         visibility: {
           label: 'change visibility by ID',
@@ -37,6 +44,21 @@ export const handleUpdatePlaylistSuite = {
       condition: 'Ownership is confirmed but the ID lookup returns no items.',
       expectedResult:
         'The two GET requests are followed by no PUT. The result reports notExecuted and code 3305 with a message identifying the settings lookup.',
+    },
+    firstTranslationWithoutTitle: {
+      id: 'integration.handleUpdatePlaylist.firstTranslationWithoutTitle',
+      title: 'identifies the missing title after looking up the new translation',
+      condition:
+        'Only an English description is supplied for a Japanese playlist without an English translation.',
+      expectedResult:
+        'Two GET requests establish the missing translation. The result reports notExecuted and code 3309 with the title guidance before any final channel check or PUT.',
+    },
+    invalidTranslation: {
+      id: 'integration.handleUpdatePlaylist.invalidTranslation',
+      title: 'stops before writing when a translation cannot be preserved',
+      condition: 'The settings lookup returns a translation with a null description.',
+      expectedResult:
+        'Returns notExecuted and code 3006 after the two reads. No final channel check or PUT is made.',
     },
     changedChannel: {
       id: 'integration.handleUpdatePlaylist.changedChannel',

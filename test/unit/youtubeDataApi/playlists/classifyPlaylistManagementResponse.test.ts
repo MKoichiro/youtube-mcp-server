@@ -20,6 +20,14 @@ const full = {
 } as const satisfies PlaylistUpdateBody
 const cleared = { ...minimal, snippet: { ...minimal.snippet, description: '' } } as const
 const visibilityOnly = { ...minimal, status: { privacyStatus: 'unlisted' } } as const
+const japanese = { title: '講義', description: '資料' }
+const previous = { title: 'Study', description: '' }
+const switched = {
+  ...minimal,
+  snippet: { ...japanese, defaultLanguage: 'ja' },
+  localizations: { en: previous },
+} as const satisfies PlaylistUpdateBody
+const previousTitleOnly = { ...switched, localizations: { en: { title: previous.title } } }
 
 const remove = { method: 'playlistItems.delete' } as const
 const discard = { method: 'playlists.delete' } as const
@@ -47,18 +55,28 @@ describe('classifyPlaylistManagementResponse', () => {
       extraFields: {
         sent: minimal,
         returned: {
-          ...full,
+          ...minimal,
           etag: 'version',
-          snippet: { ...full.snippet, localized: { title: 'Translated' } },
+          snippet: { ...minimal.snippet, localized: { title: 'Translated' } },
         },
       },
-      cleared: { sent: cleared, returned: cleared },
-      clearedMissing: { sent: cleared, returned: minimal },
+      cleared: { sent: cleared, returned: cleared, edits: { description: '' } },
+      clearedMissing: { sent: cleared, returned: minimal, edits: { description: '' } },
+      switched: {
+        sent: switched,
+        returned: { ...switched, localizations: { JA: japanese, EN: previous } },
+        edits: { originalLanguage: 'ja' },
+      },
+      clearedTranslation: {
+        sent: switched,
+        returned: previousTitleOnly,
+        edits: { originalLanguage: 'ja', targetLanguage: 'EN', description: '' },
+      },
       privacyOnly: { sent: visibilityOnly, returned: { ...minimal, status: full.status } },
     } as const),
-  )('$name', ({ data: { sent, returned } }) => {
+  )('$name', ({ data: { sent, returned, ...evidence } }) => {
     const result = classifyPlaylistManagementResponse(
-      { method: 'playlists.update', body: sent },
+      { method: 'playlists.update', body: sent, ...evidence },
       { kind: 'response', status: 200, body: returned },
     )
 
@@ -88,8 +106,39 @@ describe('classifyPlaylistManagementResponse', () => {
       clearedNull: {
         sent: cleared,
         returned: { ...minimal, snippet: { ...minimal.snippet, description: null } },
+        edits: { description: '' },
       },
-      uncleared: { sent: cleared, returned: full },
+      uncleared: {
+        sent: cleared,
+        returned: { ...minimal, snippet: { ...minimal.snippet, description: 'Old notes' } },
+        edits: { description: '' },
+      },
+      extraDescription: {
+        sent: minimal,
+        returned: { ...minimal, snippet: { ...minimal.snippet, description: '' } },
+      },
+      extraDefaultLanguage: {
+        sent: minimal,
+        returned: { ...minimal, snippet: { ...minimal.snippet, defaultLanguage: 'en' } },
+      },
+      preservedEmpty: { sent: cleared, returned: minimal },
+      missingPrevious: {
+        sent: switched,
+        returned: { ...switched, localizations: { ja: japanese } },
+      },
+      staleOriginalCopy: {
+        sent: switched,
+        returned: { ...switched, localizations: { ...switched.localizations, ja: previous } },
+      },
+      duplicateLanguage: {
+        sent: switched,
+        returned: { ...switched, localizations: { en: previous, EN: previous } },
+      },
+      preservedTranslation: {
+        sent: switched,
+        returned: previousTitleOnly,
+        edits: { originalLanguage: 'ja' },
+      },
       missingLanguage: {
         sent: full,
         returned: {
@@ -117,9 +166,9 @@ describe('classifyPlaylistManagementResponse', () => {
         returned: { ...full, status: { ...full.status, podcastStatus: 'enabled' } },
       },
     } as const),
-  )('$name', ({ data: { sent, returned } }) => {
+  )('$name', ({ data: { sent, returned, ...evidence } }) => {
     const result = classifyPlaylistManagementResponse(
-      { method: 'playlists.update', body: sent },
+      { method: 'playlists.update', body: sent, ...evidence },
       { kind: 'response', status: 200, body: returned },
     )
 

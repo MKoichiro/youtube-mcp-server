@@ -44,6 +44,14 @@ export const errorParamsSuite = {
       expectedResult:
         'Rejected updates require one of two reasons. A missing item at deletion and a version conflict accept only an optional cause.',
     },
+    playlistUpdateInputParameters: {
+      id: 'unit.error-params.playlistUpdateInputParameters',
+      title: 'requires one of the three missing playlist input reasons',
+      condition:
+        'The constructor and failure signatures receive each missing input reason, omitted parameters, or an invalid reason.',
+      expectedResult:
+        'Both signatures accept only the three missing input reasons and exclude errors caused by invalid playlist data.',
+    },
     httpConfigurationParameters: {
       id: 'unit.error-params.httpConfigurationParameters',
       title: 'requires one of the three HTTP configuration field names',

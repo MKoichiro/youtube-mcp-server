@@ -84,7 +84,7 @@ const requestHistory = () =>
   })
 
 const ownership = ['GET', 'true', null, ['id'], null]
-const lookup = ['GET', null, id, ['snippet'], null]
+const lookup = ['GET', null, id, ['snippet', 'localizations'], null]
 const put = ['PUT', null, null, ['snippet'], '"resource-tag"']
 
 /** @returns A page confirming ownership of the fixture playlist. */
@@ -98,23 +98,41 @@ describe('handleUpdatePlaylist with the YouTube SDK', () => {
     caseRows(cases.updated, {
       rename: {
         input: rename,
+        settings: original,
         expected: { id, snippet: { ...snippet, title: rename.title } },
-        parts: ['snippet'],
+        lookupParts: ['snippet', 'localizations'],
+        updateParts: ['snippet'],
       },
       visibility: {
         input: { playlist: id, description: '', privacyStatus: 'unlisted' },
+        settings: original,
         expected: {
           id,
           snippet: { ...snippet, description: '' },
           status: { privacyStatus: 'unlisted', podcastStatus: 'enabled' },
         },
-        parts: ['snippet', 'status'],
+        lookupParts: ['snippet', 'localizations', 'status'],
+        updateParts: ['snippet', 'status'],
+      },
+      changeOriginalLanguage: {
+        input: { playlist: id, originalLanguage: 'en' },
+        settings: {
+          ...original,
+          localizations: { en: { title: 'Lectures' }, ja: { title: 'Display title' } },
+        },
+        expected: {
+          id,
+          snippet: { title: 'Lectures', defaultLanguage: 'en' },
+          localizations: { ja: { title: snippet.title, description: snippet.description } },
+        },
+        lookupParts: ['snippet', 'localizations'],
+        updateParts: ['snippet', 'localizations'],
       },
     } as const),
-  )('$name', async ({ data: { input, expected, parts } }) => {
+  )('$name', async ({ data: { input, settings, expected, lookupParts, updateParts } }) => {
     send
       .mockResolvedValueOnce(owned())
-      .mockResolvedValueOnce(current())
+      .mockResolvedValueOnce(Response.json({ etag: 'list-tag', items: [settings] }))
       .mockResolvedValueOnce(Response.json(expected))
     expect(await update(input, false)).toStrictEqual({
       playlistId: id,
@@ -123,8 +141,8 @@ describe('handleUpdatePlaylist with the YouTube SDK', () => {
     })
     expect(requestHistory()).toStrictEqual([
       ownership,
-      ['GET', null, id, parts, null],
-      ['PUT', null, null, parts, '"resource-tag"'],
+      ['GET', null, id, lookupParts, null],
+      ['PUT', null, null, updateParts, '"resource-tag"'],
     ])
     const requestBody = send.mock.calls[2]?.[1]?.body
     assert(typeof requestBody === 'string')
@@ -148,6 +166,32 @@ describe('handleUpdatePlaylist with the YouTube SDK', () => {
     const result = await update(rename, true)
     expect(result).toMatchObject({ status: 'notExecuted', error: { code: 3305 } })
     expect(result.error?.message).toContain('when its current settings were requested')
+    expect(requestHistory()).toStrictEqual([ownership, lookup])
+    expect(confirmStillActive).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.firstTranslationWithoutTitle), async () => {
+    send.mockResolvedValueOnce(owned()).mockResolvedValueOnce(current())
+
+    const result = await update({ playlist: id, targetLanguage: 'en', description: 'Notes' }, true)
+
+    expect(result).toMatchObject({
+      status: 'notExecuted',
+      error: { code: 3309, message: 'Specify title when adding a translation in a new language.' },
+    })
+    expect(requestHistory()).toStrictEqual([ownership, lookup])
+    expect(confirmStillActive).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.invalidTranslation), async () => {
+    send.mockResolvedValueOnce(owned()).mockResolvedValueOnce(
+      Response.json({
+        items: [{ ...original, localizations: { en: { description: null } } }],
+      }),
+    )
+
+    const result = await update(rename, true)
+    expect(result).toMatchObject({ status: 'notExecuted', error: { code: 3006 } })
     expect(requestHistory()).toStrictEqual([ownership, lookup])
     expect(confirmStillActive).not.toHaveBeenCalled()
   })

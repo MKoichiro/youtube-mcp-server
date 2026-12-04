@@ -143,6 +143,26 @@ describe('Application error parameter types', () => {
     expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
   })
 
+  it(caseTitle(cases.playlistUpdateInputParameters), () => {
+    type Name = 'PLAYLIST_UPDATE_INPUT_INCOMPLETE'
+    type Reason = 'originalLanguageRequired' | 'translationTitleRequired' | 'originalTitleRequired'
+    type ValidArgs = [Name, { params: { reason: Reason } }]
+    type InvalidArgs =
+      | [Name]
+      | [Name, { params: Record<string, never> }]
+      | [Name, { params: { reason: string } }]
+      | [Name, { params: { reason: 'ambiguousTranslation' | 'previousLanguageUnknown' } }]
+      | [Name, { params: { reason: null } }]
+
+    expectTypeOf<AppErrorOptions<Name>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params: { readonly reason: Reason } }
+    >()
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+  })
+
   it(caseTitle(cases.httpConfigurationParameters), () => {
     type ValidArgs =
       | ['CONFIG_INVALID_HTTP_CONFIG', { params: { fieldName: 'HTTP_PORT' } }]

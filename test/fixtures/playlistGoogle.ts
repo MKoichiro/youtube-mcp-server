@@ -6,8 +6,15 @@ import { gaxios } from 'google-auth-library'
 
 import type { AuthStore } from '#src/auth/store/authStore'
 import { success } from '#src/result/index'
+import { pendingChannelPlaylistPage } from '#test/fixtures/pendingChannelPlaylistPage'
+import {
+  ownedManagementPlaylists,
+  playlistManagementResponse,
+  recordPlaylistRequest,
+} from '#test/fixtures/playlistManagementGoogle'
 import { YTF } from '#test/fixtures/youtube'
 
+const requestsPath = process.env.PLAYLIST_TEST_REQUESTS
 const recordPath = process.env.PLAYLIST_TEST_RECORD ?? ''
 if (recordPath === '') {
   throw new Error('Expected a test credential record path.')
@@ -98,6 +105,10 @@ const createGoogleResponse = (input: string | URL | Request, options?: RequestIn
   if (url.origin !== 'https://youtube.googleapis.com' || (!usesApiKey && !usesOAuth)) {
     throw new Error('Unexpected Google request or authorization.')
   }
+  const management = playlistManagementResponse(url, options, usesApiKey, canWrite)
+  if (management !== undefined) {
+    return management
+  }
   if (options?.method === 'POST') {
     if (!canWrite || typeof options.body !== 'string') {
       throw new Error('Expected a JSON request with write access.')
@@ -162,7 +173,9 @@ const createGoogleResponse = (input: string | URL | Request, options?: RequestIn
     url.searchParams.get('mine') === 'true'
   ) {
     if (canWrite && url.searchParams.get('part') === 'id') {
-      return Response.json({ items: [{ id: 'PL-created' }] })
+      return Response.json({
+        items: ['PL-created', ...ownedManagementPlaylists].map((id) => ({ id })),
+      })
     }
     rows = [
       { id: 'PL-test', snippet: { title: 'Private list' }, contentDetails: { itemCount: 2 } },
@@ -255,6 +268,16 @@ gaxios.Gaxios.prototype.request = function <T>(
      * @returns A promise for the selected HTTP response.
      * @throws If the request does not match an expected fixture.
      */
-    fetchImplementation: (input, init) => Promise.resolve(createGoogleResponse(input, init)),
+    fetchImplementation: async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input)
+      if (requestsPath && url.origin === 'https://youtube.googleapis.com') {
+        await recordPlaylistRequest(requestsPath, url, init)
+      }
+      const pending = pendingChannelPlaylistPage(input, init, recordPath)
+      if (pending !== undefined) {
+        return pending
+      }
+      return createGoogleResponse(input, init)
+    },
   })
 }

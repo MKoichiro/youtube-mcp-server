@@ -2,24 +2,30 @@ import { z } from 'zod'
 
 import type { YoutubeApiTransportResult } from '#src/youtubeDataApi/sendYoutubeApiRequest'
 
+import type { PlaylistTextFields, PlaylistUpdateText } from './buildPlaylistUpdateText.ts'
+import { matchesPlaylistUpdateText } from './matchesPlaylistUpdateText.ts'
+
 /** The resource sent to playlists.update, including values preserved from the original playlist. */
 export interface PlaylistUpdateBody {
   readonly id: string
-  readonly snippet: {
-    readonly title: string
-    readonly description?: string
-    readonly defaultLanguage?: string
-  }
+  readonly snippet: Readonly<PlaylistUpdateText['snippet']>
+  readonly localizations?: NonNullable<PlaylistUpdateText['localizations']>
   readonly status?: {
     readonly privacyStatus: 'private' | 'unlisted' | 'public'
     readonly podcastStatus?: 'enabled' | 'disabled' | 'unspecified'
   }
 }
 
-/** Evidence needed to confirm the dispatched method. Only an update needs its request body. */
+/** Evidence for the dispatched method and for comparing its response with the expected update. */
 export type PlaylistManagementOperation =
   | { readonly method: 'playlistItems.delete' | 'playlists.delete' }
-  | { readonly method: 'playlists.update'; readonly body: PlaylistUpdateBody }
+  | {
+      readonly method: 'playlists.update'
+      readonly body: PlaylistUpdateBody
+      readonly edits?: PlaylistTextFields
+      /** Original language before a swap with an existing translation. */
+      readonly swappedFromLanguage?: string
+    }
 
 /** The rejection body is internal input to the error mapper. */
 export type PlaylistManagementOutcome =
@@ -35,20 +41,15 @@ export type PlaylistManagementOutcome =
   | { readonly kind: 'unconfirmed'; readonly method: PlaylistManagementOperation['method'] }
 
 /**
- * Reads the playlist ID and snippet. Optional values are compared only when sent.
+ * Reads the playlist ID and the status part for comparison with the submitted resource.
  *
  * @example
  * ```ts
- * updatedPlaylistSchema.parse({ id: 'PLstudy', snippet: { title: 'Study' } })
+ * updatedPlaylistSchema.parse({ id: 'PLstudy', status: { privacyStatus: 'private' } })
  * ```
  */
 const updatedPlaylistSchema = z.object({
   id: z.string(),
-  snippet: z.object({
-    title: z.string(),
-    description: z.unknown().optional(),
-    defaultLanguage: z.unknown().optional(),
-  }),
   status: z.unknown().optional(),
 })
 
@@ -66,31 +67,22 @@ const updatedStatusSchema = z.object({
 })
 
 /**
- * Checks that the returned resource reflects the submitted update.
+ * Checks the ID, text in every language, and any submitted status.
  *
- * @param sent - Resource body passed to the SDK.
+ * @param operation - Submitted update and the information used to compare its text.
  * @param body - Parsed JSON from the update response.
- * @returns True when the ID and every submitted value match. A cleared description may be absent.
+ * @returns True when the response confirms the submitted values.
  */
-const matchesPlaylistUpdate = (sent: PlaylistUpdateBody, body: unknown): boolean => {
+const matchesPlaylistUpdate = (
+  operation: Extract<PlaylistManagementOperation, { method: 'playlists.update' }>,
+  body: unknown,
+): boolean => {
+  const { body: sent, edits, swappedFromLanguage } = operation
   const parsed = updatedPlaylistSchema.safeParse(body)
   if (
     !parsed.success ||
     parsed.data.id !== sent.id ||
-    parsed.data.snippet.title !== sent.snippet.title
-  ) {
-    return false
-  }
-
-  const { description, defaultLanguage } = sent.snippet
-  const returned = parsed.data.snippet
-  const descriptionMatches =
-    description === undefined ||
-    description === returned.description ||
-    (description === '' && returned.description === undefined)
-  if (
-    !descriptionMatches ||
-    (defaultLanguage !== undefined && defaultLanguage !== returned.defaultLanguage)
+    !matchesPlaylistUpdateText(sent, body, edits, swappedFromLanguage)
   ) {
     return false
   }
@@ -126,7 +118,7 @@ export const classifyPlaylistManagementResponse = (
     method === 'playlists.update' &&
     response.kind === 'response' &&
     response.status === 200 &&
-    matchesPlaylistUpdate(operation.body, response.body)
+    matchesPlaylistUpdate(operation, response.body)
   ) {
     return { kind: 'updated' }
   }

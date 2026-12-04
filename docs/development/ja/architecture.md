@@ -79,10 +79,55 @@ API キーと HTTP の環境設定は `src/config.ts`，ログの環境設定は
 
 `runApplication` は接続方式に応じた `readStdioConfig`・`readHttpConfig` と runner を `launch` へ渡します．
 `launch` は API キーを検証してから YouTube クライアントを一度生成し，どの方式でも同じ手順で失敗を記録します．
-生成したクライアントは `createMcpServer` から `registerTools` を経て各 Tool の登録関数へ渡し，各 Tool 呼び出しで共有します．
+`createToolDependencies` は API キーのクライアントと，選択中のチャンネルの OAuth クライアントを取得する関数を用意します．
+`createMcpServer` はこれらを `registerTools` に渡し，`registerTools` は各 Tool に必要なものを渡します．
 `runApplication` は，クライアント生成関数を省略すると `createYoutubeClient` を使います．
 E2E ではローカル HTTP サーバーへ接続する生成関数を渡します．
 この引数による差し替えはテストの組立てに使い，利用者向けの環境設定には通信先の指定を追加しません．
+
+## 再生リストの管理
+
+収録項目は，動画を再生リストに収録した 1 回分を表します．
+たとえば，同じ動画を 2 回収録すると，2 件の `videoId` は同じでも `playlistItemId` は異なります．
+収録項目を選んで外す場合と，リスト自体を編集・削除する場合とでは，YouTube に渡す ID が変わります．
+
+### 一覧の取得と収録項目の選択
+
+`list-channel-playlists` は，サーバーの API キーで指定チャンネルの公開リストを取得します．
+`handleListChannelPlaylists` はチャンネル ID・ハンドル・チャンネル URL を正規化し，ハンドルの場合は `channels.list` で ID を取得します．
+`fetchChannelPlaylistsPage` はその ID で `playlists.list` を呼び，公開と確認できたリストを 1 ページずつ返します．
+最終ページまで取得して公開リストが 0 件なら空の一覧として成功し，照会自体に失敗した場合はエラーを返します．
+
+`list-playlist-items` は，通常の一覧では 1 回につき 1 ページを返します．
+`match` を指定すると `listMatchingPlaylistItems` は最初のページを API キーで取得します．
+YouTube がアクセス拒否またはリストが見つからないと応答した場合，選択中のチャンネルの読み取り権限でそのページを再取得します．
+最初に成功した認証方法で指定動画のすべての収録項目を取得し，リスト内の収録順に返します．
+`playlistPosition` はリスト全体で 1 から数えた位置です．
+同じ動画の 2 回目の収録分だけを外すなら，クライアントは該当する 2 番目の項目の `playlistItemId` を `remove-videos-from-playlist` に渡します．
+
+### 所有するリストへの書き込み
+
+`remove-videos-from-playlist`・`update-playlist`・`delete-playlist` は，選択中のチャンネルの書き込み権限を取得します．
+`confirmOwnedPlaylistTarget` がそのチャンネルによるリストの所有を確認します．
+各書き込みを担当する関数は，送信直前に `confirmStillActive` を呼び，同じチャンネルが選択されているかを再確認します．
+
+| Tool                          | API 操作と結果                                                                                                                                                                                                   |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `remove-videos-from-playlist` | `handleRemoveVideosFromPlaylist` が収録項目 ID の所属を確認し，リストにある ID ごとに 1 回ずつ `playlistItems.delete` を呼びます．結果には各項目の状態が残ります．                                               |
+| `update-playlist`             | `handleUpdatePlaylist` が `fetchPlaylistForUpdate` で現在の設定を読み，`buildPlaylistUpdateText` が原文と各言語の訳に編集内容を反映します．`updatePlaylist` は組み立てたデータを `playlists.update` で送ります． |
+| `delete-playlist`             | `deletePlaylist` がリスト ID を `playlists.delete` に渡します．リストとその収録項目が削除され，動画自体は YouTube に残ります．                                                                                   |
+
+たとえば，登録済みの日本語訳の説明だけを変えるには，`targetLanguage` に `ja` を指定して新しい説明を渡します．
+このとき，日本語のタイトルとほかの言語の訳には取得時の値を使います．
+YouTube が `snippet` の更新に原文のタイトル（`snippet.title`）を要求するため，原文も取得して送ります．
+公開範囲も変える場合，`updatePlaylist` は取得時のポッドキャスト設定があればその値も送ります．
+
+`classifyPlaylistManagementResponse` は，HTTP 200 の応答でリスト ID，全言語のテキスト，送信した公開範囲とポッドキャスト設定を照合し，一致すれば `updated` と判定します．
+説明の消去を指定した言語と，原文と訳を入れ替えた 2 言語では，`matchesPlaylistUpdateText` は空の説明を空文字と項目の省略のどちらでも受け入れます．
+HTTP 204 を受け取ると，収録項目の削除は `removed`，リスト全体の削除は `deleted` と判定します．
+書き込み送信後に結果を確認できなければ `unconfirmed` を返し，同じ要求を自動で再送しません．
+
+これらの読み取り・書き込みと結果に対応する試験は，[再生リスト管理のテスト](./testing.md#再生リスト管理のテスト) を参照してください．
 
 ## 接続方式と終了管理
 

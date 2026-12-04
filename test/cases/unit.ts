@@ -92,6 +92,7 @@ import { getVideoTranscriptInputSchemaSuite } from './unit/tools/getVideoTranscr
 import { getVideoTranscriptOutputSchemaSuite } from './unit/tools/getVideoTranscript/schema/structuredContentSchema.ts'
 import { sliceTranscriptTextSuite } from './unit/tools/getVideoTranscript/sliceTranscriptText.ts'
 import { transcriptCursorCodecSuite } from './unit/tools/getVideoTranscript/transcriptCursorCodec.ts'
+import { languageTagSchemaSuite } from './unit/tools/languageTagSchema.ts'
 import { handleListChannelPlaylistsSuite } from './unit/tools/listChannelPlaylists/handleListChannelPlaylists.ts'
 import { listChannelPlaylistsInputSchemaSuite } from './unit/tools/listChannelPlaylists/schema/inputSchema.ts'
 import { listChannelPlaylistsOutputSchemaSuite } from './unit/tools/listChannelPlaylists/schema/structuredContentSchema.ts'
@@ -126,6 +127,7 @@ import { mapPlaylistInsertFailureSuite } from './unit/youtubeDataApi/mapPlaylist
 import { mapPlaylistManagementFailureSuite } from './unit/youtubeDataApi/mapPlaylistManagementFailure.ts'
 import { mapYoutubeApiErrorSuite } from './unit/youtubeDataApi/mapYoutubeApiError.ts'
 import { addVideoToPlaylistSuite } from './unit/youtubeDataApi/playlists/addVideoToPlaylist.ts'
+import { buildPlaylistUpdateTextSuite } from './unit/youtubeDataApi/playlists/buildPlaylistUpdateText.ts'
 import { classifyPlaylistManagementResponseSuite } from './unit/youtubeDataApi/playlists/classifyPlaylistManagementResponse.ts'
 import { confirmOwnedPlaylistTargetSuite } from './unit/youtubeDataApi/playlists/confirmOwnedPlaylistTarget.ts'
 import { confirmPlaylistWriteTargetSuite } from './unit/youtubeDataApi/playlists/confirmPlaylistWriteTarget.ts'
@@ -140,6 +142,7 @@ import { fetchPlaylistItemMembershipPageSuite } from './unit/youtubeDataApi/play
 import { fetchPlaylistPagesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistPages.ts'
 import { findPlaylistItemIdsInPlaylistSuite } from './unit/youtubeDataApi/playlists/findPlaylistItemIdsInPlaylist.ts'
 import { isPlaylistOwnedByChannelSuite } from './unit/youtubeDataApi/playlists/isPlaylistOwnedByChannel.ts'
+import { matchesPlaylistUpdateTextSuite } from './unit/youtubeDataApi/playlists/matchesPlaylistUpdateText.ts'
 import { parseChannelPlaylistRowSuite } from './unit/youtubeDataApi/playlists/parseChannelPlaylistRow.ts'
 import { parseChannelPlaylistsResponseSuite } from './unit/youtubeDataApi/playlists/parseChannelPlaylistsResponse.ts'
 import { parsePlaylistForUpdateSuite } from './unit/youtubeDataApi/playlists/parsePlaylistForUpdate.ts'
@@ -254,6 +257,7 @@ export const unitCases = {
   deletePlaylistInputSchema: deletePlaylistInputSchemaSuite,
   deletePlaylistOutputSchema: deletePlaylistOutputSchemaSuite,
   getToolRequestSignal: getToolRequestSignalSuite,
+  languageTagSchema: languageTagSchemaSuite,
   registerTools: registerToolsSuite,
   handleRemoveVideosFromPlaylist: handleRemoveVideosFromPlaylistSuite,
   removeVideosFromPlaylistInputSchema: removeVideosFromPlaylistInputSchemaSuite,
@@ -294,6 +298,7 @@ export const unitCases = {
   parseLikedPlaylistId: parseLikedPlaylistIdSuite,
   parseSingleChannel: parseSingleChannelSuite,
   addVideoToPlaylist: addVideoToPlaylistSuite,
+  buildPlaylistUpdateText: buildPlaylistUpdateTextSuite,
   classifyPlaylistManagementResponse: classifyPlaylistManagementResponseSuite,
   confirmOwnedPlaylistTarget: confirmOwnedPlaylistTargetSuite,
   confirmPlaylistWriteTarget: confirmPlaylistWriteTargetSuite,
@@ -308,6 +313,7 @@ export const unitCases = {
   fetchPlaylistPages: fetchPlaylistPagesSuite,
   findPlaylistItemIdsInPlaylist: findPlaylistItemIdsInPlaylistSuite,
   isPlaylistOwnedByChannel: isPlaylistOwnedByChannelSuite,
+  matchesPlaylistUpdateText: matchesPlaylistUpdateTextSuite,
   parseChannelPlaylistRow: parseChannelPlaylistRowSuite,
   parseChannelPlaylistsResponse: parseChannelPlaylistsResponseSuite,
   parsePlaylistForUpdate: parsePlaylistForUpdateSuite,

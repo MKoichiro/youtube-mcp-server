@@ -185,6 +185,10 @@ export type ErrorParams = {
     readonly reason: 'YouTube requires a playlist title' | 'YouTube rejected the playlist details'
   }
   PLAYLIST_UPDATE_CONFLICT: undefined
+  PLAYLIST_UPDATE_INPUT_INCOMPLETE: {
+    readonly reason:
+      'originalLanguageRequired' | 'translationTitleRequired' | 'originalTitleRequired'
+  }
   UNEXPECTED_ERROR: undefined
   MCP_RUNTIME_ERROR: undefined
   HTTP_SERVER_ERROR: undefined
@@ -681,6 +685,29 @@ export const errorConfigs = {
     level: 'info',
     message:
       'The playlist changed before this update. Check its current settings before editing it again.',
+  },
+  PLAYLIST_UPDATE_INPUT_INCOMPLETE: {
+    code: 3309,
+    level: 'info',
+    message: 'The playlist update needs additional input.',
+    /**
+     * Selects the missing input to request before sending the playlist update.
+     *
+     * @param params - Reason returned while preparing the playlist text.
+     * @returns The correction for that reason, or undefined to use the default message.
+     */
+    selectMessage: (params) => {
+      switch (params.reason) {
+        case 'originalLanguageRequired':
+          return 'Specify originalLanguage before adding a translation to this playlist.'
+        case 'translationTitleRequired':
+          return 'Specify title when adding a translation in a new language.'
+        case 'originalTitleRequired':
+          return 'Supply a title with at least one non-whitespace character for the new original language. Omit targetLanguage or set it to originalLanguage.'
+        default:
+          return undefined
+      }
+    },
   },
   UNEXPECTED_ERROR: {
     code: 9001,

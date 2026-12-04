@@ -787,6 +787,30 @@ export const appErrorSuite = {
       expectedResult:
         'Code 3308 and level info accompany guidance to check the current settings before editing again.',
     },
+    playlistUpdateInputIncomplete: {
+      id: 'unit.errors.playlistUpdateInputIncomplete',
+      title: 'identifies the input needed before sending a playlist update',
+      condition: 'Preparing the update requires another input from the caller.',
+      expectedResult: 'Returns code 3309, level info, the supplied reason and its fixed guidance.',
+      patterns: {
+        originalLanguage: {
+          label: 'original language required',
+          condition: 'Adding a translation requires the original language.',
+          expectedResult: 'Directs the caller to supply originalLanguage.',
+        },
+        translationTitle: {
+          label: 'new translation title required',
+          condition: 'A translation is being added without a title.',
+          expectedResult: 'Directs the caller to supply a title for the new translation.',
+        },
+        originalTitle: {
+          label: 'new original title required',
+          condition: 'The translation becoming the original lacks a usable title.',
+          expectedResult:
+            'Explains how to supply a title with a non-whitespace character for the new original language.',
+        },
+      },
+    },
     uniqueCodes: {
       id: 'unit.errors.uniqueCodes',
       title: 'assigns a distinct public code to every error classification',

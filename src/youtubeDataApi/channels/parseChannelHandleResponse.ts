@@ -26,6 +26,18 @@ const handleResponseSchema = z.object({
 })
 
 /**
+ * Recognizes the zero-count response returned when a handle lookup omits its empty items array.
+ *
+ * @example
+ * ```json
+ * { "pageInfo": { "totalResults": 0 } }
+ * ```
+ */
+const emptyHandleResponseSchema = z.strictObject({
+  pageInfo: z.strictObject({ totalResults: z.literal(0) }),
+})
+
+/**
  * Reads the channel ID returned by a public handle lookup.
  *
  * @param value - JSON response body from channels.list for a handle.
@@ -35,6 +47,9 @@ const handleResponseSchema = z.object({
 export const parseChannelHandleResponse = (value: unknown): Result<string | null> => {
   const parsed = handleResponseSchema.safeParse(value)
   if (!parsed.success) {
+    if (emptyHandleResponseSchema.safeParse(value).success) {
+      return success(null)
+    }
     return failure(EN.YOUTUBE_RESPONSE_INVALID, {
       params: { details: formatValidationIssues(parsed.error) },
     })

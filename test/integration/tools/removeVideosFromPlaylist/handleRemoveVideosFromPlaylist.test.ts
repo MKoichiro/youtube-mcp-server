@@ -1,6 +1,6 @@
 import { youtube } from '@googleapis/youtube'
 import { DEFAULT_UNIVERSE, OAuth2Client } from 'google-auth-library'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { GetActiveChannelClient } from '#src/auth/channelAccess/createActiveChannelClientProvider'
 import { success } from '#src/result/index'
@@ -11,6 +11,7 @@ import { createToolRunner } from '#src/tools/runTool'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { handleRemoveVideosFromPlaylistSuite } from '#test/cases/integration/tools/removeVideosFromPlaylist/handleRemoveVideosFromPlaylist'
 import { YTF } from '#test/fixtures/youtube'
+import { createYoutubeHttpServer } from '#test/fixtures/youtubeHttpServer'
 
 vi.mock('#src/logging/index', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#src/logging/index')>()),
@@ -207,6 +208,59 @@ describe('handleRemoveVideosFromPlaylist with the YouTube SDK', () => {
       ['GET', entriesPath, ids],
       ['DELETE', entriesPath, ['first']],
       ['DELETE', entriesPath, ['last']],
+    ])
+  })
+
+  it(caseTitle(cases.disconnectedAfterFirst), async () => {
+    const ids = ['done', 'interrupted', 'unsent']
+    const server = await createYoutubeHttpServer((request, response) => {
+      const url = new URL(request.url ?? '/', 'http://localhost')
+      if (request.method === 'GET' && url.pathname === '/youtube/v3/playlists') {
+        response.writeHead(200, { 'content-type': 'application/json' })
+        response.end(JSON.stringify({ items: [{ id: playlistId }] }))
+      } else if (request.method === 'GET' && url.pathname === entriesPath) {
+        response.writeHead(200, { 'content-type': 'application/json' })
+        response.end(JSON.stringify({ items: ids.map((id) => ({ id, snippet: { playlistId } })) }))
+      } else if (request.method === 'DELETE' && url.searchParams.get('id') === 'done') {
+        response.writeHead(204).end()
+      } else if (request.method === 'DELETE' && url.searchParams.get('id') === 'interrupted') {
+        request.socket.destroy()
+      } else {
+        response.writeHead(400).end()
+      }
+    })
+    onTestFinished(server.close)
+    const localClient = youtube({
+      version: 'v3',
+      rootUrl: server.rootUrl,
+      auth: new OAuth2Client({
+        credentials: { access_token: 'selected-channel-token' },
+        useAuthRequestParameters: false,
+      }),
+      universeDomain: DEFAULT_UNIVERSE,
+    })
+    getClient.mockResolvedValue(
+      success({ channelId: 'channel-A', youtubeClient: localClient, confirmStillActive }),
+    )
+
+    const body = await remove(ids, true)
+    expect(body.stopReason?.code).toBe(3304)
+    expect(body.items).toStrictEqual([
+      { playlistItemId: 'done', status: 'removed', error: null },
+      { playlistItemId: 'interrupted', status: 'unconfirmed', error: body.stopReason },
+      { playlistItemId: 'unsent', status: 'notExecuted', error: null },
+    ])
+    expect(
+      server.requests.map(({ method, url }) => [
+        method,
+        url.pathname,
+        url.searchParams.getAll('id'),
+      ]),
+    ).toStrictEqual([
+      ownedRequest,
+      ['GET', entriesPath, ids],
+      ['DELETE', entriesPath, ['done']],
+      ['DELETE', entriesPath, ['interrupted']],
     ])
   })
 

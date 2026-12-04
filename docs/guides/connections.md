@@ -2,11 +2,12 @@
 
 [日本語](./ja/connections.md)
 
-These instructions use the v1.1.0 development build from the repository.
-For the published npm package, use the [v1.0.0 connection guide][published-connections].
-For v1.1.0 tool inputs and results, see the [tool reference](./tools.md).
+These instructions use the v1.2.0 development build from the repository.
+See the [tool reference](./tools.md) for its inputs and results. For earlier versions, use the
+[v1.1.0 connection guide][connections-v11] or the [v1.0.0 connection guide][connections-v10].
 
-[published-connections]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.0.0/docs/guides/connections.md
+[connections-v11]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/guides/connections.md
+[connections-v10]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.0.0/docs/guides/connections.md
 
 ## Choose where to run the server
 
@@ -21,12 +22,14 @@ To start the server, set `YOUTUBE_API_KEY` to a key from a project with YouTube 
 For transcripts, the server also needs a user cache where it can save and run `yt-dlp`, and access to GitHub Releases
 for the first download.
 
-| What you want to access                                       | Tools                                                              | Google access required                                   |
-| ------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------- |
-| Public video information and transcripts                      | `get-video-info`, `get-video-transcript`                           | None                                                     |
-| Items in a public or unlisted playlist with a known URL or ID | `list-playlist-items`                                              | None if YouTube allows the API key to read the playlist. |
-| Your own playlists, liked videos, or private playlist items   | `list-my-playlists`, `list-my-liked-videos`, `list-playlist-items` | Read access for the active channel                       |
-| Create a playlist or add videos to one of your playlists      | `create-playlist`, `add-videos-to-playlist`                        | Read and write access for the active channel             |
+| What you want to access                                                                     | Tools                                                               | Google access required                                               |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Public video information and transcripts                                                    | `get-video-info`, `get-video-transcript`                            | None                                                                 |
+| Public playlists belonging to a channel                                                     | `list-channel-playlists`                                            | None. The server uses the API key, even when a channel is connected. |
+| Items in a public or unlisted playlist with a known URL or ID                               | `list-playlist-items`                                               | None if YouTube allows the API key to read the playlist.             |
+| Your own playlists, liked videos, or private playlist items                                 | `list-my-playlists`, `list-my-liked-videos`, `list-playlist-items`  | Read access for the active channel                                   |
+| Create a playlist or add videos to one of your playlists                                    | `create-playlist`, `add-videos-to-playlist`                         | Read and write access for the active channel                         |
+| Edit or delete a playlist created by the active channel, or remove selected entries from it | `update-playlist`, `delete-playlist`, `remove-videos-from-playlist` | Read and write access for the owning channel                         |
 
 When you give `list-playlist-items` a playlist URL or ID, it tries the first page with the API key. If YouTube reports
 that the items are inaccessible or that the playlist was not found, the server tries the same page once using the
@@ -49,7 +52,7 @@ In the client's local MCP server settings, set the command to `node` and pass th
 
 Set `YOUTUBE_API_KEY` in the client's environment variables for the server, then connect.
 If the client cannot find Node.js, supply its full executable path.
-Both stdio and Streamable HTTP list all seven tools before Google login.
+Both stdio and Streamable HTTP list all 11 tools before Google login.
 
 Call `get-video-info` with the following input.
 If the returned array contains the public video's title in the first item's `result.title`,
@@ -92,10 +95,10 @@ returned at initialization and send it on subsequent requests, including cancell
 server has restarted, reconnect to initialize a new session. With `2026-07-28`, the client cancels an HTTP request by
 closing its response stream.
 
-The server stops sending further additions after cancellation or disconnection.
-A write already sent to YouTube may have taken effect even if the client received no result. Before retrying, check
-your owned playlists for a creation, or open the destination playlist for an addition. Reconnecting does not resume
-pending additions. See the [error guide](./errors.md) for how to handle an uncertain result.
+After cancellation or disconnection, the server stops sending further additions or removals. A write already sent
+may have taken effect even if the client received no result. Reconnect with the same channel and check the original
+playlist ID. For an interrupted removal, search the playlist again and compare the remaining `playlistItemId` values
+with those you selected. Resume with only the entries still present. See the [error guide](./errors.md).
 
 ### Change the port or allowed hosts and origins
 
@@ -147,7 +150,11 @@ The browser returns the result to the command. When registration succeeds, the t
 The first channel you register becomes active.
 From your connected MCP client, call `list-my-playlists` with `{}` to see the playlists that channel owns.
 
-## Enable writes for a channel connected in v1.0.0
+## Use an existing channel registration
+
+A valid v1.1.0 read and write grant works with the v1.2.0 tools in the same operating system and user account.
+Use `list-my-playlists` to identify a playlist owned by the active channel. Use the following steps if your
+registration has only v1.0.0 read access and you want to edit playlists.
 
 1. Keep the existing channel registration. While its read-only grant is valid, it can still read your playlists,
    liked videos, and private playlist items. A write with only that grant returns `3233` before sending the write.
@@ -170,8 +177,9 @@ For example, run `node dist/src/index.js auth use` to switch the active channel.
 | Disconnect all channels in this environment | `auth logout` | The server stops using all registered channels. It removes each channel's authorization from the credential store as Google confirms revocation.                           |
 
 After switching, call `list-my-playlists` with `{}` to start at the new channel's first page, even on a running server.
-After disconnecting all channels, you can still use the API key to read public video information, transcripts,
-and items in public or known unlisted playlists that YouTube makes available to the key.
+After disconnecting all channels, you can still list any channel's public playlists with `list-channel-playlists`.
+The API key also gives access to public video information, transcripts, and the items in public or known unlisted
+playlists that YouTube makes available to the key.
 A playlist you started reading with the API key can continue with the same cursor
 after a channel switch. For a playlist you started with Google authorization, keep the same channel selected.
 To reconnect in the same environment, run `auth login` without `--client-file`. The client configuration is still saved.
@@ -193,6 +201,13 @@ Repeating the entire batch can add a video twice.
 For other codes and recovery steps, see the [error guide](./errors.md).
 
 ## Tested environments
+
+On December 4, 2026, the v1.2.0 development build used existing read and write grants on Windows and WSL2.
+The Windows stdio client removed a selected occurrence of a repeated video and deleted just one of
+two same-name playlists. YouTube returned HTTP 204 for deletion. A separate read confirmed the other playlist and its
+videos remained. Public channel listing with the API key returned only public playlists.
+On December 5, 2026, a Windows stdio client using a separate read-only grant could list the owner's playlists. Editing
+or deleting a playlist and removing an entry each returned `3233` and sent zero writes to YouTube.
 
 On December 1, 2026, the v1.1.0 development build was tested from Codex on Windows with WSL2 stopped and on WSL2
 Ubuntu, using both stdio and Streamable HTTP. All four connections listed seven tools, retrieved two pages of a public

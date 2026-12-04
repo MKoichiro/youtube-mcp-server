@@ -9,17 +9,22 @@ export const fetchPlaylistForUpdateSuite = {
       title: 'fetches the original values selected for an update',
       condition: 'A single owned playlist has different list and resource tags.',
       expectedResult:
-        'One authenticated GET requests the original fields by ID without a display language and returns the quoted resource tag with the requested values.',
+        'One authenticated GET requests the snippet and all localizations by ID without a display language. It returns the quoted resource tag and the translations present in the response.',
       patterns: {
-        snippet: { label: 'snippet only', condition: 'Visibility is unchanged.' },
+        snippet: {
+          label: 'translations without status',
+          condition:
+            'Visibility is unchanged. One translation omits its description and another has an empty description.',
+        },
         visibilityOnly: {
           label: 'status without a podcast setting',
           condition:
-            'Visibility will change and the response contains only privacyStatus in the status part.',
+            'Visibility will change. The response omits localizations and contains only privacyStatus in the status part.',
         },
         podcast: {
           label: 'status with a podcast setting',
-          condition: 'Visibility will change and the response includes an enabled podcast setting.',
+          condition:
+            'Visibility will change. The response includes translations and an enabled podcast setting.',
         },
       },
     },
@@ -44,6 +49,12 @@ export const fetchPlaylistForUpdateSuite = {
           label: 'invalid JSON',
           condition: 'The successful HTTP response body contains incomplete JSON.',
           expectedResult: 'Returns the body error (3004) after one request.',
+        },
+        invalidTranslation: {
+          label: 'invalid translated description',
+          condition:
+            'The successful lookup contains a null description in one of several translations.',
+          expectedResult: 'Returns the invalid response error (3006) after one request.',
         },
         quota: {
           label: 'exhausted quota',

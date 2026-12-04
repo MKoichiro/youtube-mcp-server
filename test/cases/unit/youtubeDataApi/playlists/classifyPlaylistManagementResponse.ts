@@ -37,9 +37,9 @@ export const classifyPlaylistManagementResponseSuite = {
           condition: 'Both the request and the response omit the optional values.',
         },
         extraFields: {
-          label: 'additional response fields',
+          label: 'additional read-only fields',
           condition:
-            'The request sends only the ID and title. The response also includes status and extra snippet fields.',
+            'The request sends only the ID and title. The response also has a resource tag and localized display title.',
         },
         cleared: {
           label: 'explicit empty description',
@@ -49,6 +49,16 @@ export const classifyPlaylistManagementResponseSuite = {
         clearedMissing: {
           label: 'cleared description absent',
           condition: 'The request clears the description and the response omits it.',
+        },
+        switched: {
+          label: 'complete language switch',
+          condition:
+            'Japanese is now the original. The response includes its matching display row and the former English original as a translation.',
+        },
+        clearedTranslation: {
+          label: 'explicit clear after switching languages',
+          condition:
+            'The edit explicitly clears the former original language. Its returned translation row keeps the title and omits the description.',
         },
         privacyOnly: {
           label: 'privacy submitted without a podcast setting',
@@ -94,6 +104,40 @@ export const classifyPlaylistManagementResponseSuite = {
         uncleared: {
           label: 'description still present',
           condition: 'The request clears the description but the response contains its old value.',
+        },
+        extraDescription: {
+          label: 'unexpected description',
+          condition:
+            'The request omits the description but the response adds an empty description.',
+        },
+        extraDefaultLanguage: {
+          label: 'unexpected default language',
+          condition: 'The request omits the default language but the response adds one.',
+        },
+        preservedEmpty: {
+          label: 'preserved empty description absent',
+          condition:
+            'An empty original description was submitted without an explicit clear. The response omits the description.',
+        },
+        missingPrevious: {
+          label: 'former original missing',
+          condition:
+            'The response includes a display row for the new original but omits the former original translation.',
+        },
+        staleOriginalCopy: {
+          label: 'outdated original display row',
+          condition:
+            'The new original snippet and the translations match, but the optional display row contains the former original text.',
+        },
+        duplicateLanguage: {
+          label: 'duplicate returned language',
+          condition:
+            'The response repeats the same translation under two keys differing only in case.',
+        },
+        preservedTranslation: {
+          label: 'preserved translation description absent',
+          condition:
+            'Only the original language changed. The former original translation lost its empty description.',
         },
         missingLanguage: {
           label: 'language absent',

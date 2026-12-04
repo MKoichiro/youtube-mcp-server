@@ -31,6 +31,7 @@ describe('parseChannelHandleResponse', () => {
     caseRows(cases.empty, {
       itemsOnly: { items: [] },
       zeroTotal: { items: [], pageInfo: { totalResults: 0 } },
+      omittedItemsWithZero: { pageInfo: { totalResults: 0 } },
       emptyPrevious: { items: [], prevPageToken: '', nextPageToken: null },
       nullTotal: { items: [], pageInfo: { totalResults: null } },
     }),
@@ -43,6 +44,12 @@ describe('parseChannelHandleResponse', () => {
       nullBody: { value: null, path: '$' },
       missingItems: { value: {}, path: '$.items' },
       nullItems: { value: { items: null }, path: '$.items' },
+      nullItemsWithZero: { value: { items: null, pageInfo: { totalResults: 0 } }, path: '$.items' },
+      omittedItemsWithMatch: { value: { pageInfo: { totalResults: 1 } }, path: '$.items' },
+      omittedItemsWithNext: {
+        value: { pageInfo: { totalResults: 0 }, nextPageToken: 'page-two' },
+        path: ['$.items', '$.nextPageToken'],
+      },
       objectItems: { value: { items: channel }, path: '$.items' },
       duplicate: { value: { items: [channel, channel] }, path: '$.items' },
       several: { value: { items: [channel, { id: 'UCabcdefghijklmnopqrstuv' }] }, path: '$.items' },
@@ -72,8 +79,11 @@ describe('parseChannelHandleResponse', () => {
     const error = expectFailureResult(parseChannelHandleResponse(value))
     expect(error.name).toBe(EN.YOUTUBE_RESPONSE_INVALID)
     expect(error.code).toBe(3006)
-    expect(error.params.details).toMatchObject([{ path }])
-    expect(error.params.details).toHaveProperty([0, 'message'], expect.stringMatching(/\S/))
+    const paths = typeof path === 'string' ? [path] : path
+    expect(error.params.details).toMatchObject(paths.map((issuePath) => ({ path: issuePath })))
+    for (const index of paths.keys()) {
+      expect(error.params.details).toHaveProperty([index, 'message'], expect.stringMatching(/\S/))
+    }
   })
 
   it.each(
