@@ -17,13 +17,24 @@ export const fetchChannelIdForHandleSuite = {
       condition: 'The response contains no channels and reports a total of zero.',
       expectedResult: 'Returns 3235 with the not-found guidance after one request.',
     },
+    zeroCountWithoutItems: {
+      id: 'integration.fetchChannelIdForHandle.zeroCountWithoutItems',
+      title: 'recognizes the zero-count response for an unregistered handle',
+      condition:
+        'The endpoint returns HTTP 200 with only pageInfo.totalResults set to zero and omits the items array.',
+      expectedResult:
+        'Returns PUBLIC_CHANNEL_UNAVAILABLE (3235) with the not-found guidance after one channels request.',
+    },
     invalidLookup: {
       id: 'integration.fetchChannelIdForHandle.invalidLookup',
       title: 'propagates an invalid public channel lookup result',
       condition: 'The endpoint responds with HTTP 200 and a JSON body.',
       expectedResult: 'Returns response error 3006 after one request.',
       patterns: {
-        missingItems: { label: 'missing items', condition: 'The response omits items.' },
+        missingItems: {
+          label: 'missing items and count',
+          condition: 'The response is an empty object with neither items nor a zero result count.',
+        },
         multiple: { label: 'multiple channels', condition: 'The response contains two channels.' },
         invalidId: { label: 'malformed channel ID', condition: 'One item has an invalid ID.' },
         nextPage: { label: 'additional page', condition: 'A valid channel has a next page token.' },

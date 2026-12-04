@@ -69,6 +69,19 @@ describe('fetchChannelIdForHandle', () => {
     expect(server.requests).toHaveLength(1)
   })
 
+  it(caseTitle(cases.zeroCountWithoutItems), async () => {
+    const { server, client } = await startFixture((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'application/json' })
+      response.end(JSON.stringify({ pageInfo: { totalResults: 0 } }))
+    })
+    const result = await fetchChannelIdForHandle(handle, client, new AbortController().signal)
+    const error = expectAuthFailure(result, EN.PUBLIC_CHANNEL_UNAVAILABLE, 3235, {
+      reason: 'Channel not found. Check the channel ID, handle, or URL',
+    })
+    expect(error.message).toBe('Channel not found. Check the channel ID, handle, or URL.')
+    expect(server.requests.map(({ url }) => url.pathname)).toStrictEqual(['/youtube/v3/channels'])
+  })
+
   it.each(
     caseRows(cases.invalidLookup, {
       missingItems: {},
