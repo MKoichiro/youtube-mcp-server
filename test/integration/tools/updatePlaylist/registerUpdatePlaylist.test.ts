@@ -87,9 +87,16 @@ describe('registerUpdatePlaylist', () => {
         type: 'object',
         additionalProperties: false,
         required: ['playlist'],
-        minProperties: 2,
+        anyOf: [
+          { required: ['title'] },
+          { required: ['description'] },
+          { required: ['privacyStatus'] },
+          { required: ['originalLanguage'] },
+        ],
         properties: {
           playlist: { type: 'string' },
+          originalLanguage: { type: 'string' },
+          targetLanguage: { type: 'string' },
           title: { type: 'string' },
           description: { type: 'string' },
           privacyStatus: { enum: ['private', 'unlisted', 'public'] },
@@ -119,7 +126,18 @@ describe('registerUpdatePlaylist', () => {
         ],
       },
     })
+    expect(tool).toHaveProperty(
+      'inputSchema.properties.originalLanguage.description',
+      expect.stringMatching(/BCP 47.*set as the original language/),
+    )
+    expect(tool).toHaveProperty(
+      'inputSchema.properties.targetLanguage.description',
+      expect.stringMatching(/BCP 47.*for the title and description/),
+    )
     expect(tool?.description).toContain('selected YouTube channel')
+    expect(tool?.description).toContain('Omit targetLanguage to edit the original text')
+    expect(tool?.description).toContain('A new translation requires a title')
+    expect(tool?.description).toContain('originalLanguage when adding the first translation')
     expect(tool?.description).toContain('Omitted fields are preserved')
     expect(tool?.description).toContain('empty description to clear it')
     expect(runTool).not.toHaveBeenCalled()
@@ -147,6 +165,31 @@ describe('registerUpdatePlaylist', () => {
     const body = send.mock.calls[2]?.[1]?.body
     assert(typeof body === 'string')
     expect(JSON.parse(body)).toStrictEqual(updatedResource)
+  })
+
+  it(caseTitle(cases.firstTranslation), async () => {
+    const input = { playlist, originalLanguage: 'EN-us', targetLanguage: 'ja', title: '講義' }
+    const expectedResource = {
+      id: playlistId,
+      snippet: { ...snippet, defaultLanguage: 'EN-us' },
+      localizations: { ja: { title: '講義' } },
+    }
+    prepareUpdate(Response.json(expectedResource))
+
+    const response = await client.callTool({ name, arguments: input })
+
+    expect(response.isError).toBe(false)
+    const expected = { playlistId, status: 'updated', error: null }
+    expect(response.structuredContent).toStrictEqual(expected)
+    expect(response.content).toStrictEqual([{ type: 'text', text: JSON.stringify(expected) }])
+    expect(send.mock.calls.map(([, options]) => options?.method)).toStrictEqual([
+      'GET',
+      'GET',
+      'PUT',
+    ])
+    const body = send.mock.calls[2]?.[1]?.body
+    assert(typeof body === 'string')
+    expect(JSON.parse(body)).toStrictEqual(expectedResource)
   })
 
   it(caseTitle(cases.conflict), async () => {
@@ -182,6 +225,9 @@ describe('registerUpdatePlaylist', () => {
     caseRows(cases.invalidInput, {
       missingPlaylist: { title: 'Study' },
       missingEdit: { playlist },
+      targetLanguageOnly: { playlist, targetLanguage: 'ja' },
+      invalidOriginalLanguage: { playlist, title: 'Study', originalLanguage: 'en_US' },
+      invalidTargetLanguage: { playlist, description: '', targetLanguage: ' ja ' },
       nullEdit: { playlist, title: 'Study', description: null },
       unknownField: { playlist, privacyStatus: 'unlisted', unknown: true },
     }),

@@ -8,9 +8,9 @@ export const playlistManagementSuite = {
       id: 'e2e.playlistManagement.calls',
       title: 'lists and manages playlists through the built server',
       condition:
-        'The client reads an unlinked public channel, then manages playlists using a synthetic write grant. The fixture supplies partial completion, a version conflict and a deletion rejection.',
+        'The client reads an unlinked public channel, then manages playlists using a synthetic write grant. The fixture supplies partial completion, a version conflict, a deletion rejection and playlists whose text, translations and version change after each accepted update.',
       expectedResult:
-        'The four tools expose public successes and failures. Structured bodies match JSON text, and errors without structured content match their full public text. The SDK sends each expected request to the intended target once and stops after an unknown removal. Three v1.1.0 cursors resume. Cancellation reaches the pending YouTube lookup. The server logs omit credentials and private data.',
+        'The four tools expose public successes and failures. Structured bodies match JSON text, and errors without structured content match their full public text. The SDK sends each expected request to the intended target once and stops after an unknown removal. The published input schema requires at least one edit. The MCP SDK rejects invalid language tags before authorization. Consecutive edits set the original language, edit or clear individual fields, add translations, relabel or exchange originals, and preserve other metadata. Each accepted update writes the exact parts and body once with the current If-Match. Each incomplete edit returns 3309 after two reads and zero writes. Three v1.1.0 cursors resume. Cancellation reaches the pending YouTube lookup. The server logs omit credentials and private data.',
       patterns: {
         stdio: { label: 'stdio', condition: 'A client starts the built stdio entry point.' },
         legacy: {

@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { languageTagSchema } from '#src/tools/languageTagSchema'
+
 /** Minimum number of input references per call. */
 export const MIN_VIDEO_INPUTS = 1
 
@@ -45,27 +47,6 @@ export const videoLocalOptionsSchema = z.strictObject({
 })
 
 /**
- * Checks the syntax of a BCP 47 tag without restricting it to languages supported by YouTube.
- *
- * @remarks
- * The original string is forwarded to the API.
- *
- * @param value - Language tag to validate.
- * @returns True if the tag is syntactically valid.
- *
- * @see {@link https://developers.google.com/youtube/data/reference/rest/v3/i18nLanguages#snippet.hl}
- */
-const isLanguageTag = (value: string): boolean => {
-  try {
-    Intl.getCanonicalLocales(value)
-    return true
-  } catch {
-    // A malformed string tag causes Intl to throw a RangeError.
-    return false
-  }
-}
-
-/**
  * Validates request-wide settings and the optional preferred language. Unknown keys are rejected.
  *
  * @example
@@ -74,11 +55,7 @@ const isLanguageTag = (value: string): boolean => {
  * ```
  */
 export const videoGlobalOptionsSchema = videoLocalOptionsSchema.extend({
-  language: z
-    .string()
-    .refine(isLanguageTag, {
-      error: 'Expected a BCP 47 language tag such as ja, en-GB, or zh-TW',
-    })
+  language: languageTagSchema
     .optional()
     .describe(
       'Preferred language for titles and descriptions, as a BCP 47 language tag ' +

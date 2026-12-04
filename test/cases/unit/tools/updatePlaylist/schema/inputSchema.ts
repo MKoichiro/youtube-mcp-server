@@ -35,7 +35,8 @@ export const updatePlaylistInputSchemaSuite = {
         public: { label: 'public visibility', condition: 'Only public visibility is supplied.' },
         combined: {
           label: 'combined edits',
-          condition: 'The request uses a playlist URL and supplies all three edits.',
+          condition:
+            'The request uses a playlist URL and supplies both language tags, title, description and visibility.',
         },
       },
     },
@@ -43,7 +44,7 @@ export const updatePlaylistInputSchemaSuite = {
       id: 'unit.updatePlaylistInputSchema.noEdits',
       title: 'requires an edit in addition to the playlist reference',
       condition: 'The request has only a playlist ID.',
-      expectedResult: 'A root issue names the three accepted edits.',
+      expectedResult: 'A root issue names the four fields that count as edits.',
     },
     rejected: {
       id: 'unit.updatePlaylistInputSchema.rejected',
@@ -105,12 +106,35 @@ export const updatePlaylistInputSchemaSuite = {
         },
       },
     },
+    fieldCombinations: {
+      id: 'unit.updatePlaylistInputSchema.fieldCombinations',
+      title: 'agrees on every combination of the five optional fields',
+      condition:
+        'The playlist reference appears with each of the 32 subsets of well-formed optional fields.',
+      expectedResult:
+        'Both the published and runtime schemas require an edit other than targetLanguage. Parsing preserves the supplied fields and values.',
+    },
+    invalidLanguage: {
+      id: 'unit.updatePlaylistInputSchema.invalidLanguage',
+      title: 'rejects an invalid language alongside a valid edit',
+      condition:
+        'A valid title is supplied with an empty, malformed, padded or non-string language value, including explicit undefined.',
+      expectedResult:
+        'Runtime validation fails at the supplied key. The published schema also rejects null and numeric values.',
+      patterns: {
+        original: {
+          label: 'original language',
+          condition: 'The value is supplied in originalLanguage.',
+        },
+        target: { label: 'target language', condition: 'The value is supplied in targetLanguage.' },
+      },
+    },
     publicSchema: {
       id: 'unit.updatePlaylistInputSchema.publicSchema',
-      title: 'publishes the required reference and minimum edit count',
+      title: 'publishes the required reference and the four alternative edit fields',
       condition: 'The schema is exported as input JSON Schema for the MCP client.',
       expectedResult:
-        'Only the four declared keys are allowed, playlist is required, a second key is required and visibility has no default.',
+        'Only the six declared keys are allowed. The playlist and at least one of title, description, privacyStatus or originalLanguage are required. Visibility has no default.',
     },
     parsedType: {
       id: 'unit.updatePlaylistInputSchema.parsedType',

@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { languageTagSchema } from '#src/tools/languageTagSchema'
+
 /**
  * Reads the playlist reference and preserves each supplied edit.
  *
@@ -10,6 +12,18 @@ import { z } from 'zod'
  */
 const updatePlaylistFieldsSchema = z.strictObject({
   playlist: z.string().describe('ID or URL of a playlist created by the selected channel.'),
+  originalLanguage: languageTagSchema
+    .describe(
+      'BCP 47 tag such as en-US to set as the original language. If it already has a translation, ' +
+        'that translation becomes the original and the previous original is kept as a translation.',
+    )
+    .exactOptional(),
+  targetLanguage: languageTagSchema
+    .describe(
+      'BCP 47 tag such as ja for the title and description. Omit it or use the new original language ' +
+        'to edit the original text. Use another tag to edit its translation.',
+    )
+    .exactOptional(),
   title: z
     .string()
     .regex(/\S/u, 'The playlist title must contain a non-whitespace character.')
@@ -38,7 +52,10 @@ export type UpdatePlaylistInput = UpdateFields &
     | Required<Pick<UpdateFields, 'title'>>
     | Required<Pick<UpdateFields, 'description'>>
     | Required<Pick<UpdateFields, 'privacyStatus'>>
+    | Required<Pick<UpdateFields, 'originalLanguage'>>
   )
+
+const editFields = ['title', 'description', 'privacyStatus', 'originalLanguage'] as const
 
 /**
  * Requires at least one edit in addition to the playlist reference.
@@ -50,15 +67,17 @@ export type UpdatePlaylistInput = UpdateFields &
  *
  * @example
  * ```json
- * { "playlist": "PLstudy", "description": "" }
+ * { "playlist": "PLstudy", "targetLanguage": "ja", "description": "" }
+ * ```
+ *
+ * @example
+ * ```json
+ * { "playlist": "PLstudy", "originalLanguage": "ja" }
  * ```
  */
 export const updatePlaylistInputSchema = updatePlaylistFieldsSchema
   .refine(
-    (input): input is UpdatePlaylistInput =>
-      input.title !== undefined ||
-      input.description !== undefined ||
-      input.privacyStatus !== undefined,
-    { error: 'Provide at least one of title, description, or privacyStatus.' },
+    (input): input is UpdatePlaylistInput => editFields.some((field) => input[field] !== undefined),
+    { error: 'Provide at least one of title, description, privacyStatus, or originalLanguage.' },
   )
-  .meta({ minProperties: 2 })
+  .meta({ anyOf: editFields.map((field) => ({ required: [field] })) })

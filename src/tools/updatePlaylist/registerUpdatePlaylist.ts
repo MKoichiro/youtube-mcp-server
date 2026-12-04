@@ -30,8 +30,11 @@ export const registerUpdatePlaylist = (
     {
       title: 'Update a YouTube playlist',
       description:
-        'Update a playlist created by the selected YouTube channel. Pass its ID or URL in playlist ' +
-        'and at least one of title, description, or privacyStatus. Omitted fields are preserved. ' +
+        'Update a playlist created by the selected YouTube channel. Pass its ID or URL in playlist. ' +
+        'Provide at least one of title, description, privacyStatus, or originalLanguage. ' +
+        'Omit targetLanguage to edit the original text. To edit a translation, pass its tag. ' +
+        'A new translation requires a title. If the original language is unset, also pass ' +
+        'originalLanguage when adding the first translation. Omitted fields are preserved. ' +
         'Pass an empty description to clear it. If the playlist changed during the update ' +
         'or the result is unconfirmed, check the current playlist before deciding whether to retry.',
       inputSchema: updatePlaylistInputSchema,

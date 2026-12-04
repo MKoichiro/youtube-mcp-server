@@ -12,6 +12,7 @@ import { playlistManagementSuite } from '#test/cases/e2e/playlistManagement'
 import { caseRows } from '#test/cases/helpers'
 import { startHttpProcess } from '#test/fixtures/httpProcess'
 import { legacyPlaylistContinuations } from '#test/fixtures/legacyPlaylistCursors'
+import { languageScenarios } from '#test/fixtures/playlistLanguageUpdates'
 import { YTF } from '#test/fixtures/youtube'
 import { expectMcpErrorContaining, type McpToolResultLike } from '#test/helpers/mcpAssertions'
 import { expectPlaylistManagementCancellation } from '#test/helpers/playlistManagementCancellation'
@@ -42,16 +43,23 @@ const expectBody = (result: McpToolResultLike, expected: object, isError = false
 }
 
 /**
- * Check the fixture's ordered Google SDK history before the compatibility and cancellation calls.
+ * @param path - JSON lines written once per outgoing YouTube request.
+ * @returns The ordered request records observed at the SDK fetch boundary.
+ */
+const readRequestHistory = async (path: string) =>
+  (await readFile(path, 'utf8'))
+    .trimEnd()
+    .split('\n')
+    .map((line) => JSON.parse(line) as unknown)
+
+/**
+ * Check the fixture's ordered Google SDK history before the language and compatibility calls.
  *
  * @param path - JSON lines written once per outgoing YouTube request.
  * @returns After checking every request, including reads, writes and their targets.
  */
 const expectRequestHistory = async (path: string) => {
-  const records = (await readFile(path, 'utf8'))
-    .trimEnd()
-    .split('\n')
-    .map((line) => JSON.parse(line) as unknown)
+  const records = await readRequestHistory(path)
   const playlists = '/youtube/v3/playlists'
   const playlistItems = '/youtube/v3/playlistItems'
   const channels = '/youtube/v3/channels'
@@ -84,6 +92,66 @@ const expectRequestHistory = async (path: string) => {
 }
 
 /**
+ * Run consecutive language edits against resources persisted by the synthetic YouTube service.
+ * The service compares the exact body before applying each PUT and returning it to the SDK.
+ *
+ * @param client - SDK client connected to the built server.
+ * @param path - Serialized requests with credentials and private text excluded.
+ * @returns After verifying public results, fetched fields and the number of writes for each call.
+ */
+const expectLanguageEdits = async (client: Client, path: string) => {
+  let offset = (await readRequestHistory(path)).length
+  for (const { id, steps } of languageScenarios) {
+    let version = 0
+    for (const { edit, result } of steps) {
+      const response = await client.callTool(
+        { name: 'update-playlist', arguments: { playlist: id, ...edit } },
+        requestOptions,
+      )
+      const history = await readRequestHistory(path)
+      const sent = history.slice(offset)
+      offset = history.length
+      const fields = ['id', 'etag', 'snippet(title,description,defaultLanguage)', 'localizations']
+      const parts = ['snippet', 'localizations']
+      if (edit.privacyStatus !== undefined) {
+        fields.push('status(privacyStatus,podcastStatus)')
+        parts.push('status')
+      }
+      const expected: object[] = [
+        { method: 'GET', path: '/youtube/v3/playlists', query: { mine: 'true', part: 'id' } },
+        {
+          method: 'GET',
+          path: '/youtube/v3/playlists',
+          query: {
+            id,
+            part: parts.join(','),
+            fields: `items(${fields.join(',')})`,
+          },
+        },
+      ]
+      if (typeof result === 'string') {
+        expectBody(
+          response,
+          { playlistId: id, status: 'notExecuted', error: { code: 3309, message: result } },
+          true,
+        )
+      } else {
+        expectBody(response, { playlistId: id, status: 'updated', error: null })
+        expected.push({
+          method: 'PUT',
+          path: '/youtube/v3/playlists',
+          bodyId: id,
+          ifMatch: `"version-${version}"`,
+          query: { part: Object.keys(result).join(',') },
+        })
+        version++
+      }
+      expect(sent).toMatchObject(expected)
+    }
+  }
+}
+
+/**
  * Exercise the four public tools in an initially unlinked built server, then resume old cursors.
  *
  * @param client - Connected SDK client on the transport under test.
@@ -98,6 +166,15 @@ const exercisePlaylistManagement = async (
 ) => {
   const tools = await client.listTools(undefined, requestOptions)
   expect(tools.tools).toHaveLength(11)
+  expect(tools.tools.find(({ name }) => name === 'update-playlist')?.inputSchema).toMatchObject({
+    type: 'object',
+    additionalProperties: false,
+    required: ['playlist'],
+    properties: { originalLanguage: { type: 'string' }, targetLanguage: { type: 'string' } },
+    anyOf: ['title', 'description', 'privacyStatus', 'originalLanguage'].map((key) => ({
+      required: [key],
+    })),
+  })
 
   const first = await client.callTool(
     {
@@ -144,6 +221,18 @@ const exercisePlaylistManagement = async (
     expect(expectMcpErrorContaining(result, '[2007]')).toBe(
       'Pass a YouTube playlist ID or a playlist page URL such as https://www.youtube.com/playlist?list=ID. [2007]',
     )
+  }
+
+  for (const edit of [
+    { targetLanguage: 'ja' },
+    { title: 'Test', targetLanguage: 'en_US' },
+    { originalLanguage: null },
+  ]) {
+    const response = await client.callTool(
+      { name: 'update-playlist', arguments: { playlist: 'PL-managed', ...edit } },
+      requestOptions,
+    )
+    expectMcpErrorContaining(response, 'Input validation error:')
   }
 
   await writeFile(recordPath, JSON.stringify(writable), { flag: 'wx' })
@@ -236,6 +325,7 @@ const exercisePlaylistManagement = async (
     true,
   )
   await expectRequestHistory(requestsPath)
+  await expectLanguageEdits(client, requestsPath)
 
   for (const { name, cursor: previous, expected } of legacyPlaylistContinuations) {
     const result = await client.callTool({ name, arguments: { cursor: previous } }, requestOptions)
@@ -260,6 +350,9 @@ const expectPrivateValuesOmitted = (stderr: string): void => {
     'https://youtube.googleapis.com/',
     'fixture-private-title',
     'fixture-private-notes',
+    'fixture-original-title',
+    'fixture-translated-title',
+    'fixture-translated-notes',
     'fixture-upstream-private',
     '@MissingChannel',
     'item-unknown',

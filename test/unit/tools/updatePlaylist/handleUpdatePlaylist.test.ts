@@ -53,6 +53,36 @@ describe('handleUpdatePlaylist', () => {
   it.each(
     caseRows(cases.updated, {
       clear: { playlist: playlistUrl, edits: { description: '' }, includeStatus: false },
+      originalLanguage: {
+        playlist: playlistId,
+        edits: { originalLanguage: 'EN-us' },
+        includeStatus: false,
+      },
+      originalText: {
+        playlist: playlistId,
+        edits: { title: 'Title', description: 'Notes' },
+        includeStatus: false,
+      },
+      translatedTitle: {
+        playlist: playlistId,
+        edits: { targetLanguage: 'ja', title: '講義' },
+        includeStatus: false,
+      },
+      translatedClear: {
+        playlist: playlistUrl,
+        edits: { originalLanguage: 'EN-us', targetLanguage: 'JA', description: '' },
+        includeStatus: false,
+      },
+      translatedText: {
+        playlist: playlistId,
+        edits: {
+          targetLanguage: 'JA',
+          title: '講義',
+          description: '資料',
+          privacyStatus: 'private',
+        },
+        includeStatus: true,
+      },
       visibility: {
         playlist: playlistId,
         edits: { title: ' New ', privacyStatus: 'unlisted' },

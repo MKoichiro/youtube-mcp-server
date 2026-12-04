@@ -92,6 +92,7 @@ import { getVideoTranscriptInputSchemaSuite } from './unit/tools/getVideoTranscr
 import { getVideoTranscriptOutputSchemaSuite } from './unit/tools/getVideoTranscript/schema/structuredContentSchema.ts'
 import { sliceTranscriptTextSuite } from './unit/tools/getVideoTranscript/sliceTranscriptText.ts'
 import { transcriptCursorCodecSuite } from './unit/tools/getVideoTranscript/transcriptCursorCodec.ts'
+import { languageTagSchemaSuite } from './unit/tools/languageTagSchema.ts'
 import { handleListChannelPlaylistsSuite } from './unit/tools/listChannelPlaylists/handleListChannelPlaylists.ts'
 import { listChannelPlaylistsInputSchemaSuite } from './unit/tools/listChannelPlaylists/schema/inputSchema.ts'
 import { listChannelPlaylistsOutputSchemaSuite } from './unit/tools/listChannelPlaylists/schema/structuredContentSchema.ts'
@@ -256,6 +257,7 @@ export const unitCases = {
   deletePlaylistInputSchema: deletePlaylistInputSchemaSuite,
   deletePlaylistOutputSchema: deletePlaylistOutputSchemaSuite,
   getToolRequestSignal: getToolRequestSignalSuite,
+  languageTagSchema: languageTagSchemaSuite,
   registerTools: registerToolsSuite,
   handleRemoveVideosFromPlaylist: handleRemoveVideosFromPlaylistSuite,
   removeVideosFromPlaylistInputSchema: removeVideosFromPlaylistInputSchemaSuite,

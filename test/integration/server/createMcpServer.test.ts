@@ -302,7 +302,17 @@ describe('createMcpServer', () => {
       },
     })
     for (const [name, status, inputSchema] of [
-      ['update-playlist', 'updated', { required: ['playlist'], minProperties: 2 }],
+      [
+        'update-playlist',
+        'updated',
+        {
+          required: ['playlist'],
+          anyOf: ['title', 'description', 'privacyStatus', 'originalLanguage'].map((field) => ({
+            required: [field],
+          })),
+          properties: { originalLanguage: { type: 'string' }, targetLanguage: { type: 'string' } },
+        },
+      ],
       ['delete-playlist', 'deleted', { required: ['playlist'], additionalProperties: false }],
     ] as const) {
       expect(tools.find((tool) => tool.name === name)).toMatchObject({
@@ -373,6 +383,12 @@ describe('createMcpServer', () => {
         name: 'update-playlist',
         accepted: { playlist: 'invalid playlist', description: '' },
         rejected: { playlist: 'invalid playlist' },
+        code: 2007,
+      },
+      updateLanguage: {
+        name: 'update-playlist',
+        accepted: { playlist: 'invalid playlist', originalLanguage: 'ja' },
+        rejected: { playlist: 'invalid playlist', targetLanguage: 'ja' },
         code: 2007,
       },
       delete: {

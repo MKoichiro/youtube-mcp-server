@@ -98,12 +98,14 @@ describe('handleUpdatePlaylist with the YouTube SDK', () => {
     caseRows(cases.updated, {
       rename: {
         input: rename,
+        settings: original,
         expected: { id, snippet: { ...snippet, title: rename.title } },
         lookupParts: ['snippet', 'localizations'],
         updateParts: ['snippet'],
       },
       visibility: {
         input: { playlist: id, description: '', privacyStatus: 'unlisted' },
+        settings: original,
         expected: {
           id,
           snippet: { ...snippet, description: '' },
@@ -112,11 +114,25 @@ describe('handleUpdatePlaylist with the YouTube SDK', () => {
         lookupParts: ['snippet', 'localizations', 'status'],
         updateParts: ['snippet', 'status'],
       },
+      changeOriginalLanguage: {
+        input: { playlist: id, originalLanguage: 'en' },
+        settings: {
+          ...original,
+          localizations: { en: { title: 'Lectures' }, ja: { title: 'Display title' } },
+        },
+        expected: {
+          id,
+          snippet: { title: 'Lectures', defaultLanguage: 'en' },
+          localizations: { ja: { title: snippet.title, description: snippet.description } },
+        },
+        lookupParts: ['snippet', 'localizations'],
+        updateParts: ['snippet', 'localizations'],
+      },
     } as const),
-  )('$name', async ({ data: { input, expected, lookupParts, updateParts } }) => {
+  )('$name', async ({ data: { input, settings, expected, lookupParts, updateParts } }) => {
     send
       .mockResolvedValueOnce(owned())
-      .mockResolvedValueOnce(current())
+      .mockResolvedValueOnce(Response.json({ etag: 'list-tag', items: [settings] }))
       .mockResolvedValueOnce(Response.json(expected))
     expect(await update(input, false)).toStrictEqual({
       playlistId: id,
@@ -150,6 +166,19 @@ describe('handleUpdatePlaylist with the YouTube SDK', () => {
     const result = await update(rename, true)
     expect(result).toMatchObject({ status: 'notExecuted', error: { code: 3305 } })
     expect(result.error?.message).toContain('when its current settings were requested')
+    expect(requestHistory()).toStrictEqual([ownership, lookup])
+    expect(confirmStillActive).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.firstTranslationWithoutTitle), async () => {
+    send.mockResolvedValueOnce(owned()).mockResolvedValueOnce(current())
+
+    const result = await update({ playlist: id, targetLanguage: 'en', description: 'Notes' }, true)
+
+    expect(result).toMatchObject({
+      status: 'notExecuted',
+      error: { code: 3309, message: 'Specify title when adding a translation in a new language.' },
+    })
     expect(requestHistory()).toStrictEqual([ownership, lookup])
     expect(confirmStillActive).not.toHaveBeenCalled()
   })

@@ -11,7 +11,7 @@ export const httpTransportSuite = {
       condition:
         'A client without a connected channel lists tools over loopback HTTP, requests a playlist creation and looks up video metadata against a local YouTube fixture.',
       expectedResult:
-        'Six read-only tools, two non-idempotent writes and three destructive playlist management tools expose their schemas without authorization or a YouTube request. The playlist items tool advertises the match input, regular page and search result. Creation reports notExecuted with matching JSON text and sends no request to YouTube. Metadata is returned with matching JSON text, and all eleven tools remain available after an API failure.',
+        'Six read-only tools, two non-idempotent writes and three destructive playlist management tools expose their schemas without authorization or a YouTube request. Playlist updates advertise both language fields and require a title, description, visibility or original language edit. The playlist items tool advertises the match input, regular page and search result. Creation reports notExecuted with matching JSON text and sends no request to YouTube. Metadata is returned with matching JSON text, and all eleven tools remain available after an API failure.',
       patterns: {
         legacy: {
           label: 'legacy',

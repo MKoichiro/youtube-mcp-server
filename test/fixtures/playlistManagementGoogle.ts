@@ -1,12 +1,36 @@
 import { deepStrictEqual } from 'node:assert'
 import { appendFile } from 'node:fs/promises'
 
+import { languageScenarios, type LanguageUpdateBody } from './playlistLanguageUpdates.ts'
+
+// A successful PUT advances this resource's version. A rejected or unsent change leaves it intact.
+const languagePlaylists = new Map<
+  string,
+  {
+    resource: object
+    status: unknown
+    version: number
+    expectedWrites: LanguageUpdateBody[]
+  }
+>(
+  languageScenarios.map(({ id, initial, steps }) => [
+    id,
+    {
+      resource: { id, ...initial },
+      status: { privacyStatus: 'private', podcastStatus: 'enabled' },
+      version: 0,
+      expectedWrites: steps.flatMap(({ result }) => (typeof result === 'string' ? [] : [result])),
+    },
+  ]),
+)
+
 const channelId = 'UCabcdefghijklmnopqrstuv'
 export const ownedManagementPlaylists = [
   'PL-managed',
   'PL-conflict',
   'PL-delete',
   'PL-delete-rejected',
+  ...languagePlaylists.keys(),
 ]
 const entries = new Set(['item-selected', 'item-first', 'item-unknown', 'item-last'])
 const upstreamDetail = 'fixture-upstream-private'
@@ -31,7 +55,7 @@ const readUpdate = (body: RequestInit['body']) => {
   ) {
     throw new Error('Expected a playlist resource with a string ID.')
   }
-  return resource
+  return { ...resource, id: resource.id }
 }
 
 /**
@@ -55,7 +79,11 @@ export const recordPlaylistRequest = async (
   }
   const method = options?.method ?? 'GET'
   const bodyId = method === 'PUT' ? readUpdate(options?.body).id : undefined
-  await appendFile(path, JSON.stringify({ method, path: url.pathname, query, bodyId }) + '\n')
+  const ifMatch = method === 'PUT' ? new Headers(options?.headers).get('if-match') : undefined
+  await appendFile(
+    path,
+    JSON.stringify({ method, path: url.pathname, query, bodyId, ifMatch }) + '\n',
+  )
 }
 
 /**
@@ -136,6 +164,20 @@ export const playlistManagementResponse = (
     }
   }
   if (url.pathname === '/youtube/v3/playlists') {
+    if (method === 'GET' && id !== null) {
+      const saved = languagePlaylists.get(id)
+      if (saved !== undefined) {
+        return Response.json({
+          items: [
+            {
+              ...saved.resource,
+              etag: `"version-${saved.version}"`,
+              status: saved.status,
+            },
+          ],
+        })
+      }
+    }
     if (method === 'GET' && (id === 'PL-managed' || id === 'PL-conflict')) {
       return Response.json({
         items: [
@@ -154,6 +196,17 @@ export const playlistManagementResponse = (
     }
     if (method === 'PUT') {
       const resource = readUpdate(options?.body)
+      const saved = languagePlaylists.get(resource.id)
+      if (saved !== undefined) {
+        deepStrictEqual(new Headers(options?.headers).get('if-match'), `"version-${saved.version}"`)
+        deepStrictEqual(resource, { id: resource.id, ...saved.expectedWrites[saved.version] })
+        saved.resource = resource
+        if ('status' in resource) {
+          saved.status = resource.status
+        }
+        saved.version++
+        return Response.json(resource)
+      }
       deepStrictEqual(new Headers(options?.headers).get('if-match'), '"original-version"')
       if (resource.id === 'PL-conflict') {
         return Response.json({ error: { message: upstreamDetail } }, { status: 412 })

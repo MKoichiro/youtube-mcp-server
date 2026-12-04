@@ -294,7 +294,13 @@ describe('HTTP transport', () => {
     })
     expect(tools.find((tool) => tool.name === 'update-playlist')).toMatchObject({
       annotations: destructive,
-      inputSchema: { required: ['playlist'], minProperties: 2 },
+      inputSchema: {
+        required: ['playlist'],
+        anyOf: ['title', 'description', 'privacyStatus', 'originalLanguage'].map((field) => ({
+          required: [field],
+        })),
+        properties: { originalLanguage: { type: 'string' }, targetLanguage: { type: 'string' } },
+      },
       outputSchema: {
         type: 'object',
         oneOf: [

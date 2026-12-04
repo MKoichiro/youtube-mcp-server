@@ -202,6 +202,12 @@ v1.2.0 の開発ビルドは，stdio と Streamable HTTP のどちらで接続�
 `remove-videos-from-playlist` は選んだ `playlistItemId` の収録分を外し，`update-playlist` はリストを編集し，
 `delete-playlist` はリスト全体を削除します．
 
+`update-playlist` で原文のタイトルや説明を編集するときは，`targetLanguage` を省略します．
+例えば `{"playlist":"PLstudy","targetLanguage":"ja","description":""}` は，登録済みの日本語訳の説明だけを消します．
+訳を追加するときはその訳のタイトルを指定し，原文の言語が未設定なら `originalLanguage` も指定します．
+登録済みの訳を原文にするには，リスト ID を `playlist` に，その訳の言語タグを `originalLanguage` に指定します．
+旧原文のタイトルと説明は，元の言語の訳として残ります．
+
 連携後は，たとえば次の手順で高評価の動画を 2 本選び，新しいリストに保存できます．
 
 1. `list-my-liked-videos` に `{}` を渡し，返った `items` の中から `videoId` がある項目を 2 本選びます．

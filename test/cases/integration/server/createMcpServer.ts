@@ -42,6 +42,11 @@ export const createMcpServerSuite = {
           label: 'playlist update',
           condition: 'The playlist reference includes an empty description edit or no edits.',
         },
+        updateLanguage: {
+          label: 'original language or text selector alone',
+          condition:
+            'The request assigns the original language or only selects a language for a text edit.',
+        },
         delete: {
           label: 'playlist deletion',
           condition: 'The playlist is supplied alone or with an extra list of entry IDs.',

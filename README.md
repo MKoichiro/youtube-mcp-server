@@ -204,6 +204,12 @@ With write access, you can manage playlists created by the selected channel.
 Use `remove-videos-from-playlist` to remove entries by `playlistItemId`, `update-playlist` to edit a playlist,
 or `delete-playlist` to delete the entire playlist.
 
+With `update-playlist`, omit `targetLanguage` to edit the original title or description.
+For example, `{"playlist":"PLstudy","targetLanguage":"ja","description":""}` clears only the existing Japanese
+translation's description. To add a translation, supply its title. If the original language is unset, also supply
+`originalLanguage`. To make an existing translation the original, set `playlist` to the list ID and `originalLanguage`
+to that translation's language tag. The previous original text is kept as a translation.
+
 After connecting your channel, you can save two of your liked videos to a new playlist.
 
 1. Call `list-my-liked-videos` with `{}`. Choose two entries from `items` that have a `videoId`.
