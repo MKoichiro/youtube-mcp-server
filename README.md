@@ -1,15 +1,16 @@
 # youtube-mcp-server
 
-English · [日本語](./README.ja.md)
+English · [日本語][readme-ja]
+
+[readme-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/README.ja.md
 
 This Model Context Protocol (MCP) server lets an AI client read YouTube video information, timestamped captions, and
 playlists. For example, ask your client to pick two videos from your study playlist and find where each one discusses
 water temperature. The client can use the video IDs from the playlist to look up details and quote existing captions
 with timestamps.
 
-The [v1.2.0 development build](#development) provides the following 11 tools. For example, if your playlist contains
-a video twice, you can ask the client to remove the second entry and keep the first. The `npx` setup below uses the
-v1.0.0 package, which provides four tools.
+Version 1.2.0 provides the following 11 tools. For example, if your playlist contains a video twice,
+you can ask the client to remove the second entry and keep the first.
 
 | Task                                                               | Tool                          | Google access                                                   |
 | ------------------------------------------------------------------ | ----------------------------- | --------------------------------------------------------------- |
@@ -43,8 +44,8 @@ Name the server `youtube`. Use the command for the environment that runs the ser
 
 | Environment   | Command   | Arguments in order                                                    |
 | ------------- | --------- | --------------------------------------------------------------------- |
-| Windows       | `cmd.exe` | `/d`, `/c`, `npx.cmd`, `-y`, `@bird-at-nemo/youtube-mcp-server@1.0.0` |
-| WSL2 (Ubuntu) | `npx`     | `-y`, `@bird-at-nemo/youtube-mcp-server@1.0.0`                        |
+| Windows       | `cmd.exe` | `/d`, `/c`, `npx.cmd`, `-y`, `@bird-at-nemo/youtube-mcp-server@1.2.0` |
+| WSL2 (Ubuntu) | `npx`     | `-y`, `@bird-at-nemo/youtube-mcp-server@1.2.0`                        |
 
 Set `YOUTUBE_API_KEY` to your API key in the client's environment settings for this server.
 If your client accepts an `mcpServers` configuration file, replace `replace_with_your_api_key` in this WSL2 example.
@@ -55,7 +56,7 @@ On Windows, also replace `command` and `args` with the values in the Windows row
   "mcpServers": {
     "youtube": {
       "command": "npx",
-      "args": ["-y", "@bird-at-nemo/youtube-mcp-server@1.0.0"],
+      "args": ["-y", "@bird-at-nemo/youtube-mcp-server@1.2.0"],
       "env": { "YOUTUBE_API_KEY": "replace_with_your_api_key" }
     }
   }
@@ -64,7 +65,7 @@ On Windows, also replace `command` and `args` with the values in the Windows row
 
 On first use, `npx` downloads and runs the specified package version. The `-y` option skips the download prompt.
 On Windows, `/d` disables Command Prompt's AutoRun commands and `/c` runs `npx.cmd` and exits.
-Save the settings and connect. The client lists all four tools, even before you connect a Google account.
+Save the settings and connect. The client lists all 11 tools, even before you connect a Google account.
 If you see `1001` at startup, check the client's `YOUTUBE_API_KEY` setting for this server.
 
 ### 3. Look up a public video title
@@ -101,16 +102,16 @@ If you run the server in both Windows and WSL2, register your channel in each en
 Windows (PowerShell)
 
 ```text
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.0.0' auth login --client-file 'C:\path\to\desktop-client.json'
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login --client-file 'C:\path\to\desktop-client.json'
 ```
 
 WSL2 (Bash)
 
 ```bash
-npx -y '@bird-at-nemo/youtube-mcp-server@1.0.0' auth login --client-file '/path/to/desktop-client.json'
+npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login --client-file '/path/to/desktop-client.json'
 ```
 
-Open the URL from the terminal in a browser on the same computer, select the YouTube channel, and grant read access.
+Open the URL from the terminal in a browser on the same computer, select the YouTube channel, and grant YouTube read and write access.
 When the terminal shows the channel ID, registration is complete.
 In the same MCP connection, call `list-my-playlists` with `{}`. The `playlists` array lists the active channel's
 playlists and is empty if the channel owns none.
@@ -118,15 +119,15 @@ Pass a returned `playlistId` as the `playlist` argument to `list-playlist-items`
 
 ## User guides
 
-The guides in this checkout cover the v1.2.0 development build.
+These guides describe v1.2.0.
 
-- [Tool reference](docs/guides/tools.md) — examples for all 11 tools, including how to choose a playlist entry to
+- [Tool reference][github-tools] — examples for all 11 tools, including how to choose a playlist entry to
   remove and how to edit one language.
-- [Error codes and recovery](docs/guides/errors.md) — partial results and what to check before retrying.
-- [Windows and WSL2 connections](docs/guides/connections.md) — how to connect a client and select a channel with
+- [Error codes and recovery][github-errors] — partial results and what to check before retrying.
+- [Windows and WSL2 connections][github-connections] — how to connect a client and select a channel with
   the read or write access you need.
 
-For a tagged version, open the [v1.0.0 guides][guides-v1-0] or the [v1.1.0 guides][guides-v1-1].
+For earlier releases, open the [v1.0.0 guides][guides-v1-0] or the [v1.1.0 guides][guides-v1-1].
 The [documentation on GitHub Pages][pages] follows the `main` branch.
 
 The npm package includes this README and all three guides in English and Japanese.
@@ -134,13 +135,14 @@ To read the bundled guides locally, run the following commands in an empty direc
 In Windows PowerShell, use `npm.cmd` for the first command.
 
 ```bash
-npm pack '@bird-at-nemo/youtube-mcp-server@1.0.0'
-tar -xf bird-at-nemo-youtube-mcp-server-1.0.0.tgz
+npm pack '@bird-at-nemo/youtube-mcp-server@1.2.0'
+tar -xf bird-at-nemo-youtube-mcp-server-1.2.0.tgz
 ```
 
 `npm pack` downloads the specified package version. For `tar`, `-x` extracts the archive and `-f` specifies its file.
-To read the guides offline, open `tools.md`, `errors.md`, or `connections.md` in a Markdown viewer.
-The English files are in `package/docs/guides/` and the Japanese files are in `package/docs/guides/ja/`.
+Open `package/README.md` in a Markdown viewer to read the bundled [tool reference](docs/guides/tools.md),
+[error guide](docs/guides/errors.md), or [connection guide](docs/guides/connections.md) offline.
+The [bundled Japanese README](./README.ja.md) links to the guides in `package/docs/guides/ja/`.
 
 ### Run the server over Streamable HTTP
 
@@ -148,7 +150,7 @@ Set `YOUTUBE_API_KEY` in a terminal and start the server using the command below
 In Windows PowerShell, replace `npx` with `npx.cmd`.
 
 ```bash
-npx -y '@bird-at-nemo/youtube-mcp-server@1.0.0' --transport http
+npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' --transport http
 ```
 
 The `--transport http` option selects Streamable HTTP.
@@ -159,36 +161,33 @@ HTTP request bodies are limited to 4 MiB and headers to 16 KiB.
 The server allows 60 seconds to receive headers, 300 seconds to receive the whole request,
 and 5 seconds of idle time on a connection after a response.
 
+[github-tools]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/docs/guides/tools.md
+[github-errors]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/docs/guides/errors.md
+[github-connections]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/docs/guides/connections.md
 [guides-v1-0]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs/guides
 [pages]: https://mkoichiro.github.io/youtube-mcp-server/
 [guides-v1-1]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.1.0/docs/guides
 [youtube-api]: https://developers.google.com/youtube/data/getting-started
 [google-consent]: https://developers.google.com/workspace/guides/configure-oauth-consent
 [google-desktop]: https://developers.google.com/identity/protocols/oauth2/native-app
-[http-settings]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/guides/connections.md#change-the-port-or-allowed-hosts-and-origins
+[http-settings]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/docs/guides/connections.md#change-the-port-or-allowed-hosts-and-origins
 
-## Development
+## Use the playlist tools
 
-From the repository root, run `npm ci` to install the locked dependencies and `npm run build` to compile the server.
-You can then run `node dist/src/index.js` from the root with the same server or authentication arguments shown above.
-`npm run check` runs the full set of checks, including type checking, tests, and documentation generation.
-`npm run docs:build` generates HTML for the user guides, developer guides, and internal API in `docs/api/`.
-Open `docs/api/index.html` to browse it.
-
-In the v1.2.0 development build, `auth login` requests YouTube read and write access (`youtube.force-ssl`).
+In v1.2.0, `auth login` requests YouTube read and write access (`youtube.force-ssl`).
 An existing v1.0.0 read-only grant can still list playlists and their items while the grant is valid.
 A channel with a valid v1.1.0 write grant can use the same connection.
-To grant write access to a read-only connection, run `node dist/src/index.js auth login`, select the same channel,
-and approve the request.
+To add write access, run `npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login` (`npx.cmd` in PowerShell),
+select the same channel, and approve the request.
 
-To read a public playlist in this build, call `list-playlist-items` with its ID or URL in `playlist`.
+To read a public playlist, call `list-playlist-items` with its ID or URL in `playlist`.
 The server uses the API key first. If YouTube reports that access to the playlist items was denied or the playlist
 was not found, the server tries the same page once with the selected Google channel. If a connection is required,
 follow the login command in error `3201`. API key errors and quota limits return directly.
 To continue, pass only the previous `nextCursor` in `cursor`. Each page uses the same authentication method as the
 first successful page. For a channel-authorized read, keep the same channel selected.
 
-In the v1.2.0 development build, each `list-playlist-items` row also includes `playlistItemId` and `playlistPosition`.
+In v1.2.0, each `list-playlist-items` row also includes `playlistItemId` and `playlistPosition`.
 The ID identifies one occurrence of a video, and the position counts from 1 in the full playlist.
 On a regular page, each field is `null` if YouTube omits its value. Rows in `list-my-liked-videos` contain `videoId` and `title`.
 
@@ -236,7 +235,15 @@ After connecting your channel, you can save two of your liked videos to a new pl
 3. Call `add-videos-to-playlist` with that `playlistId` in `playlist` and the two video IDs in the `videos` array.
    You can pass 1 to 10 videos per call. Check `items` for each video's result and `stopReason` if the operation stopped.
 
-The table links to the v1.1.0 developer guides. The [v1.0.0 developer guides][dev-guides-v1-0] are available in Japanese.
+## Development
+
+From the repository root, run `npm ci` to install the locked dependencies and `npm run build` to compile the server.
+You can then run `node dist/src/index.js` from the root with the same server or authentication arguments shown above.
+`npm run check` runs the full set of checks, including type checking, tests, and documentation generation.
+`npm run docs:build` generates HTML for the user guides, developer guides, and internal API in `docs/api/`.
+Open `docs/api/index.html` to browse it.
+
+The table links to the v1.2.0 developer guides. The [v1.0.0 developer guides][dev-guides-v1-0] are available in Japanese.
 
 | Document                                      | Contents                                                         |
 | --------------------------------------------- | ---------------------------------------------------------------- |
@@ -246,11 +253,11 @@ The table links to the v1.1.0 developer guides. The [v1.0.0 developer guides][de
 | [Dependencies][dependencies]                  | Direct dependencies, their roles, and checks when updating them  |
 | [Logging][logging]                            | Events, fields, redaction, and shutdown behavior                 |
 
-[workflow]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/development/workflow.md
-[architecture]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/development/architecture.md
-[testing]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/development/testing.md
-[dependencies]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/development/dependencies.md
-[logging]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/development/logging.md
+[workflow]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/docs/development/workflow.md
+[architecture]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/docs/development/architecture.md
+[testing]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/docs/development/testing.md
+[dependencies]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/docs/development/dependencies.md
+[logging]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/docs/development/logging.md
 [dev-guides-v1-0]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs
 
 ## Support
@@ -264,14 +271,14 @@ If you find YouTube MCP Server useful, you can [support its development on Ko-fi
 - [x] List your playlists, including private ones.
 - [x] Connect your Google account to read the videos in a playlist in order.
 
-**Added in the v1.1.0 development build**
+**Added in v1.1.0**
 
 - [x] Read public playlists without connecting a Google account.
 - [x] List your liked videos.
 - [x] Create a playlist on your channel.
 - [x] Add videos to one of your playlists or to Liked videos.
 
-**Added in the v1.2.0 development build**
+**Added in v1.2.0**
 
 - [x] List a channel’s public playlists by ID, handle, or channel URL.
 - [x] Edit the title, description, or visibility of your playlists.
@@ -285,7 +292,7 @@ If you find YouTube MCP Server useful, you can [support its development on Ko-fi
 
 ## License
 
-The server is distributed under the [MIT License](https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/LICENSE).
+The server is distributed under the [MIT License](https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/LICENSE).
 
 ### yt-dlp for captions
 

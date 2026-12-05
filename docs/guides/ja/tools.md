@@ -2,7 +2,7 @@
 
 [English](../tools.md)
 
-v1.2.0 開発版の 11 本の Tool は stdio と Streamable HTTP の両方で使えます．
+v1.2.0 の 11 本の Tool は stdio と Streamable HTTP の両方で使えます．
 サーバーの起動には YouTube Data API の API キー（`YOUTUBE_API_KEY`）が必要です．
 Google 連携前も 11 本すべてが Tool 一覧に表示されます．
 v1.1.0 で書き込み権限を付与したチャンネルは，同じ連携で再生リストを編集できます．
