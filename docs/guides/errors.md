@@ -2,7 +2,7 @@
 
 [日本語](./ja/errors.md)
 
-Use this guide to interpret the error codes in the v1.2.0 development build of YouTube MCP Server.
+Use this guide to interpret the error codes in YouTube MCP Server v1.2.0.
 For tool arguments and output examples, see the [tool reference](./tools.md).
 For installation, see the [README](../../README.md).
 For help connecting your Google account, see the [connection guide](./connections.md).

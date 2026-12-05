@@ -6,9 +6,8 @@ YouTube の公開動画の情報，時刻付き字幕，再生リストを AI �
 たとえば「勉強用の再生リストから動画を 2 本選び，お湯の温度について話している箇所を時刻付きで教えて」と頼めます．
 クライアントはリストから動画 ID を取り出し，動画情報と既存の字幕を使って回答できます．
 
-[v1.2.0 の開発ビルド](#開発) では，次の 11 本の Tool を使えます．
+v1.2.0 では，次の 11 本の Tool を使えます．
 たとえば「同じ動画が 2 回入っているので，2 回目だけリストから外して」と頼めます．
-この後の `npx` の導入例は，4 本の Tool を備えた v1.0.0 の配布版を使います．
 
 | したいこと                                                 | 使う Tool                     | Google 連携                                          |
 | ---------------------------------------------------------- | ----------------------------- | ---------------------------------------------------- |
@@ -43,8 +42,8 @@ Google Cloud でプロジェクトを選び，YouTube Data API v3 を有効に�
 
 | 環境           | コマンド  | 引数（左から 1 項目ずつ）                                             |
 | -------------- | --------- | --------------------------------------------------------------------- |
-| Windows        | `cmd.exe` | `/d`，`/c`，`npx.cmd`，`-y`，`@bird-at-nemo/youtube-mcp-server@1.0.0` |
-| WSL2（Ubuntu） | `npx`     | `-y`，`@bird-at-nemo/youtube-mcp-server@1.0.0`                        |
+| Windows        | `cmd.exe` | `/d`，`/c`，`npx.cmd`，`-y`，`@bird-at-nemo/youtube-mcp-server@1.2.0` |
+| WSL2（Ubuntu） | `npx`     | `-y`，`@bird-at-nemo/youtube-mcp-server@1.2.0`                        |
 
 どちらもサーバー用の環境変数 `YOUTUBE_API_KEY` に，先ほど作成したキーを設定します．
 `mcpServers` 形式の設定ファイルを使う場合は，次の WSL2 用の例の `replace_with_your_api_key` を置き換えてください．
@@ -55,7 +54,7 @@ Windows では，同じ例の `command` と `args` を表の Windows の値に�
   "mcpServers": {
     "youtube": {
       "command": "npx",
-      "args": ["-y", "@bird-at-nemo/youtube-mcp-server@1.0.0"],
+      "args": ["-y", "@bird-at-nemo/youtube-mcp-server@1.2.0"],
       "env": { "YOUTUBE_API_KEY": "replace_with_your_api_key" }
     }
   }
@@ -64,7 +63,7 @@ Windows では，同じ例の `command` と `args` を表の Windows の値に�
 
 `npx` は指定版のパッケージを初回に取得して起動し，`-y` は取得時の確認を省きます．
 Windows の `/d` はコマンドプロンプトの自動実行設定を無効にし，`/c` は後続のコマンドを実行して終了します．
-設定を保存し，クライアントから接続すると，Google 連携前でも 4 本の Tool が表示されます．
+設定を保存し，クライアントから接続すると，Google 連携前でも 11 本の Tool が表示されます．
 起動時に `1001` が出たら，クライアントのサーバー用環境変数に API キーが設定されているかを確認してください．
 
 ### 3. 公開動画のタイトルを取得する
@@ -101,16 +100,16 @@ Windows と WSL2 の両方から使う場合は，それぞれの環境で登録
 Windows（PowerShell）で初回連携する例です．
 
 ```text
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.0.0' auth login --client-file 'C:\path\to\desktop-client.json'
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login --client-file 'C:\path\to\desktop-client.json'
 ```
 
 WSL2（Bash）で初回連携する例です．
 
 ```bash
-npx -y '@bird-at-nemo/youtube-mcp-server@1.0.0' auth login --client-file '/path/to/desktop-client.json'
+npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login --client-file '/path/to/desktop-client.json'
 ```
 
-端末に表示された URL を同じ PC のブラウザーで開き，対象の YouTube チャンネルを選び，読み取りに同意します．
+端末に表示された URL を同じ PC のブラウザーで開き，対象のチャンネルを選び，YouTube の読み書き権限に同意します．
 端末にチャンネル ID が表示されたら，最初の登録は完了です．
 元の MCP 接続で `list-my-playlists` に `{}` を渡すと，使用中のチャンネルのリストが `playlists` に返ります．
 リストが 0 件なら `playlists` は空の配列です．
@@ -118,13 +117,13 @@ npx -y '@bird-at-nemo/youtube-mcp-server@1.0.0' auth login --client-file '/path/
 
 ## 利用者向けガイド
 
-この作業ツリーのガイドは v1.2.0 の開発ビルドに対応しています．
+以下のガイドは v1.2.0 に対応しています．
 
 - [Tool リファレンス](docs/guides/ja/tools.md) — 全 11 本の使い方，リストから外す収録分の選び方，言語を指定した編集例．
 - [エラー番号と対処](docs/guides/ja/errors.md) — 途中まで処理した結果の読み方と，再試行前に変更内容を確かめる方法．
 - [Windows・WSL2 での接続と Google 連携](docs/guides/ja/connections.md) — クライアントの接続と，読み取り・書き込みに必要なチャンネル連携．
 
-タグごとのガイドは [v1.0.0 版][guides-v1-0] と [v1.1.0 版][guides-v1-1] で読めます．
+GitHub では [v1.2.0 版][guides-v1-2] のほか，[v1.1.0 版][guides-v1-1] と [v1.0.0 版][guides-v1-0] も読めます．
 [GitHub Pages の文書][pages] は `main` ブランチに対応します．
 
 日英両方の README と，各言語のガイド 3 本を npm パッケージにも同梱しています．
@@ -132,8 +131,8 @@ npx -y '@bird-at-nemo/youtube-mcp-server@1.0.0' auth login --client-file '/path/
 Windows の PowerShell では，先頭の `npm` を `npm.cmd` に置き換えます．
 
 ```bash
-npm pack '@bird-at-nemo/youtube-mcp-server@1.0.0'
-tar -xf bird-at-nemo-youtube-mcp-server-1.0.0.tgz
+npm pack '@bird-at-nemo/youtube-mcp-server@1.2.0'
+tar -xf bird-at-nemo-youtube-mcp-server-1.2.0.tgz
 ```
 
 `npm pack` は指定版の配布ファイルをダウンロードします．
@@ -148,7 +147,7 @@ HTTP で使う場合は，`YOUTUBE_API_KEY` を設定した端末で次のコマ
 Windows の PowerShell では，先頭の `npx` を `npx.cmd` に置き換えます．
 
 ```bash
-npx -y '@bird-at-nemo/youtube-mcp-server@1.0.0' --transport http
+npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' --transport http
 ```
 
 `--transport http` が Streamable HTTP を選ぶ指定です．
@@ -160,25 +159,21 @@ HTTP 要求本文の上限は 4 MiB，ヘッダーの上限は 16 KiB です．
 
 [guides-v1-0]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs/guides/ja
 [guides-v1-1]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.1.0/docs/guides/ja
+[guides-v1-2]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.2.0/docs/guides/ja
 [pages]: https://mkoichiro.github.io/youtube-mcp-server/
 [youtube-api]: https://developers.google.com/youtube/data/getting-started
 [google-consent]: https://developers.google.com/workspace/guides/configure-oauth-consent
 [google-desktop]: https://developers.google.com/identity/protocols/oauth2/native-app
 
-## 開発
+## 再生リストの Tool を使う
 
-リポジトリで開発する場合は，ルートで `npm ci` を実行して依存パッケージを導入します．
-`npm run build` の後は，リポジトリのルートで `node dist/src/index.js` に上と同じ引数を渡して，手元のビルドを試せます．
-`npm run check` で型検査，テスト，文書生成を含む全体検査を実行できます．
-`npm run docs:build` は，利用者向けガイド，開発資料，内部 API をまとめた HTML を `docs/api/` に生成します．
-入口は `docs/api/index.html` です．
-
-v1.2.0 の開発ビルドで `auth login` を実行すると，YouTube の読み書き権限（`youtube.force-ssl`）を求めます．
+v1.2.0 で `auth login` を実行すると，YouTube の読み書き権限（`youtube.force-ssl`）を求めます．
 v1.0.0 の読み取り専用の連携が有効な間は，再生リストとその収録項目を引き続き取得できます．
 v1.1.0 で書き込みを許可済みのチャンネルは，既存の連携をそのまま使えます．
-読み取り専用のチャンネルに書き込み権限を追加するには，`node dist/src/index.js auth login` を実行し，同じチャンネルを選んで同意します．
+書き込み権限を追加するには，`npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login` を実行し，同じチャンネルを選んで同意します．
+Windows の PowerShell では `npx.cmd` を使います．
 
-このビルドで公開再生リストを読むには，`list-playlist-items` の `playlist` にリストの ID または URL を渡します．
+公開再生リストを読むには，`list-playlist-items` の `playlist` にリストの ID または URL を渡します．
 サーバーは最初のページを API キーで取得します．
 YouTube が収録項目へのアクセス拒否またはリストの未検出を返した場合は，選択中のチャンネルで同じページを 1 回だけ読み直します．
 Google 連携が必要な場合は，エラー `3201` に表示されるログインコマンドを実行してください．
@@ -186,7 +181,7 @@ API キーの不正や利用枠の超過では，該当するエラーを返し�
 続きは，前の応答の `nextCursor` だけを `cursor` に渡します．
 後続のページも最初に取得できたページと同じ認証方法を使うため，チャンネルの認可で読んだ場合は同じチャンネルを選択しておいてください．
 
-v1.2.0 の開発ビルドでは，`list-playlist-items` の各行に `playlistItemId` と `playlistPosition` が加わります．
+v1.2.0 では，`list-playlist-items` の各行に `playlistItemId` と `playlistPosition` が加わります．
 `playlistItemId` は動画をリストに追加した 1 回分を識別し，`playlistPosition` はリスト全体の先頭を 1 とする位置です．
 通常一覧では，YouTube から値を取得できなかった項目は `null` になります．
 `list-my-liked-videos` の各行には `videoId` と `title` が入ります．
@@ -234,8 +229,16 @@ v1.2.0 の開発ビルドでは，`list-playlist-items` の各行に `playlistIt
    1 回に指定できる動画は 1〜10 本です．
    各動画の結果は `items` で，処理全体が止まった理由は `stopReason` で確認できます．
 
+## 開発
+
+リポジトリで開発する場合は，ルートで `npm ci` を実行して依存パッケージを導入します．
+`npm run build` の後は，リポジトリのルートで `node dist/src/index.js` に上と同じ引数を渡して，手元のビルドを試せます．
+`npm run check` で型検査，テスト，文書生成を含む全体検査を実行できます．
+`npm run docs:build` は，利用者向けガイド，開発資料，内部 API をまとめた HTML を `docs/api/` に生成します．
+入口は `docs/api/index.html` です．
+
 開発資料は，リポジトリと生成した HTML のどちらでも日本語と英語で読めます．
-GitHub では，[最新の日本語版][github-dev-docs] と [v1.0.0 時点の開発資料][github-dev-docs-v1] を参照できます．
+GitHub では，[v1.2.0 の日本語版][github-dev-docs] と [v1.0.0 時点の開発資料][github-dev-docs-v1] を参照できます．
 
 | 文書                                                      | 内容                                                 |
 | --------------------------------------------------------- | ---------------------------------------------------- |
@@ -245,7 +248,7 @@ GitHub では，[最新の日本語版][github-dev-docs] と [v1.0.0 時点の�
 | [依存パッケージ一覧](docs/development/ja/dependencies.md) | 直接依存の用途と更新時の確認事項                     |
 | [ログの仕様](docs/development/ja/logging.md)              | イベント，出力項目，伏字，終了時の扱い               |
 
-[github-dev-docs]: https://github.com/MKoichiro/youtube-mcp-server/tree/main/docs/development/ja
+[github-dev-docs]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.2.0/docs/development/ja
 [github-dev-docs-v1]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs
 
 ## 開発を支援
@@ -259,14 +262,14 @@ YouTube MCP Server が役に立ったら，[Ko-fi で開発を応援](https://ko
 - [x] 非公開のものを含め，自分の再生リストを一覧する．
 - [x] Google と連携して，閲覧できる再生リストの動画を収録順に読む．
 
-**v1.1.0 開発版で追加した機能**
+**v1.1.0 で追加した機能**
 
 - [x] Google と連携せずに，公開再生リストの動画を読む．
 - [x] 自分の「高く評価した動画」を一覧する．
 - [x] 自分のチャンネルに再生リストを作る．
 - [x] 自分の再生リストや「高く評価した動画」に動画を追加する．
 
-**v1.2.0 開発版で追加した機能**
+**v1.2.0 で追加した機能**
 
 - [x] チャンネル ID・ハンドル・チャンネル URL から，そのチャンネルの公開再生リストを一覧する．
 - [x] 自分の再生リストの原文・訳のタイトルや説明，公開範囲を変更する．

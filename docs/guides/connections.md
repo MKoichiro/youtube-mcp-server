@@ -2,7 +2,7 @@
 
 [日本語](./ja/connections.md)
 
-These instructions use the v1.2.0 development build from the repository.
+These instructions use the v1.2.0 npm package.
 See the [tool reference](./tools.md) for its inputs and results. For earlier versions, use the
 [v1.1.0 connection guide][connections-v11] or the [v1.0.0 connection guide][connections-v10].
 
@@ -15,8 +15,9 @@ If the server runs on Windows, use Node.js and npm installed on Windows.
 If it runs in WSL2, use Node.js and npm installed inside WSL2.
 The server requires Node.js 24.x or 26 and later.
 Run `node --version` in the environment that starts the server to check its version.
-Build the server in that environment as described in the [README](../../README.md#development).
-Run the terminal commands below from the repository root.
+The commands below use `npx` to download and run the package in that environment.
+The `-y` option skips the download prompt.
+For a client configuration example, see the [README](../../README.md#connect-an-mcp-client-with-npx).
 
 To start the server, set `YOUTUBE_API_KEY` to a key from a project with YouTube Data API v3 enabled.
 For transcripts, the server also needs a user cache where it can save and run `yt-dlp`, and access to GitHub Releases
@@ -42,16 +43,15 @@ If you use channel-authorized tools in both environments, run Google login in ea
 ## Start the server from the client (stdio)
 
 With stdio, the MCP client starts the server as a child process and communicates over standard input and output.
-In the client's local MCP server settings, set the command to `node` and pass the absolute path to the built
-`dist/src/index.js` as its only argument. Replace the example path with the location on your computer.
+In the client's local MCP server settings, enter the command for your environment and pass each argument separately.
 
-| Server environment | Command | Example argument                                           |
-| ------------------ | ------- | ---------------------------------------------------------- |
-| Windows            | `node`  | `C:\projects\youtube-mcp-server\dist\src\index.js`         |
-| WSL2 (Ubuntu)      | `node`  | `/home/user/projects/youtube-mcp-server/dist/src/index.js` |
+| Server environment | Command   | Arguments in order                                                    |
+| ------------------ | --------- | --------------------------------------------------------------------- |
+| Windows            | `cmd.exe` | `/d`, `/c`, `npx.cmd`, `-y`, `@bird-at-nemo/youtube-mcp-server@1.2.0` |
+| WSL2 (Ubuntu)      | `npx`     | `-y`, `@bird-at-nemo/youtube-mcp-server@1.2.0`                        |
 
+On Windows, `/d` skips Command Prompt's AutoRun commands and `/c` runs `npx.cmd` and exits.
 Set `YOUTUBE_API_KEY` in the client's environment variables for the server, then connect.
-If the client cannot find Node.js, supply its full executable path.
 Both stdio and Streamable HTTP list all 11 tools before Google login.
 
 Call `get-video-info` with the following input.
@@ -72,14 +72,14 @@ On Windows, run the following in PowerShell.
 
 ```powershell
 $env:YOUTUBE_API_KEY = 'replace_with_your_api_key'
-node dist/src/index.js --transport http
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.2.0' --transport http
 ```
 
 In WSL2, run the following in Bash.
 
 ```bash
 export YOUTUBE_API_KEY='replace_with_your_api_key'
-node dist/src/index.js --transport http
+npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' --transport http
 ```
 
 The `--transport http` option selects HTTP.
@@ -134,13 +134,13 @@ Google consent authorizes the server to access YouTube on behalf of the selected
 In Windows PowerShell, supply the path to the saved JSON file.
 
 ```powershell
-node dist/src/index.js auth login --client-file 'C:\path\to\desktop-client.json'
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login --client-file 'C:\path\to\desktop-client.json'
 ```
 
 In WSL2 Bash, supply a path readable from WSL2.
 
 ```bash
-node dist/src/index.js auth login --client-file '/path/to/desktop-client.json'
+npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login --client-file '/path/to/desktop-client.json'
 ```
 
 Open the URL printed in the terminal in a browser on the same PC.
@@ -158,17 +158,19 @@ registration has only v1.0.0 read access and you want to edit playlists.
 
 1. Keep the existing channel registration. While its read-only grant is valid, it can still read your playlists,
    liked videos, and private playlist items. A write with only that grant returns `3233` before sending the write.
-2. In the server environment, run `node dist/src/index.js auth login` from the repository root.
+2. Run `npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login` in the server environment.
+   In Windows PowerShell, use `npx.cmd` in place of `npx`.
    The command reuses your saved desktop client configuration. Select the **same YouTube channel** in the browser,
    approve read and write access, and check the channel ID printed by the command.
-3. The running development server can use the new grant on the next write. The same grant also works after a restart.
+3. The running server can use the new grant on the next write. The same grant also works after a restart.
    If you interrupt consent or the command cannot verify write access, your previous registration stays in place.
    You can continue reading while the old grant is valid and run the login command again when you need to write.
 
 ## Add a channel, switch channels, or disconnect all channels
 
-In the server environment, append the arguments for your task to `node dist/src/index.js`.
-For example, run `node dist/src/index.js auth use` to switch the active channel.
+In the server environment, append the arguments for your task to `npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0'`.
+For example, run `npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth use` to switch the active channel.
+Use `npx.cmd` in Windows PowerShell.
 
 | Task                                        | Arguments     | What happens                                                                                                                                                               |
 | ------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -216,5 +218,5 @@ In a separate test on Windows with WSL2 running, a v1.0.0 read-only grant was up
 development server running and again after a restart. On WSL2 the test used a fresh login.
 
 For the public playlist test, WSL2 used the default Node.js settings. On the tested Windows network, the default
-connection returned `3009` and the same API key worked with IPv4. If you see the same symptom, try putting
-`--dns-result-order=ipv4first` before the script path in your Node.js command to prefer IPv4 addresses.
+connection returned `3009` and the same API key worked with IPv4.
+To try IPv4 first, set `NODE_OPTIONS` to `--dns-result-order=ipv4first` in the server environment.

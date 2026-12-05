@@ -2,7 +2,7 @@
 
 [English](../connections.md)
 
-このガイドでは，リポジトリからビルドした v1.2.0 開発版に接続します．
+このガイドでは，npm 配布版の v1.2.0 に接続します．
 各 Tool の引数と出力は [Tool リファレンス](./tools.md) を参照してください．
 以前の版を使う場合は，[v1.1.0 の接続ガイド][connections-v11] または [v1.0.0 の接続ガイド][connections-v10] を参照してください．
 
@@ -14,8 +14,9 @@
 Windows でサーバーを起動するなら Windows の Node.js と npm を，WSL2 で起動するなら WSL2 内のものを使います．
 必要な Node.js は 24 系または 26 以降です．
 サーバーを起動する環境で `node --version` を実行すると，使用する版を確認できます．
-その環境で [README の開発手順](../../../README.ja.md#開発) に従ってサーバーをビルドします．
-以下の端末用コマンドはリポジトリのルートで実行します．
+以下のコマンドでは，`npx` がその環境でパッケージを取得し，起動します．
+`-y` は初回取得の確認を省く指定です．
+クライアントの設定例は [README の npm 配布版の登録手順](../../../README.ja.md#npm-配布版を-npx-で登録する場合) を参照してください．
 
 サーバーの起動には，YouTube Data API v3 を有効にしたプロジェクトの API キーを `YOUTUBE_API_KEY` に設定します．
 字幕を読む場合は，サーバーが `yt-dlp` を保存・実行できるユーザーキャッシュと，初回ダウンロード時に GitHub Releases へ接続できる環境も必要です．
@@ -40,16 +41,15 @@ Windows と WSL2 の保管庫は別です．
 ## クライアントから起動する（stdio）
 
 stdio は，MCP クライアントがサーバーを子プロセスとして起動し，標準入力と標準出力で通信する方式です．
-クライアントのローカル MCP サーバー設定で，コマンドを `node` にし，ビルドした `dist/src/index.js` の絶対パスを引数に一つ指定します．
-表のパスは自分の環境の配置先に置き換えてください．
+クライアントのローカル MCP サーバー設定で，起動環境に合うコマンドを選び，表の引数を順に一つずつ指定します．
 
-| サーバーを起動する環境 | コマンド | 引数の例                                                   |
-| ---------------------- | -------- | ---------------------------------------------------------- |
-| Windows                | `node`   | `C:\projects\youtube-mcp-server\dist\src\index.js`         |
-| WSL2（Ubuntu）         | `node`   | `/home/user/projects/youtube-mcp-server/dist/src/index.js` |
+| サーバーを起動する環境 | コマンド  | 引数（左から順に指定）                                                |
+| ---------------------- | --------- | --------------------------------------------------------------------- |
+| Windows                | `cmd.exe` | `/d`，`/c`，`npx.cmd`，`-y`，`@bird-at-nemo/youtube-mcp-server@1.2.0` |
+| WSL2（Ubuntu）         | `npx`     | `-y`，`@bird-at-nemo/youtube-mcp-server@1.2.0`                        |
 
+Windows の `/d` はコマンドプロンプトの自動実行設定を無効にし，`/c` は `npx.cmd` を実行して終了します．
 クライアントのサーバー用環境変数に `YOUTUBE_API_KEY` を設定し，接続します．
-クライアントが Node.js を見つけられない場合は，実行ファイルの絶対パスをコマンドに指定します．
 stdio と Streamable HTTP はどちらも，Google 未連携の段階で 11 本の Tool を表示します．
 
 まず `get-video-info` に次の引数を渡します．
@@ -69,14 +69,14 @@ Windows の PowerShell で起動する場合は，次を実行します．
 
 ```powershell
 $env:YOUTUBE_API_KEY = 'replace_with_your_api_key'
-node dist/src/index.js --transport http
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.2.0' --transport http
 ```
 
 WSL2 の Bash で起動する場合は，次を実行します．
 
 ```bash
 export YOUTUBE_API_KEY='replace_with_your_api_key'
-node dist/src/index.js --transport http
+npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' --transport http
 ```
 
 `--transport http` が HTTP を選ぶ指定です．
@@ -132,13 +132,13 @@ Google での同意は，選んだチャンネルの権限でサーバーが You
 Windows の PowerShell では，保存した設定 JSON のパスを次のように指定します．
 
 ```powershell
-node dist/src/index.js auth login --client-file 'C:\path\to\desktop-client.json'
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login --client-file 'C:\path\to\desktop-client.json'
 ```
 
 WSL2 の Bash では，WSL2 から読めるパスを指定します．
 
 ```bash
-node dist/src/index.js auth login --client-file '/path/to/desktop-client.json'
+npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login --client-file '/path/to/desktop-client.json'
 ```
 
 端末に表示された URL を同じ PC のブラウザーで開き，登録したいチャンネルを選んで YouTube の読み書き権限（`youtube.force-ssl`）に同意します．
@@ -156,18 +156,20 @@ v1.0.0 の読み取り専用連携を使っていて編集したい場合は，�
 1. 既存のチャンネル登録はそのまま使います．
    読み取り専用の認可が有効な間は，所有リスト，高評価動画，非公開リストの収録項目を読めます．
    その認可で書き込むと，サーバーは YouTube への送信前に `3233` を返します．
-2. サーバーと同じ環境のリポジトリルートで `node dist/src/index.js auth login` を実行します．
+2. サーバーと同じ環境で `npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login` を実行します．
+   Windows の PowerShell では `npx` を `npx.cmd` に置き換えます．
    保存済みのクライアント設定を使って同意画面が開きます．
    ブラウザーで **以前と同じ YouTube チャンネル** を選び，読み書きに同意し，端末に表示されたチャンネル ID を確認します．
-3. 起動中の開発版サーバーは次の書き込みから新しい権限を使えます．
+3. 起動中のサーバーは次の書き込みから新しい権限を使えます．
    再起動後も同じ認可を使えます．
    同意を中断した場合や書き込み権限を確認できなかった場合は，従来の登録が残ります．
    元の認可が有効な間は読み取りを続けられるので，書き込みが必要になったときに再びログインします．
 
 ## チャンネルを追加する・切り替える・一括解除する
 
-サーバーと同じ環境の端末で，`node dist/src/index.js` の後ろに目的に合う引数を付けます．
-たとえば，使用中のチャンネルを切り替えるには `node dist/src/index.js auth use` を実行します．
+サーバーと同じ環境の端末で，`npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0'` の後ろに目的に合う引数を付けます．
+たとえば，使用中のチャンネルを切り替えるには `npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth use` を実行します．
+Windows の PowerShell では `npx.cmd` を使います．
 
 | やりたいこと                 | 引数          | 操作後の状態                                                                                                                          |
 | ---------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -215,4 +217,4 @@ WSL2 の検証には新規ログインを使いました．
 
 公開リストの取得時，WSL2 では Node.js の既定設定を使いました．
 検証した Windows のネットワークでは，既定の接続で `3009` が返り，IPv4 では同じ API キーで成功しました．
-同じ症状の場合は，Node.js の起動引数でスクリプトのパスより前に `--dns-result-order=ipv4first` を追加し，IPv4 を優先して試せます．
+同じ症状の場合は，サーバーの環境変数 `NODE_OPTIONS` に `--dns-result-order=ipv4first` を設定し，IPv4 を優先して試せます．

@@ -2,7 +2,7 @@
 
 [English](../errors.md)
 
-YouTube MCP Server v1.2.0 開発版の利用中に表示される番号から，失敗した操作と次にできることを調べます．
+YouTube MCP Server v1.2.0 の利用中に表示される番号から，失敗した操作と次にできることを調べます．
 Tool の引数と出力例は [Tool リファレンス](./tools.md) を参照してください．
 導入は [README](../../../README.ja.md)，Google 連携の手順は [接続ガイド](./connections.md) を参照してください．
 

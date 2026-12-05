@@ -2,10 +2,10 @@
 
 [日本語](./ja/tools.md) · [Setup](../../README.md)
 
-The v1.2.0 development build exposes eleven tools over stdio and Streamable HTTP.
+YouTube MCP Server v1.2.0 exposes eleven tools over stdio and Streamable HTTP.
 The server needs a YouTube Data API key (`YOUTUBE_API_KEY`).
 All eleven tools appear before you connect a Google account.
-An existing v1.1.0 connection with write access can also manage playlists in this build. A read-only connection can
+An existing v1.1.0 connection with write access can also manage playlists in v1.2.0. A read-only connection can
 still read its playlists. To write, grant write access for that same channel.
 See [Google connection instructions](./connections.md).
 
