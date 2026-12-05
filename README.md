@@ -289,6 +289,10 @@ If you find YouTube MCP Server useful, you can [support its development on Ko-fi
 
 - [ ] Upload a local video to your YouTube channel.
 - [ ] Ask questions about what's on screen in public videos, such as a diagram in a lecture or the steps in a demo.
+- [ ] Read comments on a single video or across a channel’s videos.
+- [ ] List public playlists from other creators that you’ve saved to your YouTube library.
+- [ ] Save other creators’ public playlists to your YouTube library or remove them from it.
+- [ ] Connect your Google account to the server in fewer steps.
 
 ## License
 
