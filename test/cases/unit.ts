@@ -98,8 +98,12 @@ import { languageTagSchemaSuite } from './unit/tools/languageTagSchema.ts'
 import { handleListChannelPlaylistsSuite } from './unit/tools/listChannelPlaylists/handleListChannelPlaylists.ts'
 import { listChannelPlaylistsInputSchemaSuite } from './unit/tools/listChannelPlaylists/schema/inputSchema.ts'
 import { listChannelPlaylistsOutputSchemaSuite } from './unit/tools/listChannelPlaylists/schema/structuredContentSchema.ts'
+import { handleListCommentRepliesSuite } from './unit/tools/listCommentReplies/handleListCommentReplies.ts'
 import { listCommentRepliesInputSchemaSuite } from './unit/tools/listCommentReplies/schema/inputSchema.ts'
+import { listCommentRepliesOutputSchemaSuite } from './unit/tools/listCommentReplies/schema/structuredContentSchema.ts'
+import { handleListCommentThreadsSuite } from './unit/tools/listCommentThreads/handleListCommentThreads.ts'
 import { listCommentThreadsInputSchemaSuite } from './unit/tools/listCommentThreads/schema/inputSchema.ts'
+import { listCommentThreadsOutputSchemaSuite } from './unit/tools/listCommentThreads/schema/structuredContentSchema.ts'
 import { handleListMyLikedVideosSuite } from './unit/tools/listMyLikedVideos/handleListMyLikedVideos.ts'
 import { handleListMyPlaylistsSuite } from './unit/tools/listMyPlaylists/handleListMyPlaylists.ts'
 import { listMyPlaylistsInputSchemaSuite } from './unit/tools/listMyPlaylists/schema/inputSchema.ts'
@@ -290,8 +294,12 @@ export const unitCases = {
   handleListChannelPlaylists: handleListChannelPlaylistsSuite,
   listChannelPlaylistsInputSchema: listChannelPlaylistsInputSchemaSuite,
   listChannelPlaylistsOutputSchema: listChannelPlaylistsOutputSchemaSuite,
+  handleListCommentReplies: handleListCommentRepliesSuite,
   listCommentRepliesInputSchema: listCommentRepliesInputSchemaSuite,
+  listCommentRepliesOutputSchema: listCommentRepliesOutputSchemaSuite,
+  handleListCommentThreads: handleListCommentThreadsSuite,
   listCommentThreadsInputSchema: listCommentThreadsInputSchemaSuite,
+  listCommentThreadsOutputSchema: listCommentThreadsOutputSchemaSuite,
   handleListMyLikedVideos: handleListMyLikedVideosSuite,
   handleListMyPlaylists: handleListMyPlaylistsSuite,
   listMyPlaylistsInputSchema: listMyPlaylistsInputSchemaSuite,
