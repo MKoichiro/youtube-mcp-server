@@ -244,6 +244,35 @@ export const appErrorSuite = {
       expectedResult:
         'The name is retained, the code is 2009, the level is info, and the message lists all three supported reference forms.',
     },
+    invalidCommentCursor: {
+      id: 'unit.errors.invalidCommentCursor',
+      title: 'guides the user to restart comment pagination on the selected channel',
+      condition: 'INPUT_INVALID_COMMENT_CURSOR is constructed without options.',
+      expectedResult:
+        'Code 2010 and level info accompany instructions to restart the tool with its first-page arguments. Params is empty and cause is absent.',
+    },
+    commentsDisabled: {
+      id: 'unit.errors.commentsDisabled',
+      title: 'reports disabled comments for the requested target',
+      condition: 'YOUTUBE_COMMENTS_DISABLED is constructed without options.',
+      expectedResult:
+        'Code 3013 and level info accompany the message that comments are disabled. Params is empty and cause is absent.',
+    },
+    commentTargetUnavailable: {
+      id: 'unit.errors.commentTargetUnavailable',
+      title: 'identifies the unavailable target of a comment lookup',
+      condition: 'YOUTUBE_COMMENT_TARGET_UNAVAILABLE is constructed with a supported target.',
+      expectedResult:
+        'Code 3014 and level info accompany guidance to check the target ID and channel access. The message and params identify the supplied target, and cause is absent.',
+      patterns: {
+        video: { label: 'video', condition: 'The request targeted a video.' },
+        channel: { label: 'channel', condition: 'The request targeted a channel.' },
+        parentComment: {
+          label: 'parent comment',
+          condition: 'The request targeted the parent comment of a reply list.',
+        },
+      },
+    },
     publicChannelUnavailable: {
       id: 'unit.errors.publicChannelUnavailable',
       title: 'reports why the requested public channel is unavailable',

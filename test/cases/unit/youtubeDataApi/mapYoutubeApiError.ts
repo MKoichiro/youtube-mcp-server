@@ -287,6 +287,83 @@ export const mapYoutubeApiErrorSuite = {
         },
       },
     },
+    commentTarget: {
+      id: 'unit.mapYoutubeApiError.commentTarget',
+      title: 'matches a missing comment target to the requested resource',
+      condition:
+        'Each of the three comment lookups receives the same HTTP 404 reason. The matching lookup also receives that reason on HTTP 403.',
+      expectedResult:
+        'Only the matching lookup returns 3014 with the requested target. The other lookups return 3003. HTTP 403 returns 3009.',
+      patterns: {
+        video: { label: 'video', condition: 'The reason is videoNotFound.' },
+        channel: { label: 'channel', condition: 'The reason is channelNotFound.' },
+        parent: { label: 'parent comment', condition: 'The reason is commentNotFound.' },
+      },
+    },
+    commentCursor: {
+      id: 'unit.mapYoutubeApiError.commentCursor',
+      title: 'identifies an invalid comment continuation token',
+      condition:
+        'Google ErrorInfo reports invalidPageToken on HTTP 400 for the first and subsequent pages and on HTTP 403 for the subsequent page.',
+      expectedResult:
+        'The continued HTTP 400 returns 2010 with empty params. The first page returns 3003 and HTTP 403 returns 3009.',
+      patterns: {
+        threads: { label: 'threads', condition: 'The request lists video comment threads.' },
+        replies: { label: 'replies', condition: 'The request lists replies to a parent comment.' },
+      },
+    },
+    commentsDisabled: {
+      id: 'unit.mapYoutubeApiError.commentsDisabled',
+      title: 'recognizes disabled comments on a thread listing',
+      condition:
+        'Video and channel thread listings receive commentsDisabled on HTTP 403 and 404. Reply and playlist item listings receive it on HTTP 403.',
+      expectedResult:
+        'HTTP 403 on either thread listing returns 3013 with empty params. Their HTTP 404 returns 3003. Reply and playlist item listings return 3009.',
+    },
+    commentFallback: {
+      id: 'unit.mapYoutubeApiError.commentFallback',
+      title: 'uses the HTTP fallback for general comment lookup failures',
+      condition:
+        'All three lookups receive a 403 with forbidden and a 404 that mentions videoNotFound only in the message.',
+      expectedResult: 'HTTP 403 returns permission error 3009. HTTP 404 returns HTTP error 3003.',
+    },
+    commentPriority: {
+      id: 'unit.mapYoutubeApiError.commentPriority',
+      title: 'preserves shared YouTube error priorities for a thread listing',
+      condition: 'The response reports commentsDisabled in its error entries.',
+      expectedResult:
+        'Applies the shared quota, rate, or server error with the response status in params.',
+      patterns: {
+        quota: {
+          label: 'quota',
+          condition: 'HTTP 403 also reports quotaExceeded and rateLimitExceeded.',
+          expectedResult: 'Returns 3007.',
+        },
+        rate: {
+          label: 'rate',
+          condition: 'HTTP 403 also reports rateLimitExceeded.',
+          expectedResult: 'Returns 3011.',
+        },
+        tooMany: {
+          label: 'HTTP 429',
+          condition: 'HTTP 429 has no other reason.',
+          expectedResult: 'Returns 3011.',
+        },
+        server: {
+          label: 'server',
+          condition: 'HTTP 503 also reports quotaExceeded.',
+          expectedResult: 'Returns 3010.',
+        },
+      },
+    },
+    commentContextType: {
+      id: 'unit.mapYoutubeApiError.commentContextType',
+      title: 'restricts comment requests to OAuth and requires a target for thread listings',
+      condition:
+        'The authentication fields for both listing methods and the target for a thread listing are checked at compile time.',
+      expectedResult:
+        'Both methods require OAuth. A thread request must specify video or channel as its target.',
+    },
     channelLookup: {
       id: 'unit.mapYoutubeApiError.channelLookup',
       title: 'classifies an authenticated channel lookup',

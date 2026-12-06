@@ -118,7 +118,7 @@ describe('registerListChannelPlaylists', () => {
     }
     const firstSignal = runTool.mock.calls[0]![1]
     const lastSignal = runTool.mock.calls[1]![1]
-    expect(lookup).toHaveBeenCalledExactlyOnceWith('@study', apiKeyClient, firstSignal)
+    expect(lookup).toHaveBeenCalledExactlyOnceWith('@study', apiKeyClient, 'api-key', firstSignal)
     expect(fetchPage.mock.calls).toStrictEqual([
       [{ channelId, pageSize: 1 }, apiKeyClient, firstSignal],
       [{ channelId, pageSize: 1, pageToken: 'next-page' }, apiKeyClient, lastSignal],

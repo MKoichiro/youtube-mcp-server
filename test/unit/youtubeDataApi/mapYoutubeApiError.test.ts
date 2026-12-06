@@ -16,6 +16,22 @@ const firstApiKeyItemPage = {
   hasPageToken: false,
 } as const
 
+const commentRequests = {
+  video: {
+    method: 'commentThreads.list',
+    authMethod: 'oauth',
+    target: 'video',
+    hasPageToken: false,
+  },
+  channel: {
+    method: 'commentThreads.list',
+    authMethod: 'oauth',
+    target: 'channel',
+    hasPageToken: false,
+  },
+  'parent comment': { method: 'comments.list', authMethod: 'oauth', hasPageToken: false },
+} as const satisfies Record<string, YoutubeApiRequestContext>
+
 const publicChannelRequests = [
   { method: 'channels.list', authMethod: 'api-key', hasPageToken: false },
   { method: 'playlists.list', authMethod: 'api-key', hasPageToken: false },
@@ -336,6 +352,94 @@ describe('mapYoutubeApiError', () => {
       expectClassification(status, body, expected, { method, authMethod: 'oauth', hasPageToken })
     }
     expectClassification(status, body, expected, { ...firstApiKeyItemPage, hasPageToken })
+  })
+
+  it.each(
+    caseRows(cases.commentTarget, {
+      video: { target: 'video', reason: 'videoNotFound' },
+      channel: { target: 'channel', reason: 'channelNotFound' },
+      parent: { target: 'parent comment', reason: 'commentNotFound' },
+    } as const),
+  )('$name', ({ data: { target, reason } }) => {
+    const body = { error: { errors: [{ reason }] } }
+    const error = mapYoutubeApiError(404, body, commentRequests[target])
+    expect(error).toMatchObject({ name: 'YOUTUBE_COMMENT_TARGET_UNAVAILABLE', code: 3014 })
+    expect(error.params).toStrictEqual({ target })
+
+    for (const [otherTarget, context] of Object.entries(commentRequests)) {
+      if (otherTarget !== target) {
+        expectClassification(404, body, 'http', context)
+      }
+    }
+    expectClassification(403, body, 'permission', commentRequests[target])
+  })
+
+  it.each(
+    caseRows(cases.commentCursor, {
+      threads: commentRequests.video,
+      replies: commentRequests['parent comment'],
+    }),
+  )('$name', ({ data: context }) => {
+    const body = {
+      error: {
+        details: [{ '@type': errorInfoType, domain: 'googleapis.com', reason: 'invalidPageToken' }],
+      },
+    }
+    expectClassification(400, body, 'http', context)
+    const continuation = { ...context, hasPageToken: true }
+    const error = mapYoutubeApiError(400, body, continuation)
+    expect(error).toMatchObject({ name: 'INPUT_INVALID_COMMENT_CURSOR', code: 2010 })
+    expect(error.params).toStrictEqual({})
+    expectClassification(403, body, 'permission', continuation)
+  })
+
+  it(caseTitle(cases.commentsDisabled), () => {
+    const body = { error: { errors: [{ reason: 'commentsDisabled' }] } }
+    for (const request of [commentRequests.video, commentRequests.channel]) {
+      const error = mapYoutubeApiError(403, body, request)
+      expect(error).toMatchObject({ name: 'YOUTUBE_COMMENTS_DISABLED', code: 3013 })
+      expect(error.params).toStrictEqual({})
+      expectClassification(404, body, 'http', request)
+    }
+    expectClassification(403, body, 'permission', commentRequests['parent comment'])
+    expectClassification(403, body, 'permission', firstApiKeyItemPage)
+  })
+
+  it(caseTitle(cases.commentFallback), () => {
+    for (const request of Object.values(commentRequests)) {
+      expectReasonClassification('forbidden', [403], 'permission', request)
+      expectClassification(404, { error: { message: 'videoNotFound' } }, 'http', request)
+    }
+  })
+
+  it.each(
+    caseRows(cases.commentPriority, {
+      quota: { status: 403, reasons: ['quotaExceeded', 'rateLimitExceeded'], expected: 'quota' },
+      rate: { status: 403, reasons: ['rateLimitExceeded'], expected: 'rate' },
+      tooMany: { status: 429, reasons: [], expected: 'rate' },
+      server: { status: 503, reasons: ['quotaExceeded'], expected: 'server' },
+    } as const),
+  )('$name', ({ data: { status, reasons, expected } }) => {
+    const body = {
+      error: {
+        errors: [{ reason: 'commentsDisabled' }],
+        details: reasons.map((reason) => ({
+          '@type': errorInfoType,
+          domain: 'googleapis.com',
+          reason,
+        })),
+      },
+    }
+    expectClassification(status, body, expected, commentRequests.video)
+  })
+
+  it(caseTitle(cases.commentContextType), () => {
+    type Threads = Extract<YoutubeApiRequestContext, { method: 'commentThreads.list' }>
+    type Replies = Extract<YoutubeApiRequestContext, { method: 'comments.list' }>
+    expectTypeOf<Threads['authMethod']>().toEqualTypeOf<'oauth'>()
+    expectTypeOf<Replies['authMethod']>().toEqualTypeOf<'oauth'>()
+    expectTypeOf<Threads['target']>().toEqualTypeOf<'video' | 'channel'>()
+    expectTypeOf<Omit<Threads, 'target'>>().not.toExtend<YoutubeApiRequestContext>()
   })
 
   it.each(

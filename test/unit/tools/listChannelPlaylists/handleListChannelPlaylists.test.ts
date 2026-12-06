@@ -62,7 +62,7 @@ describe('handleListChannelPlaylists', () => {
     )
 
     expect(result).toStrictEqual(success({ channelId, playlists, nextCursor: null }))
-    expect(lookup).toHaveBeenCalledExactlyOnceWith(handle, apiKeyClient, signal)
+    expect(lookup).toHaveBeenCalledExactlyOnceWith(handle, apiKeyClient, 'api-key', signal)
     expect(fetchPage).toHaveBeenCalledExactlyOnceWith(
       { channelId, pageSize: 1 },
       apiKeyClient,
@@ -101,7 +101,7 @@ describe('handleListChannelPlaylists', () => {
       signal,
     )
     expect(last).toStrictEqual(success({ channelId, playlists: [], nextCursor: null }))
-    expect(lookup).toHaveBeenCalledExactlyOnceWith(handle, apiKeyClient, signal)
+    expect(lookup).toHaveBeenCalledExactlyOnceWith(handle, apiKeyClient, 'api-key', signal)
     expect(fetchPage).toHaveBeenCalledTimes(2)
     expect(fetchPage).toHaveBeenNthCalledWith(
       2,

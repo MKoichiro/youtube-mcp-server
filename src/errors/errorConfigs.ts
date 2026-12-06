@@ -28,6 +28,7 @@ export type ErrorParams = {
   INPUT_INVALID_PLAYLIST: undefined
   INPUT_INVALID_PLAYLIST_CURSOR: undefined
   INPUT_INVALID_CHANNEL_REFERENCE: undefined
+  INPUT_INVALID_COMMENT_CURSOR: undefined
   YOUTUBE_TIMEOUT: {
     readonly timeoutMs: number
   }
@@ -65,6 +66,10 @@ export type ErrorParams = {
   }
   YOUTUBE_LANGUAGE_REJECTED: {
     readonly httpStatus: number
+  }
+  YOUTUBE_COMMENTS_DISABLED: undefined
+  YOUTUBE_COMMENT_TARGET_UNAVAILABLE: {
+    readonly target: 'video' | 'channel' | 'parent comment'
   }
   TRANSCRIPT_PREPARATION_FAILED: undefined
   TRANSCRIPT_LIST_FAILED: undefined
@@ -285,6 +290,12 @@ export const errorConfigs = {
     level: 'info',
     message: 'Pass a YouTube channel ID, an @handle, or a YouTube channel URL.',
   },
+  INPUT_INVALID_COMMENT_CURSOR: {
+    code: 2010,
+    level: 'info',
+    message:
+      'Invalid comment cursor. Check the selected channel and restart this tool with its first-page arguments.',
+  },
   YOUTUBE_TIMEOUT: {
     code: 3001,
     level: 'warn',
@@ -356,6 +367,17 @@ export const errorConfigs = {
     code: 3012,
     level: 'info',
     message: 'YouTube rejected the requested language. Use another language code or omit language.',
+  },
+  YOUTUBE_COMMENTS_DISABLED: {
+    code: 3013,
+    level: 'info',
+    message: 'Comments are disabled for the requested target.',
+  },
+  YOUTUBE_COMMENT_TARGET_UNAVAILABLE: {
+    code: 3014,
+    level: 'info',
+    message:
+      'YouTube could not retrieve the requested {target}. Check the ID and whether the selected channel can access it.',
   },
   TRANSCRIPT_PREPARATION_FAILED: {
     code: 3101,
