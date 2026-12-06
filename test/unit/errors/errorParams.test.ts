@@ -377,6 +377,7 @@ describe('Application error parameter types', () => {
       | 'AUTH_TOKEN_RESPONSE_INVALID'
       | 'AUTH_SCOPE_NOT_GRANTED'
       | 'AUTH_WRITE_SCOPE_NOT_GRANTED'
+      | 'AUTH_COMMENT_READ_SCOPE_NOT_GRANTED'
       | 'AUTH_REFRESH_TOKEN_REQUIRED'
 
     expectTypeOf<AppErrorOptions<TokenOrChannelError>>().toEqualTypeOf<

@@ -612,6 +612,13 @@ export const appErrorSuite = {
       expectedResult:
         'Code 3233 and level warn accompany the auth login instruction for the selected channel. Params is empty and cause is absent.',
     },
+    commentReadScopeNotGranted: {
+      id: 'unit.errors.commentReadScopeNotGranted',
+      title: 'explains how to grant comment reading access for the selected channel',
+      condition: 'AUTH_COMMENT_READ_SCOPE_NOT_GRANTED is constructed without options.',
+      expectedResult:
+        'Code 3236 and level warn accompany the required youtube.force-ssl scope and auth login instruction. Params is empty and cause is absent.',
+    },
     likedPlaylistIdUnavailable: {
       id: 'unit.errors.likedPlaylistIdUnavailable',
       title: 'reports that the selected channel has no available Liked videos playlist ID',

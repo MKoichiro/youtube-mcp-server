@@ -144,6 +144,57 @@ describe('createActiveChannelClientProvider', () => {
     expect(refresh).toHaveBeenCalledTimes(2)
   })
 
+  it(caseTitle(cases.commentConnectionRequired), async () => {
+    const problem = failure(EN.AUTH_CONNECTION_REQUIRED, {
+      params: { loginCommand: 'auth login --client-file <path>' },
+    })
+    read.mockResolvedValueOnce(problem)
+    const get = createActiveChannelClientProvider()
+
+    expect(await get('readComments', signal)).toBe(problem)
+    expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.readOnlyOnFirstCommentRead), async () => {
+    const get = createActiveChannelClientProvider()
+
+    expectAuthFailure(
+      await get('readComments', signal),
+      EN.AUTH_COMMENT_READ_SCOPE_NOT_GRANTED,
+      3236,
+    )
+    expect(refresh).toHaveBeenCalledTimes(1)
+
+    expect((await get('read', signal)).ok).toBe(true)
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it(caseTitle(cases.reuseCommentAccess), async () => {
+    refresh.mockResolvedValueOnce(success({ ...firstToken, access: 'readWrite' }))
+    const get = createActiveChannelClientProvider()
+
+    expect(await get('readComments', signal)).toMatchObject({
+      ok: true,
+      data: { channelId: first.channelId },
+    })
+    expect((await get('readComments', signal)).ok).toBe(true)
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(
+    caseRows(cases.commentRefreshFailure, {
+      unsupportedScope: failure(EN.AUTH_SCOPE_NOT_GRANTED),
+      refreshFailed: failure(EN.AUTH_TOKEN_REFRESH_FAILED),
+    }),
+  )('$name', async ({ data: problem }) => {
+    refresh.mockResolvedValueOnce(problem)
+    const get = createActiveChannelClientProvider()
+
+    expect(await get('readComments', signal)).toBe(problem)
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
   it(caseTitle(cases.expiredAtRelease), async () => {
     const get = createActiveChannelClientProvider()
     refresh.mockImplementationOnce(() => {

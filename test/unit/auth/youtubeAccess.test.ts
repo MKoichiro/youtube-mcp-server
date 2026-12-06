@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { resolveYoutubeAccess } from '#src/auth/youtubeAccess'
+import { hasYoutubeAccessForOperation, resolveYoutubeAccess } from '#src/auth/youtubeAccess'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { success } from '#src/result/index'
 import { caseRows } from '#test/cases/helpers'
@@ -44,5 +44,20 @@ describe('resolveYoutubeAccess', () => {
     }),
   )('$name', ({ data }) => {
     expectAuthFailure(resolveYoutubeAccess(data), EN.AUTH_SCOPE_NOT_GRANTED, 3227)
+  })
+})
+
+describe('hasYoutubeAccessForOperation', () => {
+  it.each(
+    caseRows(cases.operationAccess, {
+      readWithReadOnly: { operation: 'read', access: 'readOnly', expected: true },
+      readWithReadWrite: { operation: 'read', access: 'readWrite', expected: true },
+      commentsWithReadOnly: { operation: 'readComments', access: 'readOnly', expected: false },
+      commentsWithReadWrite: { operation: 'readComments', access: 'readWrite', expected: true },
+      writeWithReadOnly: { operation: 'write', access: 'readOnly', expected: false },
+      writeWithReadWrite: { operation: 'write', access: 'readWrite', expected: true },
+    } as const),
+  )('$name', ({ data }) => {
+    expect(hasYoutubeAccessForOperation(data.operation, data.access)).toBe(data.expected)
   })
 })

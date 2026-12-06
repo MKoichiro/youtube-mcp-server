@@ -157,6 +157,7 @@ export type ErrorParams = {
       | 'The requested channel is closed'
       | 'The requested channel is suspended'
   }
+  AUTH_COMMENT_READ_SCOPE_NOT_GRANTED: undefined
   PLAYLIST_VIDEO_REJECTED: {
     readonly reason:
       'video not found' | 'already in this playlist' | 'already in another series playlist'
@@ -642,6 +643,12 @@ export const errorConfigs = {
     code: 3235,
     level: 'info',
     message: '{reason}.',
+  },
+  AUTH_COMMENT_READ_SCOPE_NOT_GRANTED: {
+    code: 3236,
+    level: 'warn',
+    message:
+      'Reading YouTube comments requires the youtube.force-ssl scope. Run youtube-mcp-server auth login and grant the requested access for the selected channel.',
   },
   PLAYLIST_VIDEO_REJECTED: {
     code: 3301,

@@ -660,6 +660,19 @@ describe('AppError', () => {
     expect(Object.hasOwn(error, 'cause')).toBe(false)
   })
 
+  it(caseTitle(cases.commentReadScopeNotGranted), () => {
+    const error = new AppError('AUTH_COMMENT_READ_SCOPE_NOT_GRANTED')
+
+    expect(error.name).toBe('AUTH_COMMENT_READ_SCOPE_NOT_GRANTED')
+    expect(error.code).toBe(3236)
+    expect(error.level).toBe('warn')
+    expect(error.message).toBe(
+      'Reading YouTube comments requires the youtube.force-ssl scope. Run youtube-mcp-server auth login and grant the requested access for the selected channel.',
+    )
+    expect(error.params).toStrictEqual({})
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+  })
+
   it(caseTitle(cases.likedPlaylistIdUnavailable), () => {
     const error = new AppError('LIKED_PLAYLIST_ID_UNAVAILABLE')
 

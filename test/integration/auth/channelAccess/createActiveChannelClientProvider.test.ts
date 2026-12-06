@@ -15,7 +15,11 @@ import type {
 } from '#src/auth/store/authStore'
 import type { AuthStoreState } from '#src/auth/store/authStoreState'
 import { resolveAuthStore } from '#src/auth/store/resolveAuthStore'
-import { YOUTUBE_FORCE_SSL_SCOPE, YOUTUBE_READONLY_SCOPE } from '#src/auth/youtubeAccess'
+import {
+  type ActiveChannelOperation,
+  YOUTUBE_FORCE_SSL_SCOPE,
+  YOUTUBE_READONLY_SCOPE,
+} from '#src/auth/youtubeAccess'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, success } from '#src/result/index'
 import { caseRows, caseTitle } from '#test/cases/helpers'
@@ -112,7 +116,7 @@ const queueToken = (
  */
 const getChannel = async (
   get: GetActiveChannelClient,
-  operation: 'read' | 'write' = 'read',
+  operation: ActiveChannelOperation = 'read',
   signal = new AbortController().signal,
 ) => {
   const result = await get(operation, signal)
@@ -290,6 +294,70 @@ describe('createActiveChannelClientProvider', () => {
     expectRefresh(first.refreshToken)
     expect(await insertItem(afterRestart)).toBe('Bearer restart-access')
     expect(store.write).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.commentsAfterConsent), async () => {
+    const store = prepareStore()
+    const get = createActiveChannelClientProvider()
+    const signal = new AbortController().signal
+    queueToken('initial-read', { expires_in: 600 })
+    await getChannel(get, 'read')
+    expectRefresh(first.refreshToken)
+
+    queueToken('still-read-only', { expires_in: 600 })
+    expectAuthFailure(
+      await get('readComments', signal),
+      EN.AUTH_COMMENT_READ_SCOPE_NOT_GRANTED,
+      3236,
+    )
+    expectRefresh(first.refreshToken)
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(await readPage(await getChannel(get, 'read'))).toBe('Bearer still-read-only')
+
+    const channel = { items: [{ id: first.channelId, snippet: { title: first.displayName } }] }
+    queueToken('code-access', { scope: YOUTUBE_FORCE_SSL_SCOPE })
+    send.mockResolvedValueOnce(Response.json(channel))
+    queueToken('verified-access', { scope: YOUTUBE_FORCE_SSL_SCOPE })
+    send.mockResolvedValueOnce(Response.json(channel))
+    expect(await reauthorize(store.lock, signal)).toStrictEqual(
+      success({ channelId: first.channelId, displayName: first.displayName }),
+    )
+
+    queueToken('comment-access', { expires_in: 600, scope: YOUTUBE_FORCE_SSL_SCOPE })
+    const upgraded = await getChannel(get, 'readComments')
+    expectRefresh(first.refreshToken)
+    const reused = await getChannel(get, 'readComments')
+    expect(send).toHaveBeenCalledTimes(8)
+    expect(await readPage(upgraded)).toBe('Bearer comment-access')
+    expect(await readPage(reused)).toBe('Bearer comment-access')
+  })
+
+  it(caseTitle(cases.commentsAfterChannelSwitch), async () => {
+    const store = prepareStore()
+    const get = createActiveChannelClientProvider()
+    const signal = new AbortController().signal
+    queueToken('first-comment-access', { expires_in: 600, scope: YOUTUBE_FORCE_SSL_SCOPE })
+    const previous = await getChannel(get, 'readComments')
+    expect(previous.channelId).toBe(first.channelId)
+    expectRefresh(first.refreshToken)
+
+    store.replace({ ...ready, activeChannelId: second.channelId })
+    expectAuthFailure(await previous.confirmStillActive(), EN.AUTH_REGISTRATION_CHANGED, 3210)
+    queueToken('second-read-only', { expires_in: 600 })
+    expectAuthFailure(
+      await get('readComments', signal),
+      EN.AUTH_COMMENT_READ_SCOPE_NOT_GRANTED,
+      3236,
+    )
+    expectRefresh(second.refreshToken)
+
+    queueToken('second-comment-access', { expires_in: 600, scope: YOUTUBE_FORCE_SSL_SCOPE })
+    const current = await getChannel(get, 'readComments')
+    expectRefresh(second.refreshToken)
+    expect(current.channelId).toBe(second.channelId)
+    expect(await current.confirmStillActive()).toStrictEqual(success(undefined))
+    expect(send).toHaveBeenCalledTimes(3)
+    expect(await readPage(current)).toBe('Bearer second-comment-access')
   })
 
   it.each(

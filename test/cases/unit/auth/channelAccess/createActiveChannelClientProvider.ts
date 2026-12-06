@@ -62,6 +62,45 @@ export const createActiveChannelClientProviderSuite = {
         },
       },
     },
+    commentConnectionRequired: {
+      id: 'unit.createActiveChannelClientProvider.commentConnectionRequired',
+      title: 'returns the login instruction when no channel is connected for comment reading',
+      condition:
+        'The selected channel lookup returns AUTH_CONNECTION_REQUIRED with the first login command.',
+      expectedResult: 'Returns the original connection failure (3201) and skips token refresh.',
+    },
+    readOnlyOnFirstCommentRead: {
+      id: 'unit.createActiveChannelClientProvider.readOnlyOnFirstCommentRead',
+      title: 'reports missing comment access when the first refresh grants read-only access',
+      condition:
+        'The first comment read receives a verified read-only token, followed by an ordinary read.',
+      expectedResult:
+        'The comment read returns AUTH_COMMENT_READ_SCOPE_NOT_GRANTED (3236). The ordinary read succeeds with the same token after one refresh in total.',
+    },
+    reuseCommentAccess: {
+      id: 'unit.createActiveChannelClientProvider.reuseCommentAccess',
+      title: 'reuses verified read-write access for consecutive comment reads',
+      condition:
+        'The first comment read receives a verified read-write token. A second comment read uses the same registration before the token expires.',
+      expectedResult:
+        'Both reads succeed for the selected channel. Each checks the registration, and the two requests share one token refresh.',
+    },
+    commentRefreshFailure: {
+      id: 'unit.createActiveChannelClientProvider.commentRefreshFailure',
+      title: 'preserves the original refresh failure on the first comment read',
+      condition: 'The first comment read finds the selected channel but cannot refresh its grant.',
+      expectedResult: 'Returns the original failure after one refresh attempt.',
+      patterns: {
+        unsupportedScope: {
+          label: 'unsupported scope',
+          condition: 'The refresh finds no supported YouTube scope (3227).',
+        },
+        refreshFailed: {
+          label: 'refresh failed',
+          condition: 'The token refresh fails (3224).',
+        },
+      },
+    },
     expiredAtRelease: {
       id: 'unit.createActiveChannelClientProvider.expiredAtRelease',
       title: 'rejects a token that expired at lock release',

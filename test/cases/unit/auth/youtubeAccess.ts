@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Determine YouTube access from the scopes granted to an access token. */
+/** Resolve YouTube access from token scopes and check which channel operations it permits. */
 export const youtubeAccessSuite = {
   testFile: 'test/unit/auth/youtubeAccess.test.ts',
   cases: {
@@ -59,6 +59,40 @@ export const youtubeAccessSuite = {
         shortName: {
           label: 'short name',
           condition: 'Only the final component of the write URI is present.',
+        },
+      },
+    },
+    operationAccess: {
+      id: 'unit.youtubeAccess.operationAccess',
+      title: 'checks the verified grant for the requested channel operation',
+      condition: 'A caller requests an operation with a verified YouTube access level.',
+      expectedResult: 'Returns true.',
+      patterns: {
+        readWithReadOnly: {
+          label: 'read with read-only access',
+          condition: 'The caller requests a read using a read-only grant.',
+        },
+        readWithReadWrite: {
+          label: 'read with read-write access',
+          condition: 'The caller requests a read using a read-write grant.',
+        },
+        commentsWithReadOnly: {
+          label: 'read comments with read-only access',
+          condition: 'The caller requests comment access using a read-only grant.',
+          expectedResult: 'Returns false.',
+        },
+        commentsWithReadWrite: {
+          label: 'read comments with read-write access',
+          condition: 'The caller requests comment access using a read-write grant.',
+        },
+        writeWithReadOnly: {
+          label: 'write with read-only access',
+          condition: 'The caller requests a write using a read-only grant.',
+          expectedResult: 'Returns false.',
+        },
+        writeWithReadWrite: {
+          label: 'write with read-write access',
+          condition: 'The caller requests a write using a read-write grant.',
         },
       },
     },
