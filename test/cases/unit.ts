@@ -66,6 +66,8 @@ import { mcpServerLifecycleSuite } from './unit/server/lifecycle.ts'
 import { handleAddVideosToPlaylistSuite } from './unit/tools/addVideosToPlaylist/handleAddVideosToPlaylist.ts'
 import { addVideosToPlaylistInputSchemaSuite } from './unit/tools/addVideosToPlaylist/schema/inputSchema.ts'
 import { addVideosToPlaylistOutputSchemaSuite } from './unit/tools/addVideosToPlaylist/schema/structuredContentSchema.ts'
+import { commentCursorCodecSuite } from './unit/tools/commentPagination/commentCursorCodec.ts'
+import { resolveCommentPageRequestSuite } from './unit/tools/commentPagination/resolveCommentPageRequest.ts'
 import { handleCreatePlaylistSuite } from './unit/tools/createPlaylist/handleCreatePlaylist.ts'
 import { createPlaylistInputSchemaSuite } from './unit/tools/createPlaylist/schema/inputSchema.ts'
 import { createPlaylistOutputSchemaSuite } from './unit/tools/createPlaylist/schema/structuredContentSchema.ts'
@@ -97,6 +99,12 @@ import { languageTagSchemaSuite } from './unit/tools/languageTagSchema.ts'
 import { handleListChannelPlaylistsSuite } from './unit/tools/listChannelPlaylists/handleListChannelPlaylists.ts'
 import { listChannelPlaylistsInputSchemaSuite } from './unit/tools/listChannelPlaylists/schema/inputSchema.ts'
 import { listChannelPlaylistsOutputSchemaSuite } from './unit/tools/listChannelPlaylists/schema/structuredContentSchema.ts'
+import { handleListCommentRepliesSuite } from './unit/tools/listCommentReplies/handleListCommentReplies.ts'
+import { listCommentRepliesInputSchemaSuite } from './unit/tools/listCommentReplies/schema/inputSchema.ts'
+import { listCommentRepliesOutputSchemaSuite } from './unit/tools/listCommentReplies/schema/structuredContentSchema.ts'
+import { handleListCommentThreadsSuite } from './unit/tools/listCommentThreads/handleListCommentThreads.ts'
+import { listCommentThreadsInputSchemaSuite } from './unit/tools/listCommentThreads/schema/inputSchema.ts'
+import { listCommentThreadsOutputSchemaSuite } from './unit/tools/listCommentThreads/schema/structuredContentSchema.ts'
 import { handleListMyLikedVideosSuite } from './unit/tools/listMyLikedVideos/handleListMyLikedVideos.ts'
 import { handleListMyPlaylistsSuite } from './unit/tools/listMyPlaylists/handleListMyPlaylists.ts'
 import { listMyPlaylistsInputSchemaSuite } from './unit/tools/listMyPlaylists/schema/inputSchema.ts'
@@ -127,6 +135,12 @@ import { fetchDefaultAudioLanguageSuite } from './unit/youtubeDataApi/audioLangu
 import { parseChannelHandleResponseSuite } from './unit/youtubeDataApi/channels/parseChannelHandleResponse.ts'
 import { parseLikedPlaylistIdSuite } from './unit/youtubeDataApi/channels/parseLikedPlaylistId.ts'
 import { parseSingleChannelSuite } from './unit/youtubeDataApi/channels/parseSingleChannel.ts'
+import { commentSnippetSchemaSuite } from './unit/youtubeDataApi/comments/commentSnippetSchema.ts'
+import { createCommentListParamsSuite } from './unit/youtubeDataApi/comments/createCommentListParams.ts'
+import { parseCommentRepliesResponseSuite } from './unit/youtubeDataApi/comments/parseCommentRepliesResponse.ts'
+import { parseCommentReplyRowSuite } from './unit/youtubeDataApi/comments/parseCommentReplyRow.ts'
+import { parseCommentThreadRowSuite } from './unit/youtubeDataApi/comments/parseCommentThreadRow.ts'
+import { parseCommentThreadsResponseSuite } from './unit/youtubeDataApi/comments/parseCommentThreadsResponse.ts'
 import { mapPlaylistInsertFailureSuite } from './unit/youtubeDataApi/mapPlaylistInsertFailure.ts'
 import { mapPlaylistManagementFailureSuite } from './unit/youtubeDataApi/mapPlaylistManagementFailure.ts'
 import { mapYoutubeApiErrorSuite } from './unit/youtubeDataApi/mapYoutubeApiError.ts'
@@ -256,6 +270,8 @@ export const unitCases = {
   handleAddVideosToPlaylist: handleAddVideosToPlaylistSuite,
   addVideosToPlaylistInputSchema: addVideosToPlaylistInputSchemaSuite,
   addVideosToPlaylistOutputSchema: addVideosToPlaylistOutputSchemaSuite,
+  commentCursorCodec: commentCursorCodecSuite,
+  resolveCommentPageRequest: resolveCommentPageRequestSuite,
   handleCreatePlaylist: handleCreatePlaylistSuite,
   createPlaylistInputSchema: createPlaylistInputSchemaSuite,
   createPlaylistOutputSchema: createPlaylistOutputSchemaSuite,
@@ -289,6 +305,12 @@ export const unitCases = {
   handleListChannelPlaylists: handleListChannelPlaylistsSuite,
   listChannelPlaylistsInputSchema: listChannelPlaylistsInputSchemaSuite,
   listChannelPlaylistsOutputSchema: listChannelPlaylistsOutputSchemaSuite,
+  handleListCommentReplies: handleListCommentRepliesSuite,
+  listCommentRepliesInputSchema: listCommentRepliesInputSchemaSuite,
+  listCommentRepliesOutputSchema: listCommentRepliesOutputSchemaSuite,
+  handleListCommentThreads: handleListCommentThreadsSuite,
+  listCommentThreadsInputSchema: listCommentThreadsInputSchemaSuite,
+  listCommentThreadsOutputSchema: listCommentThreadsOutputSchemaSuite,
   handleListMyLikedVideos: handleListMyLikedVideosSuite,
   handleListMyPlaylists: handleListMyPlaylistsSuite,
   listMyPlaylistsInputSchema: listMyPlaylistsInputSchemaSuite,
@@ -308,6 +330,12 @@ export const unitCases = {
   parseChannelHandleResponse: parseChannelHandleResponseSuite,
   parseLikedPlaylistId: parseLikedPlaylistIdSuite,
   parseSingleChannel: parseSingleChannelSuite,
+  commentSnippetSchema: commentSnippetSchemaSuite,
+  createCommentListParams: createCommentListParamsSuite,
+  parseCommentRepliesResponse: parseCommentRepliesResponseSuite,
+  parseCommentReplyRow: parseCommentReplyRowSuite,
+  parseCommentThreadRow: parseCommentThreadRowSuite,
+  parseCommentThreadsResponse: parseCommentThreadsResponseSuite,
   addVideoToPlaylist: addVideoToPlaylistSuite,
   buildPlaylistUpdateText: buildPlaylistUpdateTextSuite,
   classifyPlaylistManagementResponse: classifyPlaylistManagementResponseSuite,

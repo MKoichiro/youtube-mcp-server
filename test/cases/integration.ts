@@ -50,6 +50,8 @@ import { httpTransportSuite } from './integration/transport/http.ts'
 import { trackLegacyHttpResponseSuite } from './integration/transport/trackLegacyHttpResponse.ts'
 import { fetchChannelIdForHandleSuite } from './integration/youtubeDataApi/channels/fetchChannelIdForHandle.ts'
 import { fetchLikedPlaylistIdSuite } from './integration/youtubeDataApi/channels/fetchLikedPlaylistId.ts'
+import { fetchCommentRepliesPageSuite } from './integration/youtubeDataApi/comments/fetchCommentRepliesPage.ts'
+import { fetchCommentThreadsPageSuite } from './integration/youtubeDataApi/comments/fetchCommentThreadsPage.ts'
 import { classifyPlaylistManagementResponseSuite } from './integration/youtubeDataApi/playlists/classifyPlaylistManagementResponse.ts'
 import { deletePlaylistSuite } from './integration/youtubeDataApi/playlists/deletePlaylist.ts'
 import { fetchChannelPlaylistsPageSuite } from './integration/youtubeDataApi/playlists/fetchChannelPlaylistsPage.ts'
@@ -117,6 +119,8 @@ export const integrationCases = {
   trackLegacyHttpResponse: trackLegacyHttpResponseSuite,
   fetchChannelIdForHandle: fetchChannelIdForHandleSuite,
   fetchLikedPlaylistId: fetchLikedPlaylistIdSuite,
+  fetchCommentRepliesPage: fetchCommentRepliesPageSuite,
+  fetchCommentThreadsPage: fetchCommentThreadsPageSuite,
   classifyPlaylistManagementResponse: classifyPlaylistManagementResponseSuite,
   deletePlaylist: deletePlaylistSuite,
   fetchChannelPlaylistsPage: fetchChannelPlaylistsPageSuite,
