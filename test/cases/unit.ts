@@ -123,6 +123,12 @@ import { fetchDefaultAudioLanguageSuite } from './unit/youtubeDataApi/audioLangu
 import { parseChannelHandleResponseSuite } from './unit/youtubeDataApi/channels/parseChannelHandleResponse.ts'
 import { parseLikedPlaylistIdSuite } from './unit/youtubeDataApi/channels/parseLikedPlaylistId.ts'
 import { parseSingleChannelSuite } from './unit/youtubeDataApi/channels/parseSingleChannel.ts'
+import { commentSnippetSchemaSuite } from './unit/youtubeDataApi/comments/commentSnippetSchema.ts'
+import { createCommentListParamsSuite } from './unit/youtubeDataApi/comments/createCommentListParams.ts'
+import { parseCommentRepliesResponseSuite } from './unit/youtubeDataApi/comments/parseCommentRepliesResponse.ts'
+import { parseCommentReplyRowSuite } from './unit/youtubeDataApi/comments/parseCommentReplyRow.ts'
+import { parseCommentThreadRowSuite } from './unit/youtubeDataApi/comments/parseCommentThreadRow.ts'
+import { parseCommentThreadsResponseSuite } from './unit/youtubeDataApi/comments/parseCommentThreadsResponse.ts'
 import { mapPlaylistInsertFailureSuite } from './unit/youtubeDataApi/mapPlaylistInsertFailure.ts'
 import { mapPlaylistManagementFailureSuite } from './unit/youtubeDataApi/mapPlaylistManagementFailure.ts'
 import { mapYoutubeApiErrorSuite } from './unit/youtubeDataApi/mapYoutubeApiError.ts'
@@ -297,6 +303,12 @@ export const unitCases = {
   parseChannelHandleResponse: parseChannelHandleResponseSuite,
   parseLikedPlaylistId: parseLikedPlaylistIdSuite,
   parseSingleChannel: parseSingleChannelSuite,
+  commentSnippetSchema: commentSnippetSchemaSuite,
+  createCommentListParams: createCommentListParamsSuite,
+  parseCommentRepliesResponse: parseCommentRepliesResponseSuite,
+  parseCommentReplyRow: parseCommentReplyRowSuite,
+  parseCommentThreadRow: parseCommentThreadRowSuite,
+  parseCommentThreadsResponse: parseCommentThreadsResponseSuite,
   addVideoToPlaylist: addVideoToPlaylistSuite,
   buildPlaylistUpdateText: buildPlaylistUpdateTextSuite,
   classifyPlaylistManagementResponse: classifyPlaylistManagementResponseSuite,
