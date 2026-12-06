@@ -32,6 +32,15 @@ const previousTitleOnly = { ...switched, localizations: { en: { title: previous.
 const remove = { method: 'playlistItems.delete' } as const
 const discard = { method: 'playlists.delete' } as const
 const update = { method: 'playlists.update', body: full } as const
+const moveBody = {
+  id: 'item-B',
+  snippet: {
+    playlistId: minimal.id,
+    resourceId: { kind: 'youtube#video', videoId: '01234567890' },
+    position: 1,
+  },
+} as const
+const move = { method: 'playlistItems.update', body: moveBody } as const
 const refusal = { error: { message: 'private provider diagnostic' } }
 const itemMissing = { error: { errors: [{ reason: 'playlistItemNotFound' }] } }
 const cause = new Error('private transport failure')
@@ -46,6 +55,62 @@ describe('classifyPlaylistManagementResponse', () => {
     expect(
       classifyPlaylistManagementResponse(operation, { kind: 'noContent', status: 204 }),
     ).toStrictEqual({ kind: outcome })
+  })
+
+  it.each(
+    caseRows(cases.moved, {
+      first: { position: 0, playlistPosition: 1 },
+      second: { position: 1, playlistPosition: 2 },
+      largest: { position: Number.MAX_SAFE_INTEGER - 1, playlistPosition: Number.MAX_SAFE_INTEGER },
+    } as const),
+  )('$name', ({ data: { position, playlistPosition } }) => {
+    const body = { ...moveBody, snippet: { ...moveBody.snippet, position } }
+    const returned = {
+      id: moveBody.id,
+      snippet: { playlistId: moveBody.snippet.playlistId, position },
+    }
+    expect(
+      classifyPlaylistManagementResponse(
+        { method: move.method, body },
+        { kind: 'response', status: 200, body: returned },
+      ),
+    ).toStrictEqual({ kind: 'moved', playlistPosition })
+  })
+
+  it.each(
+    caseRows(cases.unverifiedMove, {
+      otherOccurrence: { ...moveBody, id: 'item-A' },
+      otherPlaylist: { ...moveBody, snippet: { ...moveBody.snippet, playlistId: 'PL_other' } },
+      otherPosition: { ...moveBody, snippet: { ...moveBody.snippet, position: 2 } },
+      missingItem: { snippet: moveBody.snippet },
+      missingPlaylist: { id: moveBody.id, snippet: { position: 1 } },
+      missingPosition: { id: moveBody.id, snippet: { playlistId: moveBody.snippet.playlistId } },
+      stringPosition: { ...moveBody, snippet: { ...moveBody.snippet, position: '1' } },
+      nullBody: null,
+    } as const),
+  )('$name', ({ data: body }) => {
+    expect(
+      classifyPlaylistManagementResponse(move, { kind: 'response', status: 200, body }),
+    ).toStrictEqual({
+      kind: 'unconfirmed',
+      method: move.method,
+    })
+  })
+
+  it.each(
+    caseRows(cases.invalidMovePosition, {
+      negative: -1,
+      fractional: 0.5,
+      overflow: Number.MAX_SAFE_INTEGER,
+    } as const),
+  )('$name', ({ data: position }) => {
+    const body = { ...moveBody, snippet: { ...moveBody.snippet, position } }
+    expect(
+      classifyPlaylistManagementResponse(
+        { method: move.method, body },
+        { kind: 'response', status: 200, body },
+      ),
+    ).toStrictEqual({ kind: 'unconfirmed', method: move.method })
   })
 
   it.each(
@@ -177,6 +242,18 @@ describe('classifyPlaylistManagementResponse', () => {
 
   it.each(
     caseRows(cases.rejected, {
+      moveMissingItem: {
+        operation: move,
+        status: 404,
+        response: { kind: 'response', status: 404, body: itemMissing },
+        body: itemMissing,
+      },
+      moveUnreadable: {
+        operation: move,
+        status: 400,
+        response: { kind: 'bodyError', status: 400, cause, timedOut: false },
+        body: undefined,
+      },
       lowerBound: {
         operation: update,
         status: 400,
@@ -225,6 +302,23 @@ describe('classifyPlaylistManagementResponse', () => {
 
   it.each(
     caseRows(cases.unconfirmed, {
+      noContentMove: { operation: move, response: { kind: 'noContent', status: 204 } },
+      unexpectedMoveStatus: {
+        operation: move,
+        response: { kind: 'response', status: 201, body: moveBody },
+      },
+      moveRequestTimeout: {
+        operation: move,
+        response: { kind: 'response', status: 408, body: refusal },
+      },
+      moveServerError: {
+        operation: move,
+        response: { kind: 'response', status: 503, body: refusal },
+      },
+      moveDisconnect: {
+        operation: move,
+        response: { kind: 'requestError', cause, timedOut: false },
+      },
       noContentUpdate: { operation: update, response: { kind: 'noContent', status: 204 } },
       createdStatus: { operation: update, response: { kind: 'response', status: 201, body: full } },
       itemWithBody: { operation: remove, response: { kind: 'response', status: 200, body: {} } },

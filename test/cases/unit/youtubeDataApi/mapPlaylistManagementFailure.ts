@@ -81,6 +81,16 @@ export const mapPlaylistManagementFailureSuite = {
       expectedResult:
         'Returns an operation-scoped HTTP error containing only the observed status in params.',
       patterns: {
+        manualSortOnPlaylistUpdate: {
+          label: 'manual order on a playlist edit',
+          condition: 'playlists.update receives HTTP 400 with manualSortRequired.',
+          expectedResult: 'Returns 3003 with operation scope.',
+        },
+        positionOnItemDeletion: {
+          label: 'invalid position on an item deletion',
+          condition: 'playlistItems.delete receives HTTP 400 with invalidPlaylistItemPosition.',
+          expectedResult: 'Returns 3003 with operation scope.',
+        },
         missingItemOnPlaylist: {
           label: 'missing item on playlist',
           condition: 'playlists.delete receives HTTP 404 with playlistItemNotFound.',
@@ -285,6 +295,113 @@ export const mapPlaylistManagementFailureSuite = {
           condition: 'The client should check the target playlist.',
         },
       },
+    },
+    move: {
+      id: 'unit.mapPlaylistManagementFailure.move',
+      title: 'maps a rejected playlist item move to a public error',
+      condition: 'YouTube rejects playlistItems.update after dispatch.',
+      expectedResult:
+        'Both error mappers return the public error for the status and trusted reasons. The failure has operation scope.',
+      patterns: {
+        manual: {
+          label: 'manual order required',
+          condition: 'The move receives HTTP 400 with manualSortRequired.',
+          expectedResult: 'Returns 3310 with reason manualSortRequired.',
+        },
+        position: {
+          label: 'invalid position',
+          condition: 'The move receives HTTP 400 with invalidPlaylistItemPosition.',
+          expectedResult: 'Returns 3310 with reason invalidPlaylistItemPosition.',
+        },
+        item: {
+          label: 'missing playlist item',
+          condition: 'The move receives HTTP 404 with playlistItemNotFound.',
+          expectedResult: 'Returns 3310 with reason playlistItemNotFound.',
+        },
+        errorInfo: {
+          label: 'missing item in a Google error detail',
+          condition:
+            'The move receives HTTP 404 with playlistItemNotFound only in a trusted Google ErrorInfo detail.',
+          expectedResult: 'Returns 3310 with reason playlistItemNotFound.',
+        },
+        untrusted: {
+          label: 'missing item in an untrusted detail',
+          condition:
+            'The move receives HTTP 404 with playlistItemNotFound only in a detail from another domain.',
+          expectedResult: 'Returns 3003 with HTTP status 404 in params.',
+        },
+        access: {
+          label: 'item access denied',
+          condition: 'The move receives HTTP 403 with playlistItemsNotAccessible.',
+          expectedResult: 'Returns 3305 with playlist item access guidance.',
+        },
+        unsupported: {
+          label: 'unsupported operation before move reasons',
+          condition:
+            'The move receives HTTP 400 with manualSortRequired and playlistOperationUnsupported.',
+          expectedResult: 'Returns 3305 with unsupported playlist operation guidance.',
+        },
+        orderBeforePosition: {
+          label: 'manual order before invalid position',
+          condition:
+            'The move receives HTTP 400 with invalidPlaylistItemPosition listed before manualSortRequired.',
+          expectedResult: 'Returns 3310 with reason manualSortRequired.',
+        },
+        quota: {
+          label: 'quota before access denial',
+          condition:
+            'The move receives HTTP 403 with playlistItemsNotAccessible and quotaExceeded.',
+          expectedResult: 'Returns 3007 with HTTP status 403 in params.',
+        },
+        rate: {
+          label: 'rate limit before access denial',
+          condition:
+            'The move receives HTTP 403 with playlistItemsNotAccessible and rateLimitExceeded.',
+          expectedResult: 'Returns 3011 with HTTP status 403 in params.',
+        },
+        wrongOrderStatus: {
+          label: 'manual order with HTTP 403',
+          condition: 'The move receives HTTP 403 with manualSortRequired.',
+          expectedResult: 'Returns 3009 with HTTP status 403 in params.',
+        },
+        wrongPositionStatus: {
+          label: 'invalid position with HTTP 404',
+          condition: 'The move receives HTTP 404 with invalidPlaylistItemPosition.',
+          expectedResult: 'Returns 3003 with HTTP status 404 in params.',
+        },
+        wrongItemStatus: {
+          label: 'missing item with HTTP 400',
+          condition: 'The move receives HTTP 400 with playlistItemNotFound.',
+          expectedResult: 'Returns 3003 with HTTP status 400 in params.',
+        },
+        playlistMissing: {
+          label: 'playlist resource missing',
+          condition: 'The move receives HTTP 404 with playlistNotFound.',
+          expectedResult: 'Returns 3003 with HTTP status 404 in params.',
+        },
+        conflict: {
+          label: 'playlist version conflict on an item move',
+          condition: 'The move receives HTTP 412 without any reasons.',
+          expectedResult: 'Returns 3003 with HTTP status 412 in params.',
+        },
+        unreadable: {
+          label: 'unreadable rejection',
+          condition: 'The move receives HTTP 400 without a readable response body.',
+          expectedResult: 'Returns 3003 with HTTP status 400 in params.',
+        },
+        unknown: {
+          label: 'unknown rejection',
+          condition: 'The move receives HTTP 400 with an unknown provider reason.',
+          expectedResult: 'Returns 3003 with HTTP status 400 in params.',
+        },
+      },
+    },
+    unconfirmedMove: {
+      id: 'unit.mapPlaylistManagementFailure.unconfirmedMove',
+      title: 'identifies the playlist item whose position should be checked',
+      condition: 'The classifier returns an unconfirmed playlistItems.update outcome.',
+      expectedResult:
+        'Returns warning 3304 with operation scope and asks the client to check the same playlistItemId with list-playlist-items.',
     },
     serverFailure: {
       id: 'unit.mapPlaylistManagementFailure.serverFailure',

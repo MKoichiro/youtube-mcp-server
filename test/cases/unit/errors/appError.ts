@@ -847,6 +847,82 @@ export const appErrorSuite = {
         },
       },
     },
+    playlistWriteUnconfirmed: {
+      id: 'unit.errors.playlistWriteUnconfirmed',
+      title: 'identifies what to check after an unconfirmed playlist write',
+      condition: 'The effect of a dispatched write is unknown.',
+      expectedResult: 'Returns code 3304, level warn, the supplied target and the guidance for it.',
+      patterns: {
+        playlists: {
+          label: 'channel playlists',
+          condition: 'The target is your playlists.',
+          expectedResult: 'Directs the caller to check their playlists on YouTube.',
+        },
+        playlist: {
+          label: 'target playlist',
+          condition: 'The target is a single playlist.',
+          expectedResult: 'Directs the caller to check the target playlist on YouTube.',
+        },
+        movedItem: {
+          label: 'moved playlist item',
+          condition: 'The target is the moved playlist item.',
+          expectedResult:
+            'Directs the caller to use list-playlist-items to check the current position of the same playlistItemId.',
+        },
+      },
+    },
+    playlistItemMoveRejected: {
+      id: 'unit.errors.playlistItemMoveRejected',
+      title: 'explains how to resolve a rejected playlist item move',
+      condition: 'YouTube rejected the move with a recognized reason.',
+      expectedResult: 'Returns code 3310, level info, the supplied reason and its fixed guidance.',
+      patterns: {
+        manualSort: {
+          label: 'manual ordering required',
+          condition: 'The reason is manualSortRequired.',
+          expectedResult: 'Directs the caller to set the playlist to manual order on YouTube.',
+        },
+        invalidPosition: {
+          label: 'invalid playlist position',
+          condition: 'The reason is invalidPlaylistItemPosition.',
+          expectedResult:
+            'Directs the caller to check the current playlist order and choose a valid position.',
+        },
+        itemNotFound: {
+          label: 'playlist item not found',
+          condition: 'The reason is playlistItemNotFound.',
+          expectedResult: 'Directs the caller to list the items and check the playlistItemId.',
+        },
+      },
+    },
+    playlistItemMoveTargetInvalid: {
+      id: 'unit.errors.playlistItemMoveTargetInvalid',
+      title: 'explains why a move target failed its checks before dispatch',
+      condition: 'The requested position or playlist item failed the move checks.',
+      expectedResult: 'Returns code 3311, level info, the supplied params and public guidance.',
+      patterns: {
+        empty: {
+          label: 'empty playlist',
+          condition: 'The ownership check reports zero entries.',
+          expectedResult: 'Explains that the playlist contains no item to move.',
+        },
+        outOfRange: {
+          label: 'position beyond the end of a playlist',
+          condition: 'The playlist contains five entries and the destination exceeds that count.',
+          expectedResult: 'Gives the valid one-based range from 1 to 5.',
+        },
+        missing: {
+          label: 'missing playlist item',
+          condition: 'The lookup returns no playlist item.',
+          expectedResult: 'Directs the caller to list the items and check the playlistItemId.',
+        },
+        differentPlaylist: {
+          label: 'item in a different playlist',
+          condition: 'The returned item belongs to a different playlist.',
+          expectedResult: 'Directs the caller to choose an item from the target playlist.',
+        },
+      },
+    },
     uniqueCodes: {
       id: 'unit.errors.uniqueCodes',
       title: 'assigns a distinct public code to every error classification',

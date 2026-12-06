@@ -60,6 +60,30 @@ export const errorParamsSuite = {
       expectedResult:
         'Both signatures accept only the three missing input reasons and exclude errors caused by invalid playlist data.',
     },
+    playlistMoveRejectionParameters: {
+      id: 'unit.error-params.playlistMoveRejectionParameters',
+      title: 'requires a recognized reason for a rejected playlist item move',
+      condition:
+        'The constructor and failure signatures receive each move reason, missing parameters, or an unsupported reason.',
+      expectedResult:
+        'Both signatures require manualSortRequired, invalidPlaylistItemPosition, or playlistItemNotFound.',
+    },
+    playlistMoveTargetParameters: {
+      id: 'unit.error-params.playlistMoveTargetParameters',
+      title: 'requires the item count only for an out-of-range destination',
+      condition:
+        'The constructor and failure signatures receive range and membership reasons with a matching or mismatched itemCount, an unknown reason, or missing parameters.',
+      expectedResult:
+        'Both signatures require a numeric itemCount for positionOutOfRange and forbid the field for notFound and differentPlaylist.',
+    },
+    playlistWriteUnconfirmedParameters: {
+      id: 'unit.error-params.playlistWriteUnconfirmedParameters',
+      title: 'requires a supported target for an unconfirmed playlist write',
+      condition:
+        'The constructor and failure signatures receive a playlist collection, target playlist, or moved item as the target, omit it, or supply an invalid value.',
+      expectedResult:
+        'Both signatures accept exactly the three write targets and require the target parameter.',
+    },
     httpConfigurationParameters: {
       id: 'unit.error-params.httpConfigurationParameters',
       title: 'requires one of the three HTTP configuration field names',

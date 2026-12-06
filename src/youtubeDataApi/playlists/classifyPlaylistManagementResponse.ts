@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { YoutubeApiTransportResult } from '#src/youtubeDataApi/sendYoutubeApiRequest'
 
 import type { PlaylistTextFields, PlaylistUpdateText } from './buildPlaylistUpdateText.ts'
+import type { PlaylistItemForMove } from './fetchPlaylistItemForMove.ts'
 import { matchesPlaylistUpdateText } from './matchesPlaylistUpdateText.ts'
 
 /** The resource sent to playlists.update, including values preserved from the original playlist. */
@@ -20,6 +21,10 @@ export interface PlaylistUpdateBody {
 export type PlaylistManagementOperation =
   | { readonly method: 'playlistItems.delete' | 'playlists.delete' }
   | {
+      readonly method: 'playlistItems.update'
+      readonly body: PlaylistItemForMove & { readonly snippet: { readonly position: number } }
+    }
+  | {
       readonly method: 'playlists.update'
       readonly body: PlaylistUpdateBody
       readonly edits?: PlaylistTextFields
@@ -32,6 +37,7 @@ export type PlaylistManagementOutcome =
   | { readonly kind: 'removed' }
   | { readonly kind: 'deleted' }
   | { readonly kind: 'updated' }
+  | { readonly kind: 'moved'; readonly playlistPosition: number }
   | {
       readonly kind: 'rejected'
       readonly method: PlaylistManagementOperation['method']
@@ -64,6 +70,25 @@ const updatedPlaylistSchema = z.object({
 const updatedStatusSchema = z.object({
   privacyStatus: z.string(),
   podcastStatus: z.unknown().optional(),
+})
+
+/**
+ * Reads the item ID, containing playlist, and zero-based position returned after a move.
+ *
+ * @example
+ * ```ts
+ * movedPlaylistItemSchema.parse({ id: 'item-B', snippet: { playlistId: 'PLstudy', position: 1 } })
+ * ```
+ */
+const movedPlaylistItemSchema = z.object({
+  id: z.string().min(1),
+  snippet: z.object({
+    playlistId: z.string().min(1),
+    position: z
+      .int()
+      .nonnegative()
+      .max(Number.MAX_SAFE_INTEGER - 1),
+  }),
 })
 
 /**
@@ -100,27 +125,43 @@ const matchesPlaylistUpdate = (
 }
 
 /**
- * Classifies the response to a single playlist update or deletion after dispatch.
+ * Classifies one dispatched update or deletion of a playlist or playlist item.
  *
  * @param operation - Method sent to YouTube, with the submitted body for an update.
  * @param response - Observation returned by sendYoutubeApiRequest for that call.
- * @returns The confirmed change, an HTTP rejection for error mapping, or an unconfirmed outcome.
+ * @returns The confirmed change (including the one-based position for a move), an HTTP rejection,
+ * or an unconfirmed outcome.
  */
 export const classifyPlaylistManagementResponse = (
   operation: PlaylistManagementOperation,
   response: YoutubeApiTransportResult,
 ): PlaylistManagementOutcome => {
   const { method } = operation
-  if (response.kind === 'noContent' && method !== 'playlists.update') {
-    return method === 'playlistItems.delete' ? { kind: 'removed' } : { kind: 'deleted' }
+  if (response.kind === 'noContent') {
+    if (method === 'playlistItems.delete') {
+      return { kind: 'removed' }
+    }
+    if (method === 'playlists.delete') {
+      return { kind: 'deleted' }
+    }
+    return { kind: 'unconfirmed', method }
   }
-  if (
-    method === 'playlists.update' &&
-    response.kind === 'response' &&
-    response.status === 200 &&
-    matchesPlaylistUpdate(operation, response.body)
-  ) {
-    return { kind: 'updated' }
+  if (response.kind === 'response' && response.status === 200) {
+    if (method === 'playlists.update' && matchesPlaylistUpdate(operation, response.body)) {
+      return { kind: 'updated' }
+    }
+    if (method === 'playlistItems.update') {
+      const parsed = movedPlaylistItemSchema.safeParse(response.body)
+      const sent = operation.body
+      if (
+        parsed.success &&
+        parsed.data.id === sent.id &&
+        parsed.data.snippet.playlistId === sent.snippet.playlistId &&
+        parsed.data.snippet.position === sent.snippet.position
+      ) {
+        return { kind: 'moved', playlistPosition: parsed.data.snippet.position + 1 }
+      }
+    }
   }
 
   if (response.kind !== 'requestError') {

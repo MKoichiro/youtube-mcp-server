@@ -37,6 +37,7 @@ import { registerListMyLikedVideosSuite } from './integration/tools/listMyLikedV
 import { registerListMyPlaylistsSuite } from './integration/tools/listMyPlaylists/registerListMyPlaylists.ts'
 import { listMatchingPlaylistItemsSuite } from './integration/tools/listPlaylistItems/listMatchingPlaylistItems.ts'
 import { registerListPlaylistItemsSuite } from './integration/tools/listPlaylistItems/registerListPlaylistItems.ts'
+import { handleMovePlaylistItemSuite } from './integration/tools/movePlaylistItem/handleMovePlaylistItem.ts'
 import { playlistPaginationSuite } from './integration/tools/playlistPagination/playlistPagination.ts'
 import { registerToolCancellationSuite } from './integration/tools/registerToolCancellation.ts'
 import { handleRemoveVideosFromPlaylistSuite } from './integration/tools/removeVideosFromPlaylist/handleRemoveVideosFromPlaylist.ts'
@@ -55,6 +56,7 @@ import { fetchChannelPlaylistsPageSuite } from './integration/youtubeDataApi/pla
 import { fetchPlaylistForUpdateSuite } from './integration/youtubeDataApi/playlists/fetchPlaylistForUpdate.ts'
 import { fetchPlaylistItemMembershipPageSuite } from './integration/youtubeDataApi/playlists/fetchPlaylistItemMembershipPage.ts'
 import { findPlaylistItemIdsInPlaylistSuite } from './integration/youtubeDataApi/playlists/findPlaylistItemIdsInPlaylist.ts'
+import { movePlaylistItemSuite } from './integration/youtubeDataApi/playlists/movePlaylistItem.ts'
 import { removePlaylistItemSuite } from './integration/youtubeDataApi/playlists/removePlaylistItem.ts'
 import { playlistInsertHttpSuite } from './integration/youtubeDataApi/playlists/sendPlaylistInsert.ts'
 import { updatePlaylistSuite } from './integration/youtubeDataApi/playlists/updatePlaylist.ts'
@@ -92,6 +94,7 @@ export const integrationCases = {
   handleListMyLikedVideos: handleListMyLikedVideosSuite,
   listMatchingPlaylistItems: listMatchingPlaylistItemsSuite,
   handleDeletePlaylist: handleDeletePlaylistSuite,
+  handleMovePlaylistItem: handleMovePlaylistItemSuite,
   handleRemoveVideosFromPlaylist: handleRemoveVideosFromPlaylistSuite,
   handleUpdatePlaylist: handleUpdatePlaylistSuite,
   registerAddVideosToPlaylist: registerAddVideosToPlaylistSuite,
@@ -120,6 +123,7 @@ export const integrationCases = {
   fetchPlaylistForUpdate: fetchPlaylistForUpdateSuite,
   fetchPlaylistItemMembershipPage: fetchPlaylistItemMembershipPageSuite,
   findPlaylistItemIdsInPlaylist: findPlaylistItemIdsInPlaylistSuite,
+  movePlaylistItem: movePlaylistItemSuite,
   removePlaylistItem: removePlaylistItemSuite,
   playlistInsertHttp: playlistInsertHttpSuite,
   updatePlaylist: updatePlaylistSuite,

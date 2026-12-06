@@ -901,6 +901,93 @@ describe('AppError', () => {
     expect(error.params).toStrictEqual({ reason })
   })
 
+  it.each(
+    caseRows(cases.playlistWriteUnconfirmed, {
+      playlists: {
+        target: 'your playlists',
+        message:
+          'The write may have taken effect. Check your playlists on YouTube before deciding whether to try again.',
+      },
+      playlist: {
+        target: 'the target playlist',
+        message:
+          'The write may have taken effect. Check the target playlist on YouTube before deciding whether to try again.',
+      },
+      movedItem: {
+        target: 'the moved playlist item',
+        message:
+          'The move may have taken effect. Use list-playlist-items to check the current position of the same playlistItemId before deciding whether to try again.',
+      },
+    } as const),
+  )('$name', ({ data: { target, message } }) => {
+    const error = new AppError('PLAYLIST_WRITE_UNCONFIRMED', { params: { target } })
+
+    expect(error.name).toBe('PLAYLIST_WRITE_UNCONFIRMED')
+    expect(error.code).toBe(3304)
+    expect(error.level).toBe('warn')
+    expect(error.message).toBe(message)
+    expect(error.params).toStrictEqual({ target })
+  })
+
+  it.each(
+    caseRows(cases.playlistItemMoveRejected, {
+      manualSort: {
+        reason: 'manualSortRequired',
+        message:
+          'YouTube requires manual ordering for this move. Set the playlist to manual order on YouTube before moving the item.',
+      },
+      invalidPosition: {
+        reason: 'invalidPlaylistItemPosition',
+        message:
+          'YouTube rejected the requested position. Use list-playlist-items to check the current playlist order and choose a valid position.',
+      },
+      itemNotFound: {
+        reason: 'playlistItemNotFound',
+        message:
+          'YouTube could not find the playlist item when the move was requested. Use list-playlist-items to check the playlistItemId.',
+      },
+    } as const),
+  )('$name', ({ data: { reason, message } }) => {
+    const error = new AppError('PLAYLIST_ITEM_MOVE_REJECTED', { params: { reason } })
+
+    expect(error.name).toBe('PLAYLIST_ITEM_MOVE_REJECTED')
+    expect(error.code).toBe(3310)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(message)
+    expect(error.params).toStrictEqual({ reason })
+  })
+
+  it.each(
+    caseRows(cases.playlistItemMoveTargetInvalid, {
+      empty: {
+        params: { reason: 'positionOutOfRange', itemCount: 0 },
+        message: 'The playlist is empty. There is no item to move.',
+      },
+      outOfRange: {
+        params: { reason: 'positionOutOfRange', itemCount: 5 },
+        message: 'Choose a playlistPosition from 1 to 5.',
+      },
+      missing: {
+        params: { reason: 'notFound' },
+        message:
+          'The playlist item was not found. Use list-playlist-items to check the playlistItemId.',
+      },
+      differentPlaylist: {
+        params: { reason: 'differentPlaylist' },
+        message:
+          'The item belongs to a different playlist. Use list-playlist-items on the target playlist to choose a playlistItemId.',
+      },
+    } as const),
+  )('$name', ({ data: { params, message } }) => {
+    const error = new AppError('PLAYLIST_ITEM_MOVE_TARGET_INVALID', { params })
+
+    expect(error.name).toBe('PLAYLIST_ITEM_MOVE_TARGET_INVALID')
+    expect(error.code).toBe(3311)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(message)
+    expect(error.params).toStrictEqual(params)
+  })
+
   it(caseTitle(cases.uniqueCodes), () => {
     const codes = Object.values(errorConfigs).map(({ code }) => code)
 

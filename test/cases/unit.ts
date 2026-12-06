@@ -69,6 +69,7 @@ import { addVideosToPlaylistOutputSchemaSuite } from './unit/tools/addVideosToPl
 import { handleCreatePlaylistSuite } from './unit/tools/createPlaylist/handleCreatePlaylist.ts'
 import { createPlaylistInputSchemaSuite } from './unit/tools/createPlaylist/schema/inputSchema.ts'
 import { createPlaylistOutputSchemaSuite } from './unit/tools/createPlaylist/schema/structuredContentSchema.ts'
+import { createPlaylistItemIdSchemaSuite } from './unit/tools/createPlaylistItemIdSchema.ts'
 import { createToolDependenciesSuite } from './unit/tools/createToolDependencies.ts'
 import { handleDeletePlaylistSuite } from './unit/tools/deletePlaylist/handleDeletePlaylist.ts'
 import { deletePlaylistInputSchemaSuite } from './unit/tools/deletePlaylist/schema/inputSchema.ts'
@@ -106,6 +107,9 @@ import { listMatchingPlaylistItemsSuite } from './unit/tools/listPlaylistItems/l
 import { resolvePlaylistMatchRequestSuite } from './unit/tools/listPlaylistItems/resolvePlaylistMatchRequest.ts'
 import { listPlaylistItemsInputSchemaSuite } from './unit/tools/listPlaylistItems/schema/inputSchema.ts'
 import { listPlaylistItemsOutputSchemaSuite } from './unit/tools/listPlaylistItems/schema/structuredContentSchema.ts'
+import { handleMovePlaylistItemSuite } from './unit/tools/movePlaylistItem/handleMovePlaylistItem.ts'
+import { movePlaylistItemInputSchemaSuite } from './unit/tools/movePlaylistItem/schema/inputSchema.ts'
+import { movePlaylistItemOutputSchemaSuite } from './unit/tools/movePlaylistItem/schema/structuredContentSchema.ts'
 import { buildPlaylistPagesSuite } from './unit/tools/playlistPagination/buildPlaylistPages.ts'
 import { playlistCursorCodecSuite } from './unit/tools/playlistPagination/playlistCursorCodec.ts'
 import { resolvePlaylistPageRequestSuite } from './unit/tools/playlistPagination/resolvePlaylistPageRequest.ts'
@@ -138,11 +142,14 @@ import { fetchOwnedPlaylistIdsPageSuite } from './unit/youtubeDataApi/playlists/
 import { fetchPlaylistForUpdateSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistForUpdate.ts'
 import { fetchPlaylistItemCandidatesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemCandidates.ts'
 import { fetchPlaylistItemCandidatesPageSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemCandidatesPage.ts'
+import { fetchPlaylistItemForMoveSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemForMove.ts'
 import { fetchPlaylistItemMembershipPageSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemMembershipPage.ts'
 import { fetchPlaylistPagesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistPages.ts'
+import { findOwnedPlaylistSuite } from './unit/youtubeDataApi/playlists/findOwnedPlaylist.ts'
 import { findPlaylistItemIdsInPlaylistSuite } from './unit/youtubeDataApi/playlists/findPlaylistItemIdsInPlaylist.ts'
 import { isPlaylistOwnedByChannelSuite } from './unit/youtubeDataApi/playlists/isPlaylistOwnedByChannel.ts'
 import { matchesPlaylistUpdateTextSuite } from './unit/youtubeDataApi/playlists/matchesPlaylistUpdateText.ts'
+import { movePlaylistItemSuite } from './unit/youtubeDataApi/playlists/movePlaylistItem.ts'
 import { parseChannelPlaylistRowSuite } from './unit/youtubeDataApi/playlists/parseChannelPlaylistRow.ts'
 import { parseChannelPlaylistsResponseSuite } from './unit/youtubeDataApi/playlists/parseChannelPlaylistsResponse.ts'
 import { parsePlaylistForUpdateSuite } from './unit/youtubeDataApi/playlists/parsePlaylistForUpdate.ts'
@@ -252,12 +259,16 @@ export const unitCases = {
   handleCreatePlaylist: handleCreatePlaylistSuite,
   createPlaylistInputSchema: createPlaylistInputSchemaSuite,
   createPlaylistOutputSchema: createPlaylistOutputSchemaSuite,
+  createPlaylistItemIdSchema: createPlaylistItemIdSchemaSuite,
   createToolDependencies: createToolDependenciesSuite,
   handleDeletePlaylist: handleDeletePlaylistSuite,
   deletePlaylistInputSchema: deletePlaylistInputSchemaSuite,
   deletePlaylistOutputSchema: deletePlaylistOutputSchemaSuite,
   getToolRequestSignal: getToolRequestSignalSuite,
   languageTagSchema: languageTagSchemaSuite,
+  handleMovePlaylistItem: handleMovePlaylistItemSuite,
+  movePlaylistItemInputSchema: movePlaylistItemInputSchemaSuite,
+  movePlaylistItemOutputSchema: movePlaylistItemOutputSchemaSuite,
   registerTools: registerToolsSuite,
   handleRemoveVideosFromPlaylist: handleRemoveVideosFromPlaylistSuite,
   removeVideosFromPlaylistInputSchema: removeVideosFromPlaylistInputSchemaSuite,
@@ -309,11 +320,14 @@ export const unitCases = {
   fetchPlaylistForUpdate: fetchPlaylistForUpdateSuite,
   fetchPlaylistItemCandidates: fetchPlaylistItemCandidatesSuite,
   fetchPlaylistItemCandidatesPage: fetchPlaylistItemCandidatesPageSuite,
+  fetchPlaylistItemForMove: fetchPlaylistItemForMoveSuite,
   fetchPlaylistItemMembershipPage: fetchPlaylistItemMembershipPageSuite,
   fetchPlaylistPages: fetchPlaylistPagesSuite,
+  findOwnedPlaylist: findOwnedPlaylistSuite,
   findPlaylistItemIdsInPlaylist: findPlaylistItemIdsInPlaylistSuite,
   isPlaylistOwnedByChannel: isPlaylistOwnedByChannelSuite,
   matchesPlaylistUpdateText: matchesPlaylistUpdateTextSuite,
+  movePlaylistItem: movePlaylistItemSuite,
   parseChannelPlaylistRow: parseChannelPlaylistRowSuite,
   parseChannelPlaylistsResponse: parseChannelPlaylistsResponseSuite,
   parsePlaylistForUpdate: parsePlaylistForUpdateSuite,

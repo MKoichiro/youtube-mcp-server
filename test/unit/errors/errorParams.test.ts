@@ -189,6 +189,68 @@ describe('Application error parameter types', () => {
     expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
   })
 
+  it(caseTitle(cases.playlistMoveRejectionParameters), () => {
+    type Name = 'PLAYLIST_ITEM_MOVE_REJECTED'
+    type Reason = 'manualSortRequired' | 'invalidPlaylistItemPosition' | 'playlistItemNotFound'
+    type ValidArgs = [Name, { params: { reason: Reason } }]
+    type InvalidArgs =
+      | [Name]
+      | [Name, { params: Record<string, never> }]
+      | [Name, { params: { reason: 'playlistOperationUnsupported' } }]
+      | [Name, { params: { reason: string } }]
+      | [Name, { params: { reason: null } }]
+      | [Name, { params: { reason: undefined } }]
+
+    expectTypeOf<AppErrorOptions<Name>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params: { readonly reason: Reason } }
+    >()
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+  })
+
+  it(caseTitle(cases.playlistMoveTargetParameters), () => {
+    type Name = 'PLAYLIST_ITEM_MOVE_TARGET_INVALID'
+    type MembershipReason = 'notFound' | 'differentPlaylist'
+    type ValidArgs =
+      | [Name, { params: { reason: 'positionOutOfRange'; itemCount: number } }]
+      | [Name, { params: { reason: MembershipReason } }]
+    type InvalidArgs =
+      | [Name]
+      | [Name, { params: Record<string, never> }]
+      | [Name, { params: { reason: 'positionOutOfRange' } }]
+      | [Name, { params: { reason: 'positionOutOfRange'; itemCount: string } }]
+      | [Name, { params: { reason: MembershipReason; itemCount: number } }]
+      | [Name, { params: { reason: MembershipReason; itemCount: undefined } }]
+      | [Name, { params: { reason: 'playlistItemNotFound' } }]
+
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+  })
+
+  it(caseTitle(cases.playlistWriteUnconfirmedParameters), () => {
+    type Name = 'PLAYLIST_WRITE_UNCONFIRMED'
+    type Target = 'your playlists' | 'the target playlist' | 'the moved playlist item'
+    type ValidArgs = [Name, { params: { target: Target } }]
+    type InvalidArgs =
+      | [Name]
+      | [Name, { params: Record<string, never> }]
+      | [Name, { params: { target: string } }]
+      | [Name, { params: { target: null } }]
+      | [Name, { params: { target: undefined } }]
+
+    expectTypeOf<AppErrorOptions<Name>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params: { readonly target: Target } }
+    >()
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+  })
+
   it(caseTitle(cases.httpConfigurationParameters), () => {
     type ValidArgs =
       | ['CONFIG_INVALID_HTTP_CONFIG', { params: { fieldName: 'HTTP_PORT' } }]

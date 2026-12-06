@@ -21,6 +21,43 @@ const ownedPlaylistIdsPageSchema = z.object({
 })
 
 /**
+ * Reads playlist IDs and the item counts used to check move destinations.
+ *
+ * @example
+ * ```json
+ * { "items": [{ "id": "PL123", "contentDetails": { "itemCount": 0 } }] }
+ * ```
+ */
+const ownedPlaylistCountsPageSchema = ownedPlaylistIdsPageSchema.extend({
+  items: z.array(
+    z.object({
+      id: z.string().regex(PLAYLIST_ID_REGEX),
+      contentDetails: z.object({ itemCount: z.int().nonnegative() }),
+    }),
+  ),
+})
+
+type OwnedPlaylistIdsPage = z.output<typeof ownedPlaylistIdsPageSchema>
+type OwnedPlaylistCountsPage = z.output<typeof ownedPlaylistCountsPageSchema>
+
+/**
+ * Reads one page of owned playlists with the number of items in each playlist.
+ *
+ * @param pageToken - Token from the preceding page, or undefined for the first page.
+ * @param youtubeClient - OAuth client for the selected channel.
+ * @param signal - Cancels the request and the response-body read.
+ * @param detail - Requests the item count needed to check a move destination.
+ * @returns A promise resolving to IDs with validated counts, or a retrieval or validation failure.
+ * @throws Rejects with the signal's reason on cancellation.
+ */
+export function fetchOwnedPlaylistIdsPage(
+  pageToken: string | undefined,
+  youtubeClient: youtube_v3.Youtube,
+  signal: AbortSignal,
+  detail: 'itemCount',
+): Promise<Result<OwnedPlaylistCountsPage>>
+
+/**
  * Reads one page of user-created playlist IDs using the selected channel's authorization.
  *
  * @param pageToken - Token from the preceding page, or undefined to read the first page.
@@ -30,18 +67,43 @@ const ownedPlaylistIdsPageSchema = z.object({
  * An absent or null nextPageToken marks the last page.
  * @throws Rejects with the signal's reason on cancellation.
  */
-export const fetchOwnedPlaylistIdsPage = async (
+export function fetchOwnedPlaylistIdsPage(
   pageToken: string | undefined,
   youtubeClient: youtube_v3.Youtube,
   signal: AbortSignal,
-): Promise<Result<z.output<typeof ownedPlaylistIdsPageSchema>>> => {
+): Promise<Result<OwnedPlaylistIdsPage>>
+
+/**
+ * Selects the YouTube fields and response schema for one page of the ownership search.
+ *
+ * @param pageToken - Token from the preceding page, or undefined for the first page.
+ * @param youtubeClient - OAuth client for the selected channel.
+ * @param signal - Cancels the request and the response-body read.
+ * @param detail - Requests item counts when supplied. Omit to read only playlist IDs.
+ * @returns A promise resolving to the requested page, or a retrieval or validation failure.
+ * @throws Rejects with the signal's reason on cancellation.
+ */
+export async function fetchOwnedPlaylistIdsPage(
+  pageToken: string | undefined,
+  youtubeClient: youtube_v3.Youtube,
+  signal: AbortSignal,
+  detail?: 'itemCount',
+): Promise<Result<OwnedPlaylistIdsPage | OwnedPlaylistCountsPage>> {
+  const projection =
+    detail === 'itemCount'
+      ? {
+          part: ['id', 'contentDetails'],
+          fields: 'nextPageToken,items(id,contentDetails/itemCount)',
+          schema: ownedPlaylistCountsPageSchema,
+        }
+      : { part: ['id'], fields: 'nextPageToken,items(id)', schema: ownedPlaylistIdsPageSchema }
   const response = await requestYoutubeApi(
     (options) =>
       youtubeClient.playlists.list(
         {
           mine: true,
-          part: ['id'],
-          fields: 'nextPageToken,items(id)',
+          part: projection.part,
+          fields: projection.fields,
           maxResults: 50,
           ...(pageToken === undefined ? {} : { pageToken }),
         },
@@ -59,7 +121,7 @@ export const fetchOwnedPlaylistIdsPage = async (
     return response
   }
 
-  const parsed = ownedPlaylistIdsPageSchema.safeParse(response.data)
+  const parsed = projection.schema.safeParse(response.data)
   if (!parsed.success) {
     return failure(EN.YOUTUBE_RESPONSE_INVALID, {
       params: { details: formatValidationIssues(parsed.error) },

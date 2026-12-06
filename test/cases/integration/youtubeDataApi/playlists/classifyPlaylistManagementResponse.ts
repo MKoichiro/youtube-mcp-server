@@ -46,6 +46,83 @@ export const classifyPlaylistManagementResponseSuite = {
         },
       },
     },
+    move: {
+      id: 'integration.classifyPlaylistManagementResponse.move',
+      title: 'classifies the response to one playlist item move',
+      condition:
+        'The SDK sends a single PUT with the item, its playlist, its video reference and the new position.',
+      expectedResult:
+        'Classifies the response after one PUT to playlistItems with part=snippet. Failures carry operation scope and a public error.',
+      patterns: {
+        matching: {
+          label: 'confirmed second position',
+          condition:
+            'HTTP 200 supplies the matching item ID, playlist ID and zero-based position 1.',
+          expectedResult: 'Returns moved with one-based playlistPosition 2.',
+        },
+        differentItem: {
+          label: 'different occurrence of the same video',
+          condition:
+            'HTTP 200 returns the same video reference, playlist and position with another item ID.',
+          expectedResult:
+            'Returns unconfirmed and operation error 3304 with guidance to check the same playlist item.',
+        },
+        differentPlaylist: {
+          label: 'different playlist',
+          condition: 'HTTP 200 returns the expected item ID and position in another playlist.',
+          expectedResult:
+            'Returns unconfirmed and operation error 3304 with guidance to check the same playlist item.',
+        },
+        differentPosition: {
+          label: 'different position',
+          condition: 'HTTP 200 returns the expected item and playlist at zero-based position 0.',
+          expectedResult:
+            'Returns unconfirmed and operation error 3304 with guidance to check the same playlist item.',
+        },
+        noContent: {
+          label: 'no response body',
+          condition: 'The endpoint returns HTTP 204.',
+          expectedResult:
+            'Returns unconfirmed and operation error 3304 with guidance to check the same playlist item.',
+        },
+        malformedSuccess: {
+          label: 'invalid success JSON',
+          condition: 'HTTP 200 contains an incomplete JSON object.',
+          expectedResult:
+            'Returns unconfirmed and operation error 3304 with guidance to check the same playlist item.',
+        },
+        rejected: {
+          label: 'manual ordering required',
+          condition: 'HTTP 400 contains the manualSortRequired error.',
+          expectedResult:
+            'Returns rejected with the parsed body and operation error 3310 with guidance to set manual order.',
+        },
+        missingItem: {
+          label: 'missing item identified by ErrorInfo',
+          condition: 'HTTP 404 identifies playlistItemNotFound in a Google ErrorInfo detail.',
+          expectedResult:
+            'Returns rejected with the parsed body and operation error 3310 with guidance to check the playlistItemId.',
+        },
+        malformedRejection: {
+          label: 'invalid rejection JSON',
+          condition: 'HTTP 400 contains an incomplete JSON object.',
+          expectedResult:
+            'Returns rejected with an undefined body and operation error 3003 carrying HTTP 400.',
+        },
+        requestTimeout: {
+          label: 'request timeout',
+          condition: 'HTTP 408 contains the same error body as the HTTP 400 rejection.',
+          expectedResult:
+            'Returns unconfirmed and operation error 3304 with guidance to check the same playlist item.',
+        },
+        serverFailure: {
+          label: 'server failure with a matching item',
+          condition: 'HTTP 503 contains the item and position expected on success.',
+          expectedResult:
+            'Returns unconfirmed and operation error 3304 with guidance to check the same playlist item.',
+        },
+      },
+    },
     update: {
       id: 'integration.classifyPlaylistManagementResponse.update',
       title: 'classifies an update using its HTTP response and the submitted playlist',

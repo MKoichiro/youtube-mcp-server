@@ -73,6 +73,90 @@ describe('fetchOwnedPlaylistIdsPage', () => {
   })
 
   it.each(
+    caseRows(cases.countRequest, {
+      first: { token: undefined, count: 0, nextPageToken: continuation },
+      next: { token: continuation, count: 5, nextPageToken: null },
+    }),
+  )('$name', async ({ data: { token, count, nextPageToken } }) => {
+    const item = { id: 'PLstudy', contentDetails: { itemCount: count } }
+    send.mockResolvedValueOnce(
+      Response.json({ items: [{ ...item, snippet: { title: 'extra' } }], nextPageToken }),
+    )
+    const signal = new AbortController().signal
+    const result = await fetchOwnedPlaylistIdsPage(token, client, signal, 'itemCount')
+
+    expect(result).toStrictEqual(success({ items: [item], nextPageToken }))
+    expect(requestApi).toHaveBeenCalledExactlyOnceWith(expect.any(Function), signal, {
+      method: 'playlists.list',
+      authMethod: 'oauth',
+      hasPageToken: token !== undefined,
+    })
+    expect(send).toHaveBeenCalledTimes(1)
+    const [url, options] = send.mock.calls[0]!
+    const target = new URL(url instanceof Request ? url.url : url)
+    expect(target.pathname).toBe('/youtube/v3/playlists')
+    expect(target.searchParams.getAll('part')).toStrictEqual(['id', 'contentDetails'])
+    target.searchParams.delete('part')
+    expect(Object.fromEntries(target.searchParams)).toStrictEqual({
+      mine: 'true',
+      fields: 'nextPageToken,items(id,contentDetails/itemCount)',
+      maxResults: '50',
+      ...(token === undefined ? {} : { pageToken: token }),
+    })
+    expect(options?.method).toBe('GET')
+    expect(new Headers(options?.headers).get('authorization')).toBe('Bearer example-token')
+  })
+
+  it.each(
+    caseRows(cases.invalidCount, {
+      missingDetails: { item: {}, path: '$.items.1.contentDetails' },
+      nullDetails: { item: { contentDetails: null }, path: '$.items.1.contentDetails' },
+      missingCount: { item: { contentDetails: {} }, path: '$.items.1.contentDetails.itemCount' },
+      nullCount: {
+        item: { contentDetails: { itemCount: null } },
+        path: '$.items.1.contentDetails.itemCount',
+      },
+      stringCount: {
+        item: { contentDetails: { itemCount: '5' } },
+        path: '$.items.1.contentDetails.itemCount',
+      },
+      negative: {
+        item: { contentDetails: { itemCount: -1 } },
+        path: '$.items.1.contentDetails.itemCount',
+      },
+      fractional: {
+        item: { contentDetails: { itemCount: 1.5 } },
+        path: '$.items.1.contentDetails.itemCount',
+      },
+      unsafe: {
+        item: { contentDetails: { itemCount: Number.MAX_SAFE_INTEGER + 1 } },
+        path: '$.items.1.contentDetails.itemCount',
+      },
+    }),
+  )('$name', async ({ data: { item, path } }) => {
+    send.mockResolvedValueOnce(
+      Response.json({
+        items: [
+          { id: 'one', contentDetails: { itemCount: 0 } },
+          { id: 'two', ...item },
+        ],
+      }),
+    )
+    const result = await fetchOwnedPlaylistIdsPage(
+      undefined,
+      client,
+      new AbortController().signal,
+      'itemCount',
+    )
+
+    const error = expectFailureResult(result)
+    expect(error.name).toBe(EN.YOUTUBE_RESPONSE_INVALID)
+    expect(error.code).toBe(3006)
+    expect(error.params.details).toMatchObject([{ path }])
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(
     caseRows(cases.invalid, {
       noItems: { page: {}, path: '$.items' },
       missingId: { page: { items: [{ id: 'one' }, {}] }, path: '$.items.1.id' },

@@ -21,6 +21,75 @@ export const classifyPlaylistManagementResponseSuite = {
         },
       },
     },
+    moved: {
+      id: 'unit.classifyPlaylistManagementResponse.moved',
+      title: 'reports the verified position counted from one',
+      condition: 'A parsed HTTP 200 response identifies the submitted item, playlist and position.',
+      expectedResult: 'Returns moved and the one-based playlistPosition.',
+      patterns: {
+        first: { label: 'first place', condition: 'The zero-based position is zero.' },
+        second: {
+          label: 'second place',
+          condition: 'The response confirms position one and omits the video reference.',
+        },
+        largest: {
+          label: 'largest safe one-based position',
+          condition: 'The zero-based position is one below the largest safe integer.',
+        },
+      },
+    },
+    unverifiedMove: {
+      id: 'unit.classifyPlaylistManagementResponse.unverifiedMove',
+      title: 'requires the submitted occurrence, playlist and position to match',
+      condition: 'YouTube returns HTTP 200 to playlistItems.update.',
+      expectedResult: 'Returns only unconfirmed and the playlistItems.update method.',
+      patterns: {
+        otherOccurrence: {
+          label: 'another occurrence of the same video',
+          condition: 'Only the item ID differs. The video reference, playlist and position match.',
+        },
+        otherPlaylist: {
+          label: 'other playlist',
+          condition: 'Only the containing playlist ID differs.',
+        },
+        otherPosition: {
+          label: 'other position',
+          condition: 'Only the zero-based position differs.',
+        },
+        missingItem: {
+          label: 'missing item ID',
+          condition: 'The response contains only the matching snippet.',
+        },
+        missingPlaylist: {
+          label: 'missing playlist ID',
+          condition: 'The snippet contains only the matching position.',
+        },
+        missingPosition: {
+          label: 'missing position',
+          condition: 'The snippet contains only the matching playlist ID.',
+        },
+        stringPosition: {
+          label: 'position as a string',
+          condition: 'The response supplies the position as numeric text.',
+        },
+        nullBody: { label: 'null body', condition: 'YouTube returns JSON null.' },
+      },
+    },
+    invalidMovePosition: {
+      id: 'unit.classifyPlaylistManagementResponse.invalidMovePosition',
+      title: 'requires a position that can be converted to a one-based safe integer',
+      condition:
+        'The parsed HTTP 200 response echoes the same numeric position as the submitted move.',
+      expectedResult: 'Returns unconfirmed for playlistItems.update even though the numbers match.',
+      patterns: {
+        negative: { label: 'negative', condition: 'The zero-based position is minus one.' },
+        fractional: { label: 'fractional', condition: 'The position is between two integers.' },
+        overflow: {
+          label: 'one-based overflow',
+          condition: 'Adding one would exceed the largest safe integer.',
+        },
+      },
+    },
     updated: {
       id: 'unit.classifyPlaylistManagementResponse.updated',
       title: 'confirms the ID and values sent in the update',
@@ -180,6 +249,14 @@ export const classifyPlaylistManagementResponseSuite = {
       expectedResult:
         'Returns rejected with method, status and parsed body, or an explicitly undefined body when unreadable.',
       patterns: {
+        moveMissingItem: {
+          label: 'missing item during move',
+          condition: 'The move receives HTTP 404 with the playlistItemNotFound reason.',
+        },
+        moveUnreadable: {
+          label: 'move refusal with unreadable body',
+          condition: 'The move receives HTTP 400 and the transport fails to parse its body.',
+        },
         lowerBound: {
           label: 'HTTP 400',
           condition: 'The playlist update receives a 400 response with a Google error body.',
@@ -215,6 +292,26 @@ export const classifyPlaylistManagementResponseSuite = {
       expectedResult:
         'Returns only unconfirmed and the original method, with no transport cause or upstream body.',
       patterns: {
+        noContentMove: {
+          label: 'move returned HTTP 204',
+          condition: 'The move has no response body to confirm its position.',
+        },
+        unexpectedMoveStatus: {
+          label: 'move returned HTTP 201',
+          condition: 'HTTP 201 includes the matching item and position.',
+        },
+        moveRequestTimeout: {
+          label: 'move returned HTTP 408',
+          condition: 'The move receives a timeout status with a parsed body.',
+        },
+        moveServerError: {
+          label: 'move returned HTTP 503',
+          condition: 'The move receives an upstream service error.',
+        },
+        moveDisconnect: {
+          label: 'move lost connection',
+          condition: 'The move has been dispatched and the transport reports a request error.',
+        },
         noContentUpdate: {
           label: 'update returned HTTP 204',
           condition: 'The update received no response body to verify.',
