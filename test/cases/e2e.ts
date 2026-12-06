@@ -1,4 +1,5 @@
 import { authCliSuite } from './e2e/authCli.ts'
+import { commentListingsAndMoveSuite } from './e2e/commentListingsAndMove.ts'
 import { httpSuite } from './e2e/http.ts'
 import { httpShutdownSuite } from './e2e/httpShutdown.ts'
 import { playlistManagementSuite } from './e2e/playlistManagement.ts'
@@ -9,6 +10,7 @@ import type { CaseCatalog } from './types.ts'
 /** Collect end-to-end case definitions in publication order. */
 export const e2eCases = {
   authCli: authCliSuite,
+  commentListingsAndMove: commentListingsAndMoveSuite,
   http: httpSuite,
   httpShutdown: httpShutdownSuite,
   playlistManagement: playlistManagementSuite,

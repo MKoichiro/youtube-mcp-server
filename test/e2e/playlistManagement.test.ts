@@ -1,23 +1,20 @@
 import { mkdtempDisposable, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
+import type { Client } from '@modelcontextprotocol/client'
 import { assert, describe, expect, it } from 'vitest'
 
 import type { AuthStoreState } from '#src/auth/store/authStoreState'
 import { playlistManagementSuite } from '#test/cases/e2e/playlistManagement'
 import { caseRows } from '#test/cases/helpers'
-import { startHttpProcess } from '#test/fixtures/httpProcess'
 import { legacyPlaylistContinuations } from '#test/fixtures/legacyPlaylistCursors'
 import { languageScenarios } from '#test/fixtures/playlistLanguageUpdates'
 import { YTF } from '#test/fixtures/youtube'
 import { expectMcpErrorContaining, type McpToolResultLike } from '#test/helpers/mcpAssertions'
 import { expectPlaylistManagementCancellation } from '#test/helpers/playlistManagementCancellation'
+import { playlistProtocols, runPlaylistMcpScenario } from '#test/helpers/runPlaylistMcpScenario'
 
-const entrypoint = fileURLToPath(new URL('../../dist/src/index.js', import.meta.url))
 const requestOptions = { timeout: 15_000 }
 const channelId = 'UCabcdefghijklmnopqrstuv'
 const writable = {
@@ -362,80 +359,16 @@ const expectPrivateValuesOmitted = (stderr: string): void => {
 }
 
 describe('playlist management over MCP', () => {
-  it.each(
-    caseRows(playlistManagementSuite.cases.calls, {
-      stdio: 'stdio',
-      legacy: '2025-11-25',
-      modern: '2026-07-28',
-    } as const),
-  )(
+  it.each(caseRows(playlistManagementSuite.cases.calls, playlistProtocols))(
     '$name',
     async ({ data: protocol }) => {
       await using directory = await mkdtempDisposable(join(tmpdir(), 'youtube-management-e2e-'))
-      const recordPath = join(directory.path, 'record.json')
-      const requestsPath = join(directory.path, 'requests.jsonl')
-      const identity = { name: 'management-client', version: '1.0.0' }
-      if (protocol === 'stdio') {
-        const client = new Client(identity)
-        const transport = new StdioClientTransport({
-          command: process.execPath,
-          args: [
-            '--enable-source-maps',
-            '--import',
-            new URL('../fixtures/playlistGoogle.ts', import.meta.url).href,
-            entrypoint,
-          ],
-          env: {
-            LOG_LEVEL: 'debug',
-            YOUTUBE_API_KEY: YTF.API_KEY.DUMMY,
-            PLAYLIST_TEST_RECORD: recordPath,
-            PLAYLIST_TEST_REQUESTS: requestsPath,
-          },
-          stderr: 'pipe',
-        })
-        let stderr = ''
-        transport.stderr?.on('data', (chunk: Buffer) => {
-          stderr += chunk.toString()
-        })
-        try {
-          await client.connect(transport, requestOptions)
-          await exercisePlaylistManagement(client, recordPath, requestsPath)
-        } finally {
-          try {
-            await client.close()
-          } finally {
-            await transport.close()
-          }
-        }
-        expectPrivateValuesOmitted(stderr)
-        return
-      }
-
-      const server = startHttpProcess({
-        playlistRecordPath: recordPath,
-        playlistRequestsPath: requestsPath,
-      })
-      const client = new Client(identity, {
-        versionNegotiation: { mode: protocol === '2025-11-25' ? 'legacy' : { pin: protocol } },
-      })
-      try {
-        await client.connect(
-          new StreamableHTTPClientTransport(await server.endpoint()),
-          requestOptions,
-        )
-        // Check every POST after negotiation, including tools/list and tools/call.
-        await writeFile(requestsPath + '.protocol', '')
-        await exercisePlaylistManagement(client, recordPath, requestsPath)
-        const versions = (await readFile(requestsPath + '.protocol', 'utf8')).trimEnd().split('\n')
-        expect(new Set(versions)).toStrictEqual(new Set([protocol]))
-      } finally {
-        try {
-          await client.close()
-        } finally {
-          await server.dispose()
-        }
-      }
-      expectPrivateValuesOmitted(server.stderr)
+      const stderr = await runPlaylistMcpScenario(
+        protocol,
+        directory.path,
+        exercisePlaylistManagement,
+      )
+      expectPrivateValuesOmitted(stderr)
     },
     30_000,
   )
