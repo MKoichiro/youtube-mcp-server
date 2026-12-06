@@ -43,9 +43,12 @@ const publishedNames = [
   'get-video-info',
   'get-video-transcript',
   'list-channel-playlists',
+  'list-comment-replies',
+  'list-comment-threads',
   'list-my-liked-videos',
   'list-my-playlists',
   'list-playlist-items',
+  'move-playlist-item',
   'remove-videos-from-playlist',
   'update-playlist',
 ]
@@ -286,7 +289,33 @@ describe('HTTP transport', () => {
       },
       outputSchema: { type: 'object', required: ['channelId', 'playlists', 'nextCursor'] },
     })
+    expect(tools.find((tool) => tool.name === 'list-comment-threads')).toMatchObject({
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        oneOf: [{ required: ['video'] }, { required: ['channel'] }, { required: ['cursor'] }],
+      },
+      outputSchema: { type: 'object', required: ['threads', 'nextCursor'] },
+    })
+    expect(tools.find((tool) => tool.name === 'list-comment-replies')).toMatchObject({
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        if: { required: ['cursor'] },
+        then: { maxProperties: 1 },
+        else: { required: ['parentCommentId'] },
+      },
+      outputSchema: { type: 'object', required: ['parentCommentId', 'replies', 'nextCursor'] },
+    })
     const destructive = { readOnlyHint: false, destructiveHint: true }
+    expect(tools.find((tool) => tool.name === 'move-playlist-item')).toMatchObject({
+      annotations: destructive,
+      inputSchema: { required: ['playlist', 'playlistItemId', 'playlistPosition'] },
+      outputSchema: {
+        type: 'object',
+        oneOf: ['moved', 'notExecuted', 'failed', 'unconfirmed'].map((status) => ({
+          properties: { status: { const: status } },
+        })),
+      },
+    })
     expect(tools.find((tool) => tool.name === 'remove-videos-from-playlist')).toMatchObject({
       annotations: destructive,
       inputSchema: { required: ['playlist', 'playlistItemIds'] },

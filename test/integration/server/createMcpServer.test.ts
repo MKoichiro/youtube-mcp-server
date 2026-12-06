@@ -61,9 +61,12 @@ const publishedNames = [
   'get-video-info',
   'get-video-transcript',
   'list-channel-playlists',
+  'list-comment-replies',
+  'list-comment-threads',
   'list-my-liked-videos',
   'list-my-playlists',
   'list-playlist-items',
+  'move-playlist-item',
   'remove-videos-from-playlist',
   'update-playlist',
 ]
@@ -268,7 +271,32 @@ describe('createMcpServer', () => {
       },
       outputSchema: { required: ['channelId', 'playlists', 'nextCursor'] },
     })
+    expect(tools.find((tool) => tool.name === 'list-comment-threads')).toMatchObject({
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        oneOf: [{ required: ['video'] }, { required: ['channel'] }, { required: ['cursor'] }],
+      },
+      outputSchema: { required: ['threads', 'nextCursor'] },
+    })
+    expect(tools.find((tool) => tool.name === 'list-comment-replies')).toMatchObject({
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        if: { required: ['cursor'] },
+        then: { maxProperties: 1 },
+        else: { required: ['parentCommentId'] },
+      },
+      outputSchema: { required: ['parentCommentId', 'replies', 'nextCursor'] },
+    })
     const destructive = { readOnlyHint: false, destructiveHint: true }
+    expect(tools.find((tool) => tool.name === 'move-playlist-item')).toMatchObject({
+      annotations: destructive,
+      inputSchema: { required: ['playlist', 'playlistItemId', 'playlistPosition'] },
+      outputSchema: {
+        oneOf: ['moved', 'notExecuted', 'failed', 'unconfirmed'].map((status) => ({
+          properties: { status: { const: status } },
+        })),
+      },
+    })
     expect(tools.find((tool) => tool.name === 'remove-videos-from-playlist')).toMatchObject({
       annotations: destructive,
       inputSchema: {
@@ -372,6 +400,24 @@ describe('createMcpServer', () => {
         accepted: { cursor: 'invalid' },
         rejected: { cursor: 'invalid', pageSize: 1 },
         code: 2008,
+      },
+      threads: {
+        name: 'list-comment-threads',
+        accepted: { channel: 'display name', order: 'time' },
+        rejected: { channel: 'display name', order: 'relevance' },
+        code: 2009,
+      },
+      replies: {
+        name: 'list-comment-replies',
+        accepted: { cursor: 'invalid' },
+        rejected: { cursor: 'invalid', parentCommentId: 'parent-A' },
+        code: 2010,
+      },
+      move: {
+        name: 'move-playlist-item',
+        accepted: { playlist: 'invalid playlist', playlistItemId: 'item-A', playlistPosition: 1 },
+        rejected: { playlist: 'invalid playlist', playlistItemId: 'item-A', playlistPosition: 0 },
+        code: 2007,
       },
       remove: {
         name: 'remove-videos-from-playlist',
@@ -501,6 +547,12 @@ describe('createMcpServer', () => {
     caseRows(cases.playlistShutdown, {
       playlists: { name: 'list-my-playlists', arguments: {} },
       liked: { name: 'list-my-liked-videos', arguments: {} },
+      threads: { name: 'list-comment-threads', arguments: { video: YTF.VIDEO_ID.DEFAULT } },
+      replies: { name: 'list-comment-replies', arguments: { parentCommentId: 'parent-A' } },
+      move: {
+        name: 'move-playlist-item',
+        arguments: { playlist: 'PL-owned', playlistItemId: 'item-A', playlistPosition: 1 },
+      },
       create: { name: 'create-playlist', arguments: { title: 'Review' } },
       add: {
         name: 'add-videos-to-playlist',

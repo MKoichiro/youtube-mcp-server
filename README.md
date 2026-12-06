@@ -26,6 +26,11 @@ you can ask the client to remove the second entry and keep the first.
 | Edit a playlist's original text, translations, or visibility       | `update-playlist`             | Write                                                           |
 | Delete a playlist you created                                      | `delete-playlist`             | Write                                                           |
 
+The v1.3.0 development build exposes 14 tools. With Google connected, use `list-comment-threads` to read published
+parent comments on one video or across a channel, then pass a returned `parentCommentId` to `list-comment-replies`.
+Use `move-playlist-item` with a `playlistItemId` from `list-playlist-items` to move that entry within a manually
+ordered playlist your channel owns.
+
 ## Connect an MCP client with npx
 
 ### 1. Create a YouTube API key
@@ -289,7 +294,6 @@ If you find YouTube MCP Server useful, you can [support its development on Ko-fi
 
 - [ ] Upload a local video to your YouTube channel.
 - [ ] Ask questions about what's on screen in public videos, such as a diagram in a lecture or the steps in a demo.
-- [ ] Read comments on a single video or across a channel’s videos.
 - [ ] List public playlists from other creators that you’ve saved to your YouTube library.
 - [ ] Save other creators’ public playlists to your YouTube library or remove them from it.
 - [ ] Connect your Google account to the server in fewer steps.

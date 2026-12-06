@@ -9,18 +9,19 @@ export const createRoutedMcpHttpHandlerSuite = {
       title: 'serves the product tool list with the selected session policy',
       condition:
         'An SDK client connects, lists tools and inspects the negotiated protocol and session.',
-      expectedResult: 'All eleven tool names match and the selected protocol version is reported.',
+      expectedResult:
+        'All fourteen tool names match and the selected protocol version is reported.',
       patterns: {
         legacy: {
           label: 'legacy',
           condition: 'The client requests the legacy handshake and deletes its session.',
           expectedResult:
-            'The client receives a session ID, lists all eleven tools, and receives 404 on reuse after DELETE.',
+            'The client receives a session ID, lists all fourteen tools, and receives 404 on reuse after DELETE.',
         },
         modern: {
           label: 'modern',
           condition: 'The client pins the modern protocol version.',
-          expectedResult: 'The client lists all eleven tools without receiving a session ID.',
+          expectedResult: 'The client lists all fourteen tools without receiving a session ID.',
         },
       },
     },

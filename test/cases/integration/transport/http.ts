@@ -7,11 +7,11 @@ export const httpTransportSuite = {
     toolContract: {
       id: 'integration.httpTransport.toolContract',
       title:
-        'publishes eleven tools and serves playlist creation and video metadata through the real HTTP SDK',
+        'publishes fourteen tools and serves playlist creation and video metadata through the real HTTP SDK',
       condition:
         'A client without a connected channel lists tools over loopback HTTP, requests a playlist creation and looks up video metadata against a local YouTube fixture.',
       expectedResult:
-        'Six read-only tools, two non-idempotent writes and three destructive playlist management tools expose their schemas without authorization or a YouTube request. Playlist updates advertise both language fields and require a title, description, visibility or original language edit. The playlist items tool advertises the match input, regular page and search result. Creation reports notExecuted with matching JSON text and sends no request to YouTube. Metadata is returned with matching JSON text, and all eleven tools remain available after an API failure.',
+        'Eight read-only tools, two non-idempotent writes and four destructive playlist management tools expose their schemas without authorization or a YouTube request. Playlist updates advertise both language fields and require a title, description, visibility or original language edit. The comment tools advertise their first-page and cursor inputs and page outputs. The move tool lists four outcomes. The playlist items tool advertises the match input, regular page and search result. Creation reports notExecuted with matching JSON text and sends no request to YouTube. Metadata is returned with matching JSON text, and all fourteen tools remain available after an API failure.',
       patterns: {
         legacy: {
           label: 'legacy',
@@ -74,7 +74,7 @@ export const httpTransportSuite = {
       condition:
         'Two clients have separate tool requests waiting for local YouTube response headers; the first client closes its HTTP transport.',
       expectedResult:
-        'Only the first upstream connection closes before fixture cleanup, the second tool succeeds after its response is released, and the second client still lists all eleven tools.',
+        'Only the first upstream connection closes before fixture cleanup, the second tool succeeds after its response is released, and the second client still lists all fourteen tools.',
       patterns: {
         legacy: { label: 'legacy', condition: 'Both clients use the legacy handshake.' },
         modern: { label: 'modern', condition: 'Both clients pin protocol 2026-07-28.' },
