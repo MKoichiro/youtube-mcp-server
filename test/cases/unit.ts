@@ -138,8 +138,10 @@ import { fetchOwnedPlaylistIdsPageSuite } from './unit/youtubeDataApi/playlists/
 import { fetchPlaylistForUpdateSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistForUpdate.ts'
 import { fetchPlaylistItemCandidatesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemCandidates.ts'
 import { fetchPlaylistItemCandidatesPageSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemCandidatesPage.ts'
+import { fetchPlaylistItemForMoveSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemForMove.ts'
 import { fetchPlaylistItemMembershipPageSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistItemMembershipPage.ts'
 import { fetchPlaylistPagesSuite } from './unit/youtubeDataApi/playlists/fetchPlaylistPages.ts'
+import { findOwnedPlaylistSuite } from './unit/youtubeDataApi/playlists/findOwnedPlaylist.ts'
 import { findPlaylistItemIdsInPlaylistSuite } from './unit/youtubeDataApi/playlists/findPlaylistItemIdsInPlaylist.ts'
 import { isPlaylistOwnedByChannelSuite } from './unit/youtubeDataApi/playlists/isPlaylistOwnedByChannel.ts'
 import { matchesPlaylistUpdateTextSuite } from './unit/youtubeDataApi/playlists/matchesPlaylistUpdateText.ts'
@@ -309,8 +311,10 @@ export const unitCases = {
   fetchPlaylistForUpdate: fetchPlaylistForUpdateSuite,
   fetchPlaylistItemCandidates: fetchPlaylistItemCandidatesSuite,
   fetchPlaylistItemCandidatesPage: fetchPlaylistItemCandidatesPageSuite,
+  fetchPlaylistItemForMove: fetchPlaylistItemForMoveSuite,
   fetchPlaylistItemMembershipPage: fetchPlaylistItemMembershipPageSuite,
   fetchPlaylistPages: fetchPlaylistPagesSuite,
+  findOwnedPlaylist: findOwnedPlaylistSuite,
   findPlaylistItemIdsInPlaylist: findPlaylistItemIdsInPlaylistSuite,
   isPlaylistOwnedByChannel: isPlaylistOwnedByChannelSuite,
   matchesPlaylistUpdateText: matchesPlaylistUpdateTextSuite,

@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Verify the ID-only OAuth page used to find a playlist owned by the active channel. */
+/** Verify the OAuth page used to find a playlist owned by the active channel. */
 export const fetchOwnedPlaylistIdsPageSuite = {
   testFile: 'test/unit/youtubeDataApi/playlists/fetchOwnedPlaylistIdsPage.test.ts',
   cases: {
@@ -24,6 +24,50 @@ export const fetchOwnedPlaylistIdsPageSuite = {
           label: 'explicit end',
           condition: 'A continued page contains IDs and the next token is null.',
         },
+      },
+    },
+    countRequest: {
+      id: 'unit.fetchOwnedPlaylistIdsPage.countRequest',
+      title: 'reads each owned playlist ID and its item count in a single page request',
+      condition: 'The caller requests item counts for the ownership search.',
+      expectedResult:
+        'Requests IDs and counts for up to 50 owned playlists with the selected OAuth client. Returns the ID, count and next token from the response.',
+      patterns: {
+        first: {
+          label: 'zero on the first page',
+          condition: 'An empty playlist appears on the first page, which has a continuation.',
+        },
+        next: {
+          label: 'positive count on a continued page',
+          condition:
+            'The next request supplies the opaque token and receives a page with an explicit null next token.',
+        },
+      },
+    },
+    invalidCount: {
+      id: 'unit.fetchOwnedPlaylistIdsPage.invalidCount',
+      title: 'rejects the page when a requested item count is missing or invalid',
+      condition: 'The second playlist in a successful response has unusable count data.',
+      expectedResult:
+        'Returns YOUTUBE_RESPONSE_INVALID (3006) with the invalid field path after one request.',
+      patterns: {
+        missingDetails: {
+          label: 'missing content details',
+          condition: 'The row omits contentDetails.',
+        },
+        nullDetails: {
+          label: 'null content details',
+          condition: 'The row has null contentDetails.',
+        },
+        missingCount: { label: 'missing count', condition: 'The details omit itemCount.' },
+        nullCount: { label: 'null count', condition: 'The count is null.' },
+        stringCount: {
+          label: 'numeric string',
+          condition: 'The count is a string containing a number.',
+        },
+        negative: { label: 'negative count', condition: 'The count is below zero.' },
+        fractional: { label: 'fractional count', condition: 'The count is not an integer.' },
+        unsafe: { label: 'unsafe integer', condition: 'The count exceeds the safe integer range.' },
       },
     },
     invalid: {

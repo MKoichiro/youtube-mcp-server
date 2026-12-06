@@ -1,9 +1,9 @@
 import type { youtube_v3 } from '@googleapis/youtube'
 
-import { ERROR_NAMES as EN } from '#src/errors/index'
-import { failure, type Result, success } from '#src/result/index'
+import { type Result, success } from '#src/result/index'
 
 import { fetchOwnedPlaylistIdsPage } from './fetchOwnedPlaylistIdsPage.ts'
+import { findOwnedPlaylist } from './findOwnedPlaylist.ts'
 
 /**
  * Checks whether the selected channel's list of user-created playlists contains the given ID.
@@ -20,28 +20,11 @@ export const isPlaylistOwnedByChannel = async (
   youtubeClient: youtube_v3.Youtube,
   signal: AbortSignal,
 ): Promise<Result<boolean>> => {
+  const found = await findOwnedPlaylist(
+    playlistId,
+    (pageToken) => fetchOwnedPlaylistIdsPage(pageToken, youtubeClient, signal),
+    signal,
+  )
   signal.throwIfAborted()
-  const seenTokens = new Set<string>()
-  let pageToken: string | undefined
-
-  for (;;) {
-    const page = await fetchOwnedPlaylistIdsPage(pageToken, youtubeClient, signal)
-    signal.throwIfAborted()
-    if (!page.ok) {
-      return page
-    }
-    if (page.data.items.some((item) => item.id === playlistId)) {
-      return success(true)
-    }
-
-    const { nextPageToken } = page.data
-    if (nextPageToken == null) {
-      return success(false)
-    }
-    if (seenTokens.has(nextPageToken)) {
-      return failure(EN.YOUTUBE_RESPONSE_INVALID)
-    }
-    seenTokens.add(nextPageToken)
-    pageToken = nextPageToken
-  }
+  return found.ok ? success(found.data !== null) : found
 }

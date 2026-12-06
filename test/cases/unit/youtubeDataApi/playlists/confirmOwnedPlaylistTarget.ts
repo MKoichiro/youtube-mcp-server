@@ -71,5 +71,61 @@ export const confirmOwnedPlaylistTargetSuite = {
         failure: { label: 'failure', condition: 'The search returned an error.' },
       },
     },
+    ownedCount: {
+      id: 'unit.confirmOwnedPlaylistTarget.ownedCount',
+      title: 'reads the matching count during the ownership search',
+      condition: 'The second page contains the target and a continuation.',
+      expectedResult:
+        'Returns the target count after two count-page requests using the original client and signal. Stops at the match without an ID-only search or a Liked videos lookup.',
+      patterns: {
+        empty: { label: 'empty playlist', condition: 'The target has zero items.' },
+        populated: { label: 'populated playlist', condition: 'The target has seven items.' },
+      },
+    },
+    reservedCount: {
+      id: 'unit.confirmOwnedPlaylistTarget.reservedCount',
+      title: 'rejects a reserved playlist before requesting counts',
+      condition: 'The caller requests the item count of a reserved playlist.',
+      expectedResult: 'Returns 3305 with the reserved-playlist reason and skips all lookups.',
+      patterns: {
+        later: { label: 'Watch later', condition: 'The input is WL.' },
+        history: { label: 'watch history', condition: 'The input is HL.' },
+      },
+    },
+    missingCount: {
+      id: 'unit.confirmOwnedPlaylistTarget.missingCount',
+      title: 'reports an absent target after reaching the end of the counted pages',
+      condition: 'The last page has no matching row.',
+      expectedResult:
+        'Returns 3305 with the ownership reason after one page and skips the ID-only and Liked videos lookups.',
+    },
+    invalidCountPage: {
+      id: 'unit.confirmOwnedPlaylistTarget.invalidCountPage',
+      title: 'propagates invalid data from the counted ownership search',
+      condition: 'The page data prevents the search from returning a validated target.',
+      expectedResult: 'Returns 3006 and stops reading at the invalid page.',
+      patterns: {
+        absentCount: {
+          label: 'missing count',
+          condition: 'The first page contains the target without its required count.',
+        },
+        repeatedToken: {
+          label: 'token cycle',
+          condition: 'The second page repeats the preceding continuation token.',
+        },
+      },
+    },
+    countFailure: {
+      id: 'unit.confirmOwnedPlaylistTarget.countFailure',
+      title: 'preserves a retrieval error from a later counted page',
+      condition: 'The first page has a continuation and fetching the second page fails.',
+      expectedResult: 'Returns the same network failure object after two page requests.',
+    },
+    cancelledCount: {
+      id: 'unit.confirmOwnedPlaylistTarget.cancelledCount',
+      title: 'gives cancellation priority over a successful item count',
+      condition: 'The request is cancelled as the page containing the target returns.',
+      expectedResult: 'Rejects with the same cancellation reason after one page request.',
+    },
   },
 } as const satisfies CaseSuite
