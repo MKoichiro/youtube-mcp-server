@@ -145,6 +145,7 @@ import { findOwnedPlaylistSuite } from './unit/youtubeDataApi/playlists/findOwne
 import { findPlaylistItemIdsInPlaylistSuite } from './unit/youtubeDataApi/playlists/findPlaylistItemIdsInPlaylist.ts'
 import { isPlaylistOwnedByChannelSuite } from './unit/youtubeDataApi/playlists/isPlaylistOwnedByChannel.ts'
 import { matchesPlaylistUpdateTextSuite } from './unit/youtubeDataApi/playlists/matchesPlaylistUpdateText.ts'
+import { movePlaylistItemSuite } from './unit/youtubeDataApi/playlists/movePlaylistItem.ts'
 import { parseChannelPlaylistRowSuite } from './unit/youtubeDataApi/playlists/parseChannelPlaylistRow.ts'
 import { parseChannelPlaylistsResponseSuite } from './unit/youtubeDataApi/playlists/parseChannelPlaylistsResponse.ts'
 import { parsePlaylistForUpdateSuite } from './unit/youtubeDataApi/playlists/parsePlaylistForUpdate.ts'
@@ -318,6 +319,7 @@ export const unitCases = {
   findPlaylistItemIdsInPlaylist: findPlaylistItemIdsInPlaylistSuite,
   isPlaylistOwnedByChannel: isPlaylistOwnedByChannelSuite,
   matchesPlaylistUpdateText: matchesPlaylistUpdateTextSuite,
+  movePlaylistItem: movePlaylistItemSuite,
   parseChannelPlaylistRow: parseChannelPlaylistRowSuite,
   parseChannelPlaylistsResponse: parseChannelPlaylistsResponseSuite,
   parsePlaylistForUpdate: parsePlaylistForUpdateSuite,

@@ -11,6 +11,7 @@ import { mapPlaylistManagementFailureSuite } from '#test/cases/unit/youtubeDataA
 
 const cases = mapPlaylistManagementFailureSuite.cases
 const item = 'playlistItems.delete'
+const move = 'playlistItems.update'
 const playlist = 'playlists.delete'
 const update = 'playlists.update'
 
@@ -29,6 +30,7 @@ const errors = {
   3306: { name: 'PLAYLIST_ITEM_NOT_FOUND_AT_DELETION', code: 3306, level: 'info' },
   3307: { name: 'PLAYLIST_UPDATE_REJECTED', code: 3307, level: 'info' },
   3308: { name: 'PLAYLIST_UPDATE_CONFLICT', code: 3308, level: 'info' },
+  3310: { name: 'PLAYLIST_ITEM_MOVE_REJECTED', code: 3310, level: 'info' },
 } as const
 
 /**
@@ -191,6 +193,18 @@ describe('mapPlaylistManagementFailure', () => {
 
   it.each(
     caseRows(cases.common, {
+      manualSortOnPlaylistUpdate: {
+        method: update,
+        status: 400,
+        body: providerBody(['manualSortRequired']),
+        code: 3003,
+      },
+      positionOnItemDeletion: {
+        method: item,
+        status: 400,
+        body: providerBody(['invalidPlaylistItemPosition']),
+        code: 3003,
+      },
       missingItemOnPlaylist: {
         method: playlist,
         status: 404,
@@ -422,6 +436,127 @@ describe('mapPlaylistManagementFailure', () => {
     expect(error).not.toHaveProperty('cause')
   })
 
+  it.each(
+    caseRows(cases.move, {
+      manual: {
+        status: 400,
+        body: providerBody(['manualSortRequired']),
+        code: 3310,
+        params: { reason: 'manualSortRequired' },
+      },
+      position: {
+        status: 400,
+        body: providerBody(['invalidPlaylistItemPosition']),
+        code: 3310,
+        params: { reason: 'invalidPlaylistItemPosition' },
+      },
+      item: {
+        status: 404,
+        body: providerBody(['playlistItemNotFound']),
+        code: 3310,
+        params: { reason: 'playlistItemNotFound' },
+      },
+      errorInfo: {
+        status: 404,
+        body: providerBody([], [missingItemInfo]),
+        code: 3310,
+        params: { reason: 'playlistItemNotFound' },
+      },
+      untrusted: {
+        status: 404,
+        body: providerBody([], [{ ...missingItemInfo, domain: 'example.invalid' }]),
+        code: 3003,
+        params: { httpStatus: 404 },
+      },
+      access: {
+        status: 403,
+        body: providerBody(['playlistItemsNotAccessible']),
+        code: 3305,
+        params: { reason: 'YouTube denied access to the playlist items' },
+      },
+      unsupported: {
+        status: 400,
+        body: providerBody(['manualSortRequired', 'playlistOperationUnsupported']),
+        code: 3305,
+        params: { reason: 'YouTube does not support this operation on the playlist' },
+      },
+      orderBeforePosition: {
+        status: 400,
+        body: providerBody(['invalidPlaylistItemPosition', 'manualSortRequired']),
+        code: 3310,
+        params: { reason: 'manualSortRequired' },
+      },
+      quota: {
+        status: 403,
+        body: providerBody(['playlistItemsNotAccessible', 'quotaExceeded']),
+        code: 3007,
+        params: { httpStatus: 403 },
+      },
+      rate: {
+        status: 403,
+        body: providerBody(['playlistItemsNotAccessible', 'rateLimitExceeded']),
+        code: 3011,
+        params: { httpStatus: 403 },
+      },
+      wrongOrderStatus: {
+        status: 403,
+        body: providerBody(['manualSortRequired']),
+        code: 3009,
+        params: { httpStatus: 403 },
+      },
+      wrongPositionStatus: {
+        status: 404,
+        body: providerBody(['invalidPlaylistItemPosition']),
+        code: 3003,
+        params: { httpStatus: 404 },
+      },
+      wrongItemStatus: {
+        status: 400,
+        body: providerBody(['playlistItemNotFound']),
+        code: 3003,
+        params: { httpStatus: 400 },
+      },
+      playlistMissing: {
+        status: 404,
+        body: providerBody(['playlistNotFound']),
+        code: 3003,
+        params: { httpStatus: 404 },
+      },
+      conflict: {
+        status: 412,
+        body: providerBody([]),
+        code: 3003,
+        params: { httpStatus: 412 },
+      },
+      unreadable: {
+        status: 400,
+        body: undefined,
+        code: 3003,
+        params: { httpStatus: 400 },
+      },
+      unknown: {
+        status: 400,
+        body: providerBody(['private-provider-reason']),
+        code: 3003,
+        params: { httpStatus: 400 },
+      },
+    } as const),
+  )('$name', ({ data: { status, body, code, params } }) => {
+    expectRejection(move, status, body, code, params, 'operation')
+  })
+
+  it(caseTitle(cases.unconfirmedMove), () => {
+    const { error, scope } = mapPlaylistManagementFailure({ kind: 'unconfirmed', method: move })
+
+    expect(scope).toBe('operation')
+    expect(error).toMatchObject({ name: 'PLAYLIST_WRITE_UNCONFIRMED', code: 3304, level: 'warn' })
+    expect(error.params).toStrictEqual({ target: 'the moved playlist item' })
+    expect(error.message).toBe(
+      'The move may have taken effect. Use list-playlist-items to check the current position of the same playlistItemId before deciding whether to try again.',
+    )
+    expect(error).not.toHaveProperty('cause')
+  })
+
   it(caseTitle(cases.serverFailure), () => {
     const body = providerBody(['playlistForbidden', 'rateLimitExceeded', 'quotaExceeded'])
     const error = mapYoutubeApiError(503, body, {
@@ -439,7 +574,8 @@ describe('mapPlaylistManagementFailure', () => {
   it(caseTitle(cases.failureTypes), () => {
     type Failure = Parameters<typeof mapPlaylistManagementFailure>[0]
     type Context = NonNullable<Parameters<typeof mapYoutubeApiError>[2]>
-    type Method = 'playlistItems.delete' | 'playlists.delete' | 'playlists.update'
+    type Method =
+      'playlistItems.delete' | 'playlistItems.update' | 'playlists.delete' | 'playlists.update'
     type ManagementContext = Extract<Context, { readonly method: Method }>
 
     expectTypeOf<Failure['kind']>().toEqualTypeOf<'rejected' | 'unconfirmed'>()

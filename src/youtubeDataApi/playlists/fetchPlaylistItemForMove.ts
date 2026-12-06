@@ -46,7 +46,11 @@ const moveLookupResponseSchema = z.object({
   nextPageToken: z.null().optional(),
 })
 
-/** Verified item fields to retain when setting the new position. */
+/**
+ * Verified item fields to retain when setting the new position.
+ *
+ * @useDeclaredType
+ */
 export type PlaylistItemForMove = z.output<typeof playlistItemForMoveSchema>
 
 /** Outcome of looking up one entry before a move. Only a matching entry can be updated. */

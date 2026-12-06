@@ -183,6 +183,12 @@ const VIDEO_REJECTIONS = [
   },
 ] as const
 
+const MOVE_REJECTIONS = [
+  { status: 400, reason: 'manualSortRequired' },
+  { status: 400, reason: 'invalidPlaylistItemPosition' },
+  { status: 404, reason: 'playlistItemNotFound' },
+] as const
+
 /**
  * Maps a rejection specific to one of the two playlist insert methods.
  *
@@ -235,11 +241,19 @@ const mapManagementRejection = (
     })
   }
 
-  if (method === 'playlistItems.delete') {
+  if (method === 'playlistItems.delete' || method === 'playlistItems.update') {
     if (status === 403 && reasons.has('playlistItemsNotAccessible')) {
       return new AppError(EN.PLAYLIST_MANAGEMENT_TARGET_UNAVAILABLE, {
         params: { reason: 'YouTube denied access to the playlist items' },
       })
+    }
+    if (method === 'playlistItems.update') {
+      const match = MOVE_REJECTIONS.find(
+        (rule) => rule.status === status && reasons.has(rule.reason),
+      )
+      return match
+        ? new AppError(EN.PLAYLIST_ITEM_MOVE_REJECTED, { params: { reason: match.reason } })
+        : undefined
     }
     // Continue with other items only when the missing item accounts for the whole rejection.
     if (status === 404 && reasons.size === 1 && reasons.has('playlistItemNotFound')) {
@@ -337,6 +351,7 @@ export const mapYoutubeApiError = (
     }
     if (
       context.method === 'playlistItems.delete' ||
+      context.method === 'playlistItems.update' ||
       context.method === 'playlists.delete' ||
       context.method === 'playlists.update'
     ) {
@@ -444,6 +459,13 @@ export const mapPlaylistInsertFailure = (
   return { error, scope: error.name === EN.PLAYLIST_VIDEO_REJECTED ? 'video' : 'operation' }
 }
 
+const UNCONFIRMED_MANAGEMENT_TARGETS = {
+  'playlistItems.delete': 'the target playlist',
+  'playlistItems.update': 'the moved playlist item',
+  'playlists.delete': 'your playlists',
+  'playlists.update': 'the target playlist',
+} as const
+
 /**
  * Maps a dispatched management failure and determines whether other items can still be removed.
  *
@@ -454,7 +476,7 @@ export const mapPlaylistManagementFailure = (
   outcome: Extract<PlaylistManagementOutcome, { kind: 'rejected' | 'unconfirmed' }>,
 ): { readonly error: AppError; readonly scope: 'item' | 'operation' } => {
   if (outcome.kind === 'unconfirmed') {
-    const target = outcome.method === 'playlists.delete' ? 'your playlists' : 'the target playlist'
+    const target = UNCONFIRMED_MANAGEMENT_TARGETS[outcome.method]
     return {
       error: new AppError(EN.PLAYLIST_WRITE_UNCONFIRMED, { params: { target } }),
       scope: 'operation',

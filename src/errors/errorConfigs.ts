@@ -167,7 +167,7 @@ export type ErrorParams = {
       'title required' | 'invalid playlist details' | 'channel playlist limit reached'
   }
   PLAYLIST_WRITE_UNCONFIRMED: {
-    readonly target: 'your playlists' | 'the target playlist'
+    readonly target: 'your playlists' | 'the target playlist' | 'the moved playlist item'
   }
   PLAYLIST_MANAGEMENT_TARGET_UNAVAILABLE: {
     readonly reason:
@@ -188,6 +188,9 @@ export type ErrorParams = {
   PLAYLIST_UPDATE_INPUT_INCOMPLETE: {
     readonly reason:
       'originalLanguageRequired' | 'translationTitleRequired' | 'originalTitleRequired'
+  }
+  PLAYLIST_ITEM_MOVE_REJECTED: {
+    readonly reason: 'manualSortRequired' | 'invalidPlaylistItemPosition' | 'playlistItemNotFound'
   }
   UNEXPECTED_ERROR: undefined
   MCP_RUNTIME_ERROR: undefined
@@ -664,6 +667,16 @@ export const errorConfigs = {
     level: 'warn',
     message:
       'The write may have taken effect. Check {target} on YouTube before deciding whether to try again.',
+    /**
+     * Directs an unconfirmed move to the position of the same playlist item.
+     *
+     * @param params - Target of the unconfirmed write.
+     * @returns The move-specific guidance, or undefined to use the default write message.
+     */
+    selectMessage: (params) =>
+      params.target === 'the moved playlist item'
+        ? 'The move may have taken effect. Use list-playlist-items to check the current position of the same playlistItemId before deciding whether to try again.'
+        : undefined,
   },
   PLAYLIST_MANAGEMENT_TARGET_UNAVAILABLE: {
     code: 3305,
@@ -704,6 +717,29 @@ export const errorConfigs = {
           return 'Specify title when adding a translation in a new language.'
         case 'originalTitleRequired':
           return 'Supply a title with at least one non-whitespace character for the new original language. Omit targetLanguage or set it to originalLanguage.'
+        default:
+          return undefined
+      }
+    },
+  },
+  PLAYLIST_ITEM_MOVE_REJECTED: {
+    code: 3310,
+    level: 'info',
+    message: 'YouTube rejected the playlist item move.',
+    /**
+     * Selects guidance for a confirmed rejection of a playlist item move.
+     *
+     * @param params - Recognized reason for the rejected move.
+     * @returns Guidance for that reason, or undefined to use the default rejection message.
+     */
+    selectMessage: (params) => {
+      switch (params.reason) {
+        case 'manualSortRequired':
+          return 'YouTube requires manual ordering for this move. Set the playlist to manual order on YouTube before moving the item.'
+        case 'invalidPlaylistItemPosition':
+          return 'YouTube rejected the requested position. Use list-playlist-items to check the current playlist order and choose a valid position.'
+        case 'playlistItemNotFound':
+          return 'YouTube could not find the playlist item when the move was requested. Use list-playlist-items to check the playlistItemId.'
         default:
           return undefined
       }

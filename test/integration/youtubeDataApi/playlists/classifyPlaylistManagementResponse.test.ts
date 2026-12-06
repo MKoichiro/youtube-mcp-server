@@ -32,6 +32,37 @@ const languageChange = {
   },
   edits: { originalLanguage: 'ja' },
 } as const satisfies PlaylistManagementOperation
+const move = {
+  method: 'playlistItems.update',
+  body: {
+    id: 'item-B',
+    snippet: {
+      playlistId: 'PL_study',
+      resourceId: { kind: 'youtube#video', videoId: '01234567890' },
+      position: 1,
+    },
+  },
+} as const satisfies PlaylistManagementOperation
+const movedItem = { id: 'item-B', snippet: { playlistId: 'PL_study', position: 1 } }
+const uncertainMove = { kind: 'unconfirmed', method: move.method }
+const uncertainMoveError = {
+  code: 3304,
+  params: { target: 'the moved playlist item' },
+  message:
+    'The move may have taken effect. Use list-playlist-items to check the current position of the same playlistItemId before deciding whether to try again.',
+}
+const missingMoveItem = {
+  error: {
+    details: [
+      {
+        '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+        domain: 'googleapis.com',
+        reason: 'playlistItemNotFound',
+      },
+    ],
+  },
+}
+const moveRefusal = { error: { errors: [{ reason: 'manualSortRequired' }] } }
 const unconfirmed = { kind: 'unconfirmed', method: update.method }
 const unconfirmedError = { code: 3304, params: { target: 'the target playlist' } }
 const refusal = { error: { errors: [{ reason: 'invalidPlaylistSnippet' }] } }
@@ -254,6 +285,115 @@ describe('playlist management HTTP responses', () => {
     ).toStrictEqual([['PUT', '/youtube/v3/playlists', part]])
     expect(requestBodies.map((received): unknown => JSON.parse(received))).toStrictEqual([
       operation.body,
+    ])
+  })
+
+  it.each(
+    caseRows(cases.move, {
+      matching: {
+        status: 200,
+        body: JSON.stringify(movedItem),
+        expected: { kind: 'moved', playlistPosition: 2 },
+        error: undefined,
+      },
+      differentItem: {
+        status: 200,
+        body: JSON.stringify({ ...move.body, id: 'item-A' }),
+        expected: uncertainMove,
+        error: uncertainMoveError,
+      },
+      differentPlaylist: {
+        status: 200,
+        body: JSON.stringify({
+          ...movedItem,
+          snippet: { ...movedItem.snippet, playlistId: 'PL_other' },
+        }),
+        expected: uncertainMove,
+        error: uncertainMoveError,
+      },
+      differentPosition: {
+        status: 200,
+        body: JSON.stringify({ ...movedItem, snippet: { ...movedItem.snippet, position: 0 } }),
+        expected: uncertainMove,
+        error: uncertainMoveError,
+      },
+      noContent: {
+        status: 204,
+        body: undefined,
+        expected: uncertainMove,
+        error: uncertainMoveError,
+      },
+      malformedSuccess: {
+        status: 200,
+        body: '{',
+        expected: uncertainMove,
+        error: uncertainMoveError,
+      },
+      rejected: {
+        status: 400,
+        body: JSON.stringify(moveRefusal),
+        expected: { kind: 'rejected', method: move.method, status: 400, body: moveRefusal },
+        error: {
+          code: 3310,
+          params: { reason: 'manualSortRequired' },
+          message:
+            'YouTube requires manual ordering for this move. Set the playlist to manual order on YouTube before moving the item.',
+        },
+      },
+      missingItem: {
+        status: 404,
+        body: JSON.stringify(missingMoveItem),
+        expected: { kind: 'rejected', method: move.method, status: 404, body: missingMoveItem },
+        error: {
+          code: 3310,
+          params: { reason: 'playlistItemNotFound' },
+          message:
+            'YouTube could not find the playlist item when the move was requested. Use list-playlist-items to check the playlistItemId.',
+        },
+      },
+      malformedRejection: {
+        status: 400,
+        body: '{',
+        expected: { kind: 'rejected', method: move.method, status: 400, body: undefined },
+        error: { code: 3003, params: { httpStatus: 400 } },
+      },
+      requestTimeout: {
+        status: 408,
+        body: JSON.stringify(moveRefusal),
+        expected: uncertainMove,
+        error: uncertainMoveError,
+      },
+      serverFailure: {
+        status: 503,
+        body: JSON.stringify(movedItem),
+        expected: uncertainMove,
+        error: uncertainMoveError,
+      },
+    }),
+  )('$name', async ({ data: { status, body, expected, error } }) => {
+    const { server, requestBodies, client } = await startFixture(status, body)
+    const response = await sendYoutubeApiRequest((options) =>
+      client.playlistItems.update(
+        { part: ['snippet'], requestBody: move.body },
+        { ...options, redirect: 'error' },
+      ),
+    )
+
+    const outcome = classifyPlaylistManagementResponse(move, response)
+    expect(outcome).toStrictEqual(expected)
+    if (error !== undefined) {
+      assert(outcome.kind === 'rejected' || outcome.kind === 'unconfirmed')
+      expect(mapPlaylistManagementFailure(outcome)).toMatchObject({ scope: 'operation', error })
+    }
+    expect(
+      server.requests.map(({ method, url }) => [
+        method,
+        url.pathname,
+        url.searchParams.getAll('part'),
+      ]),
+    ).toStrictEqual([['PUT', '/youtube/v3/playlistItems', ['snippet']]])
+    expect(requestBodies.map((received): unknown => JSON.parse(received))).toStrictEqual([
+      move.body,
     ])
   })
 })

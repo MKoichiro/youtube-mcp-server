@@ -1,7 +1,11 @@
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
 
-/** One validated page of owned playlists, with the fields requested for each row. */
+/**
+ * One validated page of owned playlists, with the fields requested for each row.
+ *
+ * @inline
+ */
 interface OwnedPlaylistPage<Row> {
   readonly items: readonly Row[]
   readonly nextPageToken?: string | null | undefined

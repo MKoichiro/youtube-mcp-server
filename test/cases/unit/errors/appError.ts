@@ -811,6 +811,54 @@ export const appErrorSuite = {
         },
       },
     },
+    playlistWriteUnconfirmed: {
+      id: 'unit.errors.playlistWriteUnconfirmed',
+      title: 'identifies what to check after an unconfirmed playlist write',
+      condition: 'The effect of a dispatched write is unknown.',
+      expectedResult: 'Returns code 3304, level warn, the supplied target and the guidance for it.',
+      patterns: {
+        playlists: {
+          label: 'channel playlists',
+          condition: 'The target is your playlists.',
+          expectedResult: 'Directs the caller to check their playlists on YouTube.',
+        },
+        playlist: {
+          label: 'target playlist',
+          condition: 'The target is a single playlist.',
+          expectedResult: 'Directs the caller to check the target playlist on YouTube.',
+        },
+        movedItem: {
+          label: 'moved playlist item',
+          condition: 'The target is the moved playlist item.',
+          expectedResult:
+            'Directs the caller to use list-playlist-items to check the current position of the same playlistItemId.',
+        },
+      },
+    },
+    playlistItemMoveRejected: {
+      id: 'unit.errors.playlistItemMoveRejected',
+      title: 'explains how to resolve a rejected playlist item move',
+      condition: 'YouTube rejected the move with a recognized reason.',
+      expectedResult: 'Returns code 3310, level info, the supplied reason and its fixed guidance.',
+      patterns: {
+        manualSort: {
+          label: 'manual ordering required',
+          condition: 'The reason is manualSortRequired.',
+          expectedResult: 'Directs the caller to set the playlist to manual order on YouTube.',
+        },
+        invalidPosition: {
+          label: 'invalid playlist position',
+          condition: 'The reason is invalidPlaylistItemPosition.',
+          expectedResult:
+            'Directs the caller to check the current playlist order and choose a valid position.',
+        },
+        itemNotFound: {
+          label: 'playlist item not found',
+          condition: 'The reason is playlistItemNotFound.',
+          expectedResult: 'Directs the caller to list the items and check the playlistItemId.',
+        },
+      },
+    },
     uniqueCodes: {
       id: 'unit.errors.uniqueCodes',
       title: 'assigns a distinct public code to every error classification',

@@ -55,6 +55,7 @@ import { fetchChannelPlaylistsPageSuite } from './integration/youtubeDataApi/pla
 import { fetchPlaylistForUpdateSuite } from './integration/youtubeDataApi/playlists/fetchPlaylistForUpdate.ts'
 import { fetchPlaylistItemMembershipPageSuite } from './integration/youtubeDataApi/playlists/fetchPlaylistItemMembershipPage.ts'
 import { findPlaylistItemIdsInPlaylistSuite } from './integration/youtubeDataApi/playlists/findPlaylistItemIdsInPlaylist.ts'
+import { movePlaylistItemSuite } from './integration/youtubeDataApi/playlists/movePlaylistItem.ts'
 import { removePlaylistItemSuite } from './integration/youtubeDataApi/playlists/removePlaylistItem.ts'
 import { playlistInsertHttpSuite } from './integration/youtubeDataApi/playlists/sendPlaylistInsert.ts'
 import { updatePlaylistSuite } from './integration/youtubeDataApi/playlists/updatePlaylist.ts'
@@ -120,6 +121,7 @@ export const integrationCases = {
   fetchPlaylistForUpdate: fetchPlaylistForUpdateSuite,
   fetchPlaylistItemMembershipPage: fetchPlaylistItemMembershipPageSuite,
   findPlaylistItemIdsInPlaylist: findPlaylistItemIdsInPlaylistSuite,
+  movePlaylistItem: movePlaylistItemSuite,
   removePlaylistItem: removePlaylistItemSuite,
   playlistInsertHttp: playlistInsertHttpSuite,
   updatePlaylist: updatePlaylistSuite,
