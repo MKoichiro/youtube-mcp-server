@@ -859,6 +859,34 @@ export const appErrorSuite = {
         },
       },
     },
+    playlistItemMoveTargetInvalid: {
+      id: 'unit.errors.playlistItemMoveTargetInvalid',
+      title: 'explains why a move target failed its checks before dispatch',
+      condition: 'The requested position or playlist item failed the move checks.',
+      expectedResult: 'Returns code 3311, level info, the supplied params and public guidance.',
+      patterns: {
+        empty: {
+          label: 'empty playlist',
+          condition: 'The ownership check reports zero entries.',
+          expectedResult: 'Explains that the playlist contains no item to move.',
+        },
+        outOfRange: {
+          label: 'position beyond the end of a playlist',
+          condition: 'The playlist contains five entries and the destination exceeds that count.',
+          expectedResult: 'Gives the valid one-based range from 1 to 5.',
+        },
+        missing: {
+          label: 'missing playlist item',
+          condition: 'The lookup returns no playlist item.',
+          expectedResult: 'Directs the caller to list the items and check the playlistItemId.',
+        },
+        differentPlaylist: {
+          label: 'item in a different playlist',
+          condition: 'The returned item belongs to a different playlist.',
+          expectedResult: 'Directs the caller to choose an item from the target playlist.',
+        },
+      },
+    },
     uniqueCodes: {
       id: 'unit.errors.uniqueCodes',
       title: 'assigns a distinct public code to every error classification',

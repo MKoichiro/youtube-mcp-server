@@ -901,6 +901,37 @@ describe('AppError', () => {
     expect(error.params).toStrictEqual({ reason })
   })
 
+  it.each(
+    caseRows(cases.playlistItemMoveTargetInvalid, {
+      empty: {
+        params: { reason: 'positionOutOfRange', itemCount: 0 },
+        message: 'The playlist is empty. There is no item to move.',
+      },
+      outOfRange: {
+        params: { reason: 'positionOutOfRange', itemCount: 5 },
+        message: 'Choose a playlistPosition from 1 to 5.',
+      },
+      missing: {
+        params: { reason: 'notFound' },
+        message:
+          'The playlist item was not found. Use list-playlist-items to check the playlistItemId.',
+      },
+      differentPlaylist: {
+        params: { reason: 'differentPlaylist' },
+        message:
+          'The item belongs to a different playlist. Use list-playlist-items on the target playlist to choose a playlistItemId.',
+      },
+    } as const),
+  )('$name', ({ data: { params, message } }) => {
+    const error = new AppError('PLAYLIST_ITEM_MOVE_TARGET_INVALID', { params })
+
+    expect(error.name).toBe('PLAYLIST_ITEM_MOVE_TARGET_INVALID')
+    expect(error.code).toBe(3311)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(message)
+    expect(error.params).toStrictEqual(params)
+  })
+
   it(caseTitle(cases.uniqueCodes), () => {
     const codes = Object.values(errorConfigs).map(({ code }) => code)
 

@@ -60,6 +60,14 @@ export const errorParamsSuite = {
       expectedResult:
         'Both signatures require manualSortRequired, invalidPlaylistItemPosition, or playlistItemNotFound.',
     },
+    playlistMoveTargetParameters: {
+      id: 'unit.error-params.playlistMoveTargetParameters',
+      title: 'requires the item count only for an out-of-range destination',
+      condition:
+        'The constructor and failure signatures receive range and membership reasons with a matching or mismatched itemCount, an unknown reason, or missing parameters.',
+      expectedResult:
+        'Both signatures require a numeric itemCount for positionOutOfRange and forbid the field for notFound and differentPlaylist.',
+    },
     playlistWriteUnconfirmedParameters: {
       id: 'unit.error-params.playlistWriteUnconfirmedParameters',
       title: 'requires a supported target for an unconfirmed playlist write',

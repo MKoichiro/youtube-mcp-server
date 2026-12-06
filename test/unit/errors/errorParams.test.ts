@@ -184,6 +184,27 @@ describe('Application error parameter types', () => {
     expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
   })
 
+  it(caseTitle(cases.playlistMoveTargetParameters), () => {
+    type Name = 'PLAYLIST_ITEM_MOVE_TARGET_INVALID'
+    type MembershipReason = 'notFound' | 'differentPlaylist'
+    type ValidArgs =
+      | [Name, { params: { reason: 'positionOutOfRange'; itemCount: number } }]
+      | [Name, { params: { reason: MembershipReason } }]
+    type InvalidArgs =
+      | [Name]
+      | [Name, { params: Record<string, never> }]
+      | [Name, { params: { reason: 'positionOutOfRange' } }]
+      | [Name, { params: { reason: 'positionOutOfRange'; itemCount: string } }]
+      | [Name, { params: { reason: MembershipReason; itemCount: number } }]
+      | [Name, { params: { reason: MembershipReason; itemCount: undefined } }]
+      | [Name, { params: { reason: 'playlistItemNotFound' } }]
+
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+  })
+
   it(caseTitle(cases.playlistWriteUnconfirmedParameters), () => {
     type Name = 'PLAYLIST_WRITE_UNCONFIRMED'
     type Target = 'your playlists' | 'the target playlist' | 'the moved playlist item'

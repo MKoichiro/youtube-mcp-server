@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { createPlaylistItemIdSchema } from '#src/tools/createPlaylistItemIdSchema'
+
 /**
  * Validates one playlist entry ID and preserves it for the membership lookup.
  *
@@ -8,13 +10,9 @@ import { z } from 'zod'
  * playlistItemIdSchema.parse('item.C_12-xy')
  * ```
  */
-const playlistItemIdSchema = z
-  .string()
-  .min(1, { error: 'The playlist item ID must not be empty.', abort: true })
-  .regex(/^\S/u, 'The playlist item ID must not start with whitespace.')
-  .regex(/\S$/u, 'The playlist item ID must not end with whitespace.')
-  .regex(/^[^,]*$/u, 'Pass each playlist item ID in a separate array element, without commas.')
-  .describe('The exact playlistItemId returned by list-playlist-items for this entry.')
+const playlistItemIdSchema = createPlaylistItemIdSchema(
+  'Pass each playlist item ID in a separate array element, without commas.',
+)
 
 /**
  * Accepts a playlist and the individual entries selected for removal.

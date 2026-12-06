@@ -69,6 +69,7 @@ import { addVideosToPlaylistOutputSchemaSuite } from './unit/tools/addVideosToPl
 import { handleCreatePlaylistSuite } from './unit/tools/createPlaylist/handleCreatePlaylist.ts'
 import { createPlaylistInputSchemaSuite } from './unit/tools/createPlaylist/schema/inputSchema.ts'
 import { createPlaylistOutputSchemaSuite } from './unit/tools/createPlaylist/schema/structuredContentSchema.ts'
+import { createPlaylistItemIdSchemaSuite } from './unit/tools/createPlaylistItemIdSchema.ts'
 import { createToolDependenciesSuite } from './unit/tools/createToolDependencies.ts'
 import { handleDeletePlaylistSuite } from './unit/tools/deletePlaylist/handleDeletePlaylist.ts'
 import { deletePlaylistInputSchemaSuite } from './unit/tools/deletePlaylist/schema/inputSchema.ts'
@@ -106,6 +107,9 @@ import { listMatchingPlaylistItemsSuite } from './unit/tools/listPlaylistItems/l
 import { resolvePlaylistMatchRequestSuite } from './unit/tools/listPlaylistItems/resolvePlaylistMatchRequest.ts'
 import { listPlaylistItemsInputSchemaSuite } from './unit/tools/listPlaylistItems/schema/inputSchema.ts'
 import { listPlaylistItemsOutputSchemaSuite } from './unit/tools/listPlaylistItems/schema/structuredContentSchema.ts'
+import { handleMovePlaylistItemSuite } from './unit/tools/movePlaylistItem/handleMovePlaylistItem.ts'
+import { movePlaylistItemInputSchemaSuite } from './unit/tools/movePlaylistItem/schema/inputSchema.ts'
+import { movePlaylistItemOutputSchemaSuite } from './unit/tools/movePlaylistItem/schema/structuredContentSchema.ts'
 import { buildPlaylistPagesSuite } from './unit/tools/playlistPagination/buildPlaylistPages.ts'
 import { playlistCursorCodecSuite } from './unit/tools/playlistPagination/playlistCursorCodec.ts'
 import { resolvePlaylistPageRequestSuite } from './unit/tools/playlistPagination/resolvePlaylistPageRequest.ts'
@@ -255,12 +259,16 @@ export const unitCases = {
   handleCreatePlaylist: handleCreatePlaylistSuite,
   createPlaylistInputSchema: createPlaylistInputSchemaSuite,
   createPlaylistOutputSchema: createPlaylistOutputSchemaSuite,
+  createPlaylistItemIdSchema: createPlaylistItemIdSchemaSuite,
   createToolDependencies: createToolDependenciesSuite,
   handleDeletePlaylist: handleDeletePlaylistSuite,
   deletePlaylistInputSchema: deletePlaylistInputSchemaSuite,
   deletePlaylistOutputSchema: deletePlaylistOutputSchemaSuite,
   getToolRequestSignal: getToolRequestSignalSuite,
   languageTagSchema: languageTagSchemaSuite,
+  handleMovePlaylistItem: handleMovePlaylistItemSuite,
+  movePlaylistItemInputSchema: movePlaylistItemInputSchemaSuite,
+  movePlaylistItemOutputSchema: movePlaylistItemOutputSchemaSuite,
   registerTools: registerToolsSuite,
   handleRemoveVideosFromPlaylist: handleRemoveVideosFromPlaylistSuite,
   removeVideosFromPlaylistInputSchema: removeVideosFromPlaylistInputSchemaSuite,

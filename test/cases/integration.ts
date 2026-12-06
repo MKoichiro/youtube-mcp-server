@@ -37,6 +37,7 @@ import { registerListMyLikedVideosSuite } from './integration/tools/listMyLikedV
 import { registerListMyPlaylistsSuite } from './integration/tools/listMyPlaylists/registerListMyPlaylists.ts'
 import { listMatchingPlaylistItemsSuite } from './integration/tools/listPlaylistItems/listMatchingPlaylistItems.ts'
 import { registerListPlaylistItemsSuite } from './integration/tools/listPlaylistItems/registerListPlaylistItems.ts'
+import { handleMovePlaylistItemSuite } from './integration/tools/movePlaylistItem/handleMovePlaylistItem.ts'
 import { playlistPaginationSuite } from './integration/tools/playlistPagination/playlistPagination.ts'
 import { registerToolCancellationSuite } from './integration/tools/registerToolCancellation.ts'
 import { handleRemoveVideosFromPlaylistSuite } from './integration/tools/removeVideosFromPlaylist/handleRemoveVideosFromPlaylist.ts'
@@ -93,6 +94,7 @@ export const integrationCases = {
   handleListMyLikedVideos: handleListMyLikedVideosSuite,
   listMatchingPlaylistItems: listMatchingPlaylistItemsSuite,
   handleDeletePlaylist: handleDeletePlaylistSuite,
+  handleMovePlaylistItem: handleMovePlaylistItemSuite,
   handleRemoveVideosFromPlaylist: handleRemoveVideosFromPlaylistSuite,
   handleUpdatePlaylist: handleUpdatePlaylistSuite,
   registerAddVideosToPlaylist: registerAddVideosToPlaylistSuite,

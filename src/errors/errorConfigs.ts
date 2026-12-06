@@ -192,6 +192,9 @@ export type ErrorParams = {
   PLAYLIST_ITEM_MOVE_REJECTED: {
     readonly reason: 'manualSortRequired' | 'invalidPlaylistItemPosition' | 'playlistItemNotFound'
   }
+  PLAYLIST_ITEM_MOVE_TARGET_INVALID:
+    | { readonly reason: 'positionOutOfRange'; readonly itemCount: number }
+    | { readonly reason: 'notFound' | 'differentPlaylist'; readonly itemCount?: never }
   UNEXPECTED_ERROR: undefined
   MCP_RUNTIME_ERROR: undefined
   HTTP_SERVER_ERROR: undefined
@@ -740,6 +743,31 @@ export const errorConfigs = {
           return 'YouTube rejected the requested position. Use list-playlist-items to check the current playlist order and choose a valid position.'
         case 'playlistItemNotFound':
           return 'YouTube could not find the playlist item when the move was requested. Use list-playlist-items to check the playlistItemId.'
+        default:
+          return undefined
+      }
+    },
+  },
+  PLAYLIST_ITEM_MOVE_TARGET_INVALID: {
+    code: 3311,
+    level: 'info',
+    message: 'Check the playlist item and its destination before moving it.',
+    /**
+     * Selects guidance for an invalid move target before the update is sent.
+     *
+     * @param params - Lookup outcome, or the item count from the ownership check.
+     * @returns Guidance for the detected condition, or undefined to use the default message.
+     */
+    selectMessage: (params) => {
+      switch (params.reason) {
+        case 'positionOutOfRange':
+          return params.itemCount === 0
+            ? 'The playlist is empty. There is no item to move.'
+            : 'Choose a playlistPosition from 1 to {itemCount}.'
+        case 'notFound':
+          return 'The playlist item was not found. Use list-playlist-items to check the playlistItemId.'
+        case 'differentPlaylist':
+          return 'The item belongs to a different playlist. Use list-playlist-items on the target playlist to choose a playlistItemId.'
         default:
           return undefined
       }
