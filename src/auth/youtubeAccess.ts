@@ -10,6 +10,9 @@ export const YOUTUBE_FORCE_SSL_SCOPE = 'https://www.googleapis.com/auth/youtube.
 /** Operations the server can perform with a verified YouTube access token. */
 export type YoutubeAccess = 'readOnly' | 'readWrite'
 
+/** Operation requested for the selected YouTube channel. */
+export type ActiveChannelOperation = 'read' | 'readComments' | 'write'
+
 /**
  * Resolves YouTube access from the scopes granted to an access token.
  *
@@ -26,3 +29,15 @@ export const resolveYoutubeAccess = (grantedScopes: readonly string[]): Result<Y
   }
   return failure(EN.AUTH_SCOPE_NOT_GRANTED)
 }
+
+/**
+ * Checks whether the token's verified grant permits the requested channel operation.
+ *
+ * @param operation - Operation requested for the selected channel.
+ * @param access - Access level derived from the token's granted scopes.
+ * @returns True if the grant permits the operation. Comment reads and writes require read-write access.
+ */
+export const hasYoutubeAccessForOperation = (
+  operation: ActiveChannelOperation,
+  access: YoutubeAccess,
+): boolean => operation === 'read' || access === 'readWrite'

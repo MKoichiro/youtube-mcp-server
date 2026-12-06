@@ -40,7 +40,7 @@ const resolvePageRequest = async (
   const channelId =
     reference.data.kind === 'id'
       ? success(reference.data.channelId)
-      : await fetchChannelIdForHandle(reference.data.handle, apiKeyClient, signal)
+      : await fetchChannelIdForHandle(reference.data.handle, apiKeyClient, 'api-key', signal)
   if (!channelId.ok) {
     return channelId
   }

@@ -4,6 +4,7 @@ import { youtube, type youtube_v3 } from '@googleapis/youtube'
 import { DEFAULT_UNIVERSE, OAuth2Client } from 'google-auth-library'
 
 import { resolveAuthStore } from '#src/auth/store/resolveAuthStore'
+import { type ActiveChannelOperation, hasYoutubeAccessForOperation } from '#src/auth/youtubeAccess'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
 
@@ -31,19 +32,19 @@ export interface ActiveChannelClient {
 /**
  * Prepare a client for the requested operation on the currently selected channel.
  *
- * @param operation - Reading accepts either grant. Writing requires verified read-write access.
+ * @param operation - Ordinary reads accept either grant. Comment reads and writes require read-write access.
  * @param signal - Cancels preparation and the selection check.
  * @returns The channel ID, authorized client and selection check, or a store or authorization failure.
  * @throws The abort reason if the request is canceled.
  */
 export type GetActiveChannelClient = (
-  operation: 'read' | 'write',
+  operation: ActiveChannelOperation,
   signal: AbortSignal,
 ) => Promise<Result<ActiveChannelClient>>
 
 /**
  * Create a provider that shares cached authorization across requests in this server process.
- * A write request refreshes a read-only token once to pick up permissions granted since it was cached.
+ * When a cached grant is insufficient for the operation, refresh it once to check for newly granted access.
  *
  * @returns A function that prepares a YouTube client and selection check for each request.
  */
@@ -73,7 +74,7 @@ export const createActiveChannelClientProvider = (): GetActiveChannelClient => {
       token.expiresAt === null ||
       token.expiresAt <= Date.now() ||
       !isDeepStrictEqual(token.authorization, active.data) ||
-      (operation === 'write' && token.access !== 'readWrite')
+      !hasYoutubeAccessForOperation(operation, token.access)
     ) {
       cached = undefined
       // An older request must not overwrite a newer refresh or restore a cache cleared after a failed read.
@@ -100,8 +101,12 @@ export const createActiveChannelClientProvider = (): GetActiveChannelClient => {
       }
     }
 
-    if (operation === 'write' && token.access !== 'readWrite') {
-      return failure(EN.AUTH_WRITE_SCOPE_NOT_GRANTED)
+    if (!hasYoutubeAccessForOperation(operation, token.access)) {
+      return failure(
+        operation === 'readComments'
+          ? EN.AUTH_COMMENT_READ_SCOPE_NOT_GRANTED
+          : EN.AUTH_WRITE_SCOPE_NOT_GRANTED,
+      )
     }
 
     const auth = new OAuth2Client({

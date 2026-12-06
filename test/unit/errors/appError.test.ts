@@ -250,6 +250,49 @@ describe('AppError', () => {
     expect(error.message).toBe('Pass a YouTube channel ID, an @handle, or a YouTube channel URL.')
   })
 
+  it(caseTitle(cases.invalidCommentCursor), () => {
+    const error = new AppError('INPUT_INVALID_COMMENT_CURSOR')
+
+    expect(error.name).toBe('INPUT_INVALID_COMMENT_CURSOR')
+    expect(error.code).toBe(2010)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(
+      'Invalid comment cursor. Check the selected channel and restart this tool with its first-page arguments.',
+    )
+    expect(error.params).toStrictEqual({})
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+  })
+
+  it(caseTitle(cases.commentsDisabled), () => {
+    const error = new AppError('YOUTUBE_COMMENTS_DISABLED')
+
+    expect(error.name).toBe('YOUTUBE_COMMENTS_DISABLED')
+    expect(error.code).toBe(3013)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe('Comments are disabled for the requested target.')
+    expect(error.params).toStrictEqual({})
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+  })
+
+  it.each(
+    caseRows(cases.commentTargetUnavailable, {
+      video: 'video',
+      channel: 'channel',
+      parentComment: 'parent comment',
+    } as const),
+  )('$name', ({ data: target }) => {
+    const error = new AppError('YOUTUBE_COMMENT_TARGET_UNAVAILABLE', { params: { target } })
+
+    expect(error.name).toBe('YOUTUBE_COMMENT_TARGET_UNAVAILABLE')
+    expect(error.code).toBe(3014)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(
+      `YouTube could not retrieve the requested ${target}. Check the ID and whether the selected channel can access it.`,
+    )
+    expect(error.params).toStrictEqual({ target })
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+  })
+
   it.each(
     caseRows(cases.publicChannelUnavailable, {
       notFound: 'Channel not found. Check the channel ID, handle, or URL',
@@ -655,6 +698,19 @@ describe('AppError', () => {
     expect(error.level).toBe('warn')
     expect(error.message).toBe(
       'YouTube write access was not granted. Run youtube-mcp-server auth login and grant write access for the selected channel.',
+    )
+    expect(error.params).toStrictEqual({})
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+  })
+
+  it(caseTitle(cases.commentReadScopeNotGranted), () => {
+    const error = new AppError('AUTH_COMMENT_READ_SCOPE_NOT_GRANTED')
+
+    expect(error.name).toBe('AUTH_COMMENT_READ_SCOPE_NOT_GRANTED')
+    expect(error.code).toBe(3236)
+    expect(error.level).toBe('warn')
+    expect(error.message).toBe(
+      'Reading YouTube comments requires the youtube.force-ssl scope. Run youtube-mcp-server auth login and grant the requested access for the selected channel.',
     )
     expect(error.params).toStrictEqual({})
     expect(Object.hasOwn(error, 'cause')).toBe(false)

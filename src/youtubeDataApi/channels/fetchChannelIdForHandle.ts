@@ -10,7 +10,8 @@ import { parseChannelHandleResponse } from './parseChannelHandleResponse.ts'
  * Resolves a normalized handle to a public channel ID.
  *
  * @param handle - Validated handle including its leading at sign.
- * @param youtubeClient - Server API-key client used for this lookup.
+ * @param youtubeClient - YouTube client used to send the lookup.
+ * @param authMethod - Authentication method configured on that client, used to classify API errors.
  * @param signal - Cancels the request and response-body read.
  * @returns The channel ID, error 3235 for a complete lookup with no match, or a request or
  * response validation failure.
@@ -19,6 +20,7 @@ import { parseChannelHandleResponse } from './parseChannelHandleResponse.ts'
 export const fetchChannelIdForHandle = async (
   handle: string,
   youtubeClient: youtube_v3.Youtube,
+  authMethod: 'api-key' | 'oauth',
   signal: AbortSignal,
 ): Promise<Result<string>> => {
   const response = await requestYoutubeApi(
@@ -33,7 +35,7 @@ export const fetchChannelIdForHandle = async (
         { ...options, redirect: 'error' },
       ),
     signal,
-    { method: 'channels.list', authMethod: 'api-key', hasPageToken: false },
+    { method: 'channels.list', authMethod, hasPageToken: false },
   )
   signal.throwIfAborted()
   if (!response.ok) {

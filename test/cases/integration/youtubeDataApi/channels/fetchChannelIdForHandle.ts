@@ -1,6 +1,6 @@
 import type { CaseSuite } from '#test/cases/types'
 
-/** Resolve a public channel handle using the SDK's API-key client. */
+/** Resolve a public channel handle using the SDK with an API key or OAuth. */
 export const fetchChannelIdForHandleSuite = {
   testFile: 'test/integration/youtubeDataApi/channels/fetchChannelIdForHandle.test.ts',
   cases: {
@@ -10,6 +10,27 @@ export const fetchChannelIdForHandleSuite = {
       condition: 'The first channels page contains one valid ID and reports one result.',
       expectedResult:
         'Sends one GET with the exact handle, key, ID part, two-result limit and lookup fields, omits the authorization header, and returns the ID.',
+    },
+    oauthRequest: {
+      id: 'integration.fetchChannelIdForHandle.oauthRequest',
+      title: 'resolves the same Japanese handle with one OAuth request',
+      condition:
+        'The selected channel has an OAuth access token and the handle has one matching ID.',
+      expectedResult:
+        'Sends one GET with the handle lookup parameters and a bearer token, omits the API key, and returns the same ID as the API-key lookup.',
+    },
+    oauthUnauthorized: {
+      id: 'integration.fetchChannelIdForHandle.oauthUnauthorized',
+      title: 'classifies an unauthorized OAuth handle lookup',
+      condition: 'The upstream endpoint returns HTTP 401 to the OAuth client.',
+      expectedResult:
+        'Returns HTTP error 3003 with status 401 and no API-key guidance after one request.',
+    },
+    oauthNoMatch: {
+      id: 'integration.fetchChannelIdForHandle.oauthNoMatch',
+      title: 'reports an unavailable channel after an empty OAuth lookup',
+      condition: 'The upstream endpoint returns an empty items array with a zero count.',
+      expectedResult: 'Returns PUBLIC_CHANNEL_UNAVAILABLE (3235) after one request.',
     },
     noMatch: {
       id: 'integration.fetchChannelIdForHandle.noMatch',

@@ -91,6 +91,32 @@ describe('Application error parameter types', () => {
     expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
   })
 
+  it(caseTitle(cases.commentListParameters), () => {
+    type FixedError = 'INPUT_INVALID_COMMENT_CURSOR' | 'YOUTUBE_COMMENTS_DISABLED'
+    type Unavailable = 'YOUTUBE_COMMENT_TARGET_UNAVAILABLE'
+    type Target = 'video' | 'channel' | 'parent comment'
+    type ValidArgs = [FixedError] | [Unavailable, { params: { target: Target } }]
+    type InvalidArgs =
+      | [FixedError, { params: { target: Target } }]
+      | [FixedError, { params: undefined }]
+      | [Unavailable]
+      | [Unavailable, { params: Record<string, never> }]
+      | [Unavailable, { params: { target: string } }]
+      | [Unavailable, { params: { target: null } }]
+      | [Unavailable, { params: { target: undefined } }]
+
+    expectTypeOf<AppErrorOptions<FixedError>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params?: never }
+    >()
+    expectTypeOf<AppErrorOptions<Unavailable>>().toEqualTypeOf<
+      { readonly cause?: unknown } & { readonly params: { readonly target: Target } }
+    >()
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+  })
+
   it(caseTitle(cases.playlistManagementTargetParameters), () => {
     type Name = 'PLAYLIST_MANAGEMENT_TARGET_UNAVAILABLE'
     type Reason =
@@ -377,6 +403,7 @@ describe('Application error parameter types', () => {
       | 'AUTH_TOKEN_RESPONSE_INVALID'
       | 'AUTH_SCOPE_NOT_GRANTED'
       | 'AUTH_WRITE_SCOPE_NOT_GRANTED'
+      | 'AUTH_COMMENT_READ_SCOPE_NOT_GRANTED'
       | 'AUTH_REFRESH_TOKEN_REQUIRED'
 
     expectTypeOf<AppErrorOptions<TokenOrChannelError>>().toEqualTypeOf<

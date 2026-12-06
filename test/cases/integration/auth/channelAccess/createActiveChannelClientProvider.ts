@@ -20,6 +20,22 @@ export const createActiveChannelClientProviderSuite = {
       expectedResult:
         'A playlist read succeeds before consent and a write returns 3233 with no YouTube POST. After consent, the running provider and a new provider each refresh the same grant once and send an insert with their own write token. The running provider reuses its token for later requests and the store is never rewritten.',
     },
+    commentsAfterConsent: {
+      id: 'integration.createActiveChannelClientProvider.commentsAfterConsent',
+      title: 'rechecks a cached read-only grant for comments before and after consent',
+      condition:
+        'The provider caches read-only access. Its first comment refresh still grants read-only access. Login then obtains the force-ssl scope for the same stored grant.',
+      expectedResult:
+        'The first comment request refreshes once and returns 3236. Ordinary reads reuse the refreshed token. After consent, the provider refreshes the same grant once for comments and reuses that bearer token on the next comment request.',
+    },
+    commentsAfterChannelSwitch: {
+      id: 'integration.createActiveChannelClientProvider.commentsAfterChannelSwitch',
+      title: 'uses the newly selected channel grant for comment access and confirmation',
+      condition:
+        'The first channel has a cached token with comment access. The second channel is selected and its refresh token yields read-only access, then the force-ssl scope.',
+      expectedResult:
+        'The first client reports 3210 on confirmation. Both later requests refresh the second grant. The first returns 3236 and the next returns a client with the second channel ID and bearer token whose selection check succeeds.',
+    },
     readAfterFailedConsent: {
       id: 'integration.createActiveChannelClientProvider.readAfterFailedConsent',
       title: 'reads with the existing registration after write consent fails',

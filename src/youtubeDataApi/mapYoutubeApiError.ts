@@ -35,6 +35,17 @@ export type YoutubeApiRequestContext =
       readonly authMethod: PlaylistItemsAuthMethod
       readonly hasPageToken: boolean
     }
+  | {
+      readonly method: 'commentThreads.list'
+      readonly authMethod: 'oauth'
+      readonly hasPageToken: boolean
+      readonly target: 'video' | 'channel'
+    }
+  | {
+      readonly method: 'comments.list'
+      readonly authMethod: 'oauth'
+      readonly hasPageToken: boolean
+    }
 
 /** OAuth insert context used when mapping a rejection received after dispatch. */
 export type PlaylistInsertContext = {
@@ -283,8 +294,9 @@ const mapManagementRejection = (
  * Classifies a non-successful HTTP response by status, reason, and request context.
  *
  * @remarks
- * Server errors take precedence over quota, rate limits, and context-specific errors. Playlist
- * contexts also distinguish invalid continuation tokens and unavailable playlists.
+ * Server errors take precedence over quota, rate limits, and context-specific errors. Paginated
+ * list requests classify invalid tokens by method. Comment requests also distinguish disabled
+ * comments and missing targets when the reason matches the request.
  * For API-key and channel-login requests, check authentication and permissions before language
  * errors. The public error does not copy the upstream body or cause.
  *
@@ -366,7 +378,36 @@ export const mapYoutubeApiError = (
     }
 
     if (context.hasPageToken && httpStatus === 400 && reasons.has('invalidPageToken')) {
-      return new AppError(EN.INPUT_INVALID_PLAYLIST_CURSOR)
+      switch (context.method) {
+        case 'commentThreads.list':
+        case 'comments.list':
+          return new AppError(EN.INPUT_INVALID_COMMENT_CURSOR)
+        case 'playlists.list':
+        case 'playlistItems.list':
+          return new AppError(EN.INPUT_INVALID_PLAYLIST_CURSOR)
+      }
+    }
+
+    if (context.method === 'commentThreads.list') {
+      if (httpStatus === 403 && reasons.has('commentsDisabled')) {
+        return new AppError(EN.YOUTUBE_COMMENTS_DISABLED)
+      }
+      const notFoundReason = context.target === 'video' ? 'videoNotFound' : 'channelNotFound'
+      if (httpStatus === 404 && reasons.has(notFoundReason)) {
+        return new AppError(EN.YOUTUBE_COMMENT_TARGET_UNAVAILABLE, {
+          params: { target: context.target },
+        })
+      }
+    }
+
+    if (
+      context.method === 'comments.list' &&
+      httpStatus === 404 &&
+      reasons.has('commentNotFound')
+    ) {
+      return new AppError(EN.YOUTUBE_COMMENT_TARGET_UNAVAILABLE, {
+        params: { target: 'parent comment' },
+      })
     }
 
     if (context.method === 'playlistItems.list') {
