@@ -2,11 +2,12 @@
 
 [日本語](./ja/tools.md) · [Setup](../../README.md)
 
-YouTube MCP Server v1.2.0 exposes 11 tools. The v1.3.0 development build exposes 14 over stdio and Streamable HTTP.
-The server needs a YouTube Data API key (`YOUTUBE_API_KEY`). Clients can list every tool in their build
-before connecting a Google account.
-An existing v1.1.0 connection with write access can also manage playlists in v1.2.0. A read-only connection can
-still read its playlists. To write, grant write access for that same channel.
+YouTube MCP Server v1.3.0 exposes 14 tools over both stdio and Streamable HTTP.
+The server needs a YouTube Data API key (`YOUTUBE_API_KEY`).
+Clients can list all 14 tools before connecting a Google account.
+If the selected channel still has a valid `youtube.force-ssl` grant from v1.1.0 or v1.2.0, you can use it to read
+comments and manage the channel's playlists. A read-only grant still lets you read playlists. To read comments or
+write to playlists, grant read and write access for that same channel.
 See [Google connection instructions](./connections.md).
 
 | Task                                                                 | Tool                          | Google access                                                                                           |
@@ -214,7 +215,7 @@ A start time or `list` parameter on a video URL still identifies a single video 
 
 ## list-comment-threads
 
-In the v1.3.0 development build, read published top-level comments on one video or across a channel.
+Read published top-level comments on one video or across a channel.
 Both comment tools use the selected channel's Google connection with the `youtube.force-ssl` scope.
 If the server reports `3201`, connect a channel. For `3236`, reconnect the same channel and grant the
 requested scope. See [Google connection instructions](./connections.md).
@@ -240,9 +241,8 @@ The attachment URL in `imageUrl` is temporary. These keys remain present with `n
 
 ## list-comment-replies
 
-To open the replies to a parent in the v1.3.0 development build, pass the `parentCommentId` from its
-thread row. For example, if the row contains `"parentCommentId": "parent-1"`, call the tool with
-these arguments.
+To read the published replies to a parent comment, pass the `parentCommentId` from its thread row.
+For example, if the row contains `"parentCommentId": "parent-1"`, call the tool with these arguments.
 
 ```json
 { "parentCommentId": "parent-1", "pageSize": 20 }
@@ -411,7 +411,7 @@ A valid video with no occurrences contributes no rows. For each invalid referenc
 If every reference is invalid,
 `items` is empty and the server skips the lookup. A lookup failure returns an error without a partial list.
 Searching leaves the playlist unchanged. Use the selected entry IDs with `remove-videos-from-playlist`.
-In v1.3.0, pass one entry ID to [move-playlist-item](#move-playlist-item) to change its position.
+Pass one entry ID to [move-playlist-item](#move-playlist-item) to change its position.
 
 ## list-my-liked-videos
 
@@ -603,8 +603,8 @@ Position numbers can shift after a removal.
 
 ## move-playlist-item
 
-In the v1.3.0 development build, move one entry in a manually ordered playlist owned by the selected
-channel. The channel needs write access. Each occurrence of a video has its own `playlistItemId`.
+Move one entry in a manually ordered playlist owned by the selected channel. The channel needs write access.
+Each occurrence of a video has its own `playlistItemId`.
 
 1. Call `list-playlist-items` with `{ "playlist": "PL-study", "match": ["abcdefghijk"] }`.
    In the example above, the same video occurs in positions 1 (`item-A`) and 3 (`item-C`).

@@ -2,8 +2,8 @@
 
 [日本語](./ja/errors.md)
 
-This guide covers the v1.2.0 package and the v1.3.0 development build. The comment and move tools in the
-development build add codes `2010`, `3013`, `3014`, `3236`, `3310`, and `3311`.
+Use this guide to look up an error code returned by YouTube MCP Server v1.3.0 and find out how to recover.
+The comment and move tools add codes `2010`, `3013`, `3014`, `3236`, `3310`, and `3311`.
 For tool arguments and output examples, see the [tool reference](./tools.md).
 For installation, see the [README](../../README.md).
 For help connecting your Google account, see the [connection guide](./connections.md).
@@ -36,8 +36,8 @@ The same validation rejects an addition with zero videos or more than ten before
 
 ### Recovering a playlist write
 
-The five v1.2.0 write tools and `move-playlist-item` in the v1.3.0 build return the same outcome in
-`structuredContent` and as JSON in `content[0].text`, including when `isError` is true.
+When any of the six playlist write tools returns an outcome, you can read it in `structuredContent`
+and as JSON in `content[0].text`, even when `isError` is true.
 If a tool cannot parse its `playlist` ID or URL, it sends no write and returns a text error (`2007`).
 
 | Tool                          | Where to find the outcome                                                                                                               | How to recover                                                                                                                                                             |

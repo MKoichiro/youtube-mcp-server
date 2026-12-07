@@ -8,5 +8,5 @@ export const SERVER_INFO = {
   /** Server name exposed to MCP clients and logs. */
   NAME: '@bird-at-nemo/youtube-mcp-server',
   /** Server version exposed to MCP clients and logs. */
-  VERSION: '1.2.0',
+  VERSION: '1.3.0',
 } as const
