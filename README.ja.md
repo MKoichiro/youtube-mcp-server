@@ -6,25 +6,28 @@ YouTube の公開動画の情報，時刻付き字幕，再生リストを AI �
 たとえば「勉強用の再生リストから動画を 2 本選び，お湯の温度について話している箇所を時刻付きで教えて」と頼めます．
 クライアントはリストから動画 ID を取り出し，動画情報と既存の字幕を使って回答できます．
 
-v1.2.0 では，次の 11 本の Tool を使えます．
+v1.3.0 では，次の 14 本の Tool を使えます．
 たとえば「同じ動画が 2 回入っているので，2 回目だけリストから外して」と頼めます．
 
 | したいこと                                                 | 使う Tool                     | Google 連携                                          |
 | ---------------------------------------------------------- | ----------------------------- | ---------------------------------------------------- |
 | 公開動画のタイトル・説明・長さなどを調べる                 | `get-video-info`              | 不要                                                 |
 | 公開動画の既存字幕を発言時刻と一緒に読む                   | `get-video-transcript`        | 不要                                                 |
+| 動画またはチャンネルの公開済み親コメントを読む             | `list-comment-threads`        | 閲覧に使うチャンネルの `youtube.force-ssl`           |
+| 親コメントに付いた公開済みの返信を読む                     | `list-comment-replies`        | 閲覧に使うチャンネルの `youtube.force-ssl`           |
 | チャンネルの公開再生リストを探す                           | `list-channel-playlists`      | 不要                                                 |
 | 自分のチャンネルが所有するリストを非公開分も含めて探す     | `list-my-playlists`           | 読み取り                                             |
 | リストの動画を収録順に読む，特定の動画の収録分をすべて探す | `list-playlist-items`         | API キーで読めるリストは不要．非公開リストは読み取り |
 | 自分の「高く評価した動画」を読む                           | `list-my-liked-videos`        | 読み取り                                             |
 | 自分のチャンネルにリストを作る                             | `create-playlist`             | 書き込み                                             |
 | 自分のリストや「高く評価した動画」に動画を追加する         | `add-videos-to-playlist`      | 書き込み                                             |
+| 自分の手動順の再生リストで選んだ収録項目を移動する         | `move-playlist-item`          | リストを所有するチャンネルの `youtube.force-ssl`     |
 | 自分が作成したリストから選んだ収録分を外す                 | `remove-videos-from-playlist` | 書き込み                                             |
 | 自分が作成したリストの原文・訳・公開範囲を編集する         | `update-playlist`             | 書き込み                                             |
 | 自分が作成したリストを削除する                             | `delete-playlist`             | 書き込み                                             |
 
-v1.3.0 の開発版では 14 本の Tool を使えます．
-新しい 3 本を実行するには，選択中のチャンネルで YouTube の読み書き権限（`youtube.force-ssl`）が必要です．
+コメントを読むには，公開動画の場合も，閲覧に使うチャンネルで YouTube の読み書き権限（`youtube.force-ssl`）が必要です．
+収録項目を移動するときは，リストを所有するチャンネルで同じ権限を付与してください．
 
 - **コメントと返信を読む**．
   `list-comment-threads` の `video` に動画 URL，または `channel` にチャンネルを指定します．
@@ -37,12 +40,12 @@ v1.3.0 の開発版では 14 本の Tool を使えます．
   選んだ行の `playlistItemId`，同じ `playlist`，1 始まりの移動先 `playlistPosition` を `move-playlist-item` に渡します．
   `unconfirmed` が返ったら，一覧を読み直し，同じ収録項目 ID の現在位置を確認してから再試行を判断します．
 
-開発版ガイドでは，[親コメント][dev-threads]・[返信][dev-replies]・[収録項目の移動][dev-move] の入出力例を確認できます．
-権限の設定は [Google 連携](docs/guides/ja/connections.md)，呼び出しに失敗した場合は [エラー番号と対処](docs/guides/ja/errors.md) を参照してください．
+[親コメント][parent-comments]・[返信][comment-replies]・[収録項目の移動][playlist-item-moves] のガイドで，それぞれの入出力例を確認できます．
+権限の設定は [Google 連携][release-connections-ja]，呼び出しに失敗した場合は [エラー番号と対処][release-errors-ja] を参照してください．
 
-[dev-threads]: docs/guides/ja/tools.md#list-comment-threads
-[dev-replies]: docs/guides/ja/tools.md#list-comment-replies
-[dev-move]: docs/guides/ja/tools.md#move-playlist-item
+[parent-comments]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/guides/ja/tools.md#list-comment-threads
+[comment-replies]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/guides/ja/tools.md#list-comment-replies
+[playlist-item-moves]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/guides/ja/tools.md#move-playlist-item
 
 ## npm 配布版を npx で登録する場合
 
@@ -63,8 +66,8 @@ Google Cloud でプロジェクトを選び，YouTube Data API v3 を有効に�
 
 | 環境           | コマンド  | 引数（左から 1 項目ずつ）                                             |
 | -------------- | --------- | --------------------------------------------------------------------- |
-| Windows        | `cmd.exe` | `/d`，`/c`，`npx.cmd`，`-y`，`@bird-at-nemo/youtube-mcp-server@1.2.0` |
-| WSL2（Ubuntu） | `npx`     | `-y`，`@bird-at-nemo/youtube-mcp-server@1.2.0`                        |
+| Windows        | `cmd.exe` | `/d`，`/c`，`npx.cmd`，`-y`，`@bird-at-nemo/youtube-mcp-server@1.3.0` |
+| WSL2（Ubuntu） | `npx`     | `-y`，`@bird-at-nemo/youtube-mcp-server@1.3.0`                        |
 
 どちらもサーバー用の環境変数 `YOUTUBE_API_KEY` に，先ほど作成したキーを設定します．
 `mcpServers` 形式の設定ファイルを使う場合は，次の WSL2 用の例の `replace_with_your_api_key` を置き換えてください．
@@ -75,7 +78,7 @@ Windows では，同じ例の `command` と `args` を表の Windows の値に�
   "mcpServers": {
     "youtube": {
       "command": "npx",
-      "args": ["-y", "@bird-at-nemo/youtube-mcp-server@1.2.0"],
+      "args": ["-y", "@bird-at-nemo/youtube-mcp-server@1.3.0"],
       "env": { "YOUTUBE_API_KEY": "replace_with_your_api_key" }
     }
   }
@@ -84,7 +87,7 @@ Windows では，同じ例の `command` と `args` を表の Windows の値に�
 
 `npx` は指定版のパッケージを初回に取得して起動し，`-y` は取得時の確認を省きます．
 Windows の `/d` はコマンドプロンプトの自動実行設定を無効にし，`/c` は後続のコマンドを実行して終了します．
-設定を保存し，クライアントから接続すると，Google 連携前でも 11 本の Tool が表示されます．
+設定を保存し，クライアントから接続すると，Google 連携前でも 14 本の Tool が表示されます．
 起動時に `1001` が出たら，クライアントのサーバー用環境変数に API キーが設定されているかを確認してください．
 
 ### 3. 公開動画のタイトルを取得する
@@ -121,13 +124,13 @@ Windows と WSL2 の両方から使う場合は，それぞれの環境で登録
 Windows（PowerShell）で初回連携する例です．
 
 ```text
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login --client-file 'C:\path\to\desktop-client.json'
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.3.0' auth login --client-file 'C:\path\to\desktop-client.json'
 ```
 
 WSL2（Bash）で初回連携する例です．
 
 ```bash
-npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login --client-file '/path/to/desktop-client.json'
+npx -y '@bird-at-nemo/youtube-mcp-server@1.3.0' auth login --client-file '/path/to/desktop-client.json'
 ```
 
 端末に表示された URL を同じ PC のブラウザーで開き，対象のチャンネルを選び，YouTube の読み書き権限に同意します．
@@ -138,13 +141,13 @@ npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login --client-file '/path/
 
 ## 利用者向けガイド
 
-以下のリンクから，v1.2.0 公開版のガイドを読めます．
+以下のリンクから，v1.3.0 公開版のガイドを読めます．
 
-- [Tool リファレンス][release-tools-ja] — 全 11 本の使い方，リストから外す収録分の選び方，言語を指定した編集例．
+- [Tool リファレンス][release-tools-ja] — 全 14 本の使い方，親コメントと返信の続きを読む方法，選んだ収録項目を移動する例．
 - [エラー番号と対処][release-errors-ja] — 途中まで処理した結果の読み方と，再試行前に変更内容を確かめる方法．
 - [Windows・WSL2 での接続と Google 連携][release-connections-ja] — クライアントの接続と，読み取り・書き込みに必要なチャンネル連携．
 
-GitHub では [v1.2.0 版][guides-v1-2] のほか，[v1.1.0 版][guides-v1-1] と [v1.0.0 版][guides-v1-0] も読めます．
+過去のガイドは [v1.2.0 版][guides-v1-2]，[v1.1.0 版][guides-v1-1]，[v1.0.0 版][guides-v1-0] を参照してください．
 [GitHub Pages の文書][pages] は `main` ブランチに対応します．
 
 日英両方の README と，各言語のガイド 3 本を npm パッケージにも同梱しています．
@@ -152,13 +155,14 @@ GitHub では [v1.2.0 版][guides-v1-2] のほか，[v1.1.0 版][guides-v1-1] �
 Windows の PowerShell では，先頭の `npm` を `npm.cmd` に置き換えます．
 
 ```bash
-npm pack '@bird-at-nemo/youtube-mcp-server@1.2.0'
-tar -xf bird-at-nemo-youtube-mcp-server-1.2.0.tgz
+npm pack '@bird-at-nemo/youtube-mcp-server@1.3.0'
+tar -xf bird-at-nemo-youtube-mcp-server-1.3.0.tgz
 ```
 
 `npm pack` は指定版の配布ファイルをダウンロードします．
 `tar -xf` の `-x` は展開，`-f` は展開するファイルの指定です．
-展開後は `package/README.ja.md` を Markdown ビューアーで開くと，日本語の 3 本のガイドをたどれます．
+展開後は `package/README.ja.md` を Markdown ビューアーで開くと，同梱のガイドをオフラインで読めます．
+[Tool リファレンス](docs/guides/ja/tools.md)・[エラー番号と対処](docs/guides/ja/errors.md)・[接続ガイド](docs/guides/ja/connections.md) を参照してください．
 英語で読む場合は `package/README.md` を開いてください．
 各ガイドを直接開く場合は `package/docs/guides/ja/` にあります．
 
@@ -168,7 +172,7 @@ HTTP で使う場合は，`YOUTUBE_API_KEY` を設定した端末で次のコマ
 Windows の PowerShell では，先頭の `npx` を `npx.cmd` に置き換えます．
 
 ```bash
-npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' --transport http
+npx -y '@bird-at-nemo/youtube-mcp-server@1.3.0' --transport http
 ```
 
 `--transport http` が Streamable HTTP を選ぶ指定です．
@@ -180,9 +184,9 @@ HTTP 要求本文の上限は 4 MiB，ヘッダーの上限は 16 KiB です．
 
 [guides-v1-0]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs/guides/ja
 [guides-v1-1]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.1.0/docs/guides/ja
-[release-tools-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/docs/guides/ja/tools.md
-[release-errors-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/docs/guides/ja/errors.md
-[release-connections-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/docs/guides/ja/connections.md
+[release-tools-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/guides/ja/tools.md
+[release-errors-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/guides/ja/errors.md
+[release-connections-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/guides/ja/connections.md
 [guides-v1-2]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.2.0/docs/guides/ja
 [pages]: https://mkoichiro.github.io/youtube-mcp-server/
 [youtube-api]: https://developers.google.com/youtube/data/getting-started
@@ -191,10 +195,10 @@ HTTP 要求本文の上限は 4 MiB，ヘッダーの上限は 16 KiB です．
 
 ## 再生リストの Tool を使う
 
-v1.2.0 で `auth login` を実行すると，YouTube の読み書き権限（`youtube.force-ssl`）を求めます．
+v1.3.0 で `auth login` を実行すると，YouTube の読み書き権限（`youtube.force-ssl`）を求めます．
 v1.0.0 の読み取り専用の連携が有効な間は，再生リストとその収録項目を引き続き取得できます．
-v1.1.0 で書き込みを許可済みのチャンネルは，既存の連携をそのまま使えます．
-書き込み権限を追加するには，`npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login` を実行し，同じチャンネルを選んで同意します．
+v1.1.0 または v1.2.0 で付与した書き込み権限が有効なら，同じ連携でコメントの取得と収録項目の移動もできます．
+書き込み権限を追加するには，`npx -y '@bird-at-nemo/youtube-mcp-server@1.3.0' auth login` を実行し，同じチャンネルを選んで同意します．
 Windows の PowerShell では `npx.cmd` を使います．
 
 公開再生リストを読むには，`list-playlist-items` の `playlist` にリストの ID または URL を渡します．
@@ -205,7 +209,7 @@ API キーの不正や利用枠の超過では，該当するエラーを返し�
 続きは，前の応答の `nextCursor` だけを `cursor` に渡します．
 後続のページも最初に取得できたページと同じ認証方法を使うため，チャンネルの認可で読んだ場合は同じチャンネルを選択しておいてください．
 
-v1.2.0 では，`list-playlist-items` の各行に `playlistItemId` と `playlistPosition` が加わります．
+v1.2.0 以降，`list-playlist-items` の各行には `playlistItemId` と `playlistPosition` が含まれます．
 `playlistItemId` は動画をリストに追加した 1 回分を識別し，`playlistPosition` はリスト全体の先頭を 1 とする位置です．
 通常一覧では，YouTube から値を取得できなかった項目は `null` になります．
 `list-my-liked-videos` の各行には `videoId` と `title` が入ります．
@@ -262,7 +266,7 @@ v1.2.0 では，`list-playlist-items` の各行に `playlistItemId` と `playlis
 入口は `docs/api/index.html` です．
 
 開発資料は，リポジトリと生成した HTML のどちらでも日本語と英語で読めます．
-GitHub では，[v1.2.0 の日本語版][github-dev-docs] と [v1.0.0 時点の開発資料][github-dev-docs-v1] を参照できます．
+GitHub では，[v1.3.0 の日本語版][github-dev-docs] と [v1.0.0 時点の開発資料][github-dev-docs-v1] を参照できます．
 
 | 文書                                                      | 内容                                                 |
 | --------------------------------------------------------- | ---------------------------------------------------- |
@@ -272,7 +276,7 @@ GitHub では，[v1.2.0 の日本語版][github-dev-docs] と [v1.0.0 時点の�
 | [依存パッケージ一覧](docs/development/ja/dependencies.md) | 直接依存の用途と更新時の確認事項                     |
 | [ログの仕様](docs/development/ja/logging.md)              | イベント，出力項目，伏字，終了時の扱い               |
 
-[github-dev-docs]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.2.0/docs/development/ja
+[github-dev-docs]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.3.0/docs/development/ja
 [github-dev-docs-v1]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs
 
 ## 開発を支援
@@ -299,6 +303,12 @@ YouTube MCP Server が役に立ったら，[Ko-fi で開発を応援](https://ko
 - [x] 自分の再生リストの原文・訳のタイトルや説明，公開範囲を変更する．
 - [x] 同じ動画を複数回追加した場合も，選んだ収録分だけをリストから外す．
 - [x] 自分が作成した再生リストを削除する．
+
+**v1.3.0 で追加した機能**
+
+- [x] 動画またはチャンネルの公開済み親コメントを読む．
+- [x] 選んだ親コメントに付いた公開済みの返信を読む．
+- [x] 自分の手動順の再生リストで，指定した収録項目を移動する．
 
 **ご支援が集まれば検討したい機能**
 

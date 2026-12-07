@@ -2,11 +2,12 @@
 
 [日本語](./ja/connections.md)
 
-The `npx` commands below run the v1.2.0 npm package. The two comment tools and `move-playlist-item` require the
-v1.3.0 development build. To start that build, use the [README build instructions](../../README.md#development).
-See the [tool reference](./tools.md) for its inputs and results. For earlier versions, use the
-[v1.1.0 connection guide][connections-v11] or the [v1.0.0 connection guide][connections-v10].
+The `npx` commands below run the v1.3.0 npm package.
+See the [tool reference](./tools.md) for each tool's inputs and results.
+For earlier releases, see the connection guide for [v1.2.0][connections-v12], [v1.1.0][connections-v11],
+or [v1.0.0][connections-v10].
 
+[connections-v12]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/docs/guides/connections.md
 [connections-v11]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/guides/connections.md
 [connections-v10]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.0.0/docs/guides/connections.md
 
@@ -32,8 +33,8 @@ for the first download.
 | Your own playlists, liked videos, or private playlist items                                 | `list-my-playlists`, `list-my-liked-videos`, `list-playlist-items`  | Read access for the active channel                                              |
 | Create a playlist or add videos to one of your playlists                                    | `create-playlist`, `add-videos-to-playlist`                         | Read and write access for the active channel                                    |
 | Edit or delete a playlist created by the active channel, or remove selected entries from it | `update-playlist`, `delete-playlist`, `remove-videos-from-playlist` | Read and write access for the owning channel                                    |
-| Read published top-level comments or replies (v1.3.0 build)                                 | `list-comment-threads`, `list-comment-replies`                      | `youtube.force-ssl` for the active viewing channel, including for public videos |
-| Move one entry in an owned playlist (v1.3.0 build)                                          | `move-playlist-item`                                                | `youtube.force-ssl` for the owning channel                                      |
+| Read published top-level comments or replies                                                | `list-comment-threads`, `list-comment-replies`                      | `youtube.force-ssl` for the active viewing channel, including for public videos |
+| Move one entry within your manually ordered playlist                                        | `move-playlist-item`                                                | `youtube.force-ssl` for the owning channel                                      |
 
 When you give `list-playlist-items` a playlist URL or ID, it tries the first page with the API key. If YouTube reports
 that the items are inaccessible or that the playlist was not found, the server tries the same page once using the
@@ -50,12 +51,12 @@ In the client's local MCP server settings, enter the command for your environmen
 
 | Server environment | Command   | Arguments in order                                                    |
 | ------------------ | --------- | --------------------------------------------------------------------- |
-| Windows            | `cmd.exe` | `/d`, `/c`, `npx.cmd`, `-y`, `@bird-at-nemo/youtube-mcp-server@1.2.0` |
-| WSL2 (Ubuntu)      | `npx`     | `-y`, `@bird-at-nemo/youtube-mcp-server@1.2.0`                        |
+| Windows            | `cmd.exe` | `/d`, `/c`, `npx.cmd`, `-y`, `@bird-at-nemo/youtube-mcp-server@1.3.0` |
+| WSL2 (Ubuntu)      | `npx`     | `-y`, `@bird-at-nemo/youtube-mcp-server@1.3.0`                        |
 
 On Windows, `/d` skips Command Prompt's AutoRun commands and `/c` runs `npx.cmd` and exits.
 Set `YOUTUBE_API_KEY` in the client's environment variables for the server, then connect.
-Before Google login, stdio and Streamable HTTP both list 11 tools in the v1.2.0 package and 14 in the v1.3.0 build.
+Clients can list all 14 tools over stdio or Streamable HTTP before connecting a Google account.
 Both HTTP session modes expose the same tools. Login determines which calls the server can complete.
 
 Call `get-video-info` with the following input.
@@ -76,14 +77,14 @@ On Windows, run the following in PowerShell.
 
 ```powershell
 $env:YOUTUBE_API_KEY = 'replace_with_your_api_key'
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.2.0' --transport http
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.3.0' --transport http
 ```
 
 In WSL2, run the following in Bash.
 
 ```bash
 export YOUTUBE_API_KEY='replace_with_your_api_key'
-npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' --transport http
+npx -y '@bird-at-nemo/youtube-mcp-server@1.3.0' --transport http
 ```
 
 The `--transport http` option selects HTTP.
@@ -139,13 +140,13 @@ Google consent authorizes the server to access YouTube on behalf of the selected
 In Windows PowerShell, supply the path to the saved JSON file.
 
 ```powershell
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login --client-file 'C:\path\to\desktop-client.json'
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.3.0' auth login --client-file 'C:\path\to\desktop-client.json'
 ```
 
 In WSL2 Bash, supply a path readable from WSL2.
 
 ```bash
-npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login --client-file '/path/to/desktop-client.json'
+npx -y '@bird-at-nemo/youtube-mcp-server@1.3.0' auth login --client-file '/path/to/desktop-client.json'
 ```
 
 Open the URL printed in the terminal in a browser on the same PC.
@@ -157,14 +158,14 @@ From your connected MCP client, call `list-my-playlists` with `{}` to see the pl
 
 ## Use an existing channel registration
 
-An existing `youtube.force-ssl` grant from v1.1.0 or v1.2.0 also permits reading comments and moving entries in
-the v1.3.0 build. Use the same OS user and credential store. If you have only the v1.0.0 read-only grant, follow
-these steps to read comments or write to a playlist.
+With the same OS user and credential store, v1.3.0 can reuse a valid `youtube.force-ssl` grant from v1.1.0 or v1.2.0
+to read comments and move playlist entries. If your channel has only the v1.0.0 read-only grant, follow these
+steps to read comments or write to a playlist.
 
 1. Keep the existing channel registration. While its read-only grant is valid, it can still read your playlists,
    liked videos, and private playlist items. With only that grant, reading comments returns `3236` and a playlist
    write (including a move) returns `3233`. The server checks the grant before sending either request to YouTube.
-2. Run `npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login` in the server environment.
+2. Run `npx -y '@bird-at-nemo/youtube-mcp-server@1.3.0' auth login` in the server environment.
    In Windows PowerShell, use `npx.cmd` in place of `npx`.
    The command reuses your saved desktop client configuration. Select the **same YouTube channel** in the browser,
    approve read and write access, and check the channel ID printed by the command.
@@ -175,8 +176,8 @@ these steps to read comments or write to a playlist.
 
 ## Add a channel, switch channels, or disconnect all channels
 
-In the server environment, append the arguments for your task to `npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0'`.
-For example, run `npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth use` to switch the active channel.
+In the server environment, append the arguments for your task to `npx -y '@bird-at-nemo/youtube-mcp-server@1.3.0'`.
+For example, run `npx -y '@bird-at-nemo/youtube-mcp-server@1.3.0' auth use` to switch the active channel.
 Use `npx.cmd` in Windows PowerShell.
 
 | Task                                        | Arguments     | What happens                                                                                                                                                               |
@@ -214,7 +215,7 @@ For other codes and recovery steps, see the [error guide](./errors.md).
 
 ## Tested environments
 
-On December 7, 2026, Windows and WSL2 stdio servers running the v1.3.0 build both listed 14 tools.
+On December 7, 2026, Windows and WSL2 stdio servers running the v1.3.0 development build both listed 14 tools.
 The Windows server used an existing Google grant to read comment threads and replies and move a selected duplicate
 entry in a private playlist. The WSL2 credential store was locked (`3203`), so the live comment reads used Windows.
 MCP Inspector CLI returned the full comment text for pages of 20 and 100, including multiline text on the larger page.

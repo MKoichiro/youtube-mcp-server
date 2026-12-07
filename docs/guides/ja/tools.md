@@ -2,12 +2,12 @@
 
 [English](../tools.md)
 
-v1.2.0 の Tool は 11 本，v1.3.0 の開発版では 14 本で，stdio と Streamable HTTP の両方で使えます．
+v1.3.0 では，stdio と Streamable HTTP のどちらでも 14 本の Tool を使えます．
 サーバーの起動には YouTube Data API の API キー（`YOUTUBE_API_KEY`）が必要です．
-Google 連携前でも，起動した版のすべての Tool が一覧に表示されます．
-v1.1.0 で書き込み権限を付与したチャンネルは，同じ連携で再生リストを編集できます．
+Google 連携前でも，14 本すべてが一覧に表示されます．
+選択中のチャンネルで v1.1.0 または v1.2.0 の読み書き権限（`youtube.force-ssl`）が有効なら，同じ連携でコメントを読んだり，自分の再生リストを管理したりできます．
 読み取り専用の連携でも，引き続き再生リストを読めます．
-書き込むときは同じチャンネルで書き込み権限を付与してください．
+コメントを読むときや再生リストに書き込むときは，同じチャンネルで読み書き権限を付与してください．
 [導入手順](../../../README.ja.md)・[Google との連携手順](./connections.md)
 
 | したいこと                                               | Tool                          | 必要な Google 連携の権限                                                   |
@@ -213,7 +213,7 @@ ASCII 英数字・`_`・`-` からなる 11 文字の動画 ID または次の H
 
 ## list-comment-threads
 
-v1.3.0 の開発版で，動画 1 本またはチャンネル全体を対象に，動画へ直接付いた公開済みの親コメントを読みます．
+動画 1 本またはチャンネル全体を対象に，動画へ直接付いた公開済みの親コメントを読みます．
 親コメントと返信を読むには，選択中のチャンネルに `youtube.force-ssl` 権限が必要です．
 `3201` が返ったら Google と連携し，`3236` なら同じチャンネルで再連携して必要な権限を付与します．
 [Google との連携手順](./connections.md)
@@ -241,7 +241,7 @@ v1.3.0 の開発版で，動画 1 本またはチャンネル全体を対象に�
 
 ## list-comment-replies
 
-v1.3.0 の開発版で，親コメントの行にある `parentCommentId` を指定すると，その親に付いた公開済みの返信を読めます．
+親コメントの行にある `parentCommentId` を指定すると，その親に付いた公開済みの返信を読めます．
 たとえば行の `parentCommentId` が `parent-1` なら，次の引数を渡します．
 
 ```json
@@ -423,7 +423,7 @@ URL は `https://www.youtube.com/playlist` に有効な `list` パラメータ�
 検索中の取得に失敗した場合は，途中の候補を返さずエラーになります．
 検索でリストの内容は変わりません．
 取り除きたい収録項目を選んだら，その ID を `remove-videos-from-playlist` に渡します．
-v1.3.0 の開発版では，移動したい収録項目の ID を [move-playlist-item](#move-playlist-item) に渡します．
+移動したい収録項目の ID を [move-playlist-item](#move-playlist-item) に渡します．
 
 ## list-my-liked-videos
 
@@ -624,7 +624,7 @@ Google 連携で読み始めた場合は，最初と同じチャンネルを選�
 
 ## move-playlist-item
 
-v1.3.0 の開発版で，書き込み権限を付与したチャンネルが所有する手動順の再生リスト内の 1 件を移動します．
+書き込み権限を付与したチャンネルが所有する手動順の再生リスト内の 1 件を移動します．
 同じ動画が複数回入っていても，`playlistItemId` は収録分ごとに異なります．
 
 1. `list-playlist-items` に `{ "playlist": "PL-study", "match": ["abcdefghijk"] }` を渡します．
