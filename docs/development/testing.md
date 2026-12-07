@@ -105,6 +105,37 @@ before sending any request to the YouTube Data API.
 The SDK integration test verifies that changing visibility retains an enabled podcast setting.
 That case remains unverified on YouTube because the API rejected the cover image needed to set up the test playlist.
 
+## Comment and playlist move tests
+
+The [OAuth provider tests](../../test/integration/auth/channelAccess/createActiveChannelClientProvider.test.ts)
+check the comment scope after a token refresh and when the selected channel changes.
+The [registered comment tool tests](../../test/integration/tools/commentPagination/registerCommentListings.test.ts)
+follow a parent ID into replies and resume the two listings independently.
+The [move handler tests](../../test/integration/tools/movePlaylistItem/handleMovePlaylistItem.test.ts) check which
+entry reached YouTube and how a change in selection, a manual-order rejection or a lost response affects the result.
+
+The [E2E tests](../../test/e2e/commentListingsAndMove.test.ts) run both scenarios over stdio, stateful HTTP
+(`2025-11-25`) and stateless HTTP (`2026-07-28`). Local fixtures exercise a filtered empty page with a continuation,
+a final empty page, disabled comments and a channel switch while reading. The fixture's request log also shows zero
+updates for an out-of-range move and exactly one for each dispatched move, including a lost response or cancellation.
+
+### Live checks on December 7, 2026
+
+- Both WSL2 and Windows listed 14 tools. The WSL2 credential store was locked (`3203`), so the authenticated checks
+  used the linked Windows channel. Two public videos and a channel listing yielded the expected parent IDs.
+  Reply pages, a reply by the video's channel, an empty final page and disabled comments (`3013`) were checked.
+- For chronological pages of 20 and 100 parents, IDs, order, text and like counts matched YouTube's API.
+  In relevance order the comparison used the same OAuth viewer, and all 100 positions and viewer ratings matched.
+  Inspector CLI 2.16.0 returned the expected order and full text at both sizes, including a comment of 856 characters
+  and eight multiline comments in the 100-row page.
+- A private test playlist contained A, B and a second occurrence of A. Moving the second A to positions 1, 3 and 3
+  returned `moved` each time. Position 4 returned `notExecuted` with `3311`. Reads after each call confirmed all
+  three entries and the relative order of the other two. The test playlist was deleted after verification.
+
+Live coverage still excludes a comment known to have been rated by the viewer, unlisted and members-only videos,
+held replies, and a playlist with non-manual ordering. Interactive chat display limits also remain unverified.
+The local E2E tests cover the manual-order rejection, a lost write response and the request count after dispatch.
+
 ## Defining test cases
 
 Keep the names, conditions, and expected behavior for one test file in a single case definition file.

@@ -2,7 +2,8 @@
 
 [日本語](./ja/connections.md)
 
-These instructions use the v1.2.0 npm package.
+The `npx` commands below run the v1.2.0 npm package. The two comment tools and `move-playlist-item` require the
+v1.3.0 development build. To start that build, use the [README build instructions](../../README.md#development).
 See the [tool reference](./tools.md) for its inputs and results. For earlier versions, use the
 [v1.1.0 connection guide][connections-v11] or the [v1.0.0 connection guide][connections-v10].
 
@@ -23,14 +24,16 @@ To start the server, set `YOUTUBE_API_KEY` to a key from a project with YouTube 
 For transcripts, the server also needs a user cache where it can save and run `yt-dlp`, and access to GitHub Releases
 for the first download.
 
-| What you want to access                                                                     | Tools                                                               | Google access required                                               |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Public video information and transcripts                                                    | `get-video-info`, `get-video-transcript`                            | None                                                                 |
-| Public playlists belonging to a channel                                                     | `list-channel-playlists`                                            | None. The server uses the API key, even when a channel is connected. |
-| Items in a public or unlisted playlist with a known URL or ID                               | `list-playlist-items`                                               | None if YouTube allows the API key to read the playlist.             |
-| Your own playlists, liked videos, or private playlist items                                 | `list-my-playlists`, `list-my-liked-videos`, `list-playlist-items`  | Read access for the active channel                                   |
-| Create a playlist or add videos to one of your playlists                                    | `create-playlist`, `add-videos-to-playlist`                         | Read and write access for the active channel                         |
-| Edit or delete a playlist created by the active channel, or remove selected entries from it | `update-playlist`, `delete-playlist`, `remove-videos-from-playlist` | Read and write access for the owning channel                         |
+| What you want to access                                                                     | Tools                                                               | Google access required                                                          |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Public video information and transcripts                                                    | `get-video-info`, `get-video-transcript`                            | None                                                                            |
+| Public playlists belonging to a channel                                                     | `list-channel-playlists`                                            | None. The server uses the API key, even when a channel is connected.            |
+| Items in a public or unlisted playlist with a known URL or ID                               | `list-playlist-items`                                               | None if YouTube allows the API key to read the playlist.                        |
+| Your own playlists, liked videos, or private playlist items                                 | `list-my-playlists`, `list-my-liked-videos`, `list-playlist-items`  | Read access for the active channel                                              |
+| Create a playlist or add videos to one of your playlists                                    | `create-playlist`, `add-videos-to-playlist`                         | Read and write access for the active channel                                    |
+| Edit or delete a playlist created by the active channel, or remove selected entries from it | `update-playlist`, `delete-playlist`, `remove-videos-from-playlist` | Read and write access for the owning channel                                    |
+| Read published top-level comments or replies (v1.3.0 build)                                 | `list-comment-threads`, `list-comment-replies`                      | `youtube.force-ssl` for the active viewing channel, including for public videos |
+| Move one entry in an owned playlist (v1.3.0 build)                                          | `move-playlist-item`                                                | `youtube.force-ssl` for the owning channel                                      |
 
 When you give `list-playlist-items` a playlist URL or ID, it tries the first page with the API key. If YouTube reports
 that the items are inaccessible or that the playlist was not found, the server tries the same page once using the
@@ -52,7 +55,8 @@ In the client's local MCP server settings, enter the command for your environmen
 
 On Windows, `/d` skips Command Prompt's AutoRun commands and `/c` runs `npx.cmd` and exits.
 Set `YOUTUBE_API_KEY` in the client's environment variables for the server, then connect.
-Both stdio and Streamable HTTP list all 11 tools before Google login.
+Before Google login, stdio and Streamable HTTP both list 11 tools in the v1.2.0 package and 14 in the v1.3.0 build.
+Both HTTP session modes expose the same tools. Login determines which calls the server can complete.
 
 Call `get-video-info` with the following input.
 If the returned array contains the public video's title in the first item's `result.title`,
@@ -98,7 +102,8 @@ closing its response stream.
 After cancellation or disconnection, the server stops sending further additions or removals. A write already sent
 may have taken effect even if the client received no result. Reconnect with the same channel and check the original
 playlist ID. For an interrupted removal, search the playlist again and compare the remaining `playlistItemId` values
-with those you selected. Resume with only the entries still present. See the [error guide](./errors.md).
+with those you selected. Resume with only the entries still present. For a move, check the current position of the
+exact `playlistItemId` before deciding whether to retry. See the [error guide](./errors.md).
 
 ### Change the port or allowed hosts and origins
 
@@ -117,7 +122,7 @@ The server listens on `127.0.0.1` regardless of the allowlist settings.
 If you connect an external client, authenticate the user before the request reaches the server.
 Google consent authorizes the server to access YouTube on behalf of the selected channel.
 
-## Authorize Google access to playlists for the first time
+## Authorize Google access for the first time
 
 1. In Google Cloud, enable YouTube Data API v3 and create an OAuth client for a desktop app.
    Download its configuration JSON file and store it where only you can read it.
@@ -152,19 +157,21 @@ From your connected MCP client, call `list-my-playlists` with `{}` to see the pl
 
 ## Use an existing channel registration
 
-A valid v1.1.0 read and write grant works with the v1.2.0 tools in the same operating system and user account.
-Use `list-my-playlists` to identify a playlist owned by the active channel. Use the following steps if your
-registration has only v1.0.0 read access and you want to edit playlists.
+An existing `youtube.force-ssl` grant from v1.1.0 or v1.2.0 also permits reading comments and moving entries in
+the v1.3.0 build. Use the same OS user and credential store. If you have only the v1.0.0 read-only grant, follow
+these steps to read comments or write to a playlist.
 
 1. Keep the existing channel registration. While its read-only grant is valid, it can still read your playlists,
-   liked videos, and private playlist items. A write with only that grant returns `3233` before sending the write.
+   liked videos, and private playlist items. With only that grant, reading comments returns `3236` and a playlist
+   write (including a move) returns `3233`. The server checks the grant before sending either request to YouTube.
 2. Run `npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login` in the server environment.
    In Windows PowerShell, use `npx.cmd` in place of `npx`.
    The command reuses your saved desktop client configuration. Select the **same YouTube channel** in the browser,
    approve read and write access, and check the channel ID printed by the command.
-3. The running server can use the new grant on the next write. The same grant also works after a restart.
+3. The running server can use the new grant on the next comment read or playlist write.
+   The same grant also works after a restart.
    If you interrupt consent or the command cannot verify write access, your previous registration stays in place.
-   You can continue reading while the old grant is valid and run the login command again when you need to write.
+   You can continue reading playlists while the old grant is valid.
 
 ## Add a channel, switch channels, or disconnect all channels
 
@@ -184,17 +191,20 @@ The API key also gives access to public video information, transcripts, and the 
 playlists that YouTube makes available to the key.
 A playlist you started reading with the API key can continue with the same cursor
 after a channel switch. For a playlist you started with Google authorization, keep the same channel selected.
+For comment threads and replies, keep the same viewing channel, including when reading another channel's comments.
+After switching viewers, start each comment tool again with its first-page arguments.
 To reconnect in the same environment, run `auth login` without `--client-file`. The client configuration is still saved.
 
-## Restore access to playlists
+## Restore access to playlists and comments
 
-| Symptom                                                 | What to do                                                                                                                                                 |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `3203` after restarting WSL2                            | Unlock the credential store for the OS user that runs the server and retry the list request on the same MCP connection.                                    |
-| `3201` indicating that Google authorization is required | Check which OS and user started the server, then run the login command shown in the error message in that environment.                                     |
-| `2008` with an old cursor after switching channels      | For a list read, check the active channel and start at its first page. Do the same if the channel changes during a list read and you receive `3210`.       |
-| You interrupted logout or could not confirm revocation  | Run `auth logout` again in the same environment to finish disconnecting the remaining channels.                                                            |
-| `3202` after disconnecting in another environment       | Revocation can also affect other environments using the same Google account and Cloud project. Run `auth login` in the environment you want to keep using. |
+| Symptom                                                                              | What to do                                                                                                                                                 |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `3203` after restarting WSL2                                                         | Unlock the credential store for the OS user that runs the server and retry the list request on the same MCP connection.                                    |
+| `3201` indicating that Google authorization is required                              | Check which OS and user started the server, then run the login command shown in the error message in that environment.                                     |
+| `3236` for comments or `3233` for a playlist write                                   | Run `auth login` as the server's OS user, select the same YouTube channel, and grant `youtube.force-ssl`.                                                  |
+| `2008` for a playlist cursor or `2010` for a comment cursor after switching channels | For a list read, check the active channel and start at its first page. Do the same if the channel changes during a list read and you receive `3210`.       |
+| You interrupted logout or could not confirm revocation                               | Run `auth logout` again in the same environment to finish disconnecting the remaining channels.                                                            |
+| `3202` after disconnecting in another environment                                    | Revocation can also affect other environments using the same Google account and Cloud project. Run `auth login` in the environment you want to keep using. |
 
 If the channel changes during `add-videos-to-playlist`, videos already sent may have been added.
 Check the returned item statuses and the original destination playlist before deciding which videos still need adding.
@@ -203,6 +213,12 @@ Repeating the entire batch can add a video twice.
 For other codes and recovery steps, see the [error guide](./errors.md).
 
 ## Tested environments
+
+On December 7, 2026, Windows and WSL2 stdio servers running the v1.3.0 build both listed 14 tools.
+The Windows server used an existing Google grant to read comment threads and replies and move a selected duplicate
+entry in a private playlist. The WSL2 credential store was locked (`3203`), so the live comment reads used Windows.
+MCP Inspector CLI returned the full comment text for pages of 20 and 100, including multiline text on the larger page.
+The display limit of interactive clients was not measured.
 
 On December 4, 2026, the v1.2.0 development build used existing read and write grants on Windows and WSL2.
 The Windows stdio client removed a selected occurrence of a repeated video and deleted just one of

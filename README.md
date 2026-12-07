@@ -26,10 +26,20 @@ you can ask the client to remove the second entry and keep the first.
 | Edit a playlist's original text, translations, or visibility       | `update-playlist`             | Write                                                           |
 | Delete a playlist you created                                      | `delete-playlist`             | Write                                                           |
 
-The v1.3.0 development build exposes 14 tools. With Google connected, use `list-comment-threads` to read published
-parent comments on one video or across a channel, then pass a returned `parentCommentId` to `list-comment-replies`.
-Use `move-playlist-item` with a `playlistItemId` from `list-playlist-items` to move that entry within a manually
-ordered playlist your channel owns.
+The v1.3.0 development build exposes 14 tools. The three new tools require the selected channel's YouTube
+read and write grant (`youtube.force-ssl`).
+
+- **Read a discussion.** Call `list-comment-threads` with a video URL in `video`, or a channel in `channel`.
+  Pass a returned `parentCommentId` to `list-comment-replies`. To continue either list, call the same tool with
+  only its own `nextCursor` value in `cursor`. A null `nextCursor` marks the last page.
+- **Move one occurrence of a video.** In a manually ordered playlist your channel owns, find the entries for that video
+  with `list-playlist-items` using `playlist` and `match`. Pass the chosen row's `playlistItemId`, the same `playlist`,
+  and the destination `playlistPosition` (counting from 1) to `move-playlist-item`. If it returns `unconfirmed`,
+  read the playlist again and check the position of that same entry before deciding whether to retry.
+
+For input and output examples, see [parent comments](docs/guides/tools.md#list-comment-threads),
+[replies](docs/guides/tools.md#list-comment-replies), and [playlist item moves](docs/guides/tools.md#move-playlist-item).
+See also [Google access](docs/guides/connections.md) and [error recovery](docs/guides/errors.md) for this build.
 
 ## Connect an MCP client with npx
 
@@ -124,7 +134,7 @@ Pass a returned `playlistId` as the `playlist` argument to `list-playlist-items`
 
 ## User guides
 
-These guides describe v1.2.0.
+These links open the v1.2.0 release guides.
 
 - [Tool reference][github-tools] — examples for all 11 tools, including how to choose a playlist entry to
   remove and how to edit one language.

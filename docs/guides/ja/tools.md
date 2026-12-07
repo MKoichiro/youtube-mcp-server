@@ -2,27 +2,30 @@
 
 [English](../tools.md)
 
-v1.2.0 の 11 本の Tool は stdio と Streamable HTTP の両方で使えます．
+v1.2.0 の Tool は 11 本，v1.3.0 の開発版では 14 本で，stdio と Streamable HTTP の両方で使えます．
 サーバーの起動には YouTube Data API の API キー（`YOUTUBE_API_KEY`）が必要です．
-Google 連携前も 11 本すべてが Tool 一覧に表示されます．
+Google 連携前でも，起動した版のすべての Tool が一覧に表示されます．
 v1.1.0 で書き込み権限を付与したチャンネルは，同じ連携で再生リストを編集できます．
 読み取り専用の連携でも，引き続き再生リストを読めます．
 書き込むときは同じチャンネルで書き込み権限を付与してください．
 [導入手順](../../../README.ja.md)・[Google との連携手順](./connections.md)
 
-| したいこと                                             | Tool                          | 必要な Google 連携の権限                                                   |
-| ------------------------------------------------------ | ----------------------------- | -------------------------------------------------------------------------- |
-| 公開動画のタイトル・説明・長さなどを調べる             | `get-video-info`              | 不要                                                                       |
-| 公開動画の既存字幕と発言時刻を調べる                   | `get-video-transcript`        | 不要                                                                       |
-| 自分のチャンネルが所有する非公開を含む再生リストを探す | `list-my-playlists`           | 読み取り                                                                   |
-| ID・URL が分かる通常の再生リストを読む                 | `list-playlist-items`         | API キーで読めるリストは不要．チャンネルが閲覧できる非公開リストは読み取り |
-| 自分のチャンネルの「高く評価した動画」を読む           | `list-my-liked-videos`        | 読み取り                                                                   |
-| 自分のチャンネルに空の再生リストを作る                 | `create-playlist`             | 書き込み                                                                   |
-| 自分の再生リストまたは「高く評価した動画」に追加する   | `add-videos-to-playlist`      | 書き込み                                                                   |
-| 指定したチャンネルの公開リストを探す                   | `list-channel-playlists`      | 不要                                                                       |
-| 自分の通常のリストから選んだ収録分を外す               | `remove-videos-from-playlist` | 書き込み                                                                   |
-| 自分のリストの原文・訳・公開範囲を編集する             | `update-playlist`             | 書き込み                                                                   |
-| 自分が作成したリスト全体を削除する                     | `delete-playlist`             | 書き込み                                                                   |
+| したいこと                                               | Tool                          | 必要な Google 連携の権限                                                   |
+| -------------------------------------------------------- | ----------------------------- | -------------------------------------------------------------------------- |
+| 公開動画のタイトル・説明・長さなどを調べる               | `get-video-info`              | 不要                                                                       |
+| 公開動画の既存字幕と発言時刻を調べる                     | `get-video-transcript`        | 不要                                                                       |
+| 自分のチャンネルが所有する非公開を含む再生リストを探す   | `list-my-playlists`           | 読み取り                                                                   |
+| ID・URL が分かる通常の再生リストを読む                   | `list-playlist-items`         | API キーで読めるリストは不要．チャンネルが閲覧できる非公開リストは読み取り |
+| 自分のチャンネルの「高く評価した動画」を読む             | `list-my-liked-videos`        | 読み取り                                                                   |
+| 自分のチャンネルに空の再生リストを作る                   | `create-playlist`             | 書き込み                                                                   |
+| 自分の再生リストまたは「高く評価した動画」に追加する     | `add-videos-to-playlist`      | 書き込み                                                                   |
+| 指定したチャンネルの公開リストを探す                     | `list-channel-playlists`      | 不要                                                                       |
+| 自分の通常のリストから選んだ収録分を外す                 | `remove-videos-from-playlist` | 書き込み                                                                   |
+| 自分のリストの原文・訳・公開範囲を編集する               | `update-playlist`             | 書き込み                                                                   |
+| 自分が作成したリスト全体を削除する                       | `delete-playlist`             | 書き込み                                                                   |
+| 動画またはチャンネルの公開済み親コメントを読む（v1.3.0） | `list-comment-threads`        | `youtube.force-ssl`                                                        |
+| 親コメントの公開済み返信を読む（v1.3.0）                 | `list-comment-replies`        | `youtube.force-ssl`                                                        |
+| 自分の手動順リスト内で選んだ収録分を移動する（v1.3.0）   | `move-playlist-item`          | 書き込み                                                                   |
 
 たとえば「自分の『勉強用』リストから，お茶のいれ方を説明した動画とその発言時刻を教えて」という依頼には，次の順で使えます．
 
@@ -208,6 +211,68 @@ ASCII 英数字・`_`・`-` からなる 11 文字の動画 ID または次の H
 
 動画 URL に開始時刻や `list` があっても，対象はその動画 1 本です．
 
+## list-comment-threads
+
+v1.3.0 の開発版で，動画 1 本またはチャンネル全体を対象に，動画へ直接付いた公開済みの親コメントを読みます．
+親コメントと返信を読むには，選択中のチャンネルに `youtube.force-ssl` 権限が必要です．
+`3201` が返ったら Google と連携し，`3236` なら同じチャンネルで再連携して必要な権限を付与します．
+[Google との連携手順](./connections.md)
+
+動画を指定する場合は `video` に動画の ID または対応する URL を渡します．
+`order` の既定値は時系列順の `time` で，YouTube の関連度順に読むには `relevance` を指定します．
+チャンネル全体を読む場合は，`video` の代わりに `channel` へチャンネル ID・チャンネル URL・`@handle` のいずれかを渡します．
+チャンネル指定で使える順序は `time` です．
+親・返信ともに，初回に指定できる `pageSize` は 1 ページに要求する件数の上限で，1〜100 件，既定は 20 件です．
+
+```json
+{ "video": "abcdefghijk", "order": "relevance", "pageSize": 20 }
+```
+
+結果には `threads` と `nextCursor` が入ります．
+各行の `videoId` は対象動画，`parentCommentId` は返信を読むときに渡す親 ID，`totalReplyCount` は取得時の返信総数です．
+返信総数が不明な場合は `null` が返ります．
+親・返信ともに，`text` は改行を含むプレーンテキストの全文，`likeCount` は高評価数です．
+`viewerRating` は選択チャンネルによる評価（`like`・`dislike`・未評価の `none`）で，取得できない値は `null` です．
+件数の `0` は，0 件と分かっていることを表します．
+`authorChannelId` と `videoChannelId` が両方とも得られ，一致すれば動画投稿チャンネル自身の発言です．
+原文 `textOriginal`，添付画像の一時 URL `imageUrl`，投稿・更新日時 `publishedAt`・`updatedAt`，
+著者の `authorDisplayName`・`authorChannelUrl` も両方の行に含まれます．
+情報を取得できない項目もキーは残り，値は `null` です．
+
+## list-comment-replies
+
+v1.3.0 の開発版で，親コメントの行にある `parentCommentId` を指定すると，その親に付いた公開済みの返信を読めます．
+たとえば行の `parentCommentId` が `parent-1` なら，次の引数を渡します．
+
+```json
+{ "parentCommentId": "parent-1", "pageSize": 20 }
+```
+
+結果には `parentCommentId`，`replies`，`nextCursor` が入ります．
+`replies` の各行の `commentId` は返信自身の ID で，行は YouTube から受け取った順に並びます．
+選択したチャンネルに管理権限があっても，保留中の返信は公開結果から除かれます．
+
+たとえば，次の返信ページには公開行が 0 件ですが，続きがあります．
+
+```json
+{ "parentCommentId": "parent-1", "replies": [], "nextCursor": "replies-page-2" }
+```
+
+続きは，返された `nextCursor` を同じ Tool に `cursor` だけで渡して取得します．
+この場合，`list-comment-replies` を次の入力で再度呼びます．
+
+```json
+{ "cursor": "replies-page-2" }
+```
+
+親一覧のカーソルも別に保持します．
+`list-comment-threads` が `threads-page-2` を返した場合は，その Tool に `{ "cursor": "threads-page-2" }` を渡します．
+親・返信ともに `nextCursor: null` のときに終端です．
+別の Tool または別の閲覧チャンネル用のカーソルは `2010`，取得中に選択チャンネルが変わると `3210` が返ります．
+閲覧チャンネルを切り替えた場合は，初回の引数から読み直します．
+コメントが無効な対象では `3013`，対象を取得できない場合は `3014` が返ります．
+`3014` の場合は対象の ID と選択チャンネルの閲覧権限を確認します．
+
 ## list-my-playlists
 
 Google 連携で選択中のチャンネルが所有する通常の再生リストを，非公開のものも含めて取得します．
@@ -358,6 +423,7 @@ URL は `https://www.youtube.com/playlist` に有効な `list` パラメータ�
 検索中の取得に失敗した場合は，途中の候補を返さずエラーになります．
 検索でリストの内容は変わりません．
 取り除きたい収録項目を選んだら，その ID を `remove-videos-from-playlist` に渡します．
+v1.3.0 の開発版では，移動したい収録項目の ID を [move-playlist-item](#move-playlist-item) に渡します．
 
 ## list-my-liked-videos
 
@@ -555,6 +621,41 @@ Google 連携で読み始めた場合は，最初と同じチャンネルを選�
 `stopReason` は処理が最後まで進めば `null`，途中停止なら処理全体のエラーです．
 停止や切断の後は同じ `match` で `list-playlist-items` を呼び，選んだ収録項目 ID のうち，どれが残ったかを確認します．
 削除後は収録位置がずれることがあるため，ID で照合してから残りを外すか判断します．
+
+## move-playlist-item
+
+v1.3.0 の開発版で，書き込み権限を付与したチャンネルが所有する手動順の再生リスト内の 1 件を移動します．
+同じ動画が複数回入っていても，`playlistItemId` は収録分ごとに異なります．
+
+1. `list-playlist-items` に `{ "playlist": "PL-study", "match": ["abcdefghijk"] }` を渡します．
+   上の検索例では，同じ動画の収録分が 1 番目（`item-A`）と 3 番目（`item-C`）にあります．
+2. 2 回目の収録分を先頭に移すには，`item-C` と移動先の `1` を指定します．
+   `playlistPosition` はリスト全体で 1 から数え，末尾は現在の収録件数と同じ値です．
+
+```json
+{ "playlist": "PL-study", "playlistItemId": "item-C", "playlistPosition": 1 }
+```
+
+```json
+{
+  "playlistId": "PL-study",
+  "playlistItemId": "item-C",
+  "status": "moved",
+  "playlistPosition": 1,
+  "error": null
+}
+```
+
+| `status`      | 意味と次の操作                                                                                                                                                                      |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `moved`       | YouTube が確認した位置が `playlistPosition` に入ります．現在と同じ位置を指定した場合も成功し得ます．                                                                                |
+| `notExecuted` | 更新要求は未送信です．`3311` なら，収録項目がこのリストにあるか，移動先が範囲内かを確認します．                                                                                     |
+| `failed`      | YouTube が移動を拒否しました．`3310` では，手動順への変更など `error.message` が示す対処を行います．                                                                                |
+| `unconfirmed` | 更新要求は送信済みで，移動が反映された可能性があります（`3304`）．元と同じ `list-playlist-items` の検索で，同じ `playlistItemId` の現在位置を確かめてから再試行の要否を判断します． |
+
+確定位置の `playlistPosition` が返るのは `moved` のときだけです．
+ほかの 3 状態ではリストと収録項目の ID に加え，`error` に `code` と `message` が入ります．
+移動中にクライアントがキャンセル・切断した場合も，接続を戻して同じ収録項目 ID を確認します．
 
 ## update-playlist
 

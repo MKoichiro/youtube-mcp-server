@@ -2,7 +2,8 @@
 
 [日本語](./ja/errors.md)
 
-Use this guide to interpret the error codes in YouTube MCP Server v1.2.0.
+This guide covers the v1.2.0 package and the v1.3.0 development build. The comment and move tools in the
+development build add codes `2010`, `3013`, `3014`, `3236`, `3310`, and `3311`.
 For tool arguments and output examples, see the [tool reference](./tools.md).
 For installation, see the [README](../../README.md).
 For help connecting your Google account, see the [connection guide](./connections.md).
@@ -35,8 +36,9 @@ The same validation rejects an addition with zero videos or more than ten before
 
 ### Recovering a playlist write
 
-All five write tools return the same outcome in `structuredContent` and as JSON in `content[0].text`, including when
-`isError` is true. If a tool cannot parse its `playlist` ID or URL, it sends no write and returns a text error (`2007`).
+The five v1.2.0 write tools and `move-playlist-item` in the v1.3.0 build return the same outcome in
+`structuredContent` and as JSON in `content[0].text`, including when `isError` is true.
+If a tool cannot parse its `playlist` ID or URL, it sends no write and returns a text error (`2007`).
 
 | Tool                          | Where to find the outcome                                                                                                               | How to recover                                                                                                                                                             |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -44,6 +46,7 @@ All five write tools return the same outcome in `structuredContent` and as JSON 
 | `add-videos-to-playlist`      | `items` reports the status of each input in order. If the operation stopped, `stopReason` gives the code and message.                   | Keep each `added` entry. Check the error on each `failed` entry and verify any `unconfirmed` entry in the playlist. Entries marked `notExecuted` were never sent.          |
 | `update-playlist`             | `updated` confirms the edit. Other statuses include an `error`.                                                                         | With `unconfirmed`, open the playlist by ID and check the affected language or visibility.                                                                                 |
 | `remove-videos-from-playlist` | `items` reports each distinct `playlistItemId`. `removed` confirms removal. `notFound` means the entry was already absent when checked. | After a stop, keep the completed rows. Use `list-playlist-items` with `match` and the original video IDs to see which selected entry IDs remain.                           |
+| `move-playlist-item`          | `moved` includes the confirmed one-based `playlistPosition`. All other statuses have an `error` and omit the position.                  | `notExecuted` means no update was sent. For `failed`, correct YouTube's rejection. For `unconfirmed`, check the exact entry and its current position.                      |
 | `delete-playlist`             | `deleted` confirms deletion of the whole playlist. Other statuses include an `error`.                                                   | With `unconfirmed`, check the original playlist ID in your owned playlists or on YouTube. A playlist with the same name can have a different ID.                           |
 
 For additions and removals, a failure confined to one item allows processing to continue. When there are only
@@ -57,6 +60,10 @@ used when the call began and check the outcome before you retry. For a creation,
 addition, open the destination using `playlistUrl` if available and count the occurrences of the video.
 For example, if two removals were requested and only the first is confirmed, look up the second `playlistItemId`
 in the same playlist. Retry just that entry if it is still present and you still want to remove it.
+The server sends at most one update for a move. For an unconfirmed move, call `list-playlist-items` with the original
+playlist and the original video ID in `match`. Compare the `playlistPosition` of the exact `playlistItemId` you moved
+with the intended position.
+Several entries can share the same video ID. Check their positions before deciding whether to make a new move.
 Changes can take time to appear. Recheck if the results disagree.
 
 ## Server configuration (1001–1002)
@@ -66,27 +73,29 @@ Changes can take time to appear. Recheck if the results disagree.
 | 1001 | `YOUTUBE_API_KEY` is unset, empty, or contains only whitespace. | Set the API key in the environment your MCP client uses to start the server, then restart it. |
 | 1002 | An HTTP connection setting is invalid.                          | Check `HTTP_PORT`, `HTTP_ALLOWED_HOSTS`, and `HTTP_ALLOWED_ORIGINS`, then restart the server. |
 
-## Inputs and cursors (2001–2009)
+## Inputs and cursors (2001–2010)
 
 Codes `2001`–`2005` apply to one video in `get-video-info` or `add-videos-to-playlist`, and to the entire call in
-`get-video-transcript`. A `list-playlist-items` search reports invalid `match` references in `inputErrors`.
+`get-video-transcript` and `list-comment-threads` with a `video` argument. A `list-playlist-items` search reports
+invalid `match` references in `inputErrors`.
 A cursor is the `nextCursor` string returned on the previous page.
 
-| Code | Cause                                                                                                                          | What to do                                                                                                          |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| 2001 | The input could not be recognized as a video ID or parsed as a URL.                                                            | Pass the original video URL or the 11-character video ID.                                                           |
-| 2002 | The video URL uses an unsupported protocol.                                                                                    | Use an HTTP or HTTPS video URL.                                                                                     |
-| 2003 | The video URL uses an unsupported host.                                                                                        | Use the YouTube video page or a supported short URL.                                                                |
-| 2004 | The video URL uses a path that the host does not support or is missing the video ID.                                           | Copy the video page URL again or pass the video ID directly.                                                        |
-| 2005 | The ID extracted from the URL has an invalid format.                                                                           | Check that it contains exactly 11 ASCII letters, digits, hyphens, or underscores.                                   |
-| 2006 | The transcript cursor has an invalid format or position.                                                                       | Pass the transcript page's `nextCursor` unchanged or start again with the original `video`.                         |
-| 2007 | The playlist ID or playlist page URL has an invalid format.                                                                    | Use an ID from `list-my-playlists` or a URL of the form `https://www.youtube.com/playlist?list=ID`.                 |
-| 2008 | The playlist cursor is invalid, does not match the tool, channel, or Liked videos playlist, or contains a rejected page token. | For a Google-connected read, check the active channel. Start again with the first-page arguments for the same tool. |
-| 2009 | The channel reference is not a supported channel ID, @handle or channel URL.                                                   | If you know only the display name, ask for the channel URL.                                                         |
+| Code | Cause                                                                                                                          | What to do                                                                                                                       |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| 2001 | The input could not be recognized as a video ID or parsed as a URL.                                                            | Pass the original video URL or the 11-character video ID.                                                                        |
+| 2002 | The video URL uses an unsupported protocol.                                                                                    | Use an HTTP or HTTPS video URL.                                                                                                  |
+| 2003 | The video URL uses an unsupported host.                                                                                        | Use the YouTube video page or a supported short URL.                                                                             |
+| 2004 | The video URL uses a path that the host does not support or is missing the video ID.                                           | Copy the video page URL again or pass the video ID directly.                                                                     |
+| 2005 | The ID extracted from the URL has an invalid format.                                                                           | Check that it contains exactly 11 ASCII letters, digits, hyphens, or underscores.                                                |
+| 2006 | The transcript cursor has an invalid format or position.                                                                       | Pass the transcript page's `nextCursor` unchanged or start again with the original `video`.                                      |
+| 2007 | The playlist ID or playlist page URL has an invalid format.                                                                    | Use an ID from `list-my-playlists` or a URL of the form `https://www.youtube.com/playlist?list=ID`.                              |
+| 2008 | The playlist cursor is invalid, does not match the tool, channel, or Liked videos playlist, or contains a rejected page token. | For a Google-connected read, check the active channel. Start again with the first-page arguments for the same tool.              |
+| 2009 | The channel reference is not a supported channel ID, @handle or channel URL.                                                   | If you know only the display name, ask for the channel URL.                                                                      |
+| 2010 | The comment cursor is invalid, belongs to another tool or viewing channel, or contains a rejected page token.                  | Select the intended channel. Start the same comment tool with its first-page arguments. For later pages, pass only its `cursor`. |
 
-## YouTube Data API (3001–3012)
+## YouTube Data API (3001–3014)
 
-The server calls YouTube to fetch video information and to read or write playlists.
+The server calls YouTube to fetch video information, read comments, and read or write playlists.
 It can also call YouTube to select a subtitle language or identify the channel during login.
 For the same HTTP status, the code depends on the operation and the reason YouTube returned.
 For a write, check the statuses before retrying. An uncertain outcome after sending a write uses `3304`.
@@ -105,6 +114,8 @@ For a write, check the statuses before retrying. An uncertain outcome after send
 | 3010 | The YouTube API returned HTTP 5xx.                                                                                    | Wait and retry.                                                                                                                                                          |
 | 3011 | YouTube rate-limited the requests.                                                                                    | Reduce the request rate and wait before retrying.                                                                                                                        |
 | 3012 | YouTube rejected the requested language code.                                                                         | For `get-video-info`, omit `globalOptions.language` or use a different supported language.                                                                               |
+| 3013 | YouTube reported that comments are disabled for the requested target.                                                 | Choose a target with comments enabled. A successful reply page with no visible replies returns `replies: []`. Follow `nextCursor` if present.                            |
+| 3014 | YouTube could not find the video, channel, or parent comment requested by a comment tool.                             | Check the target ID and its visibility to the selected channel. For replies, obtain the `parentCommentId` again from `list-comment-threads`.                             |
 
 A YouTube HTTP 403 that identifies an exhausted quota maps to `3007`. A 403 that identifies a rate limit maps to `3011`.
 If YouTube denied access to a particular playlist, the code can be `3206`.
@@ -139,9 +150,10 @@ With `3109`, the server checked the list and found no eligible subtitles.
 | 3117 | The server no longer holds the transcript referenced by the cursor.                               | Start again with the original `video`. The result may have expired or been removed after a restart or to free up space. |
 | 3118 | The transcript request reached its 50-second deadline, including any first-time executable setup. | Check the connection and the stage the request had reached, then retry.                                                 |
 
-## Google connections and playlists (3201–3235)
+## Google connections, playlists, and comments (3201–3236)
 
-The connection and credential-store errors below apply when a playlist tool uses the selected Google channel.
+The connection and credential-store errors below apply when a tool uses the selected Google channel.
+Both comment tools use that channel's `youtube.force-ssl` grant, including for published comments on public videos.
 `list-playlist-items` first reads with the API key. Public and unlisted playlists readable with the key need no login.
 Only when YouTube reports `403 / playlistItemsNotAccessible` or `404 / playlistNotFound` on the first page does the
 server try that page once with the selected channel. Later pages use the original authentication method.
@@ -152,59 +164,60 @@ Use `auth use` to select the active channel and `auth logout` to disconnect all 
 
 ### Connection state, credential store, and playlist access
 
-| Code | Meaning and where it occurs                                                                                                              | What to do                                                                                                                                                       |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 3201 | No usable channel is registered (playlist tools or terminal).                                                                            | Run the login command shown in the message. Specify the client configuration JSON file on first login. If the configuration is already stored, use `auth login`. |
-| 3202 | Google rejected the stored refresh token (playlist tools or terminal).                                                                   | Reconnect the affected channel with `auth login`.                                                                                                                |
-| 3203 | The credential store is locked (playlist tools or terminal).                                                                             | Unlock the OS credential store used by the server and retry the same operation.                                                                                  |
-| 3204 | The server could not read or write the credential store or acquire the exclusive lock needed for an update (playlist tools or terminal). | Wait for any other update to finish, check that the OS credential store is available and accessible, then retry.                                                 |
-| 3205 | The server could not identify exactly one channel during login or a Liked videos lookup.                                                 | Check the intended account and channel and reconnect if needed.                                                                                                  |
-| 3206 | The requested playlist could not be found, or YouTube does not permit or support retrieving its items (playlist reads).                  | Check the playlist ID or URL and the active channel. This code alone cannot establish whether the playlist exists or who can see it.                             |
-| 3207 | The server could not interpret a stored connection record (playlist tools or terminal).                                                  | Check the server version and report the code if the problem persists.                                                                                            |
-| 3208 | Login was interrupted (login).                                                                                                           | To connect the account, restart login from the beginning.                                                                                                        |
-| 3209 | A logout that disconnects all channels is in progress (playlist tools or terminal).                                                      | Finish `auth logout`, then run `auth login` for any channel you want to use again.                                                                               |
-| 3210 | The active channel or its registration changed during the operation (playlist tools or terminal).                                        | Select the intended channel. For an interrupted batch, check the entries in the original playlist before continuing.                                             |
-| 3211 | The authorization does not match the registration for the requested channel (playlist tools or terminal).                                | Select the intended channel and repeat login.                                                                                                                    |
+| Code | Meaning and where it occurs                                                                                                                        | What to do                                                                                                                                                       |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3201 | No usable channel is registered (channel-authorized tools or terminal).                                                                            | Run the login command shown in the message. Specify the client configuration JSON file on first login. If the configuration is already stored, use `auth login`. |
+| 3202 | Google rejected the stored refresh token (channel-authorized tools or terminal).                                                                   | Reconnect the affected channel with `auth login`.                                                                                                                |
+| 3203 | The credential store is locked (channel-authorized tools or terminal).                                                                             | Unlock the OS credential store used by the server and retry the same operation.                                                                                  |
+| 3204 | The server could not read or write the credential store or acquire the exclusive lock needed for an update (channel-authorized tools or terminal). | Wait for any other update to finish, check that the OS credential store is available and accessible, then retry.                                                 |
+| 3205 | The server could not identify exactly one channel during login or a Liked videos lookup.                                                           | Check the intended account and channel and reconnect if needed.                                                                                                  |
+| 3206 | The requested playlist could not be found, or YouTube does not permit or support retrieving its items (playlist reads).                            | Check the playlist ID or URL and the active channel. This code alone cannot establish whether the playlist exists or who can see it.                             |
+| 3207 | The server could not interpret a stored connection record (channel-authorized tools or terminal).                                                  | Check the server version and report the code if the problem persists.                                                                                            |
+| 3208 | Login was interrupted (login).                                                                                                                     | To connect the account, restart login from the beginning.                                                                                                        |
+| 3209 | A logout that disconnects all channels is in progress (channel-authorized tools or terminal).                                                      | Finish `auth logout`, then run `auth login` for any channel you want to use again.                                                                               |
+| 3210 | The active channel or its registration changed during the operation (channel-authorized tools or terminal).                                        | Select the intended channel. Restart comment reads from the first page. For an interrupted batch, check entries in the original playlist.                        |
+| 3211 | The authorization does not match the registration for the requested channel (channel-authorized tools or terminal).                                | Select the intended channel and repeat login.                                                                                                                    |
 
 ### Login, token refresh, channel selection, and logout
 
-| Code | Meaning and where it occurs                                                                                   | What to do                                                                                                               |
-| ---- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| 3212 | The first login is missing the client configuration file argument (login).                                    | Pass `--client-file <path>` with the path to the desktop app's OAuth client configuration JSON file.                     |
-| 3213 | A client configuration file was supplied again after the configuration was stored (login).                    | Log in again without `--client-file`.                                                                                    |
-| 3214 | The server could not read the specified configuration file (login).                                           | Check the file path and read permissions.                                                                                |
-| 3215 | The file has an invalid character encoding, invalid JSON, or unexpected content (login).                      | Obtain a fresh OAuth client configuration JSON file for a Google desktop app.                                            |
-| 3216 | The server could not prepare the consent request or URL (login).                                              | Restart login. If the problem persists, report the code.                                                                 |
-| 3217 | The local listener that receives the browser's consent response failed (login).                               | Check that the browser can reach the listener on the machine running the command, then retry.                            |
-| 3218 | The consent URL could not be displayed in the terminal (login).                                               | Check the terminal output destination, then retry.                                                                       |
-| 3219 | The consent response is invalid or could not be matched to the current request (login).                       | Restart login and use the newly displayed consent URL.                                                                   |
-| 3220 | The consent screen returned an access denial (login).                                                         | If you want to grant access, restart login.                                                                              |
-| 3221 | Google could not complete authorization (login).                                                              | Restart login. If it still fails, check the OAuth client configuration.                                                  |
-| 3222 | The local listener timed out before the consent response reached the terminal (login).                        | Restart login and complete the process on the new consent screen.                                                        |
-| 3223 | The authorization code could not be exchanged for tokens (login).                                             | Restart login to obtain a new authorization code.                                                                        |
-| 3224 | Refreshing a stored authorization or checking its permissions failed (playlist tools or login).               | Check the connection and retry the original operation. Refresh token revocation cannot be inferred from this code alone. |
-| 3225 | Token exchange, refresh, or permission verification timed out (playlist tools or login).                      | Check the connection and retry the original operation.                                                                   |
-| 3226 | The server could not use the structure or expiry information in the token response (playlist tools or login). | Retry the original operation and report the code if the problem persists.                                                |
-| 3227 | The YouTube read permission could not be confirmed (playlist tools or login).                                 | Reconnect the intended channel and grant the YouTube access requested at login.                                          |
-| 3228 | The server did not obtain a usable refresh token for the intended channel (login).                            | Log in again with the intended channel and grant access.                                                                 |
-| 3229 | YouTube rejected the credentials or permissions during the channel check (login).                             | Check the selected account and the YouTube API settings for the OAuth app, then restart login.                           |
-| 3230 | Selection of the active channel was interrupted (`auth use`).                                                 | Run `auth use` again when you want to switch channels.                                                                   |
-| 3231 | The server could not confirm that Google revoked the tokens (logout).                                         | Check the connection and rerun `auth logout` to finish the remaining revocations.                                        |
-| 3232 | Logout was interrupted before all channels were disconnected (logout).                                        | Run `auth logout` again to finish.                                                                                       |
+| Code | Meaning and where it occurs                                                                                             | What to do                                                                                                               |
+| ---- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 3212 | The first login is missing the client configuration file argument (login).                                              | Pass `--client-file <path>` with the path to the desktop app's OAuth client configuration JSON file.                     |
+| 3213 | A client configuration file was supplied again after the configuration was stored (login).                              | Log in again without `--client-file`.                                                                                    |
+| 3214 | The server could not read the specified configuration file (login).                                                     | Check the file path and read permissions.                                                                                |
+| 3215 | The file has an invalid character encoding, invalid JSON, or unexpected content (login).                                | Obtain a fresh OAuth client configuration JSON file for a Google desktop app.                                            |
+| 3216 | The server could not prepare the consent request or URL (login).                                                        | Restart login. If the problem persists, report the code.                                                                 |
+| 3217 | The local listener that receives the browser's consent response failed (login).                                         | Check that the browser can reach the listener on the machine running the command, then retry.                            |
+| 3218 | The consent URL could not be displayed in the terminal (login).                                                         | Check the terminal output destination, then retry.                                                                       |
+| 3219 | The consent response is invalid or could not be matched to the current request (login).                                 | Restart login and use the newly displayed consent URL.                                                                   |
+| 3220 | The consent screen returned an access denial (login).                                                                   | If you want to grant access, restart login.                                                                              |
+| 3221 | Google could not complete authorization (login).                                                                        | Restart login. If it still fails, check the OAuth client configuration.                                                  |
+| 3222 | The local listener timed out before the consent response reached the terminal (login).                                  | Restart login and complete the process on the new consent screen.                                                        |
+| 3223 | The authorization code could not be exchanged for tokens (login).                                                       | Restart login to obtain a new authorization code.                                                                        |
+| 3224 | Refreshing a stored authorization or checking its permissions failed (channel-authorized tools or login).               | Check the connection and retry the original operation. Refresh token revocation cannot be inferred from this code alone. |
+| 3225 | Token exchange, refresh, or permission verification timed out (channel-authorized tools or login).                      | Check the connection and retry the original operation.                                                                   |
+| 3226 | The server could not use the structure or expiry information in the token response (channel-authorized tools or login). | Retry the original operation and report the code if the problem persists.                                                |
+| 3227 | The YouTube read permission could not be confirmed (channel-authorized tools or login).                                 | Reconnect the intended channel and grant the YouTube access requested at login.                                          |
+| 3228 | The server did not obtain a usable refresh token for the intended channel (login).                                      | Log in again with the intended channel and grant access.                                                                 |
+| 3229 | YouTube rejected the credentials or permissions during the channel check (login).                                       | Check the selected account and the YouTube API settings for the OAuth app, then restart login.                           |
+| 3230 | Selection of the active channel was interrupted (`auth use`).                                                           | Run `auth use` again when you want to switch channels.                                                                   |
+| 3231 | The server could not confirm that Google revoked the tokens (logout).                                                   | Check the connection and rerun `auth logout` to finish the remaining revocations.                                        |
+| 3232 | Logout was interrupted before all channels were disconnected (logout).                                                  | Run `auth logout` again to finish.                                                                                       |
 
-### Write access, Liked videos, and public channels
+### Write access, Liked videos, public channels, and comment access
 
 | Code | Cause                                                                                              | What to do                                                                                                                                |
 | ---- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| 3233 | The selected channel has no verified write permission.                                             | Run `auth login` for that channel and grant read and write access. A valid read-only grant can still be used for reads.                   |
+| 3233 | The selected channel has no verified write permission.                                             | Run `auth login` for that channel and grant read and write access. A valid read-only grant still permits playlist reads.                  |
 | 3234 | YouTube identified the channel but supplied no Liked videos playlist ID to `list-my-liked-videos`. | Check Liked videos on YouTube for that channel. The number of liked videos is unknown.                                                    |
 | 3235 | YouTube could not find the public channel or reported that it was closed or suspended.             | Read the reason. For a missing channel, confirm its ID, @handle or URL. For a closed or suspended channel the public list is unavailable. |
+| 3236 | The selected channel has no verified `youtube.force-ssl` grant for reading comments.               | Run `auth login` as the server's OS user, select the same channel, and grant the requested access.                                        |
 
 A successful `list-channel-playlists` call can return an empty `playlists` array and a `nextCursor`.
 Follow the cursor until it is null. If no public playlists appeared on any page, the public count is zero.
 An error such as `3235` means the list could not be retrieved.
 
-## Playlist writes (3301–3309)
+## Playlist writes (3301–3311)
 
 | Code | Cause                                                                                                                                                  | What to do                                                                                                                                                |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -217,6 +230,8 @@ An error such as `3235` means the list could not be retrieved.
 | 3307 | YouTube rejected the submitted playlist title or metadata.                                                                                             | Check the title and description for the intended language before submitting a corrected edit.                                                             |
 | 3308 | YouTube rejected the edit because the playlist version had changed (HTTP 412).                                                                         | Read the current settings and decide whether the change is still needed. The tool sends the update only once.                                             |
 | 3309 | The requested language edit needs more input. The update was not sent.                                                                                 | Supply the field named in the message and repeat the edit.                                                                                                |
+| 3310 | YouTube rejected the submitted move (`failed`).                                                                                                        | If manual order is required, enable it on YouTube. For a rejected position or missing entry, re-read the list and check the position and entry ID.        |
+| 3311 | The move was not sent (`notExecuted`). The destination exceeds the item count, or the entry is missing or belongs to another playlist.                 | Read the target playlist. Select its exact `playlistItemId` and a position from 1 to the item count. An empty playlist has no entry to move.              |
 
 For `3309`, adding a translation to a playlist with no original language set requires `originalLanguage`.
 Adding a new translation requires its `title`. If the translation becoming the original has no usable title,

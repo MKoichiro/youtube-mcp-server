@@ -85,11 +85,33 @@ ones it uses. `runApplication` uses `createYoutubeClient` by default. End-to-end
 tests supply a factory that connects to a local HTTP server. Only the test setup selects this endpoint. It is not
 a user-facing environment setting.
 
+## Reading comments
+
+A parent comment starts a thread. To read its replies, pass the returned `parentCommentId` to `list-comment-replies`.
+Both handlers use `getActiveChannelClient('readComments')` and the selected channel's OAuth client, including for
+public videos. The `youtube.force-ssl` scope is required. Error `3236` means that the grant lacks the required scope.
+The viewer's own rating in `viewerRating` therefore belongs to the selected channel.
+
+1. `handleListCommentThreads` accepts one `video` or `channel`. It resolves a channel handle with `channels.list`,
+   then `fetchCommentThreadsPage` calls `commentThreads.list` with the video or channel ID and
+   `moderationStatus: 'published'`. Video searches support `time` and `relevance`. Channel searches use `time`.
+2. `handleListCommentReplies` takes the ID from `snippet.topLevelComment.id`. `fetchCommentRepliesPage` passes it
+   to `comments.list` as `parentId`. Both listings retain YouTube's order. Each parser accepts a published or omitted
+   moderation status, discards held, spam and rejected rows, and fails the page on an unknown status or malformed row.
+3. Subsequent calls take a `cursor` alone. It identifies the tool, resolved target, viewer, page size, thread order
+   where applicable, and YouTube page token. Reusing a cursor with another tool or viewer returns `2010`.
+   An empty page can still have a `nextCursor` after filtering. Only the absence of a next page token ends the listing.
+   Both handlers call `confirmStillActive` before returning a page. A channel switch during the read returns `3210`.
+
+See the [thread handler](../../src/tools/listCommentThreads/handleListCommentThreads.ts),
+[reply handler](../../src/tools/listCommentReplies/handleListCommentReplies.ts) and
+[comment parsing rules](../../src/youtubeDataApi/comments/commentSnippetSchema.ts).
+
 ## Playlist management
 
 A playlist entry identifies one occurrence of a video. For example, if a video appears twice in one playlist, both
 entries share a `videoId` but have distinct `playlistItemId` values. The following tools use that distinction to
-read a playlist, remove selected entries, edit playlist settings, or delete the playlist.
+read a playlist, move or remove selected entries, edit playlist settings, or delete the playlist.
 
 ### Reading playlists and selecting entries
 
@@ -129,6 +151,24 @@ field for the affected text. HTTP 204 confirms an entry removal (`removed`) or a
 If the server cannot determine the effect after sending a write, it returns `unconfirmed` and does not resend it.
 
 The [playlist management tests](./testing.md#playlist-management-tests) cover these reads, writes, and outcomes.
+
+### Moving a playlist entry
+
+`handleMovePlaylistItem` normalizes the playlist reference and obtains write access for the selected channel.
+It checks playlist ownership and the destination against the item count, then reads the specified `playlistItemId`
+to verify its membership and video reference. A failure at these checks returns `notExecuted`. For example,
+position 4 in a three-entry playlist returns error `3311` before sending an update.
+
+`movePlaylistItem` rechecks the selected channel immediately before sending one `playlistItems.update`, even for
+the current position. The request uses the verified entry ID, playlist ID and video reference, and subtracts one
+from the requested `playlistPosition` for YouTube's zero-based position. An HTTP 200 response with the expected
+entry ID, playlist ID and position yields `moved` and the confirmed one-based position. A definite rejection
+yields `failed`, including error `3310` when manual ordering is required. An uncertain result after dispatch
+yields `unconfirmed` (`3304`). The server does not retry the update. Read the same entry ID to check its position.
+
+See the [move handler](../../src/tools/movePlaylistItem/handleMovePlaylistItem.ts),
+[write request](../../src/youtubeDataApi/playlists/movePlaylistItem.ts) and
+[response classification](../../src/youtubeDataApi/playlists/classifyPlaylistManagementResponse.ts).
 
 ## Transports and shutdown
 
