@@ -9,9 +9,12 @@ import { registerGetVideoInfo } from '#src/tools/getVideoInfo/registerGetVideoIn
 import { createTranscriptStore } from '#src/tools/getVideoTranscript/createTranscriptStore'
 import { registerGetVideoTranscript } from '#src/tools/getVideoTranscript/registerGetVideoTranscript'
 import { registerListChannelPlaylists } from '#src/tools/listChannelPlaylists/registerListChannelPlaylists'
+import { registerListCommentReplies } from '#src/tools/listCommentReplies/registerListCommentReplies'
+import { registerListCommentThreads } from '#src/tools/listCommentThreads/registerListCommentThreads'
 import { registerListMyLikedVideos } from '#src/tools/listMyLikedVideos/registerListMyLikedVideos'
 import { registerListMyPlaylists } from '#src/tools/listMyPlaylists/registerListMyPlaylists'
 import { registerListPlaylistItems } from '#src/tools/listPlaylistItems/registerListPlaylistItems'
+import { registerMovePlaylistItem } from '#src/tools/movePlaylistItem/registerMovePlaylistItem'
 import { registerTools } from '#src/tools/registerTools'
 import { registerRemoveVideosFromPlaylist } from '#src/tools/removeVideosFromPlaylist/registerRemoveVideosFromPlaylist'
 import { createToolRunner, type ToolRunner } from '#src/tools/runTool'
@@ -30,9 +33,12 @@ vi.mock('#src/tools/deletePlaylist/registerDeletePlaylist')
 vi.mock('#src/tools/getVideoInfo/registerGetVideoInfo')
 vi.mock('#src/tools/getVideoTranscript/registerGetVideoTranscript')
 vi.mock('#src/tools/listChannelPlaylists/registerListChannelPlaylists')
+vi.mock('#src/tools/listCommentReplies/registerListCommentReplies')
+vi.mock('#src/tools/listCommentThreads/registerListCommentThreads')
 vi.mock('#src/tools/listMyLikedVideos/registerListMyLikedVideos')
 vi.mock('#src/tools/listMyPlaylists/registerListMyPlaylists')
 vi.mock('#src/tools/listPlaylistItems/registerListPlaylistItems')
+vi.mock('#src/tools/movePlaylistItem/registerMovePlaylistItem')
 vi.mock('#src/tools/removeVideosFromPlaylist/registerRemoveVideosFromPlaylist')
 vi.mock('#src/tools/runTool')
 vi.mock('#src/tools/updatePlaylist/registerUpdatePlaylist')
@@ -70,9 +76,12 @@ describe('registerTools', () => {
     for (const register of [
       registerListMyPlaylists,
       registerListMyLikedVideos,
+      registerListCommentThreads,
+      registerListCommentReplies,
       registerCreatePlaylist,
       registerAddVideosToPlaylist,
       registerRemoveVideosFromPlaylist,
+      registerMovePlaylistItem,
       registerUpdatePlaylist,
       registerDeletePlaylist,
     ]) {

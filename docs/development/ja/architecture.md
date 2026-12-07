@@ -85,11 +85,36 @@ API キーと HTTP の環境設定は `src/config.ts`，ログの環境設定は
 E2E ではローカル HTTP サーバーへ接続する生成関数を渡します．
 この引数による差し替えはテストの組立てに使い，利用者向けの環境設定には通信先の指定を追加しません．
 
+## コメントの取得
+
+親コメントはスレッドの起点です．
+返信を読むには，親の取得結果にある `parentCommentId` を `list-comment-replies` に渡します．
+親と返信のどちらのハンドラーも，公開動画を含めて `getActiveChannelClient('readComments')` で選択中のチャンネルの OAuth クライアントを取得します．
+必要な `youtube.force-ssl` 権限がなければ `3236` を返します．
+`viewerRating` はこのチャンネル自身による評価です．
+
+1. `handleListCommentThreads` は `video` か `channel` の一方を受け取ります．
+   チャンネルのハンドルは `channels.list` で ID に解決します．
+   `fetchCommentThreadsPage` は `commentThreads.list` に動画またはチャンネルの ID と `moderationStatus: 'published'` を渡します．
+   動画では `time` と `relevance` を選べ，チャンネルでは `time` を使います．
+2. `handleListCommentReplies` は親の `snippet.topLevelComment.id` に由来する ID を受け取ります．
+   `fetchCommentRepliesPage` はその ID を `comments.list` の `parentId` に渡します．
+   親も返信も API の順序を保ち，公開状態が `published` または省略された行を採用します．
+   保留・スパム・拒否の行を除外し，未知の公開状態や不正な公開行があればページの取得をエラーとします．
+3. 続きを読むときは `cursor` だけを渡します．
+   カーソルはツール，解決済みの対象，閲覧チャンネル，ページ件数，親の並び順，YouTube のページトークンを引き継ぎます．
+   別のツールや閲覧チャンネルで使うと `2010` を返します．
+   除外後に空になったページにも続きがあり得ます．
+   YouTube の次ページトークンがない場合にだけ `nextCursor` は `null` になります．
+   両ハンドラーはページを返す直前に `confirmStillActive` を呼び，取得中に選択が変わっていれば `3210` を返します．
+
+[親の取得](../../../src/tools/listCommentThreads/handleListCommentThreads.ts)・[返信の取得](../../../src/tools/listCommentReplies/handleListCommentReplies.ts)・[公開状態の検証](../../../src/youtubeDataApi/comments/commentSnippetSchema.ts)
+
 ## 再生リストの管理
 
 収録項目は，動画を再生リストに収録した 1 回分を表します．
 たとえば，同じ動画を 2 回収録すると，2 件の `videoId` は同じでも `playlistItemId` は異なります．
-収録項目を選んで外す場合と，リスト自体を編集・削除する場合とでは，YouTube に渡す ID が変わります．
+収録項目を選んで移動・削除する場合と，リスト自体を編集・削除する場合とでは，YouTube に渡す ID が変わります．
 
 ### 一覧の取得と収録項目の選択
 
@@ -128,6 +153,23 @@ HTTP 204 を受け取ると，収録項目の削除は `removed`，リスト全�
 書き込み送信後に結果を確認できなければ `unconfirmed` を返し，同じ要求を自動で再送しません．
 
 これらの読み取り・書き込みと結果に対応する試験は，[再生リスト管理のテスト](./testing.md#再生リスト管理のテスト) を参照してください．
+
+### 収録項目の移動
+
+`handleMovePlaylistItem` はリスト指定を ID に正規化し，選択中のチャンネルの書き込み権限を取得します．
+リストの所有者と，移動先が収録件数以内かを確認します．
+続いて `playlistItemId` を検索し，指定リストへの所属と収録動画の参照を検証します．
+これらの確認に失敗すると `notExecuted` を返します．
+たとえば，3 件のリストで 4 番目を指定すると，更新を送信する前に `3311` を返します．
+
+`movePlaylistItem` は送信直前にチャンネルの選択を再確認し，同位置への移動でも `playlistItems.update` を 1 回送ります．
+要求には確認済みの項目 ID・リスト ID・動画の参照と，`playlistPosition` から 1 を引いた YouTube の位置を使います．
+HTTP 200 の応答の項目 ID・リスト ID・位置が要求と一致すると，`moved` と 1 始まりの確定位置を返します．
+明示的な拒否は `failed` になり，手動順を必要とする拒否のコードは `3310` です．
+送信後に結果を確認できない場合は `unconfirmed`（`3304`）を返して自動再送は行いません．
+現在位置は同じ項目 ID を一覧で読み直して確認します．
+
+[移動ハンドラー](../../../src/tools/movePlaylistItem/handleMovePlaylistItem.ts)・[更新要求](../../../src/youtubeDataApi/playlists/movePlaylistItem.ts)・[応答の判定](../../../src/youtubeDataApi/playlists/classifyPlaylistManagementResponse.ts)
 
 ## 接続方式と終了管理
 

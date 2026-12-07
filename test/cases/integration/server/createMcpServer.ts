@@ -7,11 +7,11 @@ export const createMcpServerSuite = {
     publishedTools: {
       id: 'integration.createMcpServer.publishedTools',
       title:
-        'publishes server information and all eleven registered tools without reading authorization or requesting YouTube',
+        'publishes server information and all fourteen registered tools without reading authorization or requesting YouTube',
       condition:
         'A factory-created server connects to a real MCP client through an in-memory transport, and the client lists tools.',
       expectedResult:
-        'The client sees the configured server information, six read-only and five write tools, including three destructive tools. Their input and output schemas cover public channel playlists, both regular and filtered playlist items, and status-specific management results. Listing tools starts no authorization, metadata or subtitle retrieval.',
+        'The client sees the configured server information, eight read-only and six write tools, including four destructive tools. Their input and output schemas cover public channel playlists, regular and filtered playlist items, parent comments and replies, and status-specific playlist management results including moves. Listing tools starts no authorization, metadata or subtitle retrieval.',
     },
     publishedInput: {
       id: 'integration.createMcpServer.publishedInput',
@@ -33,6 +33,18 @@ export const createMcpServerSuite = {
         continuation: {
           label: 'channel continuation',
           condition: 'A cursor is supplied alone or with a page size.',
+        },
+        threads: {
+          label: 'parent comments for a channel',
+          condition: 'The channel listing uses time order or requests relevance order.',
+        },
+        replies: {
+          label: 'comment reply continuation',
+          condition: 'A cursor is supplied alone or alongside a parent comment ID.',
+        },
+        move: {
+          label: 'playlist entry move',
+          condition: 'The requested playlist position is one or zero.',
         },
         remove: {
           label: 'entry removal',
@@ -63,9 +75,9 @@ export const createMcpServerSuite = {
     },
     playlistShutdown: {
       id: 'integration.createMcpServer.playlistShutdown',
-      title: 'waits for a cancelled playlist request during lifecycle shutdown',
+      title: 'waits for a cancelled playlist or comment request during lifecycle shutdown',
       condition:
-        'The client starts a playlist tool and its authorization provider stays pending as shutdown closes the connection.',
+        'The client starts a playlist or comment tool and its authorization provider stays pending as shutdown closes the connection.',
       expectedResult:
         'The client request rejects and the provider receives the cancellation signal. Shutdown completes only after the provider finishes, without reporting a runtime error.',
       patterns: {
@@ -77,6 +89,18 @@ export const createMcpServerSuite = {
           label: 'playlist items',
           condition:
             'The pending list-playlist-items continuation uses an OAuth cursor and sends no API-key request.',
+        },
+        threads: {
+          label: 'parent comments',
+          condition: 'The video listing is waiting for comment read access.',
+        },
+        replies: {
+          label: 'comment replies',
+          condition: 'The reply listing is waiting for comment read access.',
+        },
+        move: {
+          label: 'playlist entry move',
+          condition: 'The move-playlist-item request is waiting for write access.',
         },
         liked: {
           label: 'liked videos',
@@ -118,7 +142,7 @@ export const createMcpServerSuite = {
       condition:
         'Two factory-created servers share a lifecycle and YouTube client; one has a pending tool call while the other closes, and SDK rejection is held until explicitly released after lifecycle shutdown.',
       expectedResult:
-        'Closing the idle server leaves the active request and all eleven tools accessible on the remaining connection. Lifecycle shutdown aborts the request and waits for tool cleanup without a runtime error.',
+        'Closing the idle server leaves the active request and all fourteen tools accessible on the remaining connection. Lifecycle shutdown aborts the request and waits for tool cleanup without a runtime error.',
     },
   },
 } as const satisfies CaseSuite

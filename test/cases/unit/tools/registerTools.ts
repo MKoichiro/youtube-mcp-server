@@ -8,9 +8,9 @@ export const registerToolsSuite = {
       id: 'unit.registerTools.sharedRunner',
       title: 'registers each tool with one shared runner and returns its wait function',
       condition:
-        'registerTools receives an MCP server and a shared set of dependencies for video information, transcripts and playlists.',
+        'registerTools receives an MCP server and a shared set of dependencies for video information, transcripts, playlists and comments.',
       expectedResult:
-        'All eleven tools use the same server and runner. Video info, public channel playlists and playlist items receive the shared API-key client. Transcripts receive the original dependencies. The eight playlist tools that support OAuth receive the same authorization function without calling it. The returned wait function belongs to this runner.',
+        'All fourteen tools use the same server and runner. Video info, public channel playlists and playlist items receive the shared API-key client. Transcripts receive the original dependencies. The playlist and comment tools that support OAuth receive the same authorization function without calling it. The returned wait function belongs to this runner.',
     },
   },
 } as const satisfies CaseSuite

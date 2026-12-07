@@ -6,6 +6,8 @@ import { gaxios } from 'google-auth-library'
 
 import type { AuthStore } from '#src/auth/store/authStore'
 import { success } from '#src/result/index'
+import { commentListingResponse } from '#test/fixtures/commentListingE2eGoogle'
+import { movePlaylistItemResponse } from '#test/fixtures/movePlaylistItemE2eGoogle'
 import { pendingChannelPlaylistPage } from '#test/fixtures/pendingChannelPlaylistPage'
 import {
   ownedManagementPlaylists,
@@ -19,6 +21,13 @@ const recordPath = process.env.PLAYLIST_TEST_RECORD ?? ''
 if (recordPath === '') {
   throw new Error('Expected a test credential record path.')
 }
+const scenario = process.env.PLAYLIST_TEST_SCENARIO
+const scenarioResponse =
+  scenario === 'commentListings'
+    ? commentListingResponse
+    : scenario === 'movePlaylistItem'
+      ? movePlaylistItemResponse
+      : undefined
 const realStore = import.meta.resolve('#src/auth/store/resolveAuthStore')
 registerHooks({
   /**
@@ -272,6 +281,10 @@ gaxios.Gaxios.prototype.request = function <T>(
       const url = new URL(input instanceof Request ? input.url : input)
       if (requestsPath && url.origin === 'https://youtube.googleapis.com') {
         await recordPlaylistRequest(requestsPath, url, init)
+      }
+      const response = scenarioResponse?.(url, init, recordPath)
+      if (response !== undefined) {
+        return response
       }
       const pending = pendingChannelPlaylistPage(input, init, recordPath)
       if (pending !== undefined) {

@@ -459,9 +459,12 @@ describe('MCP server startup', { timeout: 20_000 }, () => {
         'get-video-info',
         'get-video-transcript',
         'list-channel-playlists',
+        'list-comment-replies',
+        'list-comment-threads',
         'list-my-liked-videos',
         'list-my-playlists',
         'list-playlist-items',
+        'move-playlist-item',
         'remove-videos-from-playlist',
         'update-playlist',
       ])

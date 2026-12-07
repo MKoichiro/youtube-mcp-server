@@ -2,9 +2,9 @@
 
 [日本語](./ja/tools.md) · [Setup](../../README.md)
 
-YouTube MCP Server v1.2.0 exposes eleven tools over stdio and Streamable HTTP.
-The server needs a YouTube Data API key (`YOUTUBE_API_KEY`).
-All eleven tools appear before you connect a Google account.
+YouTube MCP Server v1.2.0 exposes 11 tools. The v1.3.0 development build exposes 14 over stdio and Streamable HTTP.
+The server needs a YouTube Data API key (`YOUTUBE_API_KEY`). Clients can list every tool in their build
+before connecting a Google account.
 An existing v1.1.0 connection with write access can also manage playlists in v1.2.0. A read-only connection can
 still read its playlists. To write, grant write access for that same channel.
 See [Google connection instructions](./connections.md).
@@ -22,6 +22,9 @@ See [Google connection instructions](./connections.md).
 | Remove selected entries from your regular playlist                   | `remove-videos-from-playlist` | Write                                                                                                   |
 | Edit your playlist’s original text, translations, or visibility      | `update-playlist`             | Write                                                                                                   |
 | Delete a whole playlist your channel created                         | `delete-playlist`             | Write                                                                                                   |
+| Read published parent comments on a video or channel (v1.3.0)        | `list-comment-threads`        | `youtube.force-ssl`                                                                                     |
+| Read published replies to a parent comment (v1.3.0)                  | `list-comment-replies`        | `youtube.force-ssl`                                                                                     |
+| Move an entry within your manually ordered playlist (v1.3.0)         | `move-playlist-item`          | Write                                                                                                   |
 
 For example, a user might ask which video in their study playlist explains how to brew tea, and when.
 The client can answer in four steps.
@@ -209,6 +212,66 @@ They also accept HTTP and HTTPS URLs in the following forms. Replace `ID` with t
 
 A start time or `list` parameter on a video URL still identifies a single video for these tools.
 
+## list-comment-threads
+
+In the v1.3.0 development build, read published top-level comments on one video or across a channel.
+Both comment tools use the selected channel's Google connection with the `youtube.force-ssl` scope.
+If the server reports `3201`, connect a channel. For `3236`, reconnect the same channel and grant the
+requested scope. See [Google connection instructions](./connections.md).
+
+For one video, pass its ID or supported URL in `video`. The default `order` is `time`. Use `relevance`
+to read in YouTube's relevance order. To read across videos, pass a channel ID, channel URL, or
+`@handle` in `channel` instead of `video`. Channel listings support only `time`.
+On the first page of either comment tool, `pageSize` is the maximum number of rows to request
+(1–100, default 20).
+
+```json
+{ "video": "abcdefghijk", "order": "relevance", "pageSize": 20 }
+```
+
+The result contains `threads` and `nextCursor`. Each row includes the `videoId`,
+the `parentCommentId` you can pass to the replies tool, and `totalReplyCount` (or `null` when unknown).
+Read `text` for the full plain-text body with line breaks. On both parent and reply rows, `likeCount`
+is the number of likes, and `viewerRating` is the selected channel's rating (`like`, `dislike`, or
+`none` for no rating). A count of `0` is known. An unavailable value is `null`. When both IDs are present,
+matching `authorChannelId` and `videoChannelId` values identify a comment by the video's channel.
+Other row fields are `textOriginal`, `imageUrl`, `publishedAt`, `updatedAt`, `authorDisplayName`, and `authorChannelUrl`.
+The attachment URL in `imageUrl` is temporary. These keys remain present with `null` when the information is unavailable.
+
+## list-comment-replies
+
+To open the replies to a parent in the v1.3.0 development build, pass the `parentCommentId` from its
+thread row. For example, if the row contains `"parentCommentId": "parent-1"`, call the tool with
+these arguments.
+
+```json
+{ "parentCommentId": "parent-1", "pageSize": 20 }
+```
+
+The result contains `parentCommentId`, `replies`, and `nextCursor`. Each row's `commentId` identifies a
+reply to that parent. Replies follow YouTube's order. Held replies are excluded even if the selected
+channel can moderate them.
+
+For example, this reply page has no published rows but still has a continuation.
+
+```json
+{ "parentCommentId": "parent-1", "replies": [], "nextCursor": "replies-page-2" }
+```
+
+To continue, pass `nextCursor` unchanged as the **only** argument to the tool that returned it.
+Call `list-comment-replies` again with these arguments.
+
+```json
+{ "cursor": "replies-page-2" }
+```
+
+Keep the parent listing’s cursor separately. If `list-comment-threads` returned `"threads-page-2"`,
+resume that tool with `{ "cursor": "threads-page-2" }`. Both listings end at `nextCursor: null`.
+A cursor for another tool or viewing channel returns `2010`. If the channel changes during a request,
+`3210` asks you to try again. Start with the first-page arguments for the selected channel.
+Disabled comments return `3013`. If YouTube cannot retrieve the requested target (`3014`), check its ID
+and the selected channel’s access.
+
 ## list-my-playlists
 
 List the regular playlists owned by the active Google-connected YouTube channel, including its private playlists.
@@ -348,6 +411,7 @@ A valid video with no occurrences contributes no rows. For each invalid referenc
 If every reference is invalid,
 `items` is empty and the server skips the lookup. A lookup failure returns an error without a partial list.
 Searching leaves the playlist unchanged. Use the selected entry IDs with `remove-videos-from-playlist`.
+In v1.3.0, pass one entry ID to [move-playlist-item](#move-playlist-item) to change its position.
 
 ## list-my-liked-videos
 
@@ -536,6 +600,41 @@ Each row has `playlistItemId`, `status`, and `error`. Only `failed` and `unconfi
 `stopReason` is `null` on completion or contains the operation-wide error. After a stop or disconnection, repeat
 `list-playlist-items` with the same `match` and compare the remaining entry IDs with your selection before retrying.
 Position numbers can shift after a removal.
+
+## move-playlist-item
+
+In the v1.3.0 development build, move one entry in a manually ordered playlist owned by the selected
+channel. The channel needs write access. Each occurrence of a video has its own `playlistItemId`.
+
+1. Call `list-playlist-items` with `{ "playlist": "PL-study", "match": ["abcdefghijk"] }`.
+   In the example above, the same video occurs in positions 1 (`item-A`) and 3 (`item-C`).
+2. To move the second occurrence to the front, pass `item-C` and destination `1`.
+   `playlistPosition` counts from 1 in the full playlist, up to its current item count.
+
+```json
+{ "playlist": "PL-study", "playlistItemId": "item-C", "playlistPosition": 1 }
+```
+
+```json
+{
+  "playlistId": "PL-study",
+  "playlistItemId": "item-C",
+  "status": "moved",
+  "playlistPosition": 1,
+  "error": null
+}
+```
+
+| `status`      | Meaning and next step                                                                                                                                                                                      |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `moved`       | YouTube confirmed the position in `playlistPosition`. Requesting the current position can also succeed.                                                                                                    |
+| `notExecuted` | No update was sent. For `3311`, check that the entry still belongs to the playlist and that the destination is within range.                                                                               |
+| `failed`      | YouTube rejected the update. For `3310`, follow the specific guidance in `error.message`, such as enabling manual ordering.                                                                                |
+| `unconfirmed` | The update was sent and may have taken effect (`3304`). Repeat the original `list-playlist-items` search and check the current position of the same `playlistItemId` before deciding whether to try again. |
+
+Only `moved` includes the confirmed `playlistPosition`. For the other three statuses, the result contains
+the playlist and entry IDs and an `error` object with `code` and `message`. If the client cancels or
+disconnects during the move, reconnect and check the same entry ID.
 
 ## update-playlist
 

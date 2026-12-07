@@ -39,18 +39,21 @@ const expectPlaylistToolContract = async (
   const read = { readOnlyHint: true }
   const write = { readOnlyHint: false, idempotentHint: false }
   const destructive = { readOnlyHint: false, destructiveHint: true }
-  expect(result.tools).toHaveLength(11)
+  expect(result.tools).toHaveLength(14)
   expect(
     Object.fromEntries(result.tools.map(({ name, annotations }) => [name, annotations])),
   ).toEqual({
     'get-video-info': read,
     'get-video-transcript': read,
     'list-channel-playlists': read,
+    'list-comment-replies': read,
+    'list-comment-threads': read,
     'list-my-liked-videos': read,
     'list-my-playlists': read,
     'list-playlist-items': read,
     'create-playlist': write,
     'add-videos-to-playlist': write,
+    'move-playlist-item': destructive,
     'remove-videos-from-playlist': destructive,
     'update-playlist': destructive,
     'delete-playlist': destructive,

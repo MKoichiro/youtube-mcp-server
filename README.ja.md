@@ -23,6 +23,27 @@ v1.2.0 では，次の 11 本の Tool を使えます．
 | 自分が作成したリストの原文・訳・公開範囲を編集する         | `update-playlist`             | 書き込み                                             |
 | 自分が作成したリストを削除する                             | `delete-playlist`             | 書き込み                                             |
 
+v1.3.0 の開発版では 14 本の Tool を使えます．
+新しい 3 本を実行するには，選択中のチャンネルで YouTube の読み書き権限（`youtube.force-ssl`）が必要です．
+
+- **コメントと返信を読む**．
+  `list-comment-threads` の `video` に動画 URL，または `channel` にチャンネルを指定します．
+  取得した親の `parentCommentId` を `list-comment-replies` に渡すと，その返信を読めます．
+  続きを読むには，同じ Tool に `cursor` だけを渡します．
+  値には，その一覧が返した `nextCursor` を使います．
+  `nextCursor` が `null` なら最終ページです．
+- **同じ動画の収録分を 1 件だけ移動する**．
+  自分が所有する手動順の再生リストを `list-playlist-items` の `playlist` と `match` で検索します．
+  選んだ行の `playlistItemId`，同じ `playlist`，1 始まりの移動先 `playlistPosition` を `move-playlist-item` に渡します．
+  `unconfirmed` が返ったら，一覧を読み直し，同じ収録項目 ID の現在位置を確認してから再試行を判断します．
+
+開発版ガイドでは，[親コメント][dev-threads]・[返信][dev-replies]・[収録項目の移動][dev-move] の入出力例を確認できます．
+権限の設定は [Google 連携](docs/guides/ja/connections.md)，呼び出しに失敗した場合は [エラー番号と対処](docs/guides/ja/errors.md) を参照してください．
+
+[dev-threads]: docs/guides/ja/tools.md#list-comment-threads
+[dev-replies]: docs/guides/ja/tools.md#list-comment-replies
+[dev-move]: docs/guides/ja/tools.md#move-playlist-item
+
 ## npm 配布版を npx で登録する場合
 
 ### 1. API キーを準備する
@@ -117,11 +138,11 @@ npx -y '@bird-at-nemo/youtube-mcp-server@1.2.0' auth login --client-file '/path/
 
 ## 利用者向けガイド
 
-以下のガイドは v1.2.0 に対応しています．
+以下のリンクから，v1.2.0 公開版のガイドを読めます．
 
-- [Tool リファレンス](docs/guides/ja/tools.md) — 全 11 本の使い方，リストから外す収録分の選び方，言語を指定した編集例．
-- [エラー番号と対処](docs/guides/ja/errors.md) — 途中まで処理した結果の読み方と，再試行前に変更内容を確かめる方法．
-- [Windows・WSL2 での接続と Google 連携](docs/guides/ja/connections.md) — クライアントの接続と，読み取り・書き込みに必要なチャンネル連携．
+- [Tool リファレンス][release-tools-ja] — 全 11 本の使い方，リストから外す収録分の選び方，言語を指定した編集例．
+- [エラー番号と対処][release-errors-ja] — 途中まで処理した結果の読み方と，再試行前に変更内容を確かめる方法．
+- [Windows・WSL2 での接続と Google 連携][release-connections-ja] — クライアントの接続と，読み取り・書き込みに必要なチャンネル連携．
 
 GitHub では [v1.2.0 版][guides-v1-2] のほか，[v1.1.0 版][guides-v1-1] と [v1.0.0 版][guides-v1-0] も読めます．
 [GitHub Pages の文書][pages] は `main` ブランチに対応します．
@@ -159,6 +180,9 @@ HTTP 要求本文の上限は 4 MiB，ヘッダーの上限は 16 KiB です．
 
 [guides-v1-0]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs/guides/ja
 [guides-v1-1]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.1.0/docs/guides/ja
+[release-tools-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/docs/guides/ja/tools.md
+[release-errors-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/docs/guides/ja/errors.md
+[release-connections-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/docs/guides/ja/connections.md
 [guides-v1-2]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.2.0/docs/guides/ja
 [pages]: https://mkoichiro.github.io/youtube-mcp-server/
 [youtube-api]: https://developers.google.com/youtube/data/getting-started
@@ -280,7 +304,6 @@ YouTube MCP Server が役に立ったら，[Ko-fi で開発を応援](https://ko
 
 - [ ] 手元の動画を自分の YouTube チャンネルにアップロードする．
 - [ ] 公開動画の映像を解析し，講義で示された図や実演中の画面操作について質問できるようにする．
-- [ ] 動画を 1 本指定するか，チャンネルの動画を横断して，寄せられたコメントを一覧する．
 - [ ] 自分の YouTube ライブラリに保存した，他の作成者の公開再生リストを一覧する．
 - [ ] 他の作成者の公開再生リストを自分の YouTube ライブラリに保存する，または保存を解除する．
 - [ ] Google アカウントとの初回連携の手順を減らす．

@@ -22,6 +22,7 @@ import { loggingSuite } from './integration/logging/logger.ts'
 import { runHttpServerSuite } from './integration/runtime/runHttpServer.ts'
 import { createMcpServerSuite } from './integration/server/createMcpServer.ts'
 import { registerAddVideosToPlaylistSuite } from './integration/tools/addVideosToPlaylist/registerAddVideosToPlaylist.ts'
+import { registerCommentListingsSuite } from './integration/tools/commentPagination/registerCommentListings.ts'
 import { registerCreatePlaylistSuite } from './integration/tools/createPlaylist/registerCreatePlaylist.ts'
 import { handleDeletePlaylistSuite } from './integration/tools/deletePlaylist/handleDeletePlaylist.ts'
 import { registerDeletePlaylistSuite } from './integration/tools/deletePlaylist/registerDeletePlaylist.ts'
@@ -38,6 +39,7 @@ import { registerListMyPlaylistsSuite } from './integration/tools/listMyPlaylist
 import { listMatchingPlaylistItemsSuite } from './integration/tools/listPlaylistItems/listMatchingPlaylistItems.ts'
 import { registerListPlaylistItemsSuite } from './integration/tools/listPlaylistItems/registerListPlaylistItems.ts'
 import { handleMovePlaylistItemSuite } from './integration/tools/movePlaylistItem/handleMovePlaylistItem.ts'
+import { registerMovePlaylistItemSuite } from './integration/tools/movePlaylistItem/registerMovePlaylistItem.ts'
 import { playlistPaginationSuite } from './integration/tools/playlistPagination/playlistPagination.ts'
 import { registerToolCancellationSuite } from './integration/tools/registerToolCancellation.ts'
 import { handleRemoveVideosFromPlaylistSuite } from './integration/tools/removeVideosFromPlaylist/handleRemoveVideosFromPlaylist.ts'
@@ -100,6 +102,7 @@ export const integrationCases = {
   handleRemoveVideosFromPlaylist: handleRemoveVideosFromPlaylistSuite,
   handleUpdatePlaylist: handleUpdatePlaylistSuite,
   registerAddVideosToPlaylist: registerAddVideosToPlaylistSuite,
+  registerCommentListings: registerCommentListingsSuite,
   registerCreatePlaylist: registerCreatePlaylistSuite,
   registerDeletePlaylist: registerDeletePlaylistSuite,
   registerGetVideoInfo: registerGetVideoInfoSuite,
@@ -108,6 +111,7 @@ export const integrationCases = {
   registerListMyLikedVideos: registerListMyLikedVideosSuite,
   registerListMyPlaylists: registerListMyPlaylistsSuite,
   registerListPlaylistItems: registerListPlaylistItemsSuite,
+  registerMovePlaylistItem: registerMovePlaylistItemSuite,
   registerRemoveVideosFromPlaylist: registerRemoveVideosFromPlaylistSuite,
   registerToolCancellation: registerToolCancellationSuite,
   registerUpdatePlaylist: registerUpdatePlaylistSuite,

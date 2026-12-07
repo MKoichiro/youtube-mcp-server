@@ -4,6 +4,13 @@ import { fileURLToPath } from 'node:url'
 
 import { YTF } from './youtube.ts'
 
+/**
+ * Select additional child-local Google responses for a built-server scenario.
+ *
+ * @inline
+ */
+export type PlaylistTestScenario = 'commentListings' | 'movePlaylistItem'
+
 const projectRoot = fileURLToPath(new URL('../../', import.meta.url))
 const entrypoint = fileURLToPath(new URL('../../dist/src/index.js', import.meta.url))
 const bootstrap = new URL('./httpBootstrap.ts', import.meta.url)
@@ -34,6 +41,7 @@ export const startHttpProcess = (
     rootUrl?: string
     playlistRecordPath?: string
     playlistRequestsPath?: string
+    playlistScenario?: PlaylistTestScenario | undefined
     exitCode?: number
   } = {},
 ) => {
@@ -66,6 +74,7 @@ export const startHttpProcess = (
         HTTP_ALLOWED_ORIGINS: 'localhost,127.0.0.1,[::1]',
         PLAYLIST_TEST_RECORD: options.playlistRecordPath,
         PLAYLIST_TEST_REQUESTS: options.playlistRequestsPath,
+        PLAYLIST_TEST_SCENARIO: options.playlistScenario,
         HTTP_FIXTURE_MODE: mode,
         HTTP_FIXTURE_ROOT_URL: options.rootUrl ?? '',
         HTTP_FIXTURE_EXIT_CODE: options.exitCode?.toString() ?? '',
