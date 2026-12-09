@@ -56,6 +56,14 @@ export const loggingSuite = {
       expectedResult:
         'Each emitted occurrence is redacted in valid JSON, stdout stays empty, and the original application error and cause remain unchanged.',
     },
+    geminiApiKeyMasking: {
+      id: 'integration.logging.geminiApiKeyMasking',
+      title: 'masks the configured Gemini API key in the same scenario',
+      condition:
+        'Only YOUTUBE_MCP_GEMINI_API_KEY is configured, with surrounding whitespace, and its value contains quotes and a backslash.',
+      expectedResult:
+        'Neither the raw nor the JSON-escaped key appears in stderr, the message and variables show the redaction marker, and stdout stays empty.',
+    },
     boundedStderrQueue: {
       id: 'integration.logging.boundedStderrQueue',
       title: 'bounds a stalled stderr queue without blocking other work',

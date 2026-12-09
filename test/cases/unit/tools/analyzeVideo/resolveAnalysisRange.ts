@@ -1,0 +1,104 @@
+import type { CaseSuite } from '#test/cases/types'
+
+/** Check how the analysis range is resolved from the input, the video length, and the token limit. */
+export const resolveAnalysisRangeSuite = {
+  testFile: 'test/unit/tools/analyzeVideo/resolveAnalysisRange.test.ts',
+  cases: {
+    resolvedRange: {
+      id: 'unit.resolveAnalysisRange.resolvedRange',
+      title: 'resolves the range from the requested positions and the video length',
+      condition:
+        'The default settings allow 900 seconds, and the start is before the end of the video.',
+      expectedResult:
+        'The start is the requested start or 0. The end is the smallest of the requested end, the video length, and the start plus 900 seconds.',
+      patterns: {
+        omitted: {
+          label: 'omitted range on a long video',
+          condition: 'A 3,600-second video with no start or end.',
+        },
+        omittedShortVideo: {
+          label: 'omitted range on a short video',
+          condition: 'A 300-second video with no start or end.',
+        },
+        startOnly: {
+          label: 'start only',
+          condition: 'A 3,600-second video starting at 600 seconds.',
+        },
+        endBeyondDuration: {
+          label: 'end beyond the video length',
+          condition: 'A 3,600-second video from 3,000 to 5,000 seconds.',
+        },
+        endWithinLimit: {
+          label: 'end within the limit',
+          condition: 'A 3,600-second video from 100 to 400 seconds.',
+        },
+        limitCutsEnd: {
+          label: 'end cut by the limit',
+          condition: 'A 3,600-second video from 0 to 2,000 seconds.',
+        },
+        fractionalSeconds: {
+          label: 'fractional seconds',
+          condition: 'A 3,600-second video from 12.5 to 47.25 seconds.',
+        },
+      },
+    },
+    tokenLimit: {
+      id: 'unit.resolveAnalysisRange.tokenLimit',
+      title: 'changes the longest range with fps and media resolution',
+      condition: 'A 3,600-second video with no start or end and the given sampling settings.',
+      expectedResult:
+        'The range ends at the token limit divided by the estimated tokens per second, rounded down.',
+      patterns: {
+        low: {
+          label: 'low resolution',
+          condition: 'mediaResolution is low, estimated like no resolution: 95 tokens per second.',
+        },
+        high: {
+          label: 'high resolution',
+          condition: 'mediaResolution is high: 305 tokens per second, ending at 280 seconds.',
+        },
+        threeFps: {
+          label: 'three frames per second',
+          condition: 'fps is 3: 235 tokens per second, rounding 363.8 seconds down to 363.',
+        },
+        halfFps: {
+          label: 'half a frame per second',
+          condition: 'fps is 0.5: 60 tokens per second, ending at 1,425 seconds.',
+        },
+        maximumSettings: {
+          label: 'largest settings',
+          condition:
+            'fps is 24 and mediaResolution is ultra_high: 26,905 tokens per second, ending at 3 seconds.',
+        },
+      },
+    },
+    invalidRange: {
+      id: 'unit.resolveAnalysisRange.invalidRange',
+      title: 'rejects a range outside the video or an end that is not after the start',
+      condition: 'The start is not before the end of the video, or the end is not after the start.',
+      expectedResult: 'Returns error 2011 with the video length.',
+      patterns: {
+        startAtDuration: {
+          label: 'start at the video length',
+          condition: 'A 3,600-second video starting at 3,600 seconds.',
+        },
+        startBeyondDuration: {
+          label: 'start beyond the video length',
+          condition: 'A 3,600-second video starting at 4,000 seconds.',
+        },
+        zeroDuration: {
+          label: 'video of length zero',
+          condition: 'A 0-second video with no start or end.',
+        },
+        endAtStart: {
+          label: 'end at the start',
+          condition: 'A 3,600-second video from 100 to 100 seconds.',
+        },
+        endBeforeStart: {
+          label: 'end before the start',
+          condition: 'A 3,600-second video from 100 to 50 seconds.',
+        },
+      },
+    },
+  },
+} satisfies CaseSuite

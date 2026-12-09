@@ -988,6 +988,104 @@ describe('AppError', () => {
     expect(error.params).toStrictEqual(params)
   })
 
+  it.each(
+    caseRows(cases.videoAnalysisClassification, {
+      invalidRange: {
+        args: ['INPUT_INVALID_ANALYSIS_RANGE', { params: { durationSeconds: 600 } }],
+        code: 2011,
+        level: 'info',
+        message:
+          'Invalid analysis range for a video of 600 seconds. ' +
+          'startSeconds must be less than 600, and endSeconds must be greater than startSeconds.',
+      },
+      notConfigured: {
+        args: ['GEMINI_NOT_CONFIGURED'],
+        code: 3401,
+        level: 'info',
+        message:
+          'Video analysis requires a Gemini API key. Set YOUTUBE_MCP_GEMINI_API_KEY for the server and restart it.',
+      },
+      authError: {
+        args: ['GEMINI_AUTH_ERROR'],
+        code: 3402,
+        level: 'error',
+        message:
+          'Gemini API authentication failed. Check YOUTUBE_MCP_GEMINI_API_KEY, and create a new key if the current one is invalid or blocked.',
+      },
+      quotaExceeded: {
+        args: ['GEMINI_QUOTA_EXCEEDED'],
+        code: 3403,
+        level: 'warn',
+        message:
+          'The Gemini API usage limit or prepaid balance has been reached. Check the limits and billing status of the Google project that owns the API key.',
+      },
+      rateLimited: {
+        args: ['GEMINI_RATE_LIMITED'],
+        code: 3404,
+        level: 'warn',
+        message: 'The Gemini API request rate limit has been exceeded. Wait before trying again.',
+      },
+      videoRejected: {
+        args: ['GEMINI_VIDEO_REJECTED'],
+        code: 3405,
+        level: 'info',
+        message:
+          'Gemini could not use this video. Gemini accepts only public YouTube videos and may reject unlisted, private, members-only, or live videos.',
+      },
+      responseBlocked: {
+        args: ['GEMINI_RESPONSE_BLOCKED', { params: { reason: 'SAFETY' } }],
+        code: 3406,
+        level: 'info',
+        message:
+          'Gemini stopped the answer (SAFETY). Rephrase the question or choose a different range.',
+      },
+      timeout: {
+        args: ['GEMINI_TIMEOUT', { params: { timeoutMs: 50_000 } }],
+        code: 3407,
+        level: 'warn',
+        message:
+          'The video analysis timed out after 50000 ms. Gemini may still charge for the request. ' +
+          'Narrow the range or lower fps or mediaResolution before trying again.',
+      },
+      networkError: {
+        args: ['GEMINI_NETWORK_ERROR'],
+        code: 3408,
+        level: 'warn',
+        message: 'Failed to complete the Gemini API request. Try again later.',
+      },
+      apiError: {
+        args: ['GEMINI_API_ERROR'],
+        code: 3409,
+        level: 'warn',
+        message: 'The Gemini API did not complete the analysis. Try again later.',
+      },
+      invalidResponse: {
+        args: ['GEMINI_RESPONSE_INVALID'],
+        code: 3410,
+        level: 'error',
+        message: 'Gemini returned a response in an unexpected format. Try again.',
+      },
+      durationUnavailable: {
+        args: ['VIDEO_DURATION_UNAVAILABLE'],
+        code: 3411,
+        level: 'info',
+        message:
+          'YouTube did not report the length of this video, so the analysis range cannot be determined. ' +
+          'For a live or upcoming stream, try again after it ends and YouTube reports its length.',
+      },
+    } satisfies Record<
+      string,
+      { args: AppErrorArgs; code: number; level: 'info' | 'warn' | 'error'; message: string }
+    >),
+  )('$name', ({ data: { args, code, level, message } }) => {
+    const error = new AppError(...args)
+
+    expect(error.name).toBe(args[0])
+    expect(error.code).toBe(code)
+    expect(error.level).toBe(level)
+    expect(error.message).toBe(message)
+  })
+
   it(caseTitle(cases.uniqueCodes), () => {
     const codes = Object.values(errorConfigs).map(({ code }) => code)
 

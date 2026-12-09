@@ -66,6 +66,11 @@ import { mcpServerLifecycleSuite } from './unit/server/lifecycle.ts'
 import { handleAddVideosToPlaylistSuite } from './unit/tools/addVideosToPlaylist/handleAddVideosToPlaylist.ts'
 import { addVideosToPlaylistInputSchemaSuite } from './unit/tools/addVideosToPlaylist/schema/inputSchema.ts'
 import { addVideosToPlaylistOutputSchemaSuite } from './unit/tools/addVideosToPlaylist/schema/structuredContentSchema.ts'
+import { analysisLimitsSuite } from './unit/tools/analyzeVideo/analysisLimits.ts'
+import { handleAnalyzeVideoSuite } from './unit/tools/analyzeVideo/handleAnalyzeVideo.ts'
+import { resolveAnalysisRangeSuite } from './unit/tools/analyzeVideo/resolveAnalysisRange.ts'
+import { analyzeVideoInputSchemaSuite } from './unit/tools/analyzeVideo/schema/inputSchema.ts'
+import { analyzeVideoOutputSchemaSuite } from './unit/tools/analyzeVideo/schema/structuredContentSchema.ts'
 import { commentCursorCodecSuite } from './unit/tools/commentPagination/commentCursorCodec.ts'
 import { resolveCommentPageRequestSuite } from './unit/tools/commentPagination/resolveCommentPageRequest.ts'
 import { handleCreatePlaylistSuite } from './unit/tools/createPlaylist/handleCreatePlaylist.ts'
@@ -126,6 +131,7 @@ import { handleRemoveVideosFromPlaylistSuite } from './unit/tools/removeVideosFr
 import { removeVideosFromPlaylistInputSchemaSuite } from './unit/tools/removeVideosFromPlaylist/schema/inputSchema.ts'
 import { removeVideosFromPlaylistOutputSchemaSuite } from './unit/tools/removeVideosFromPlaylist/schema/structuredContentSchema.ts'
 import { runToolSuite } from './unit/tools/runTool.ts'
+import { runWithDeadlineSuite } from './unit/tools/runWithDeadline.ts'
 import { handleUpdatePlaylistSuite } from './unit/tools/updatePlaylist/handleUpdatePlaylist.ts'
 import { updatePlaylistInputSchemaSuite } from './unit/tools/updatePlaylist/schema/inputSchema.ts'
 import { updatePlaylistOutputSchemaSuite } from './unit/tools/updatePlaylist/schema/structuredContentSchema.ts'
@@ -270,6 +276,11 @@ export const unitCases = {
   handleAddVideosToPlaylist: handleAddVideosToPlaylistSuite,
   addVideosToPlaylistInputSchema: addVideosToPlaylistInputSchemaSuite,
   addVideosToPlaylistOutputSchema: addVideosToPlaylistOutputSchemaSuite,
+  analysisLimits: analysisLimitsSuite,
+  handleAnalyzeVideo: handleAnalyzeVideoSuite,
+  resolveAnalysisRange: resolveAnalysisRangeSuite,
+  analyzeVideoInputSchema: analyzeVideoInputSchemaSuite,
+  analyzeVideoOutputSchema: analyzeVideoOutputSchemaSuite,
   commentCursorCodec: commentCursorCodecSuite,
   resolveCommentPageRequest: resolveCommentPageRequestSuite,
   handleCreatePlaylist: handleCreatePlaylistSuite,
@@ -290,6 +301,7 @@ export const unitCases = {
   removeVideosFromPlaylistInputSchema: removeVideosFromPlaylistInputSchemaSuite,
   removeVideosFromPlaylistOutputSchema: removeVideosFromPlaylistOutputSchemaSuite,
   runTool: runToolSuite,
+  runWithDeadline: runWithDeadlineSuite,
   handleUpdatePlaylist: handleUpdatePlaylistSuite,
   updatePlaylistInputSchema: updatePlaylistInputSchemaSuite,
   updatePlaylistOutputSchema: updatePlaylistOutputSchemaSuite,

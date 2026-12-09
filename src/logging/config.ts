@@ -48,6 +48,9 @@ const logLevelSchema = z.enum(LOG_LEVELS).catch(LOG_LEVEL_FALLBACK)
  * Startup errors still need to be recorded when configuration is incomplete,
  * so server startup validates the required key.
  *
+ * The YouTube and Gemini API keys are redacted when set.
+ * They are trimmed like the startup configuration, so the redacted values match the keys in use.
+ *
  * @param env - Environment to read. Defaults to process.env at call time.
  * @returns Options used to initialize the logging facility.
  */
@@ -55,6 +58,7 @@ export const readLoggingOptions = (
   env: Readonly<NodeJS.ProcessEnv> = process.env,
 ): LoggingOptions<LogLevel> => {
   const apiKey = env.YOUTUBE_API_KEY?.trim()
+  const geminiApiKey = env.YOUTUBE_MCP_GEMINI_API_KEY?.trim()
 
   return {
     level: logLevelSchema.parse(env.LOG_LEVEL?.trim()),
@@ -67,7 +71,8 @@ export const readLoggingOptions = (
     },
 
     // Pass secret values to the logger without exposing environment variable names.
-    redactValues: apiKey ? [apiKey] : [],
+    // The logging facility ignores empty strings, so only unset keys are removed here.
+    redactValues: [apiKey, geminiApiKey].filter((value) => value !== undefined),
 
     // Bound the output buffer and retries.
     maxBufferBytes: 256 * 1024,

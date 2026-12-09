@@ -32,7 +32,13 @@ const runChild = async (
   // Run the TypeScript fixture directly and resolve the application to its TypeScript sources.
   const child = spawn(process.execPath, ['--conditions=development', fixturePath, ...args], {
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, NODE_OPTIONS: '', LOG_LEVEL: 'info', YOUTUBE_API_KEY: '' },
+    env: {
+      ...process.env,
+      NODE_OPTIONS: '',
+      LOG_LEVEL: 'info',
+      YOUTUBE_API_KEY: '',
+      YOUTUBE_MCP_GEMINI_API_KEY: '',
+    },
   })
   const closed = new Promise<void>((resolve) => child.once('close', () => resolve()))
   let stdout = ''
@@ -246,6 +252,25 @@ describe('Pino output', { timeout: LOGGING_TEST_TIMEOUT_MS }, () => {
           stack: expect.stringContaining('Failed with [Redacted].') as unknown,
           externalCause: { name: 'Error', code: '[Redacted]' },
         }) as unknown,
+      }),
+    ])
+  })
+
+  // Run the same scenario with only the Gemini key configured.
+  it(caseTitle(cases.geminiApiKeyMasking), async () => {
+    const secret = 'GEMINI_"KEY\\654321'
+    const result = await runChild('apiKeyMasking.ts', {
+      args: [secret, 'YOUTUBE_MCP_GEMINI_API_KEY'],
+    })
+    expect(result.code).toBe(0)
+    expect(result.stdout).toBe('')
+    expect(result.stderr).not.toContain(secret)
+    expect(result.stderr).not.toContain(JSON.stringify(secret).slice(1, -1))
+    expect(parseRecords(result.stderr)).toEqual([
+      expect.objectContaining({
+        event: 'request.failed',
+        msg: 'Failed with [Redacted].',
+        variables: { credential: '[Redacted]', nested: { key: '[Redacted]' } },
       }),
     ])
   })

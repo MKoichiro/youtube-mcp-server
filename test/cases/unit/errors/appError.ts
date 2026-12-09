@@ -923,6 +923,87 @@ export const appErrorSuite = {
         },
       },
     },
+    videoAnalysisClassification: {
+      id: 'unit.errors.videoAnalysisClassification',
+      title: 'reports the public video analysis error with its code, level, and message',
+      condition: 'An application error is constructed for a known video analysis failure.',
+      expectedResult:
+        'The error exposes the expected name, code, level, and complete public message with any supplied parameters substituted.',
+      patterns: {
+        invalidRange: {
+          label: 'invalid analysis range',
+          condition: 'The requested range does not fit a 600-second video.',
+          expectedResult:
+            'The error has code 2011, level info, and a message that states the video length twice.',
+        },
+        notConfigured: {
+          label: 'missing Gemini API key',
+          condition: 'Video analysis is requested while no Gemini API key is configured.',
+          expectedResult:
+            'The error has code 3401, level info, and a message that names YOUTUBE_MCP_GEMINI_API_KEY.',
+        },
+        authError: {
+          label: 'Gemini authentication failure',
+          condition: 'Gemini rejects the configured API key.',
+          expectedResult:
+            'The error has code 3402, level error, and the public message for this condition.',
+        },
+        quotaExceeded: {
+          label: 'Gemini usage limit',
+          condition: 'The Gemini usage limit or prepaid balance has been reached.',
+          expectedResult:
+            'The error has code 3403, level warn, and the public message for this condition.',
+        },
+        rateLimited: {
+          label: 'Gemini rate limit',
+          condition: 'Gemini rejects the request because of its request rate.',
+          expectedResult:
+            'The error has code 3404, level warn, and the public message for this condition.',
+        },
+        videoRejected: {
+          label: 'video rejected by Gemini',
+          condition: 'Gemini cannot use the requested video.',
+          expectedResult:
+            'The error has code 3405, level info, and the public message for this condition.',
+        },
+        responseBlocked: {
+          label: 'answer stopped by Gemini',
+          condition: 'Gemini stops the answer with the stop reason SAFETY.',
+          expectedResult:
+            'The error has code 3406, level info, and a message that includes the stop reason.',
+        },
+        timeout: {
+          label: 'analysis timeout',
+          condition: 'The analysis exceeds a deadline of 50000 ms.',
+          expectedResult:
+            'The error has code 3407, level warn, and a message that states the deadline and possible charges.',
+        },
+        networkError: {
+          label: 'Gemini network failure',
+          condition: 'The Gemini request cannot be completed over the network.',
+          expectedResult:
+            'The error has code 3408, level warn, and the public message for this condition.',
+        },
+        apiError: {
+          label: 'other Gemini API failure',
+          condition: 'Gemini fails in a way not covered by the other classifications.',
+          expectedResult:
+            'The error has code 3409, level warn, and the public message for this condition.',
+        },
+        invalidResponse: {
+          label: 'invalid Gemini response',
+          condition: 'The Gemini response does not match the expected format.',
+          expectedResult:
+            'The error has code 3410, level error, and the public message for this condition.',
+        },
+        durationUnavailable: {
+          label: 'unknown video length',
+          condition: 'YouTube returns the video without a known length.',
+          expectedResult:
+            'The error has code 3411, level info, and a message with guidance for live and upcoming streams.',
+        },
+      },
+    },
     uniqueCodes: {
       id: 'unit.errors.uniqueCodes',
       title: 'assigns a distinct public code to every error classification',
