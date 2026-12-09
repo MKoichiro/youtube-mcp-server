@@ -67,6 +67,7 @@ import { handleAddVideosToPlaylistSuite } from './unit/tools/addVideosToPlaylist
 import { addVideosToPlaylistInputSchemaSuite } from './unit/tools/addVideosToPlaylist/schema/inputSchema.ts'
 import { addVideosToPlaylistOutputSchemaSuite } from './unit/tools/addVideosToPlaylist/schema/structuredContentSchema.ts'
 import { analysisLimitsSuite } from './unit/tools/analyzeVideo/analysisLimits.ts'
+import { handleAnalyzeVideoSuite } from './unit/tools/analyzeVideo/handleAnalyzeVideo.ts'
 import { resolveAnalysisRangeSuite } from './unit/tools/analyzeVideo/resolveAnalysisRange.ts'
 import { analyzeVideoInputSchemaSuite } from './unit/tools/analyzeVideo/schema/inputSchema.ts'
 import { analyzeVideoOutputSchemaSuite } from './unit/tools/analyzeVideo/schema/structuredContentSchema.ts'
@@ -276,6 +277,7 @@ export const unitCases = {
   addVideosToPlaylistInputSchema: addVideosToPlaylistInputSchemaSuite,
   addVideosToPlaylistOutputSchema: addVideosToPlaylistOutputSchemaSuite,
   analysisLimits: analysisLimitsSuite,
+  handleAnalyzeVideo: handleAnalyzeVideoSuite,
   resolveAnalysisRange: resolveAnalysisRangeSuite,
   analyzeVideoInputSchema: analyzeVideoInputSchemaSuite,
   analyzeVideoOutputSchema: analyzeVideoOutputSchemaSuite,

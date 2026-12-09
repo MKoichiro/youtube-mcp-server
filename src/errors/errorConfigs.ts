@@ -349,7 +349,7 @@ export const errorConfigs = {
     message: 'Failed to read the YouTube API response body or parse it as JSON.',
   },
   VIDEO_UNAVAILABLE: {
-    // Missing videos yield a null result. Keep the published number reserved for its original meaning.
+    // get-video-info reports a missing video as a null result. analyze-video returns this error.
     code: 3005,
     level: 'info',
     message: 'The YouTube API returned no information for the requested video.',
