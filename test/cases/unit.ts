@@ -66,6 +66,10 @@ import { mcpServerLifecycleSuite } from './unit/server/lifecycle.ts'
 import { handleAddVideosToPlaylistSuite } from './unit/tools/addVideosToPlaylist/handleAddVideosToPlaylist.ts'
 import { addVideosToPlaylistInputSchemaSuite } from './unit/tools/addVideosToPlaylist/schema/inputSchema.ts'
 import { addVideosToPlaylistOutputSchemaSuite } from './unit/tools/addVideosToPlaylist/schema/structuredContentSchema.ts'
+import { analysisLimitsSuite } from './unit/tools/analyzeVideo/analysisLimits.ts'
+import { resolveAnalysisRangeSuite } from './unit/tools/analyzeVideo/resolveAnalysisRange.ts'
+import { analyzeVideoInputSchemaSuite } from './unit/tools/analyzeVideo/schema/inputSchema.ts'
+import { analyzeVideoOutputSchemaSuite } from './unit/tools/analyzeVideo/schema/structuredContentSchema.ts'
 import { commentCursorCodecSuite } from './unit/tools/commentPagination/commentCursorCodec.ts'
 import { resolveCommentPageRequestSuite } from './unit/tools/commentPagination/resolveCommentPageRequest.ts'
 import { handleCreatePlaylistSuite } from './unit/tools/createPlaylist/handleCreatePlaylist.ts'
@@ -271,6 +275,10 @@ export const unitCases = {
   handleAddVideosToPlaylist: handleAddVideosToPlaylistSuite,
   addVideosToPlaylistInputSchema: addVideosToPlaylistInputSchemaSuite,
   addVideosToPlaylistOutputSchema: addVideosToPlaylistOutputSchemaSuite,
+  analysisLimits: analysisLimitsSuite,
+  resolveAnalysisRange: resolveAnalysisRangeSuite,
+  analyzeVideoInputSchema: analyzeVideoInputSchemaSuite,
+  analyzeVideoOutputSchema: analyzeVideoOutputSchemaSuite,
   commentCursorCodec: commentCursorCodecSuite,
   resolveCommentPageRequest: resolveCommentPageRequestSuite,
   handleCreatePlaylist: handleCreatePlaylistSuite,
