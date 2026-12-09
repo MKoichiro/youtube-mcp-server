@@ -53,5 +53,35 @@ export const loggingConfigSuite = {
         },
       },
     },
+    redactValues: {
+      id: 'unit.loggingConfig.redactValues',
+      title: 'redacts the configured YouTube and Gemini API keys',
+      condition:
+        'readLoggingOptions receives YOUTUBE_API_KEY and YOUTUBE_MCP_GEMINI_API_KEY with surrounding whitespace, or without them.',
+      expectedResult:
+        'The returned redaction values contain each set key trimmed, in YouTube then Gemini order, and omit unset keys.',
+      patterns: {
+        both: {
+          label: 'both keys',
+          condition: 'Both keys are set.',
+          expectedResult: 'Both trimmed keys are returned.',
+        },
+        youtubeOnly: {
+          label: 'only the YouTube key',
+          condition: 'YOUTUBE_MCP_GEMINI_API_KEY is undefined.',
+          expectedResult: 'Only the trimmed YouTube key is returned.',
+        },
+        geminiOnly: {
+          label: 'only the Gemini key',
+          condition: 'YOUTUBE_API_KEY is undefined.',
+          expectedResult: 'Only the trimmed Gemini key is returned.',
+        },
+        neither: {
+          label: 'no keys',
+          condition: 'Both keys are undefined.',
+          expectedResult: 'No redaction values are returned.',
+        },
+      },
+    },
   },
 } as const satisfies CaseSuite

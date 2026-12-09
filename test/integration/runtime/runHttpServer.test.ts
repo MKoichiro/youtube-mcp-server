@@ -178,6 +178,7 @@ const withHttpClient = async (run: (client: Client) => Promise<void>): Promise<v
     youtube({ version: 'v3', auth: YTF.API_KEY.DUMMY, fetchImplementation: sendToGoogle }),
     {
       youtubeApiKey: YTF.API_KEY.DUMMY,
+      gemini: null,
       http: { port: 0, allowedHostnames: ['127.0.0.1'], allowedOriginHostnames: ['localhost'] },
     },
   )

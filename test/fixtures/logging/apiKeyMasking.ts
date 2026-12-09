@@ -5,7 +5,9 @@ const secret = process.argv[2]
 if (secret === undefined) {
   throw new Error('Expected an API key for the masking scenario.')
 }
-process.env.YOUTUBE_API_KEY = '  ' + secret + '  '
+// Select the variable so that each configured API key runs through the same scenario.
+const variableName = process.argv[3] ?? 'YOUTUBE_API_KEY'
+process.env[variableName] = '  ' + secret + '  '
 const cause = Object.assign(new Error('private ' + secret), { code: secret })
 const error = new AppError('YOUTUBE_HTTP_ERROR', { params: { httpStatus: 403 }, cause })
 // Include the secret in both message and stack to verify that log output masks it.

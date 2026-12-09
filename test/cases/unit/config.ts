@@ -157,7 +157,8 @@ export const configSuite = {
       id: 'unit.config.trimmedApiKey',
       title: 'trims the API key for the selected transport',
       condition: 'A frozen environment object supplies an API key with surrounding whitespace.',
-      expectedResult: 'Returns the trimmed API key, and includes HTTP settings only for HTTP.',
+      expectedResult:
+        'Returns the trimmed API key and null Gemini settings, and includes HTTP settings only for HTTP.',
       patterns: {
         stdio: {
           label: 'stdio',
@@ -180,6 +181,111 @@ export const configSuite = {
       title: 'uses HTTP defaults only when variables are unset',
       condition: 'The API key is valid and all HTTP environment variables are absent.',
       expectedResult: 'Returns port 3000 and the documented loopback hostname lists.',
+    },
+    geminiConfigured: {
+      id: 'unit.config.geminiConfigured',
+      title: 'reads the Gemini key and model for the selected transport',
+      condition:
+        'The YouTube API key is valid, and YOUTUBE_MCP_GEMINI_API_KEY has surrounding whitespace.',
+      expectedResult:
+        'Returns Gemini settings with the trimmed key and the trimmed or default model, along with the other settings.',
+      patterns: {
+        stdioUnsetModel: {
+          label: 'stdio with an unset model',
+          condition: 'stdio startup is selected. YOUTUBE_MCP_GEMINI_MODEL is undefined.',
+          expectedResult: 'The default model is returned.',
+        },
+        httpUnsetModel: {
+          label: 'http with an unset model',
+          condition: 'http startup is selected. YOUTUBE_MCP_GEMINI_MODEL is undefined.',
+          expectedResult: 'The default model is returned.',
+        },
+        stdioTrimmedModel: {
+          label: 'stdio with a configured model',
+          condition:
+            'stdio startup is selected. YOUTUBE_MCP_GEMINI_MODEL has surrounding whitespace.',
+          expectedResult: 'The trimmed model is returned.',
+        },
+        httpTrimmedModel: {
+          label: 'http with a configured model',
+          condition:
+            'http startup is selected. YOUTUBE_MCP_GEMINI_MODEL has surrounding whitespace.',
+          expectedResult: 'The trimmed model is returned.',
+        },
+        stdioEmptyModel: {
+          label: 'stdio with an empty model',
+          condition: 'stdio startup is selected. YOUTUBE_MCP_GEMINI_MODEL is empty.',
+          expectedResult: 'The default model is returned instead of a configuration failure.',
+        },
+        httpEmptyModel: {
+          label: 'http with an empty model',
+          condition: 'http startup is selected. YOUTUBE_MCP_GEMINI_MODEL is empty.',
+          expectedResult: 'The default model is returned instead of a configuration failure.',
+        },
+        stdioWhitespaceModel: {
+          label: 'stdio with a whitespace-only model',
+          condition:
+            'stdio startup is selected. YOUTUBE_MCP_GEMINI_MODEL contains only whitespace.',
+          expectedResult: 'The default model is returned instead of a configuration failure.',
+        },
+        httpWhitespaceModel: {
+          label: 'http with a whitespace-only model',
+          condition: 'http startup is selected. YOUTUBE_MCP_GEMINI_MODEL contains only whitespace.',
+          expectedResult: 'The default model is returned instead of a configuration failure.',
+        },
+      },
+    },
+    geminiNotConfigured: {
+      id: 'unit.config.geminiNotConfigured',
+      title: 'starts without Gemini settings when the Gemini key is missing',
+      condition:
+        'YOUTUBE_MCP_GEMINI_API_KEY is missing or blank, while GEMINI_API_KEY, GOOGLE_API_KEY, and YOUTUBE_MCP_GEMINI_MODEL are set.',
+      expectedResult:
+        'Returns a successful configuration with null Gemini settings, ignoring the shared variables and the model.',
+      patterns: {
+        stdioUnset: {
+          label: 'stdio with an unset Gemini key',
+          condition: 'stdio startup is selected. YOUTUBE_MCP_GEMINI_API_KEY is undefined.',
+        },
+        stdioEmpty: {
+          label: 'stdio with an empty Gemini key',
+          condition: 'stdio startup is selected. YOUTUBE_MCP_GEMINI_API_KEY is empty.',
+        },
+        stdioWhitespace: {
+          label: 'stdio with a whitespace-only Gemini key',
+          condition:
+            'stdio startup is selected. YOUTUBE_MCP_GEMINI_API_KEY contains only whitespace.',
+        },
+        httpUnset: {
+          label: 'http with an unset Gemini key',
+          condition: 'http startup is selected. YOUTUBE_MCP_GEMINI_API_KEY is undefined.',
+        },
+        httpEmpty: {
+          label: 'http with an empty Gemini key',
+          condition: 'http startup is selected. YOUTUBE_MCP_GEMINI_API_KEY is empty.',
+        },
+        httpWhitespace: {
+          label: 'http with a whitespace-only Gemini key',
+          condition:
+            'http startup is selected. YOUTUBE_MCP_GEMINI_API_KEY contains only whitespace.',
+        },
+      },
+    },
+    geminiKeyWithoutYoutubeKey: {
+      id: 'unit.config.geminiKeyWithoutYoutubeKey',
+      title: 'still requires the YouTube API key when a Gemini key is set',
+      condition: 'YOUTUBE_MCP_GEMINI_API_KEY is set, but YOUTUBE_API_KEY is undefined.',
+      expectedResult: 'Returns CONFIG_MISSING_API_KEY (1001) with empty params and no cause.',
+      patterns: {
+        stdio: {
+          label: 'stdio',
+          condition: 'stdio startup is selected.',
+        },
+        http: {
+          label: 'HTTP',
+          condition: 'HTTP startup is selected.',
+        },
+      },
     },
     validPort: {
       id: 'unit.config.validPort',

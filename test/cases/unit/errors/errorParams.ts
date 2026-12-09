@@ -123,6 +123,21 @@ export const errorParamsSuite = {
         'The options of each transcript classification with a fixed public message are compared with cause-only options.',
       expectedResult: 'Each classification accepts a cause and excludes params.',
     },
+    videoAnalysisParameters: {
+      id: 'unit.error-params.videoAnalysisParameters',
+      title: 'requires the video length, stop reason, and deadline for video analysis errors',
+      condition:
+        'Analysis range, stopped answer, and Gemini timeout errors receive their parameters, omitted or empty params, or values of the wrong type.',
+      expectedResult:
+        'Each error requires its own field: a numeric durationSeconds, a string reason, or a numeric timeoutMs. Omitted, empty, or wrongly typed params are rejected.',
+    },
+    videoAnalysisNoParameters: {
+      id: 'unit.error-params.videoAnalysisNoParameters',
+      title: 'allows only an optional cause for video analysis errors without parameters',
+      condition:
+        'The options of each Gemini and video length classification with a fixed public message are compared with cause-only options.',
+      expectedResult: 'Each classification accepts a cause and excludes params.',
+    },
     authStoreAndLoginParameters: {
       id: 'unit.error-params.authStoreAndLoginParameters',
       title: 'restricts record errors to two reasons and excludes login error parameters',

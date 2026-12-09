@@ -29,6 +29,9 @@ export type ErrorParams = {
   INPUT_INVALID_PLAYLIST_CURSOR: undefined
   INPUT_INVALID_CHANNEL_REFERENCE: undefined
   INPUT_INVALID_COMMENT_CURSOR: undefined
+  INPUT_INVALID_ANALYSIS_RANGE: {
+    readonly durationSeconds: number
+  }
   YOUTUBE_TIMEOUT: {
     readonly timeoutMs: number
   }
@@ -201,6 +204,22 @@ export type ErrorParams = {
   PLAYLIST_ITEM_MOVE_TARGET_INVALID:
     | { readonly reason: 'positionOutOfRange'; readonly itemCount: number }
     | { readonly reason: 'notFound' | 'differentPlaylist'; readonly itemCount?: never }
+  GEMINI_NOT_CONFIGURED: undefined
+  GEMINI_AUTH_ERROR: undefined
+  GEMINI_QUOTA_EXCEEDED: undefined
+  GEMINI_RATE_LIMITED: undefined
+  GEMINI_VIDEO_REJECTED: undefined
+  GEMINI_RESPONSE_BLOCKED: {
+    // Pass only the stop reason value from the response. Response text may contain user content.
+    readonly reason: string
+  }
+  GEMINI_TIMEOUT: {
+    readonly timeoutMs: number
+  }
+  GEMINI_NETWORK_ERROR: undefined
+  GEMINI_API_ERROR: undefined
+  GEMINI_RESPONSE_INVALID: undefined
+  VIDEO_DURATION_UNAVAILABLE: undefined
   UNEXPECTED_ERROR: undefined
   MCP_RUNTIME_ERROR: undefined
   HTTP_SERVER_ERROR: undefined
@@ -301,6 +320,13 @@ export const errorConfigs = {
     level: 'info',
     message:
       'Invalid comment cursor. Check the selected channel and restart this tool with its first-page arguments.',
+  },
+  INPUT_INVALID_ANALYSIS_RANGE: {
+    code: 2011,
+    level: 'info',
+    message:
+      'Invalid analysis range for a video of {durationSeconds} seconds. ' +
+      'startSeconds must be less than {durationSeconds}, and endSeconds must be greater than startSeconds.',
   },
   YOUTUBE_TIMEOUT: {
     code: 3001,
@@ -801,6 +827,71 @@ export const errorConfigs = {
           return undefined
       }
     },
+  },
+  GEMINI_NOT_CONFIGURED: {
+    code: 3401,
+    level: 'info',
+    message:
+      'Video analysis requires a Gemini API key. Set YOUTUBE_MCP_GEMINI_API_KEY for the server and restart it.',
+  },
+  GEMINI_AUTH_ERROR: {
+    code: 3402,
+    level: 'error',
+    message:
+      'Gemini API authentication failed. Check YOUTUBE_MCP_GEMINI_API_KEY, and create a new key if the current one is invalid or blocked.',
+  },
+  GEMINI_QUOTA_EXCEEDED: {
+    code: 3403,
+    level: 'warn',
+    message:
+      'The Gemini API usage limit or prepaid balance has been reached. Check the limits and billing status of the Google project that owns the API key.',
+  },
+  GEMINI_RATE_LIMITED: {
+    code: 3404,
+    level: 'warn',
+    message: 'The Gemini API request rate limit has been exceeded. Wait before trying again.',
+  },
+  GEMINI_VIDEO_REJECTED: {
+    code: 3405,
+    level: 'info',
+    message:
+      'Gemini could not use this video. Gemini accepts only public YouTube videos and may reject unlisted, private, members-only, or live videos.',
+  },
+  GEMINI_RESPONSE_BLOCKED: {
+    code: 3406,
+    level: 'info',
+    message:
+      'Gemini stopped the answer ({reason}). Rephrase the question or choose a different range.',
+  },
+  GEMINI_TIMEOUT: {
+    code: 3407,
+    level: 'warn',
+    message:
+      'The video analysis timed out after {timeoutMs} ms. Gemini may still charge for the request. ' +
+      'Narrow the range or lower fps or mediaResolution before trying again.',
+  },
+  GEMINI_NETWORK_ERROR: {
+    code: 3408,
+    level: 'warn',
+    message: 'Failed to complete the Gemini API request. Try again later.',
+  },
+  GEMINI_API_ERROR: {
+    code: 3409,
+    level: 'warn',
+    message: 'The Gemini API did not complete the analysis. Try again later.',
+  },
+  GEMINI_RESPONSE_INVALID: {
+    code: 3410,
+    level: 'error',
+    message: 'Gemini returned a response in an unexpected format. Try again.',
+  },
+  VIDEO_DURATION_UNAVAILABLE: {
+    // Returned before calling Gemini because the analysis range cannot be resolved without a length.
+    code: 3411,
+    level: 'info',
+    message:
+      'YouTube did not report the length of this video, so the analysis range cannot be determined. ' +
+      'For a live or upcoming stream, try again after it ends and YouTube reports its length.',
   },
   UNEXPECTED_ERROR: {
     code: 9001,

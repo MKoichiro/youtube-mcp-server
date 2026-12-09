@@ -8,6 +8,7 @@ import { configSuite } from '#test/cases/unit/config'
 
 const cases = configSuite.cases
 const apiKey = 'test-api-key'
+const geminiApiKey = 'test-gemini-api-key'
 
 // Check documented configuration defaults against values independent of production code.
 const defaultHttp = {
@@ -15,6 +16,7 @@ const defaultHttp = {
   allowedHostnames: ['localhost', '127.0.0.1', '[::1]'],
   allowedOriginHostnames: ['localhost', '127.0.0.1', '[::1]'],
 }
+const defaultGeminiModel = 'gemini-3.5-flash-lite'
 
 /**
  * Runs the configuration reader for the transport under test.
@@ -94,6 +96,7 @@ describe('readStdioConfig and readHttpConfig', () => {
       ok: true,
       data: {
         youtubeApiKey: apiKey,
+        gemini: null,
         ...(transport === 'http' ? { http: defaultHttp } : {}),
       },
     })
@@ -107,14 +110,85 @@ describe('readStdioConfig and readHttpConfig', () => {
         HTTP_ALLOWED_HOSTS: 'https://private-settings.example/path',
         HTTP_ALLOWED_ORIGINS: '',
       }),
-    ).toEqual({ ok: true, data: { youtubeApiKey: apiKey } })
+    ).toEqual({ ok: true, data: { youtubeApiKey: apiKey, gemini: null } })
   })
 
   it(caseTitle(cases.httpDefaults), () => {
     expect(readHttpConfig({ YOUTUBE_API_KEY: apiKey })).toEqual({
       ok: true,
-      data: { youtubeApiKey: apiKey, http: defaultHttp },
+      data: { youtubeApiKey: apiKey, gemini: null, http: defaultHttp },
     })
+  })
+
+  it.each(
+    caseRows(cases.geminiConfigured, {
+      stdioUnsetModel: { transport: 'stdio', model: undefined, expected: defaultGeminiModel },
+      httpUnsetModel: { transport: 'http', model: undefined, expected: defaultGeminiModel },
+      stdioTrimmedModel: { transport: 'stdio', model: ' \t test-model \n', expected: 'test-model' },
+      httpTrimmedModel: { transport: 'http', model: ' \t test-model \n', expected: 'test-model' },
+      stdioEmptyModel: { transport: 'stdio', model: '', expected: defaultGeminiModel },
+      httpEmptyModel: { transport: 'http', model: '', expected: defaultGeminiModel },
+      stdioWhitespaceModel: { transport: 'stdio', model: ' \t\n ', expected: defaultGeminiModel },
+      httpWhitespaceModel: { transport: 'http', model: ' \t\n ', expected: defaultGeminiModel },
+    } as const),
+  )('$name', ({ data: { transport, model, expected } }) => {
+    const result = readConfigFor(transport, {
+      YOUTUBE_API_KEY: apiKey,
+      YOUTUBE_MCP_GEMINI_API_KEY: ` \t ${geminiApiKey} \n`,
+      YOUTUBE_MCP_GEMINI_MODEL: model,
+    })
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        youtubeApiKey: apiKey,
+        gemini: { apiKey: geminiApiKey, model: expected },
+        ...(transport === 'http' ? { http: defaultHttp } : {}),
+      },
+    })
+  })
+
+  it.each(
+    caseRows(cases.geminiNotConfigured, {
+      stdioUnset: { transport: 'stdio', value: undefined },
+      stdioEmpty: { transport: 'stdio', value: '' },
+      stdioWhitespace: { transport: 'stdio', value: ' \t\n ' },
+      httpUnset: { transport: 'http', value: undefined },
+      httpEmpty: { transport: 'http', value: '' },
+      httpWhitespace: { transport: 'http', value: ' \t\n ' },
+    } as const),
+  )('$name', ({ data: { transport, value } }) => {
+    const result = readConfigFor(transport, {
+      YOUTUBE_API_KEY: apiKey,
+      YOUTUBE_MCP_GEMINI_API_KEY: value,
+      YOUTUBE_MCP_GEMINI_MODEL: 'test-model',
+      // Other tools and the Gemini SDK read these shared names, so the server must not adopt them.
+      GEMINI_API_KEY: 'shared-gemini-api-key',
+      GOOGLE_API_KEY: 'shared-google-api-key',
+    })
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        youtubeApiKey: apiKey,
+        gemini: null,
+        ...(transport === 'http' ? { http: defaultHttp } : {}),
+      },
+    })
+  })
+
+  it.each(
+    caseRows(cases.geminiKeyWithoutYoutubeKey, {
+      stdio: 'stdio',
+      http: 'http',
+    } as const),
+  )('$name', ({ data: transport }) => {
+    expectConfigError(
+      readConfigFor(transport, { YOUTUBE_MCP_GEMINI_API_KEY: geminiApiKey }),
+      EN.CONFIG_MISSING_API_KEY,
+      1001,
+      {},
+    )
   })
 
   it.each(
@@ -130,6 +204,7 @@ describe('readStdioConfig and readHttpConfig', () => {
       ok: true,
       data: {
         youtubeApiKey: apiKey,
+        gemini: null,
         http: { ...defaultHttp, port: expected },
       },
     })
@@ -188,6 +263,7 @@ describe('readStdioConfig and readHttpConfig', () => {
         ok: true,
         data: {
           youtubeApiKey: apiKey,
+          gemini: null,
           http: { ...defaultHttp, [property]: expected },
         },
       })

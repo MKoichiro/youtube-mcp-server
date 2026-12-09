@@ -31,4 +31,28 @@ describe('readLoggingOptions', () => {
     const options = readLoggingOptions({ LOG_LEVEL: value })
     expect(options.level).toBe(expected)
   })
+
+  // Surround each key with whitespace to check that the redacted value matches the trimmed key in use.
+  it.each(
+    caseRows(cases.redactValues, {
+      both: {
+        env: { YOUTUBE_API_KEY: ' youtube-key ', YOUTUBE_MCP_GEMINI_API_KEY: '\tgemini-key\n' },
+        expected: ['youtube-key', 'gemini-key'],
+      },
+      youtubeOnly: {
+        env: { YOUTUBE_API_KEY: ' youtube-key ' },
+        expected: ['youtube-key'],
+      },
+      geminiOnly: {
+        env: { YOUTUBE_MCP_GEMINI_API_KEY: '\tgemini-key\n' },
+        expected: ['gemini-key'],
+      },
+      neither: {
+        env: {},
+        expected: [],
+      },
+    }),
+  )('$name', ({ data: { env, expected } }) => {
+    expect(readLoggingOptions(env).redactValues).toEqual(expected)
+  })
 })

@@ -23,10 +23,28 @@ export const DEFAULT_HTTP_CONFIG = {
   ALLOWED_ORIGIN_HOSTNAMES: ['localhost', '127.0.0.1', '[::1]'],
 } as const
 
+/**
+ * Gemini model used when YOUTUBE_MCP_GEMINI_MODEL is unset, empty, or only whitespace.
+ *
+ * @remarks
+ * This value is provisional until measurements with the implemented video analysis confirm it.
+ */
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
+
+/** Gemini settings for video analysis. They exist only when a Gemini API key is configured. */
+export interface GeminiConfig {
+  /** Gemini API key with leading and trailing whitespace removed. */
+  apiKey: string
+  /** Model name with leading and trailing whitespace removed, or {@link DEFAULT_GEMINI_MODEL}. */
+  model: string
+}
+
 /** Configuration required for stdio startup. */
 export interface StdioAppConfig {
   /** YouTube API key with leading and trailing whitespace removed. */
   youtubeApiKey: string
+  /** Gemini settings, or null when no Gemini API key is configured. */
+  gemini: GeminiConfig | null
 }
 
 /** Configuration required for HTTP startup. */
@@ -92,10 +110,32 @@ const readYoutubeApiKey = (env: Readonly<NodeJS.ProcessEnv>): Result<string> => 
 }
 
 /**
+ * Reads the optional Gemini settings shared by both transports.
+ *
+ * @remarks
+ * A missing Gemini API key does not fail startup. Only video analysis becomes unavailable.
+ * The model is read only together with a key.
+ *
+ * @param env - Environment containing YOUTUBE_MCP_GEMINI_API_KEY and YOUTUBE_MCP_GEMINI_MODEL.
+ * @returns The trimmed key and model, or null when the key is absent, empty, or only whitespace.
+ */
+const readGeminiConfig = (env: Readonly<NodeJS.ProcessEnv>): GeminiConfig | null => {
+  const apiKey = env.YOUTUBE_MCP_GEMINI_API_KEY?.trim()
+  if (!apiKey) {
+    return null
+  }
+
+  // Unlike the HTTP settings, an explicitly empty model falls back to the default instead of failing.
+  const model = env.YOUTUBE_MCP_GEMINI_MODEL?.trim()
+  return { apiKey, model: model ? model : DEFAULT_GEMINI_MODEL }
+}
+
+/**
  * Reads and validates the environment for stdio startup.
  *
  * @remarks
- * The API key is trimmed and must be present and nonempty.
+ * The YouTube API key is trimmed and must be present and nonempty.
+ * Gemini settings are optional. Their absence does not fail startup.
  * Only stdio settings are read. Verification of the key with YouTube occurs later.
  *
  * @param env - Environment to read. Defaults to process.env at call time.
@@ -105,14 +145,17 @@ export const readStdioConfig = (
   env: Readonly<NodeJS.ProcessEnv> = process.env,
 ): Result<StdioAppConfig> => {
   const youtubeApiKey = readYoutubeApiKey(env)
-  return youtubeApiKey.ok ? success({ youtubeApiKey: youtubeApiKey.data }) : youtubeApiKey
+  return youtubeApiKey.ok
+    ? success({ youtubeApiKey: youtubeApiKey.data, gemini: readGeminiConfig(env) })
+    : youtubeApiKey
 }
 
 /**
  * Reads and validates the environment for HTTP startup.
  *
  * @remarks
- * The API key is trimmed and must be present and nonempty.
+ * The YouTube API key is trimmed and must be present and nonempty.
+ * Gemini settings are optional. Their absence does not fail startup.
  * The port and allowed Host and Origin hostnames default to {@link DEFAULT_HTTP_CONFIG} when unset.
  * The key's validity with YouTube is checked outside this function.
  *
@@ -157,6 +200,7 @@ export const readHttpConfig = (
 
   return success({
     youtubeApiKey: youtubeApiKey.data,
+    gemini: readGeminiConfig(env),
     http: {
       port,
       allowedHostnames: allowedHostnames.data,
