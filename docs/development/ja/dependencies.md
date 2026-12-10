@@ -26,6 +26,7 @@
 
 | パッケージ                     | 一般的な役割                                            | 本プロジェクトでの利用箇所・目的                                                                                                                                                                                                                                                                                                                                                                                                       | 関連コマンド                             |
 | ------------------------------ | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `@google/genai`                | Gemini API の公式 SDK                                   | `src/gemini/createGeminiClient.ts` で，キー・送信先・API の版 `v1` を明示したクライアントを作る．`GEMINI_API_KEY` などの SDK の環境変数に依存せず，`GOOGLE_GENAI_DEBUG` は作成時に環境変数から取り除く                                                                                                                                                                                                                                 | `test`                                   |
 | `@googleapis/youtube`          | YouTube Data API v3 の公式クライアント                  | `src/youtubeDataApi/createYoutubeClient.ts` で API キーを設定し，`src/youtubeDataApi/videoInfo/fetchVideos.ts` で動画情報を要求する．クエリーのエンコードと HTTP 通信は SDK に任せる．`src/auth/login/fetchLoginChannel.ts` では `channels.list(mine=true)` で認可されたチャンネルの ID と表示名を照合する（`test`）                                                                                                                   | `start`，`dev`，`start:http`，`dev:http` |
 | `@modelcontextprotocol/server` | MCP サーバーの構築とプロトコル処理                      | `src/server/createMcpServer.ts` の生成，`src/transport/` の stdio・HTTP handler，`src/tools/getVideoInfo/registerGetVideoInfo.ts` の Tool 登録と入出力検証                                                                                                                                                                                                                                                                             | `start`，`dev`，`start:http`，`dev:http` |
 | `@modelcontextprotocol/node`   | Node.js HTTP と MCP SDK の Web Request／Response の接続 | `src/transport/http.ts` の `toNodeHandler`，Host／Origin の検査．本文上限と切断 signal を SDK へ接続する                                                                                                                                                                                                                                                                                                                               | `start:http`，`dev:http`                 |
@@ -46,6 +47,13 @@ API キーは `runApplication` が選択した方式の `readStdioConfig`・`rea
 更新時は Node adapter の peer dependency と，使用中の server SDK の互換範囲も確認します．
 SDK から受け取った応答の検証・変換とエラー分類は，`src/youtubeDataApi/` のアプリ処理が担当します．
 `.env` の読み込みには Node.js の `--env-file` を使い，専用の npm パッケージは導入していません．
+
+`@google/genai` は `google-auth-library` の 10 系に依存します．
+そのため，直接依存の 11 系とは別に，10 系とそれが使う `gaxios`・`gcp-metadata` がもう 1 組入ります．
+SDK は，キー・送信先・API の版を環境変数からも読み，`GOOGLE_GENAI_DEBUG` が有効ならキーを含む要求を標準出力に書きます．
+`createGeminiClient` は，これらの値を作成時に明示し，`GOOGLE_GENAI_DEBUG` を環境変数から取り除きます．
+この除去は，SDK がこの値を作成時ではなく最初の要求の時点で読むことに依存しています．
+更新時は `test/integration/gemini/` のテストで，明示した値が環境変数より優先され，`GOOGLE_GENAI_DEBUG` を設定しても標準出力に何も書かれないことを確かめます．
 
 ## 開発時依存
 
@@ -103,16 +111,20 @@ CI では `HUSKY=0` を指定し，フックを設定せずに `npm run check` �
 npm 11.16.0 以降は，記録のないスクリプトを実行したうえで，`npm ci` などの最後に警告します．
 npm 12 以降は，記録のないスクリプトを実行しません．
 
-現在の依存のうち導入スクリプトを持つ次の 2 つは，実行しなくても本プロジェクトの用途に影響しないため，`false`（拒否）を記録しています．
+現在の依存のうち導入スクリプトを持つ次の 3 つは，実行しなくても本プロジェクトの用途に影響しないため，`false`（拒否）を記録しています．
 
 | パッケージ                        | スクリプトの処理                                                                                                   | 実行しない理由                                                                                               |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
 | `@modelcontextprotocol/inspector` | ソースを直接取得した場合に，同梱する各クライアントの依存を導入する                                                 | 依存として導入した場合は，何もせずに終了する                                                                 |
 | `esbuild`                         | プラットフォーム別の実行ファイルの有無と版を確認し，Windows 以外では起動用の JavaScript を実行ファイルへ置き換える | 実行ファイルは任意依存の `@esbuild/*` として導入され，`tsx` が使う JavaScript API はスクリプトなしで動作する |
+| `protobufjs`                      | 依存元が指定する `protobufjs` の版の書き方を確かめ，推奨と異なれば警告する．`versionScheme` がない版では何もしない | 導入される版には `versionScheme` がなく，実行しても何もしない                                                |
 
 `esbuild` は，`tsx` と Inspector が間接的に使う依存です．
 `--omit=optional` で任意依存を除いて導入すると，`esbuild` の実行ファイルが見つからなくなります．
 将来の版がスクリプトなしで動作しなくなった場合は，`npm run check` の `test:cases:check` が失敗します．
+
+`protobufjs` は，`@google/genai` のトークン数を数える機能（`@google/genai/tokenizer`）だけが使う依存です．
+本プロジェクトは，この機能を読み込みません．
 
 依存の追加・更新で導入スクリプトの警告が出た場合は，`npm install-scripts ls` で対象を確認します．
 スクリプトの内容を確認してから，`npm install-scripts approve` で許可するか，`npm install-scripts deny` で拒否し，この表を更新します．
