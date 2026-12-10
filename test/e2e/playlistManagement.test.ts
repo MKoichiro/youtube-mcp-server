@@ -162,7 +162,7 @@ const exercisePlaylistManagement = async (
   requestsPath: string,
 ) => {
   const tools = await client.listTools(undefined, requestOptions)
-  expect(tools.tools).toHaveLength(14)
+  expect(tools.tools).toHaveLength(15)
   expect(tools.tools.find(({ name }) => name === 'update-playlist')?.inputSchema).toMatchObject({
     type: 'object',
     additionalProperties: false,

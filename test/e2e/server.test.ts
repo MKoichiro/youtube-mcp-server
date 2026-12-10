@@ -454,6 +454,7 @@ describe('MCP server startup', { timeout: 20_000 }, () => {
       const result = await client.listTools(undefined, requestOptions)
       expect(result.tools.map((tool) => tool.name).sort()).toEqual([
         'add-videos-to-playlist',
+        'analyze-video',
         'create-playlist',
         'delete-playlist',
         'get-video-info',

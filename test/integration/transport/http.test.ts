@@ -38,6 +38,7 @@ const cases = httpTransportSuite.cases
 const protocols = { legacy: 'legacy', modern: 'modern' } as const
 const publishedNames = [
   'add-videos-to-playlist',
+  'analyze-video',
   'create-playlist',
   'delete-playlist',
   'get-video-info',
@@ -162,7 +163,9 @@ beforeEach(async () => {
     rootUrl: youtubeServer.rootUrl,
   })
   lifecycle = createMcpServerLifecycle(reportError)
-  dependencies = createToolDependencies(youtubeClient, (cleanup) => lifecycle.trackCleanup(cleanup))
+  dependencies = createToolDependencies({ youtubeClient, videoAnalysis: null }, (cleanup) =>
+    lifecycle.trackCleanup(cleanup),
+  )
   factory = vi.fn(() => createMcpServer(dependencies, lifecycle, reportError))
 })
 
@@ -304,6 +307,11 @@ describe('HTTP transport', () => {
         else: { required: ['parentCommentId'] },
       },
       outputSchema: { type: 'object', required: ['parentCommentId', 'replies', 'nextCursor'] },
+    })
+    expect(tools.find((tool) => tool.name === 'analyze-video')).toMatchObject({
+      annotations: { readOnlyHint: true },
+      inputSchema: { type: 'object', required: ['video', 'question'] },
+      outputSchema: { type: 'object' },
     })
     const destructive = { readOnlyHint: false, destructiveHint: true }
     expect(tools.find((tool) => tool.name === 'move-playlist-item')).toMatchObject({

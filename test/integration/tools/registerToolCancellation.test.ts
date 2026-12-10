@@ -59,6 +59,7 @@ describe('registered tool cancellation', () => {
     const registrations = vi.spyOn(server, 'registerTool')
     registerTools(server, {
       youtubeClient: createYoutubeClient(YTF.API_KEY.DUMMY),
+      videoAnalysis: null,
       store: createTranscriptStore(),
       trackCleanup: vi.fn(),
       getActiveChannelClient: vi.fn(),

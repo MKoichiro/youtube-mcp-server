@@ -62,7 +62,7 @@ export const exerciseMovePlaylistItem = async (
   requestsPath: string,
 ): Promise<void> => {
   const { tools } = await client.listTools(undefined, requestOptions)
-  expect(tools).toHaveLength(14)
+  expect(tools).toHaveLength(15)
   expect(tools.find((tool) => tool.name === name)?.annotations).toMatchObject({
     readOnlyHint: false,
     destructiveHint: true,

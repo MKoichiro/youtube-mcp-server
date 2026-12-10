@@ -28,10 +28,14 @@ beforeEach(() => {
 describe('createToolDependencies', () => {
   it(caseTitle(cases.wiring), async () => {
     const trackCleanup = vi.fn()
-    const dependencies = createToolDependencies(youtubeClient, trackCleanup)
+    const analyze = vi.fn()
+    const videoAnalysis = { analyzer: { analyze }, model: 'test-model' }
+    const dependencies = createToolDependencies({ youtubeClient, videoAnalysis }, trackCleanup)
 
     expect(dependencies.youtubeClient).toBe(youtubeClient)
+    expect(dependencies.videoAnalysis).toBe(videoAnalysis)
     expect(dependencies.trackCleanup).toBe(trackCleanup)
+    expect(analyze).not.toHaveBeenCalled()
     expect(trackCleanup).not.toHaveBeenCalled()
     expect(readRecord).not.toHaveBeenCalled()
     expect(withWriteLock).not.toHaveBeenCalled()
@@ -45,8 +49,9 @@ describe('createToolDependencies', () => {
 
   it(caseTitle(cases.independent), () => {
     const trackCleanup = vi.fn()
-    const first = createToolDependencies(youtubeClient, trackCleanup)
-    const second = createToolDependencies(youtubeClient, trackCleanup)
+    const services = { youtubeClient, videoAnalysis: null }
+    const first = createToolDependencies(services, trackCleanup)
+    const second = createToolDependencies(services, trackCleanup)
     const id = randomUUID()
     const transcript: TranscriptData = {
       videoId: YTF.VIDEO_ID.DEFAULT,
@@ -55,6 +60,8 @@ describe('createToolDependencies', () => {
       segments: [],
     }
 
+    expect(first.videoAnalysis).toBeNull()
+    expect(second.videoAnalysis).toBeNull()
     expect(first.getActiveChannelClient).not.toBe(second.getActiveChannelClient)
     expect(first.store.save(id, transcript)).toBe(true)
     expect(first.store.peek(id)).toEqual(transcript)

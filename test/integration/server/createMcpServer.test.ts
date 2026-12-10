@@ -23,6 +23,7 @@ import {
   type VideoSubtitleResult,
 } from '#src/tools/getVideoTranscript/fetchVideoSubtitles'
 import { encodePlaylistCursor } from '#src/tools/playlistPagination/playlistCursorCodec'
+import type { VideoAnalyzer } from '#src/videoAnalysis'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { createMcpServerSuite } from '#test/cases/integration/server/createMcpServer'
@@ -56,6 +57,7 @@ const reportError = vi.fn<ReportError>()
 const getActiveChannelClient = vi.fn<GetActiveChannelClient>()
 const publishedNames = [
   'add-videos-to-playlist',
+  'analyze-video',
   'create-playlist',
   'delete-playlist',
   'get-video-info',
@@ -122,6 +124,7 @@ beforeEach(() => {
   lifecycle = createMcpServerLifecycle(reportError)
   dependencies = {
     youtubeClient,
+    videoAnalysis: null,
     store: createTranscriptStore(),
     trackCleanup: (cleanup) => lifecycle.trackCleanup(cleanup),
     getActiveChannelClient,
@@ -148,6 +151,11 @@ afterEach(async () => {
 describe('createMcpServer', () => {
   // Check the factory's public contract using a connected client.
   it(caseTitle(cases.publishedTools), async () => {
+    const analyze = vi.fn<VideoAnalyzer['analyze']>()
+    dependencies = {
+      ...dependencies,
+      videoAnalysis: { analyzer: { analyze }, model: 'gemini-test-model' },
+    }
     const { client } = await connectServer()
     const { tools } = await client.listTools()
 
@@ -368,10 +376,27 @@ describe('createMcpServer', () => {
         },
       })
     }
+    expect(tools.find((tool) => tool.name === 'analyze-video')).toMatchObject({
+      title: 'Analyze YouTube video with Gemini',
+      annotations: { readOnlyHint: true },
+      inputSchema: { type: 'object', required: ['video', 'question'] },
+      outputSchema: {
+        type: 'object',
+        required: [
+          'videoId',
+          'answer',
+          'evidence',
+          'analyzedRange',
+          'videoDurationSeconds',
+          'settings',
+        ],
+      },
+    })
     expect(getActiveChannelClient).not.toHaveBeenCalled()
     expect(fetchVideoSubtitles).not.toHaveBeenCalled()
     expect(JSON.stringify(tools)).not.toContain(YTF.API_KEY.DUMMY)
     expect(videos.list).not.toHaveBeenCalled()
+    expect(analyze).not.toHaveBeenCalled()
     expect(reportError).not.toHaveBeenCalled()
   })
 
@@ -442,6 +467,12 @@ describe('createMcpServer', () => {
         accepted: { playlist: 'invalid playlist' },
         rejected: { playlist: 'invalid playlist', playlistItemIds: ['item-A'] },
         code: 2007,
+      },
+      analysis: {
+        name: 'analyze-video',
+        accepted: { video: 'invalid video', question: 'What is shown?' },
+        rejected: { video: 'invalid video', question: ' ' },
+        code: 3401,
       },
     }),
   )('$name', async ({ data: { name, accepted, rejected, code } }) => {
