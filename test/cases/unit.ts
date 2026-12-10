@@ -46,6 +46,9 @@ import { configSuite } from './unit/config.ts'
 import { appErrorSuite } from './unit/errors/appError.ts'
 import { errorParamsSuite } from './unit/errors/errorParams.ts'
 import { formatValidationIssuesSuite } from './unit/formatValidationIssues.ts'
+import { buildAnalysisRequestSuite } from './unit/gemini/buildAnalysisRequest.ts'
+import { parseAnalysisResponseSuite } from './unit/gemini/parseAnalysisResponse.ts'
+import { readAnalysisUsageSuite } from './unit/gemini/readAnalysisUsage.ts'
 import { createAppErrorClassSuite } from './unit/lib/errors/createAppErrorClass.ts'
 import { genericResultSuite } from './unit/lib/genericResult.ts'
 import { createLoggingSuite } from './unit/lib/logger/createLogging.ts'
@@ -261,6 +264,9 @@ export const unitCases = {
   summarizeCause: summarizeCauseSuite,
   redactLogLine: redactLogLineSuite,
   formatValidationIssues: formatValidationIssuesSuite,
+  buildAnalysisRequest: buildAnalysisRequestSuite,
+  parseAnalysisResponse: parseAnalysisResponseSuite,
+  readAnalysisUsage: readAnalysisUsageSuite,
   createAppErrorClass: createAppErrorClassSuite,
   genericResult: genericResultSuite,
   errorParams: errorParamsSuite,

@@ -18,6 +18,7 @@ import { caseCheckSuite } from './integration/cases/check.ts'
 import { runAuthCommandSuite } from './integration/cli/runAuthCommand.ts'
 import { eslintSuite } from './integration/config/eslint.ts'
 import { npmPackSuite } from './integration/config/npmPack.ts'
+import { buildAnalysisRequestSuite } from './integration/gemini/buildAnalysisRequest.ts'
 import { createGeminiClientSuite } from './integration/gemini/createGeminiClient.ts'
 import { loggingSuite } from './integration/logging/logger.ts'
 import { runHttpServerSuite } from './integration/runtime/runHttpServer.ts'
@@ -91,6 +92,7 @@ export const integrationCases = {
   runAuthCommand: runAuthCommandSuite,
   eslint: eslintSuite,
   npmPack: npmPackSuite,
+  buildAnalysisRequest: buildAnalysisRequestSuite,
   createGeminiClient: createGeminiClientSuite,
   logging: loggingSuite,
   createMcpServer: createMcpServerSuite,
