@@ -74,7 +74,12 @@ if (mode !== 'entrypoint') {
       throw new Error('Expected a loopback YouTube fixture URL.')
     }
     const { youtube } = await import('@googleapis/youtube')
-    runApplication('http', (apiKey) => youtube({ version: 'v3', auth: apiKey, rootUrl }))
+    const { createGeminiAnalyzerFactory } = await import('./geminiAnalyzerFactory.ts')
+    runApplication(
+      'http',
+      (apiKey) => youtube({ version: 'v3', auth: apiKey, rootUrl }),
+      createGeminiAnalyzerFactory(process.env.HTTP_FIXTURE_GEMINI_BASE_URL),
+    )
   } else if (controlled || stalled) {
     const { createYoutubeClient } = await import('#src/youtubeDataApi/createYoutubeClient')
     const pending = new Map<number, (reason: Error) => void>()

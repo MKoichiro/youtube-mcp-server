@@ -1,3 +1,4 @@
+import { analyzeVideoSuite } from './e2e/analyzeVideo.ts'
 import { authCliSuite } from './e2e/authCli.ts'
 import { commentListingsAndMoveSuite } from './e2e/commentListingsAndMove.ts'
 import { httpSuite } from './e2e/http.ts'
@@ -9,6 +10,7 @@ import type { CaseCatalog } from './types.ts'
 
 /** Collect end-to-end case definitions in publication order. */
 export const e2eCases = {
+  analyzeVideo: analyzeVideoSuite,
   authCli: authCliSuite,
   commentListingsAndMove: commentListingsAndMoveSuite,
   http: httpSuite,
