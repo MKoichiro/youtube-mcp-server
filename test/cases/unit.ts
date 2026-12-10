@@ -47,6 +47,8 @@ import { appErrorSuite } from './unit/errors/appError.ts'
 import { errorParamsSuite } from './unit/errors/errorParams.ts'
 import { formatValidationIssuesSuite } from './unit/formatValidationIssues.ts'
 import { buildAnalysisRequestSuite } from './unit/gemini/buildAnalysisRequest.ts'
+import { classifyGeminiErrorSuite } from './unit/gemini/classifyGeminiError.ts'
+import { createGeminiVideoAnalyzerSuite } from './unit/gemini/createGeminiVideoAnalyzer.ts'
 import { parseAnalysisResponseSuite } from './unit/gemini/parseAnalysisResponse.ts'
 import { readAnalysisUsageSuite } from './unit/gemini/readAnalysisUsage.ts'
 import { createAppErrorClassSuite } from './unit/lib/errors/createAppErrorClass.ts'
@@ -265,6 +267,8 @@ export const unitCases = {
   redactLogLine: redactLogLineSuite,
   formatValidationIssues: formatValidationIssuesSuite,
   buildAnalysisRequest: buildAnalysisRequestSuite,
+  classifyGeminiError: classifyGeminiErrorSuite,
+  createGeminiVideoAnalyzer: createGeminiVideoAnalyzerSuite,
   parseAnalysisResponse: parseAnalysisResponseSuite,
   readAnalysisUsage: readAnalysisUsageSuite,
   createAppErrorClass: createAppErrorClassSuite,

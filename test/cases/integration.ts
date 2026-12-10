@@ -19,7 +19,9 @@ import { runAuthCommandSuite } from './integration/cli/runAuthCommand.ts'
 import { eslintSuite } from './integration/config/eslint.ts'
 import { npmPackSuite } from './integration/config/npmPack.ts'
 import { buildAnalysisRequestSuite } from './integration/gemini/buildAnalysisRequest.ts'
+import { classifyGeminiErrorSuite } from './integration/gemini/classifyGeminiError.ts'
 import { createGeminiClientSuite } from './integration/gemini/createGeminiClient.ts'
+import { createGeminiVideoAnalyzerSuite } from './integration/gemini/createGeminiVideoAnalyzer.ts'
 import { loggingSuite } from './integration/logging/logger.ts'
 import { runHttpServerSuite } from './integration/runtime/runHttpServer.ts'
 import { createMcpServerSuite } from './integration/server/createMcpServer.ts'
@@ -93,7 +95,9 @@ export const integrationCases = {
   eslint: eslintSuite,
   npmPack: npmPackSuite,
   buildAnalysisRequest: buildAnalysisRequestSuite,
+  classifyGeminiError: classifyGeminiErrorSuite,
   createGeminiClient: createGeminiClientSuite,
+  createGeminiVideoAnalyzer: createGeminiVideoAnalyzerSuite,
   logging: loggingSuite,
   createMcpServer: createMcpServerSuite,
   runHttpServer: runHttpServerSuite,
