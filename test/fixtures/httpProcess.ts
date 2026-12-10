@@ -31,14 +31,19 @@ export const parseHttpRecords = (output: string): Record<string, unknown>[] =>
 /**
  * Start an HTTP process and observe its state and exit through IPC and process events.
  *
- * @param options - Optional launch mode, YouTube endpoint, playlist record, request log and initial exit code.
- * Defaults to the application entry point. A playlist record enables the child-local Google response fixture.
+ * @param options - Optional launch mode, YouTube endpoint, Gemini endpoint and settings, playlist record, request
+ * log and initial exit code. Defaults to the application entry point. A playlist record enables the child-local
+ * Google response fixture. Only the youtube mode sends analysis requests to the Gemini endpoint. Without a Gemini
+ * API key, the server starts without video analysis.
  * @returns The child, captured output, wait operations and cleanup function.
  */
 export const startHttpProcess = (
   options: {
     mode?: 'entrypoint' | 'youtube' | 'controlled' | 'stalled'
     rootUrl?: string
+    geminiBaseUrl?: string
+    geminiApiKey?: string
+    geminiModel?: string
     playlistRecordPath?: string
     playlistRequestsPath?: string
     playlistScenario?: PlaylistTestScenario | undefined
@@ -72,11 +77,15 @@ export const startHttpProcess = (
         HTTP_PORT: '3000',
         HTTP_ALLOWED_HOSTS: 'localhost,127.0.0.1,[::1]',
         HTTP_ALLOWED_ORIGINS: 'localhost,127.0.0.1,[::1]',
+        // Replace any Gemini settings inherited from the developer's environment.
+        YOUTUBE_MCP_GEMINI_API_KEY: options.geminiApiKey ?? '',
+        YOUTUBE_MCP_GEMINI_MODEL: options.geminiModel ?? '',
         PLAYLIST_TEST_RECORD: options.playlistRecordPath,
         PLAYLIST_TEST_REQUESTS: options.playlistRequestsPath,
         PLAYLIST_TEST_SCENARIO: options.playlistScenario,
         HTTP_FIXTURE_MODE: mode,
         HTTP_FIXTURE_ROOT_URL: options.rootUrl ?? '',
+        HTTP_FIXTURE_GEMINI_BASE_URL: options.geminiBaseUrl ?? '',
         HTTP_FIXTURE_EXIT_CODE: options.exitCode?.toString() ?? '',
       },
     },

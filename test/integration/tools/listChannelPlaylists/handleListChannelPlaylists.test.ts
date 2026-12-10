@@ -70,7 +70,10 @@ describe('handleListChannelPlaylists with the YouTube SDK', () => {
         { body: { items: [privateRow, unlistedRow], nextPageToken: pageToken } },
         { body: { items: [publicRow, privateRow, { status: { privacyStatus: 'public' } }] } },
       )
-      const { youtubeClient } = createToolDependencies(client, vi.fn())
+      const { youtubeClient } = createToolDependencies(
+        { youtubeClient: client, videoAnalysis: null },
+        vi.fn(),
+      )
       const first = await handleListChannelPlaylists(
         { channel: 'youtube.com/@日本語/videos', pageSize: 3 },
         youtubeClient,

@@ -1,10 +1,8 @@
-import type { youtube_v3 } from '@googleapis/youtube'
-
 import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 import { logger } from '#src/logging/index'
 import { createMcpServer } from '#src/server/createMcpServer'
 import { createMcpServerLifecycle } from '#src/server/lifecycle'
-import { createToolDependencies } from '#src/tools/createToolDependencies'
+import { createToolDependencies, type ServiceDependencies } from '#src/tools/createToolDependencies'
 import { startStdioServer } from '#src/transport/stdio'
 
 import { createDuplicateErrorCheck } from './createDuplicateErrorCheck.ts'
@@ -14,7 +12,7 @@ import { createProcessShutdown } from './processShutdown.ts'
  * Creates a runner that manages the stdio connection and waits for tools to finish.
  *
  * @remarks
- * start connects stdio using the shared client.
+ * start connects stdio using the shared service dependencies.
  * Closing the connection starts process shutdown with reason CONNECTION_CLOSED.
  *
  * @returns The start method and shutdown controller used to request and await shutdown.
@@ -58,12 +56,12 @@ export const createStdioRunner = () => {
   /**
    * Prepares tool dependencies once and starts the stdio connection.
    *
-   * @param youtubeClient - API-key client used by video information and subtitle tools.
+   * @param services - YouTube client and optional video analysis shared by the tools.
    * @returns No value. The connection is initiated before returning.
    */
-  const start = (youtubeClient: youtube_v3.Youtube): void => {
+  const start = (services: ServiceDependencies): void => {
     logger.info('server.starting')
-    const dependencies = createToolDependencies(youtubeClient, (cleanup) =>
+    const dependencies = createToolDependencies(services, (cleanup) =>
       lifecycle.trackCleanup(cleanup),
     )
     handle = startStdioServer(

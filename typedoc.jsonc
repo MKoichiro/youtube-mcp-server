@@ -1,7 +1,15 @@
 {
   "$schema": "./node_modules/typedoc/typedoc-config.schema.json",
-  // Document the library, application, shared test helpers, and YouTube fixture data.
-  "entryPoints": ["lib", "src", "test/helpers", "test/fixtures/youtube.ts"],
+  // Document the library, application, shared test helpers, YouTube fixture data,
+  // and the YouTube and Gemini fixture servers that the helpers pass to tests.
+  "entryPoints": [
+    "lib",
+    "src",
+    "test/helpers",
+    "test/fixtures/youtube.ts",
+    "test/fixtures/youtubeHttpServer.ts",
+    "test/fixtures/geminiHttpServer.ts",
+  ],
   "entryPointStrategy": "expand",
   // Generate a separate HTML page for each user and developer guide.
   "projectDocuments": [

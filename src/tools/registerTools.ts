@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 
 import { registerAddVideosToPlaylist } from './addVideosToPlaylist/registerAddVideosToPlaylist.ts'
+import { registerAnalyzeVideo } from './analyzeVideo/registerAnalyzeVideo.ts'
 import { registerCreatePlaylist } from './createPlaylist/registerCreatePlaylist.ts'
 import type { ToolDependencies } from './createToolDependencies.ts'
 import { registerDeletePlaylist } from './deletePlaylist/registerDeletePlaylist.ts'
@@ -21,8 +22,8 @@ import { registerUpdatePlaylist } from './updatePlaylist/registerUpdatePlaylist.
  * Registers every public tool on one MCP instance, using a shared {@link createToolRunner} to track all executions.
  *
  * @param server - MCP instance on which to register the tools.
- * @param dependencies - Shared video and subtitle dependencies and the active-channel authorization
- * provider for playlist and comment tools.
+ * @param dependencies - Shared video, subtitle and video analysis dependencies and the active-channel
+ * authorization provider for playlist and comment tools.
  * @returns A function to call after closing the connection. Its promise settles when all tool calls
  * pending at invocation have finished.
  * @throws The SDK throws if a tool name is already registered.
@@ -35,6 +36,7 @@ export const registerTools = (
 
   registerGetVideoInfo(server, dependencies.youtubeClient, runTool)
   registerGetVideoTranscript(server, dependencies, runTool)
+  registerAnalyzeVideo(server, dependencies, runTool)
   registerListMyPlaylists(server, dependencies.getActiveChannelClient, runTool)
   registerListPlaylistItems(
     server,

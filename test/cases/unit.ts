@@ -67,6 +67,7 @@ import { normalizeVideoIdSuite } from './unit/normalizeVideoId.ts'
 import { resultSuite } from './unit/result/result.ts'
 import { createDuplicateErrorCheckSuite } from './unit/runtime/createDuplicateErrorCheck.ts'
 import { processShutdownSuite } from './unit/runtime/processShutdown.ts'
+import { runApplicationSuite } from './unit/runtime/runApplication.ts'
 import { mcpServerLifecycleSuite } from './unit/server/lifecycle.ts'
 import { handleAddVideosToPlaylistSuite } from './unit/tools/addVideosToPlaylist/handleAddVideosToPlaylist.ts'
 import { addVideosToPlaylistInputSchemaSuite } from './unit/tools/addVideosToPlaylist/schema/inputSchema.ts'
@@ -279,6 +280,7 @@ export const unitCases = {
   mcpServerLifecycle: mcpServerLifecycleSuite,
   processShutdown: processShutdownSuite,
   createDuplicateErrorCheck: createDuplicateErrorCheckSuite,
+  runApplication: runApplicationSuite,
   createLogging: createLoggingSuite,
   logger: loggerSuite,
   loggingConfig: loggingConfigSuite,

@@ -1,11 +1,9 @@
-import type { youtube_v3 } from '@googleapis/youtube'
-
 import type { HttpAppConfig } from '#src/config'
 import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 import { logger } from '#src/logging/index'
 import { createMcpServer } from '#src/server/createMcpServer'
 import { createMcpServerLifecycle } from '#src/server/lifecycle'
-import { createToolDependencies } from '#src/tools/createToolDependencies'
+import { createToolDependencies, type ServiceDependencies } from '#src/tools/createToolDependencies'
 import { type HttpServerHandle, startHttpServer } from '#src/transport/http'
 
 import { createDuplicateErrorCheck } from './createDuplicateErrorCheck.ts'
@@ -18,7 +16,7 @@ type FailureName =
  * Creates a runner that manages the HTTP listener, connections, and tool shutdown.
  *
  * @remarks
- * start takes a client and HTTP settings and schedules the listener startup.
+ * start takes the shared service dependencies and HTTP settings and schedules the listener startup.
  * Stopping during startup aborts the pending listener and closes any handle received afterward.
  * Listener failures start process shutdown. Individual request failures are reported locally.
  *
@@ -94,11 +92,11 @@ export const createHttpRunner = () => {
   /**
    * Schedules the HTTP listener and prepares tool dependencies shared by requests.
    *
-   * @param youtubeClient - API-key client used by video information and subtitle tools.
+   * @param services - YouTube client and optional video analysis shared by every request.
    * @param config - Validated HTTP startup configuration.
    * @returns No value. The listener starts asynchronously.
    */
-  const start = (youtubeClient: youtube_v3.Youtube, config: HttpAppConfig): void => {
+  const start = (services: ServiceDependencies, config: HttpAppConfig): void => {
     logger.info('server.starting')
 
     // Assign the promise before starting so a synchronous stop can await it.
@@ -109,7 +107,7 @@ export const createHttpRunner = () => {
         }
 
         // Share transcript storage and authorization lookup across per-request MCP instances.
-        const dependencies = createToolDependencies(youtubeClient, (cleanup) =>
+        const dependencies = createToolDependencies(services, (cleanup) =>
           lifecycle.trackCleanup(cleanup),
         )
         const started = await startHttpServer(

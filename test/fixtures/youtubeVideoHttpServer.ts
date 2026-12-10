@@ -8,7 +8,8 @@ import { createYoutubeHttpServer, type YoutubeHttpServer } from './youtubeHttpSe
 /**
  * Serve fixture video metadata or an HTTP error for an SDK request.
  * Requests must include all four parts used by `createVideosListParams`. A batch containing `HTTP_403` receives 403.
- * `DEFAULT` is an ordinary video without live details. `MISSING` is omitted from the response. Unknown IDs receive 400.
+ * `DEFAULT` is an ordinary video without live details. `LONG` differs from it only in its one-hour duration.
+ * `MISSING` is omitted from the response. Unknown IDs receive 400.
  * Japanese localization is supplied for `hl=ja`. Other languages receive the default text.
  *
  * @param request - Incoming SDK request for one or more video IDs.
@@ -39,7 +40,12 @@ export const respondWithYoutubeVideo: RequestListener = (request, response) => {
     return
   }
   if (
-    videoIds.some((videoId) => videoId !== YTF.VIDEO_ID.DEFAULT && videoId !== YTF.VIDEO_ID.MISSING)
+    videoIds.some(
+      (videoId) =>
+        videoId !== YTF.VIDEO_ID.DEFAULT &&
+        videoId !== YTF.VIDEO_ID.LONG &&
+        videoId !== YTF.VIDEO_ID.MISSING,
+    )
   ) {
     response.writeHead(400)
     response.end('Unexpected video ID in the E2E fixture.')
@@ -55,7 +61,7 @@ export const respondWithYoutubeVideo: RequestListener = (request, response) => {
   response.end(
     JSON.stringify({
       items: videoIds
-        .filter((videoId) => videoId === YTF.VIDEO_ID.DEFAULT)
+        .filter((videoId) => videoId !== YTF.VIDEO_ID.MISSING)
         .map((videoId) => ({
           id: videoId,
           snippet: {
@@ -74,7 +80,7 @@ export const respondWithYoutubeVideo: RequestListener = (request, response) => {
             liveBroadcastContent: 'none',
           },
           contentDetails: {
-            duration: 'PT1M30S',
+            duration: videoId === YTF.VIDEO_ID.LONG ? 'PT1H' : 'PT1M30S',
             caption: 'false',
           },
           statistics: {

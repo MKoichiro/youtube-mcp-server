@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SERVER_INFO } from '#src/serverInfo'
 import { registerAddVideosToPlaylist } from '#src/tools/addVideosToPlaylist/registerAddVideosToPlaylist'
+import { registerAnalyzeVideo } from '#src/tools/analyzeVideo/registerAnalyzeVideo'
 import { registerCreatePlaylist } from '#src/tools/createPlaylist/registerCreatePlaylist'
 import { registerDeletePlaylist } from '#src/tools/deletePlaylist/registerDeletePlaylist'
 import { registerGetVideoInfo } from '#src/tools/getVideoInfo/registerGetVideoInfo'
@@ -28,6 +29,7 @@ const cases = registerToolsSuite.cases
 
 // Stub tool registration and runner creation to isolate how registerTools connects them.
 vi.mock('#src/tools/addVideosToPlaylist/registerAddVideosToPlaylist')
+vi.mock('#src/tools/analyzeVideo/registerAnalyzeVideo')
 vi.mock('#src/tools/createPlaylist/registerCreatePlaylist')
 vi.mock('#src/tools/deletePlaylist/registerDeletePlaylist')
 vi.mock('#src/tools/getVideoInfo/registerGetVideoInfo')
@@ -57,6 +59,7 @@ describe('registerTools', () => {
 
     const dependencies = {
       youtubeClient,
+      videoAnalysis: null,
       store: createTranscriptStore(),
       trackCleanup: vi.fn(),
       getActiveChannelClient: vi.fn(),
@@ -67,12 +70,15 @@ describe('registerTools', () => {
     for (const register of [registerGetVideoInfo, registerListChannelPlaylists]) {
       expect(register).toHaveBeenCalledExactlyOnceWith(server, youtubeClient, runner.runTool)
     }
-    expect(registerGetVideoTranscript).toHaveBeenCalledExactlyOnceWith(
-      server,
-      dependencies,
-      runner.runTool,
-    )
+    for (const register of [registerGetVideoTranscript, registerAnalyzeVideo]) {
+      expect(register).toHaveBeenCalledExactlyOnceWith(server, dependencies, runner.runTool)
+    }
     expect(vi.mocked(registerGetVideoTranscript).mock.calls[0]?.[1]).toBe(dependencies)
+    expect(vi.mocked(registerAnalyzeVideo).mock.calls[0]?.[1]).toBe(dependencies)
+    // tools/list follows registration order, so video analysis comes right after transcripts.
+    expect(vi.mocked(registerAnalyzeVideo).mock.invocationCallOrder).toEqual(
+      vi.mocked(registerGetVideoTranscript).mock.invocationCallOrder.map((order) => order + 1),
+    )
     for (const register of [
       registerListMyPlaylists,
       registerListMyLikedVideos,

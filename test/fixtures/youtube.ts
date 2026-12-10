@@ -14,6 +14,9 @@ export const YTF = {
 
     /** Video ID omitted from a successful API response. */
     MISSING: 'bbbbbbbbbbb',
+
+    /** Valid video ID for a one-hour video, longer than one analyze-video call can cover. */
+    LONG: 'ccccccccccc',
   },
 
   /** Domains used to construct fixture URLs. */

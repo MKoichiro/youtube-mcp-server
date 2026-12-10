@@ -175,7 +175,14 @@ const withHttpClient = async (run: (client: Client) => Promise<void>): Promise<v
     { versionNegotiation: { mode: { pin: '2026-07-28' } } },
   )
   runner.start(
-    youtube({ version: 'v3', auth: YTF.API_KEY.DUMMY, fetchImplementation: sendToGoogle }),
+    {
+      youtubeClient: youtube({
+        version: 'v3',
+        auth: YTF.API_KEY.DUMMY,
+        fetchImplementation: sendToGoogle,
+      }),
+      videoAnalysis: null,
+    },
     {
       youtubeApiKey: YTF.API_KEY.DUMMY,
       gemini: null,

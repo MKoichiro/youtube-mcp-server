@@ -26,6 +26,7 @@ import { loggingSuite } from './integration/logging/logger.ts'
 import { runHttpServerSuite } from './integration/runtime/runHttpServer.ts'
 import { createMcpServerSuite } from './integration/server/createMcpServer.ts'
 import { registerAddVideosToPlaylistSuite } from './integration/tools/addVideosToPlaylist/registerAddVideosToPlaylist.ts'
+import { registerAnalyzeVideoSuite } from './integration/tools/analyzeVideo/registerAnalyzeVideo.ts'
 import { registerCommentListingsSuite } from './integration/tools/commentPagination/registerCommentListings.ts'
 import { registerCreatePlaylistSuite } from './integration/tools/createPlaylist/registerCreatePlaylist.ts'
 import { handleDeletePlaylistSuite } from './integration/tools/deletePlaylist/handleDeletePlaylist.ts'
@@ -110,6 +111,7 @@ export const integrationCases = {
   handleRemoveVideosFromPlaylist: handleRemoveVideosFromPlaylistSuite,
   handleUpdatePlaylist: handleUpdatePlaylistSuite,
   registerAddVideosToPlaylist: registerAddVideosToPlaylistSuite,
+  registerAnalyzeVideo: registerAnalyzeVideoSuite,
   registerCommentListings: registerCommentListingsSuite,
   registerCreatePlaylist: registerCreatePlaylistSuite,
   registerDeletePlaylist: registerDeletePlaylistSuite,

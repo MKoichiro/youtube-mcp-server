@@ -72,7 +72,7 @@ describe('createRoutedMcpHttpHandler', () => {
     async ({ data: version }) => {
       const lifecycle = createMcpServerLifecycle(reportError)
       const dependencies = createToolDependencies(
-        createYoutubeClient(YTF.API_KEY.DUMMY),
+        { youtubeClient: createYoutubeClient(YTF.API_KEY.DUMMY), videoAnalysis: null },
         (cleanup) => lifecycle.trackCleanup(cleanup),
       )
       factory.mockImplementation(() => createMcpServer(dependencies, lifecycle, reportError))
@@ -88,6 +88,7 @@ describe('createRoutedMcpHttpHandler', () => {
         const { tools } = await client.listTools(undefined, { timeout: 3000 })
         expect(tools.map((tool) => tool.name).sort()).toEqual([
           'add-videos-to-playlist',
+          'analyze-video',
           'create-playlist',
           'delete-playlist',
           'get-video-info',
