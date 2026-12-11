@@ -21,15 +21,16 @@ export type AnalysisInteractionParams =
  *
  * @remarks
  * The input mode describes the values that analysisAnswerSchema accepts, which are the values that
- * Gemini must return. The output mode would add additionalProperties: false, because parsing removes
- * unknown keys. The $schema key is removed so that the request carries only the schema itself, as in
- * PoC-1. Compared with the schema that PoC-1 sent, the only addition is minimum: 0 for the scene
- * times.
+ * Gemini must return. The output mode would describe the parsed values instead, and z.toJSONSchema
+ * throws for it because the conversion of the scene times to seconds cannot be written in JSON
+ * schema. The $schema key is removed so that the request carries only the schema itself, as in the
+ * requests on 2026-12-09 that Gemini accepted. The scene times are strings with the pattern of M:SS
+ * or H:MM:SS, such as 12:40 or 1:02:15.
  *
  * @example
  * A reply that follows the schema.
  * ```json
- * { "answer": "The diagram appears at about 12:40.", "evidence": [{ "startSeconds": 760, "endSeconds": 795, "description": "A slide shows the server and client diagram." }] }
+ * { "answer": "The diagram appears at about 12:40.", "evidence": [{ "startTime": "12:40", "endTime": "13:15", "description": "A slide shows the server and client diagram." }] }
  * ```
  */
 const ANALYSIS_RESPONSE_SCHEMA = Object.fromEntries(
@@ -42,15 +43,19 @@ const ANALYSIS_RESPONSE_SCHEMA = Object.fromEntries(
  * Instructions placed before the question.
  *
  * @remarks
- * The last two lines state the time base and the unit. In PoC-1, wording without the base sometimes
- * returned 1123 for a scene at 11 minutes 23 seconds.
+ * The last two lines state the time base and the time format. In requests on 2026-12-09, wording
+ * without the base sometimes returned 1123 for a scene at 11 minutes 23 seconds. In measurements on
+ * 2026-12-11, gemini-3.5-flash-lite still wrote minutes and seconds run together in this way when
+ * asked for seconds, so the times are asked for as M:SS or H:MM:SS, which analysisAnswerSchema
+ * converts to seconds. The language line covers the evidence descriptions because, in the same
+ * measurements, gemini-3.5-flash-lite wrote some of them in English for questions in Japanese.
  */
 const ANALYSIS_INSTRUCTIONS = [
   'Answer the question below using only the video and its audio.',
-  'Write the answer in the same language as the question.',
+  'Write the answer and every evidence description in the same language as the question.',
   'Put the scenes that support the answer in evidence.',
-  'Give startSeconds and endSeconds counted from the beginning of the original video (0 seconds), not from the start of the requested segment.',
-  'Use seconds only: for example, 1 minute 30 seconds is 90.',
+  'Give startTime and endTime as positions in the original video, counted from its beginning (0:00), not from the start of the requested segment.',
+  'Write each time as M:SS, or as H:MM:SS for times of one hour or more: for example, 9 minutes 40 seconds is 9:40, and 1 hour 2 minutes 15 seconds is 1:02:15.',
 ].join('\n')
 
 /**

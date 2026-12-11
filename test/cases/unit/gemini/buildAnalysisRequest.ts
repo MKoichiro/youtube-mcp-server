@@ -59,7 +59,7 @@ export const buildAnalysisRequestSuite = {
       title: 'puts the instructions before the unchanged question',
       condition: 'The question contains a line break.',
       expectedResult:
-        'The text asks for an answer based only on the video and its audio, for evidence scenes, and for seconds counted from the beginning of the original video, and ends with the question unchanged.',
+        'The text asks for an answer based only on the video and its audio, for the answer and the evidence descriptions in the language of the question, for evidence scenes, and for M:SS or H:MM:SS times counted from the beginning of the original video, and ends with the question unchanged.',
     },
   },
 } as const satisfies CaseSuite

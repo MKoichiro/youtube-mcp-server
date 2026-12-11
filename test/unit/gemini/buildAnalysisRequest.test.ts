@@ -14,7 +14,8 @@ const request: VideoAnalysisRequest = {
   question: 'When does the architecture diagram appear?',
   model: 'gemini-3.5-flash-lite',
 }
-// The schema that PoC-1 sent to the real API, with minimum: 0 generated from the Zod schema.
+// The schema generated from analysisAnswerSchema: scene times are strings such as 9:40, 10:5, or 1:02:15.
+const timeSchema = { type: 'string', pattern: '^\\d+:[0-5]?\\d(:[0-5]?\\d)?$' }
 const outputSchema = {
   type: 'object',
   properties: {
@@ -24,11 +25,11 @@ const outputSchema = {
       items: {
         type: 'object',
         properties: {
-          startSeconds: { type: 'number', minimum: 0 },
-          endSeconds: { type: 'number', minimum: 0 },
+          startTime: timeSchema,
+          endTime: timeSchema,
           description: { type: 'string' },
         },
-        required: ['startSeconds', 'endSeconds', 'description'],
+        required: ['startTime', 'endTime', 'description'],
       },
     },
   },
@@ -120,10 +121,14 @@ describe('buildAnalysisRequest', () => {
     const question = 'What is on the slide at 1:30?\nAnswer briefly.'
     const { text } = buildContent({ ...request, question })
     expect(text).toContain('using only the video and its audio')
+    expect(text).toContain(
+      'Write the answer and every evidence description in the same language as the question.',
+    )
     expect(text).toContain('Put the scenes that support the answer in evidence.')
     expect(text).toContain(
-      'Give startSeconds and endSeconds counted from the beginning of the original video (0 seconds), not from the start of the requested segment.',
+      'Give startTime and endTime as positions in the original video, counted from its beginning (0:00), not from the start of the requested segment.',
     )
+    expect(text).toContain('Write each time as M:SS, or as H:MM:SS for times of one hour or more')
     expect(text.endsWith(`\n\nQuestion:\n${question}`)).toBe(true)
   })
 })

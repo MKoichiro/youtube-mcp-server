@@ -30,8 +30,13 @@ const request: VideoAnalysisRequest = {
   question: 'question-canary: when does the architecture diagram appear?',
   model: 'gemini-3.5-flash-lite',
 }
+// The answer as Gemini returns it, and the same answer after parsing.
 const answer = {
   answer: 'answer-canary: at about 12:40.',
+  evidence: [{ startTime: '12:40', endTime: '13:15', description: 'description-canary' }],
+}
+const parsedAnswer = {
+  answer: answer.answer,
   evidence: [{ startSeconds: 760, endSeconds: 795, description: 'description-canary' }],
 }
 const usage = {
@@ -118,7 +123,7 @@ describe('createGeminiVideoAnalyzer with the Gemini SDK', () => {
       respondJson(response, 200, interaction('completed', JSON.stringify(answer)))
     })
 
-    await expect(analysis).resolves.toStrictEqual({ ok: true, data: answer })
+    await expect(analysis).resolves.toStrictEqual({ ok: true, data: parsedAnswer })
     expect(server.requests).toHaveLength(1)
     expect(vi.mocked(logger.debug).mock.calls).toEqual([['gemini.analysis.started']])
     expect(completionFields()).toStrictEqual({

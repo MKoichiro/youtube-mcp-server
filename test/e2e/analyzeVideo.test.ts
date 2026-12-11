@@ -68,11 +68,11 @@ const resolveRange = (input: AnalysisRangeInput): VideoAnalysisRange => {
 }
 
 /**
- * Builds the analysis that the Gemini fixture returns for a range, with evidence inside the range.
+ * Builds the analysis that analyze-video returns for a range, with evidence inside the range.
  *
- * @param range - Range of the request being answered.
+ * @param range - Range of the request being answered. Its start is a whole number of seconds.
  * @param call - One-based call number, used to tell the answers apart.
- * @returns The answer and evidence of one analysis.
+ * @returns The answer and evidence of one analysis, with the scene times in seconds.
  */
 const analysisFor = (range: VideoAnalysisRange, call: number): VideoAnalysis => ({
   answer: `answer-${call}: the diagram appears in this span.`,
@@ -86,15 +86,48 @@ const analysisFor = (range: VideoAnalysisRange, call: number): VideoAnalysis => 
 })
 
 /**
+ * Writes a whole number of seconds as the M:SS time that Gemini returns.
+ *
+ * @param seconds - Whole seconds from the beginning of the video.
+ * @returns The time, such as 15:30 for 930 seconds.
+ */
+const toTime = (seconds: number): string =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+
+/**
+ * Writes an analysis as the JSON answer that Gemini returns.
+ *
+ * @param analysis - Answer and evidence that analyze-video should return.
+ * @returns The JSON text, with the scene times as M:SS for the server to convert back to seconds.
+ */
+const geminiAnswerText = ({ answer, evidence }: VideoAnalysis): string =>
+  JSON.stringify({
+    answer,
+    evidence: evidence.map(({ startSeconds, endSeconds, description }) => ({
+      startTime: toTime(startSeconds),
+      endTime: toTime(endSeconds),
+      description,
+    })),
+  })
+
+/**
  * Builds a completed Interactions API response whose model output is the analysis JSON.
  *
- * @param analysis - Answer and evidence that the model returns.
+ * @param analysis - Answer and evidence that analyze-video should return, or undefined for a model
+ * output without text.
  * @returns A response body with the status and one model output step.
  */
 const completedInteraction = (analysis: VideoAnalysis | undefined) => ({
   id: 'interaction-e2e',
   status: 'completed',
-  steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify(analysis) }] }],
+  steps: [
+    {
+      type: 'model_output',
+      content: [
+        { type: 'text', text: analysis === undefined ? undefined : geminiAnswerText(analysis) },
+      ],
+    },
+  ],
 })
 
 /**
@@ -102,7 +135,7 @@ const completedInteraction = (analysis: VideoAnalysis | undefined) => ({
  *
  * @param result - Result of one tools/call request.
  * @param range - Range that the call analyzes.
- * @param analysis - Answer and evidence that the Gemini fixture returned for the call.
+ * @param analysis - Answer and evidence, in seconds, that the call should return.
  * @returns No value.
  */
 const expectAnalysis = (

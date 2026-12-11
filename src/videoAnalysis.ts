@@ -42,7 +42,7 @@ export type VideoAnalysisRequest = {
 
 /** A scene that Gemini cites as evidence for its answer. */
 export type VideoAnalysisEvidence = {
-  /** Start of the scene in seconds from the beginning of the video, as returned by Gemini. */
+  /** Start of the scene in seconds from the beginning of the video, converted from Gemini's time. */
   readonly startSeconds: number
   /** End of the scene in seconds from the beginning of the video. Not less than startSeconds. */
   readonly endSeconds: number
@@ -54,8 +54,9 @@ export type VideoAnalysisEvidence = {
  * Gemini's checked answer to one analysis request.
  *
  * @remarks
- * The answer and the evidence times are kept as Gemini returned them. Evidence outside the
- * analyzed range is not removed, so clients can compare it with the range.
+ * The answer is kept as Gemini returned it. The evidence times are converted from Gemini's time
+ * text to seconds without changing the positions. Evidence outside the analyzed range is not
+ * removed, so clients can compare it with the range.
  */
 export type VideoAnalysis = {
   /** Gemini's answer, unchanged. */

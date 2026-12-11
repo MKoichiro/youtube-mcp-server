@@ -14,12 +14,14 @@ import { analysisAnswerSchema } from './analysisAnswerSchema.ts'
  * completed is error 3409 until PoC-2 shows how Gemini reports a blocked answer. output_text, which
  * the SDK builds from the text of the last model output and omits when that text is empty, must be
  * JSON that matches the output schema. Otherwise the result is error 3410, and no part of the answer
- * is returned. Evidence times are returned as Gemini gave them.
+ * is returned. Evidence times are converted from the M:SS or H:MM:SS text that Gemini gave to
+ * seconds, without changing the positions.
  *
  * @param interaction - Status and output text of the interaction that interactions.create returned.
- * @returns The answer and evidence; error 3409 for a status other than completed; or error 3410 when
- * the output text is missing, is not JSON, or does not match the schema. Error 3410 keeps the
- * SyntaxError or ZodError as its cause.
+ * @returns The answer and the evidence with its times in seconds; error 3409 for a status other than
+ * completed; or error 3410 when the output text is missing, is not JSON, or does not match the
+ * schema, including a scene time in another format. Error 3410 keeps the SyntaxError or ZodError as
+ * its cause.
  * @throws Propagates unexpected parsing exceptions other than a SyntaxError.
  */
 export const parseAnalysisResponse = ({
