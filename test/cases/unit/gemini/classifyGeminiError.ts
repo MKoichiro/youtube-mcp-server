@@ -9,7 +9,7 @@ export const classifyGeminiErrorSuite = {
       title: 'ignores error details that are not ErrorInfo reasons',
       condition:
         'An HTTP 403 error carries FREE_TIER_VERIFICATION_REQUIRED only in a place that is not an ErrorInfo reason.',
-      expectedResult: 'Returns GEMINI_AUTH_ERROR (3402), as for an HTTP 403 without a reason.',
+      expectedResult: 'Returns GEMINI_VIDEO_REJECTED (3405), as for an HTTP 403 without a reason.',
       patterns: {
         detailsNotArray: {
           label: 'details is not an array',

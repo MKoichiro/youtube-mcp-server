@@ -125,11 +125,11 @@ export const errorParamsSuite = {
     },
     videoAnalysisParameters: {
       id: 'unit.error-params.videoAnalysisParameters',
-      title: 'requires the video length, stop reason, and deadline for video analysis errors',
+      title: 'requires the video length and deadline for video analysis errors',
       condition:
-        'Analysis range, stopped answer, and Gemini timeout errors receive their parameters, omitted or empty params, or values of the wrong type.',
+        'Analysis range and Gemini timeout errors receive their parameters, omitted or empty params, or values of the wrong type.',
       expectedResult:
-        'Each error requires its own field: a numeric durationSeconds, a string reason, or a numeric timeoutMs. Omitted, empty, or wrongly typed params are rejected.',
+        'Each error requires its own field: a numeric durationSeconds or a numeric timeoutMs. Omitted, empty, or wrongly typed params are rejected.',
     },
     videoAnalysisNoParameters: {
       id: 'unit.error-params.videoAnalysisNoParameters',

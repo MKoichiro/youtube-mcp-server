@@ -5,9 +5,11 @@ import type { Result } from '#src/result/index'
  *
  * @remarks
  * The input schema and the Gemini request both use this list. The values are Gemini's own names,
- * so the request sends them unchanged.
+ * so the request sends them unchanged. ultra_high is left out because Gemini does not support it
+ * for video: in measurements on 2026-12-11, gemini-3.5-flash-lite and gemini-4-hydrogen both
+ * rejected it with HTTP 400, also for a 4K video.
  */
-export const MEDIA_RESOLUTIONS = ['low', 'medium', 'high', 'ultra_high'] as const
+export const MEDIA_RESOLUTIONS = ['low', 'medium', 'high'] as const
 
 /**
  * A Gemini media resolution value.

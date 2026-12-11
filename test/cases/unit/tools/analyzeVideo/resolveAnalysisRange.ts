@@ -51,24 +51,25 @@ export const resolveAnalysisRangeSuite = {
       patterns: {
         low: {
           label: 'low resolution',
-          condition: 'mediaResolution is low, estimated like no resolution: 95 tokens per second.',
+          condition: 'mediaResolution is low, estimated like no resolution: 105 tokens per second.',
         },
         high: {
           label: 'high resolution',
-          condition: 'mediaResolution is high: 305 tokens per second, ending at 280 seconds.',
+          condition:
+            'mediaResolution is high: 303 tokens per second, rounding 311.9 seconds down to 311.',
         },
         threeFps: {
           label: 'three frames per second',
-          condition: 'fps is 3: 235 tokens per second, rounding 363.8 seconds down to 363.',
+          condition: 'fps is 3: 251 tokens per second, rounding 376.5 seconds down to 376.',
         },
         halfFps: {
           label: 'half a frame per second',
-          condition: 'fps is 0.5: 60 tokens per second, ending at 1,425 seconds.',
+          condition: 'fps is 0.5: 68.5 tokens per second, rounding 1,379.6 seconds down to 1,379.',
         },
         maximumSettings: {
           label: 'largest settings',
           condition:
-            'fps is 24 and mediaResolution is ultra_high: 26,905 tokens per second, ending at 3 seconds.',
+            'fps is 24 and mediaResolution is high: 6,536 tokens per second, rounding 14.5 seconds down to 14.',
         },
       },
     },

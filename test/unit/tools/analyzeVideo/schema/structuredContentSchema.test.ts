@@ -44,7 +44,7 @@ describe('analyzeVideoOutputSchema', () => {
       defaults: result,
       requestedSettings: {
         ...result,
-        settings: { ...settings, fps: 24, mediaResolution: 'ultra_high' },
+        settings: { ...settings, fps: 24, mediaResolution: 'high' },
       },
       noEvidence: { ...result, evidence: [] },
       evidenceOutsideRange: {

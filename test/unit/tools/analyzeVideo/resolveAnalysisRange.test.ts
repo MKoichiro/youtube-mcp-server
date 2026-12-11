@@ -64,10 +64,10 @@ describe('resolveAnalysisRange', () => {
   it.each(
     caseRows(cases.tokenLimit, {
       low: { input: { mediaResolution: 'low' }, endSeconds: 900 },
-      high: { input: { mediaResolution: 'high' }, endSeconds: 280 },
-      threeFps: { input: { fps: 3 }, endSeconds: 363 },
-      halfFps: { input: { fps: 0.5 }, endSeconds: 1_425 },
-      maximumSettings: { input: { fps: 24, mediaResolution: 'ultra_high' }, endSeconds: 3 },
+      high: { input: { mediaResolution: 'high' }, endSeconds: 311 },
+      threeFps: { input: { fps: 3 }, endSeconds: 376 },
+      halfFps: { input: { fps: 0.5 }, endSeconds: 1_379 },
+      maximumSettings: { input: { fps: 24, mediaResolution: 'high' }, endSeconds: 14 },
     } satisfies Record<
       string,
       { readonly input: AnalysisRangeInput; readonly endSeconds: number }

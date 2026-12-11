@@ -11,11 +11,11 @@ import { analysisAnswerSchema } from './analysisAnswerSchema.ts'
  *
  * @remarks
  * The SDK does not validate responses, so every field used here is checked. A status other than
- * completed is error 3409 until PoC-2 shows how Gemini reports a blocked answer. output_text, which
- * the SDK builds from the text of the last model output and omits when that text is empty, must be
- * JSON that matches the output schema. Otherwise the result is error 3410, and no part of the answer
- * is returned. Evidence times are converted from the M:SS or H:MM:SS text that Gemini gave to
- * seconds, without changing the positions.
+ * completed is error 3409, because how Gemini reports a blocked answer has not been observed.
+ * output_text, which the SDK builds from the text of the last model output and omits when that
+ * text is empty, must be JSON that matches the output schema. Otherwise the result is error 3410,
+ * and no part of the answer is returned. Evidence times are converted from the M:SS or H:MM:SS
+ * text that Gemini gave to seconds, without changing the positions.
  *
  * @param interaction - Status and output text of the interaction that interactions.create returned.
  * @returns The answer and the evidence with its times in seconds; error 3409 for a status other than
