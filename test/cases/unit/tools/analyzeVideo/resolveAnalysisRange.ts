@@ -73,6 +73,36 @@ export const resolveAnalysisRangeSuite = {
         },
       },
     },
+    shortRemainder: {
+      id: 'unit.resolveAnalysisRange.shortRemainder',
+      title: 'includes a short remainder of the requested range instead of leaving it',
+      condition:
+        'The token limit cuts the range and leaves part of the requested range for a following request.',
+      expectedResult:
+        'The range ends at the requested end when the remainder is shorter than 2 seconds, and at the token limit otherwise.',
+      patterns: {
+        remainderUnderMinimum: {
+          label: 'remainder under 2 seconds',
+          condition:
+            'A 3,601-second video starting at 2,700 seconds: the limit ends at 3,600 and leaves 1 second.',
+        },
+        remainderAtMinimum: {
+          label: 'remainder of exactly 2 seconds',
+          condition:
+            'A 3,602-second video starting at 2,700 seconds: the limit ends at 3,600 and leaves 2 seconds.',
+        },
+        requestedEndUnderMinimum: {
+          label: 'requested end under 2 seconds past the limit',
+          condition:
+            'A 3,600-second video from 0 to 901.5 seconds: the limit ends at 900 and leaves 1.5 seconds.',
+        },
+        maximumSettingsNearEnd: {
+          label: 'largest settings near the end',
+          condition:
+            'A 54-second video starting at 39 seconds with fps 24 and mediaResolution high: the limit ends at 53 and leaves 1 second.',
+        },
+      },
+    },
     invalidRange: {
       id: 'unit.resolveAnalysisRange.invalidRange',
       title: 'rejects a range outside the video or an end that is not after the start',

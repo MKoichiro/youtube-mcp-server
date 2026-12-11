@@ -49,6 +49,18 @@ export const MAX_ANALYSIS_TOKENS = 94_500
 export const DEFAULT_ESTIMATE_FPS = 1
 
 /**
+ * Shortest part of the requested range, in seconds, to leave for a following request.
+ *
+ * @remarks
+ * When the token limit would leave a shorter part, the range extends to the requested end instead,
+ * so the estimate may exceed MAX_ANALYSIS_TOKENS by up to this many seconds. YouTube reports some
+ * videos 1 second longer than the player shows. In requests on 2026-12-11, Gemini rejected ranges
+ * that started in the last second of two such videos with HTTP 400, saying that the media was
+ * empty, and accepted ranges that started 2 seconds before the reported end.
+ */
+export const MIN_REMAINING_SECONDS = 2
+
+/**
  * Time limit for the Gemini call, in milliseconds.
  *
  * @remarks

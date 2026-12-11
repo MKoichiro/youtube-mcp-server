@@ -862,7 +862,8 @@ export const errorConfigs = {
     level: 'error',
     message:
       'Gemini rejected the analysis request. ' +
-      'Check that YOUTUBE_MCP_GEMINI_MODEL names an available model that accepts video, or unset it to use the default model. ' +
+      'If the range starts in the last few seconds of the video, start earlier: the video can end before the length that YouTube reports. ' +
+      'Otherwise, check that YOUTUBE_MCP_GEMINI_MODEL names an available model that accepts video, or unset it to use the default model. ' +
       'The same request will fail again without changes.',
   },
   GEMINI_TIMEOUT: {

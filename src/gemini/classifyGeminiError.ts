@@ -125,9 +125,10 @@ const hasAnyReason = (reasons: ReadonlySet<string>, candidates: readonly string[
  * @remarks
  * In requests on 2026-12-11, only the body for an invalid key had a reason. Gemini returned HTTP
  * 403 without a reason for members-only and upcoming videos, so an HTTP 403 without a reason is
- * error 3405. It returned HTTP 400 for a media resolution that video does not support and for a
- * live video, and HTTP 404 for an unknown model. These are error 3406, because the same request
- * fails again.
+ * error 3405. It returned HTTP 400 for a media resolution that video does not support, for a live
+ * video, and for a range that started in the last second of a video that YouTube reported 1 second
+ * longer than the player showed. It returned HTTP 404 for an unknown model. These are error 3406,
+ * because the same request fails again.
  *
  * @param status - HTTP status of the failed response.
  * @param body - Response body as the SDK kept it.
