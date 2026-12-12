@@ -2,9 +2,10 @@
 
 [English](../tools.md)
 
-v1.3.0 では，stdio と Streamable HTTP のどちらでも 14 本の Tool を使えます．
+v1.4.0 の Tool は 15 本で，stdio と Streamable HTTP の両方で使えます．
 サーバーの起動には YouTube Data API の API キー（`YOUTUBE_API_KEY`）が必要です．
-Google 連携前でも，14 本すべてが一覧に表示されます．
+`analyze-video` を使うには，Gemini API キー（`YOUTUBE_MCP_GEMINI_API_KEY`）も必要です．
+Google 連携前でも，起動した版のすべての Tool が一覧に表示されます．
 選択中のチャンネルで v1.1.0 または v1.2.0 の読み書き権限（`youtube.force-ssl`）が有効なら，同じ連携でコメントを読んだり，自分の再生リストを管理したりできます．
 読み取り専用の連携でも，引き続き再生リストを読めます．
 コメントを読むときや再生リストに書き込むときは，同じチャンネルで読み書き権限を付与してください．
@@ -26,6 +27,7 @@ Google 連携前でも，14 本すべてが一覧に表示されます．
 | 動画またはチャンネルの公開済み親コメントを読む（v1.3.0） | `list-comment-threads`        | `youtube.force-ssl`                                                        |
 | 親コメントの公開済み返信を読む（v1.3.0）                 | `list-comment-replies`        | `youtube.force-ssl`                                                        |
 | 自分の手動順リスト内で選んだ収録分を移動する（v1.3.0）   | `move-playlist-item`          | 書き込み                                                                   |
+| 公開動画の映像と音声について Gemini に質問する（v1.4.0） | `analyze-video`               | 不要（Gemini API キーが必要）                                              |
 
 たとえば「自分の『勉強用』リストから，お茶のいれ方を説明した動画とその発言時刻を教えて」という依頼には，次の順で使えます．
 
@@ -33,6 +35,7 @@ Google 連携前でも，14 本すべてが一覧に表示されます．
 2. その ID を `list-playlist-items` に渡し，収録動画の `videoId` を取得します．
 3. 取得した ID で `get-video-info` を呼び，タイトルや説明から動画を選びます．
 4. 選んだ動画に字幕があれば，`get-video-transcript` で発言と時刻を確認します．
+5. 字幕では分からない手元の動作などは，選んだ動画を `analyze-video` に渡して確かめます．
 
 高評価動画を 2 本選んで保存する場合は，`list-my-liked-videos` で動画 ID を取り出し，`create-playlist` にタイトルを渡します．
 返ったリスト ID と 2 本の動画 ID を `add-videos-to-playlist` に渡します．
@@ -41,7 +44,7 @@ Google 連携前でも，14 本すべてが一覧に表示されます．
 ## 入出力例の読み方
 
 以下の入力例は，各 Tool に渡す引数オブジェクトです．
-ID・動画情報・字幕・カーソルの値は説明用です．
+ID・動画情報・字幕・回答・カーソルの値は説明用です．
 stdio と Streamable HTTP のどちらの接続でも，同じ引数を使えます．
 
 Tool がデータを返すときは `structuredContent` に結果が入り，`content[0].text` にも同じデータの JSON 文字列が入ります．
@@ -196,9 +199,105 @@ MCP `2025-11-25` では `structuredContent.result` にこの配列が入りま�
 保存または最後の正常利用から 30 分経過した場合，サーバーの再起動時，保持上限（100 件・合計 64 MiB）による退避時には使えなくなります．
 保存済み字幕を参照できないエラー `3117` を受けたら，元の `video` で先頭から取得し直します．
 
+## analyze-video
+
+v1.4.0 で加わった Tool で，公開動画 1 本の指定した区間の映像と音声を Gemini に送り，質問への回答と根拠の場面を返します．
+話している内容や動画の情報で答えられる質問には，先に `get-video-transcript` や `get-video-info` を使います．
+これらは Gemini を使わないため，Gemini の費用がかからず，すぐに返ります．
+スライドや画面の文字，人の動作など映像そのものや，話し声以外の音について知りたいときに `analyze-video` を使います．
+
+使うには，サーバーの環境変数 `YOUTUBE_MCP_GEMINI_API_KEY` に自分の Gemini API キーを設定します．
+キーがなくても一覧には表示され，呼び出すと `3401` を返します．
+ほかの Tool はそのまま使えます．
+解析の費用はキーを発行した Gemini のアカウントに請求され，時間切れや中止の後にも請求されることがあります．
+使うモデルは `YOUTUBE_MCP_GEMINI_MODEL` で選べ，既定は `gemini-4-hydrogen` です．
+[導入手順](../../../README.ja.md)
+
+次は，動画の先頭から既定の設定で解析する入力です．
+
+```json
+{ "video": "abcdefghijk", "question": "急須にお湯を注ぐ場面はいつ？" }
+```
+
+| キー              | 型・既定値と動作                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------- |
+| `video`           | 必須．動画 ID または [動画 URL](#動画を指定できる-url) の文字列．公開動画を指定する               |
+| `question`        | 必須．映像や音声についての質問．空白以外の文字を含む                                              |
+| `startSeconds`    | 0 以上の数値．解析を始める位置（動画の先頭からの秒数）．既定は 0                                  |
+| `endSeconds`      | 正の数値．解析を終える位置．既定は動画の末尾．1 回の上限で手前に終わることがある                  |
+| `fps`             | 0 より大きく 24 以下の数値．1 秒あたりに送るフレーム数．省略すると Gemini の既定の毎秒 1 フレーム |
+| `mediaResolution` | `low`・`medium`・`high` のいずれか．各フレームの画質．省略すると Gemini の既定                    |
+
+秒数には小数も指定できます．
+Gemini 3・4 系のモデルでは，`low` と `medium` の 1 フレームあたりのトークン数は同じです．
+
+次は出力の例です．
+
+```json
+{
+  "videoId": "abcdefghijk",
+  "answer": "0:42 ごろから急須にお湯を注いでいます．",
+  "evidence": [
+    { "startSeconds": 42, "endSeconds": 51, "description": "やかんから急須にお湯を注いでいる．" }
+  ],
+  "analyzedRange": { "startSeconds": 0, "endSeconds": 90 },
+  "videoDurationSeconds": 90,
+  "settings": { "fps": null, "mediaResolution": null, "model": "gemini-4-hydrogen" }
+}
+```
+
+出力にはこの 6 キーが必ず入ります．
+`answer` は Gemini の回答で，そのまま返します．
+`evidence` は回答の根拠の場面の配列で，Gemini が示さなければ `[]` です．
+場面の時刻には，`answer` の文中の時刻ではなく，`evidence` の `startSeconds`・`endSeconds`（元の動画の先頭からの秒数）を使います．
+根拠の時刻は Gemini が示したとおりに返すため，`analyzedRange` の外になることもあります．
+`analyzedRange` は Gemini に送った区間，`videoDurationSeconds` は YouTube が返した動画の長さ（秒）です．
+`settings` は Gemini に送った設定とモデル名で，省略した `fps`・`mediaResolution` は `null` です．
+
+### 1 回に解析できる長さと続き
+
+1 回に解析できる長さは，送る映像と音声のトークン数の見積もりで決まり，`fps` と `mediaResolution` で変わります．
+
+| 設定                                 | 1 回に解析できる長さ |
+| ------------------------------------ | -------------------- |
+| 既定（両方を省略），`low`，`medium`  | 900 秒               |
+| `fps: 0.5`                           | 1,379 秒             |
+| `fps: 2`                             | 530 秒               |
+| `fps: 3`                             | 376 秒               |
+| `mediaResolution: "high"`            | 311 秒               |
+| `fps: 24`，`mediaResolution: "high"` | 14 秒                |
+
+上限で切ると残りが 2 秒未満になる場合は，その残りも含めて解析します．
+`analyzedRange.endSeconds` が `videoDurationSeconds` より小さければ，続きがあります．
+続きは，同じ引数で `startSeconds` をその値にして呼び直します．
+たとえば長さ 3,600 秒の動画を既定の設定で解析すると，1 回目の `analyzedRange` は 0〜900 秒です．
+2 回目は次の引数で呼びます．
+
+```json
+{ "video": "lecture0123", "question": "構成図のスライドが映るのはいつ？", "startSeconds": 900 }
+```
+
+該当する場面が区間にない場合，Gemini はそのことを回答し，`evidence` を `[]` にすることがあります．
+続けて呼ぶと，Gemini の 1 分あたりの上限に達して `3404` になることがあります．
+その場合は，時間をおいて呼び直します．
+
+### 失敗したとき
+
+| 状況                                                   | 番号   | 対処                                              |
+| ------------------------------------------------------ | ------ | ------------------------------------------------- |
+| 開始位置が動画の長さ以上，または終了位置が開始位置以下 | `2011` | 文言に示された動画の長さの中で指定し直す          |
+| 配信中・配信予定で，動画の長さが分からない             | `3411` | 配信の終了後に呼び直す                            |
+| メンバー限定の動画など，Gemini が受け付けない動画      | `3405` | 公開動画を指定する                                |
+| 区間が動画の最後の数秒から始まる                       | `3406` | 開始位置を早める                                  |
+| Gemini の応答が 50 秒以内に返らない                    | `3407` | 範囲を狭めるか，`fps`・`mediaResolution` を下げる |
+
+YouTube が返す動画の長さは，再生ページの表示より 1 秒長いことがあります．
+その最後の 1 秒から始まる区間は Gemini が拒否するため，`3406` になります．
+そのほかの番号と対処は [エラー番号と対処](./errors.md) を参照してください．
+
 ## 動画を指定できる URL
 
-`get-video-info`・`get-video-transcript` の `video` と `add-videos-to-playlist` の `videos` の各要素には，
+`get-video-info`・`get-video-transcript`・`analyze-video` の `video` と `add-videos-to-playlist` の `videos` の各要素には，
 ASCII 英数字・`_`・`-` からなる 11 文字の動画 ID または次の HTTP・HTTPS URL を指定できます．
 表の `ID` は動画 ID に置き換えます．
 

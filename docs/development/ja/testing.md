@@ -130,6 +130,57 @@ YouTube の応答を返すローカルの試験環境で要求を記録し，ど
 対話クライアントの画面上の表示上限も未確認です．
 手動順を求める拒否，送信後の応答喪失と更新回数は，ローカルの E2E テストで確認しています．
 
+## 動画解析のテスト
+
+v1.4.0 で加わった `analyze-video` について，テストと実装の対応を示します．
+自動テストは Gemini Developer API に要求を送りません．
+Gemini の応答は，テストが用意した解析器か，ローカルの模擬 API が返します．
+
+| 確認する動作                                                             | 対応するテスト                                                                                                                                                             |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 回に解析できる長さの見積もり，解析範囲の決定，2 秒未満の残りの扱い     | [analysisLimits](../../../test/unit/tools/analyzeVideo/analysisLimits.test.ts)，[resolveAnalysisRange](../../../test/unit/tools/analyzeVideo/resolveAnalysisRange.test.ts) |
+| キーがないときと範囲が不正なときに Gemini を呼ばないこと，時間切れと中止 | [handleAnalyzeVideo](../../../test/unit/tools/analyzeVideo/handleAnalyzeVideo.test.ts)                                                                                     |
+| キーがあるときだけ起動時に解析器を 1 回生成すること                      | [runApplication](../../../test/unit/runtime/runApplication.test.ts)                                                                                                        |
+| SDK が送る要求の本文                                                     | [buildAnalysisRequest](../../../test/integration/gemini/buildAnalysisRequest.test.ts)                                                                                      |
+| 応答と回答，根拠の時刻の検証，トークン数の読み取り                       | [parseAnalysisResponse](../../../test/unit/gemini/parseAnalysisResponse.test.ts)，[readAnalysisUsage](../../../test/unit/gemini/readAnalysisUsage.test.ts)                 |
+| HTTP の状態と理由による分類，ログに残す原因からの本文とキーの除外        | [classifyGeminiError](../../../test/integration/gemini/classifyGeminiError.test.ts)                                                                                        |
+| キー・送信先・API の版の固定，SDK のデバッグ出力の無効化                 | [createGeminiClient](../../../test/integration/gemini/createGeminiClient.test.ts)                                                                                          |
+| 再試行しない送信，完了ログのトークン数，ログからのキーと本文の除外       | [createGeminiVideoAnalyzer](../../../test/integration/gemini/createGeminiVideoAnalyzer.test.ts)                                                                            |
+| Tool の公開定義，入力の検証，中止の受け渡し                              | [registerAnalyzeVideo](../../../test/integration/tools/analyzeVideo/registerAnalyzeVideo.test.ts)                                                                          |
+
+[E2E テスト](../../../test/e2e/analyzeVideo.test.ts) は，ビルド済みのサーバーを子プロセスで起動し，
+標準入出力，状態を持つ HTTP（`2025-11-25`），状態を持たない HTTP（`2026-07-28`）で呼びます．
+[geminiHttpServer.ts](../../../test/fixtures/geminiHttpServer.ts) は Gemini の送信先として働くローカルの HTTP サーバーで，届いた要求を記録します．
+[geminiAnalyzerFactory.ts](../../../test/fixtures/geminiAnalyzerFactory.ts) は，子プロセスの `runApplication` に，この送信先を使う解析器の生成関数を渡します．
+模擬 API の URL がないままキーが子プロセスに届くと生成関数が例外を投げ，起動を止めるため，テストから本物の Gemini へは送られません．
+E2E では，キーのない起動での一覧と `3401`，返った範囲から続けて 2 回で解析すること，Gemini を呼ぶ前の失敗，
+HTTP 401・429・500 を再試行せずに分類すること，クライアントの中止で Gemini への要求も中止されることを確かめます．
+
+### 2026 年 12 月 11 日の実測と受入
+
+Gemini の実 API で，`gemini-3.5-flash-lite` と `gemini-4-hydrogen` について，画質と fps ごとのトークン数，応答時間，根拠の時刻，エラーの応答を測りました．
+この結果から，既定のモデル，1 回に解析できる長さの見積もりと上限，`ultra_high` の除外，エラーの分類を決めました．
+
+続いて，既定のモデルと有料枠のキーで，公式の TypeScript MCP SDK の `Client` を使うスクリプトから，
+Streamable HTTP と stdio の `analyze-video` を呼んで確かめました．
+
+- 8 問の質問集のすべてで，根拠の場面が想定した場面と重なりました．
+  長い講義を 4 回に分けた呼び出しでは，各回の `analyzedRange` の終わりが次の回の開始と一致しました．
+- 既定の設定で 900 秒を解析した入力は，見積もりより約 0.5% 多くなりました．
+  fps が 1 より大きい設定では，2〜7% 多くなりました．
+- `2001`，`2003`，`3005`，`3401`，`3402`，`3405`，`3406` と，`ultra_high` を MCP SDK の入力検証が拒否することを確かめました．
+  `3005` と `3401` は Gemini を呼ばずに返り，キーがないときや無効なときも `get-video-info` は成功しました．
+- 5 秒後の中止では，`tool.completed` と `gemini.analysis.completed` の両方に `outcome: cancelled` が記録されました．
+- YouTube の長さが再生ページの表示より 1 秒長い 2 本の動画で，最後の 1 秒から始まる区間を Gemini が 400 で拒否しました．
+  2 秒未満の残りを同じ範囲に含める変更の後は，以前なら最後の 1 秒だけが続きに残る範囲を，動画の終わりまで 1 回で解析できることを stdio で確かめました．
+
+次の条件は実機では確かめていません．
+
+- 限定公開の動画
+- 実 API での時間切れ（`3407`）．期限の判定は自動テストで確かめています
+- 有料枠のキーでの要求数の上限（`3404`）．無料枠の 1 日の上限には，測定の途中で達しました
+- 受入用のスクリプト以外の MCP クライアント
+
 ## ケースの説明定義
 
 ケース名・条件・期待する振る舞いの説明は，1 テストファイルに対応する定義を 1 ファイルにまとめます．

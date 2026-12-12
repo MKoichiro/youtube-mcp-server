@@ -22,6 +22,7 @@ The `-y` option skips the download prompt.
 For a client configuration example, see the [README](../../README.md#connect-an-mcp-client-with-npx).
 
 To start the server, set `YOUTUBE_API_KEY` to a key from a project with YouTube Data API v3 enabled.
+To use `analyze-video`, also set a Gemini API key in `YOUTUBE_MCP_GEMINI_API_KEY`.
 For transcripts, the server also needs a user cache where it can save and run `yt-dlp`, and access to GitHub Releases
 for the first download.
 
@@ -35,6 +36,7 @@ for the first download.
 | Edit or delete a playlist created by the active channel, or remove selected entries from it | `update-playlist`, `delete-playlist`, `remove-videos-from-playlist` | Read and write access for the owning channel                                    |
 | Read published top-level comments or replies                                                | `list-comment-threads`, `list-comment-replies`                      | `youtube.force-ssl` for the active viewing channel, including for public videos |
 | Move one entry within your manually ordered playlist                                        | `move-playlist-item`                                                | `youtube.force-ssl` for the owning channel                                      |
+| Analyze the video and audio of a public video                                               | `analyze-video`                                                     | None. Needs a Gemini API key.                                                   |
 
 When you give `list-playlist-items` a playlist URL or ID, it tries the first page with the API key. If YouTube reports
 that the items are inaccessible or that the playlist was not found, the server tries the same page once using the
@@ -56,7 +58,7 @@ In the client's local MCP server settings, enter the command for your environmen
 
 On Windows, `/d` skips Command Prompt's AutoRun commands and `/c` runs `npx.cmd` and exits.
 Set `YOUTUBE_API_KEY` in the client's environment variables for the server, then connect.
-Clients can list all 14 tools over stdio or Streamable HTTP before connecting a Google account.
+Clients can list all 15 tools over stdio or Streamable HTTP before connecting a Google account.
 Both HTTP session modes expose the same tools. Login determines which calls the server can complete.
 
 Call `get-video-info` with the following input.

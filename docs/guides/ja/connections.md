@@ -20,6 +20,7 @@ Windows でサーバーを起動するなら Windows の Node.js と npm を，W
 クライアントの設定例は [README の npm 配布版の登録手順](../../../README.ja.md#npm-配布版を-npx-で登録する場合) を参照してください．
 
 サーバーの起動には，YouTube Data API v3 を有効にしたプロジェクトの API キーを `YOUTUBE_API_KEY` に設定します．
+`analyze-video` を使う場合は，Gemini API キーを `YOUTUBE_MCP_GEMINI_API_KEY` にも設定します．
 字幕を読む場合は，サーバーが `yt-dlp` を保存・実行できるユーザーキャッシュと，初回ダウンロード時に GitHub Releases へ接続できる環境も必要です．
 
 | 対象                                                                   | Tool                                                                | 必要な Google 連携                                           |
@@ -32,6 +33,7 @@ Windows でサーバーを起動するなら Windows の Node.js と npm を，W
 | 選択中のチャンネルが作成したリストの編集・削除，指定した収録項目の削除 | `update-playlist`，`delete-playlist`，`remove-videos-from-playlist` | 所有チャンネルの読み書き権限                                 |
 | 公開された親コメントと返信の取得                                       | `list-comment-threads`，`list-comment-replies`                      | 公開動画の場合も，閲覧に使うチャンネルの `youtube.force-ssl` |
 | 自分が所有する手動順のリスト内で 1 件の収録項目を移動                  | `move-playlist-item`                                                | 所有チャンネルの `youtube.force-ssl`                         |
+| 公開動画の映像と音声の解析                                             | `analyze-video`                                                     | 不要．Gemini API キーが必要                                  |
 
 `list-playlist-items` にリストの URL または ID を渡すと，最初のページは API キーで取得を試みます．
 YouTube がリストへのアクセス拒否またはリストが見つからないと返したときだけ，同じページを使用中のチャンネルの認可で一度試します．
@@ -53,7 +55,7 @@ stdio は，MCP クライアントがサーバーを子プロセスとして起�
 
 Windows の `/d` はコマンドプロンプトの自動実行設定を無効にし，`/c` は `npx.cmd` を実行して終了します．
 クライアントのサーバー用環境変数に `YOUTUBE_API_KEY` を設定し，接続します．
-Google 連携前でも，stdio と Streamable HTTP のどちらでも 14 本すべての Tool が一覧に表示されます．
+Google 連携前でも，stdio と Streamable HTTP のどちらでも 15 本すべての Tool が一覧に表示されます．
 HTTP のどちらのセッション方式でも使える Tool は同じです．
 Google 連携の状態に応じて，実行できる操作が決まります．
 

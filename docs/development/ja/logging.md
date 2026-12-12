@@ -53,6 +53,39 @@ HTTP の待受完了は `server.started`，開始後の HTTP サーバー障害�
 その字幕からページを返せた場合，`tool.completed` の `outcome` は `success` になります．
 後片付けは応答後も続くため，`transcript.cleanup.unconfirmed` が `tool.completed` より後に現れることがあります．
 
+### 動画解析のログ
+
+`analyze-video` が Gemini に要求を送ると，同じ `logContextId` のログに次のイベントが加わります．
+Gemini に送る前に終わった呼び出し（`3401`，`2011`，`3005`，`3411` など）では，これらのイベントは出ません．
+
+| イベント                    | レベル  | 読み方                                                                                                                                                                            |
+| --------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gemini.analysis.started`   | `debug` | Gemini への要求を送り始めた．                                                                                                                                                     |
+| `gemini.analysis.completed` | `info`  | 要求が終わった．`outcome` は `success`・`failure`・`cancelled` のいずれか，`durationMs` は Gemini の要求の所要時間．応答を受け取った場合は `variables` に状態とトークン数が入る． |
+
+応答を受け取った場合の `variables` の項目は次のとおりです．
+応答にない値や不正な値は，その項目ごと省きます．
+
+| 項目                    | 意味                                                                         |
+| ----------------------- | ---------------------------------------------------------------------------- |
+| `interactionStatus`     | 応答の状態（例：`completed`）．短い英小文字の識別子でなければ `unrecognized` |
+| `totalInputTokens`      | 動画と文字を合わせた入力のトークン数                                         |
+| `inputTokensByModality` | 入力の種類（`video`・`text` など）ごとのトークン数の配列                     |
+| `totalOutputTokens`     | 回答のトークン数                                                             |
+| `totalThoughtTokens`    | モデルが思考に使ったトークン数                                               |
+| `totalCachedTokens`     | キャッシュから読んだ入力のトークン数                                         |
+| `totalToolUseTokens`    | ツールの利用に使ったトークン数                                               |
+
+Gemini は，回答が検証で不合格になった応答や，中止の直後に届いた応答にも費用を請求することがあります．
+そのため，応答を受け取った場合は，`outcome` が `failure` や `cancelled` でもトークン数を記録します．
+キー，質問を含む要求の本文，回答を含む応答の本文は記録しません．
+
+50 秒の期限に達した場合，Tool 全体の失敗は `tool.completed` にコード `3407` で記録され，`gemini.analysis.completed` には `outcome: cancelled` が付きます．
+クライアントが中止した場合は，両方のイベントに `outcome: cancelled` が付きます．
+
+Gemini API キーを設定したサーバーは，起動時に環境変数 `GOOGLE_GENAI_DEBUG` が設定されていればこれを取り除き，`gemini.sdk_debug.ignored` を `warn` で記録します．
+SDK のデバッグ出力は，キーを含む要求ヘッダーと要求の本文を標準出力に書くためです．
+
 ## エラーの記録
 
 失敗ログの `error` には，アプリが分類したエラーの種類名・数値コード・公開用メッセージ・生成時のスタックを記録します．
@@ -66,19 +99,19 @@ HTTP の待受完了は `server.started`，開始後の HTTP サーバー障害�
 
 ログを記録した位置と，エラーを生成した位置は別々の項目に記録します．
 
-| 項目                                          | 意味・出力条件                                                                                              |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `event`・`msg`                                | 出来事の識別名と，整形したログの説明                                                                        |
-| `logContextId`・`toolName`                    | Tool 呼び出しごとの UUID と Tool 名．Tool の処理内で付ける                                                  |
-| `outcome`・`durationMs`                       | 成功・失敗・中止と所要時間（ミリ秒）．Tool，YouTube API，字幕取得の各段階の完了ログで付ける                 |
-| `reason`・`exitCode`                          | 終了理由と終了コード．`server.stopping` と起動引数不正時に付ける                                            |
-| `source.file`・`source.line`・`source.column` | `logger` のメソッドを呼んだファイルと，1 始まりの行・列．呼び出し位置を取得できなければ `source` 全体を省略 |
-| `source.function`                             | `logger` のメソッドを呼んだ関数名．関数名が不明なら空文字                                                   |
-| `stack`                                       | `logger` のメソッドを呼んだ時点の呼び出し経路                                                               |
-| `error.name`・`error.code`・`error.message`   | アプリが分類したエラーの種類名・数値コード・公開用メッセージ．エラーの記録時に付ける                        |
-| `error.stack`                                 | エラーを作成した時点の呼び出し経路．取得できなければ省略                                                    |
-| `error.externalCause`                         | 原因の要約．原因を保持する場合だけ付ける                                                                    |
-| `variables`                                   | ログ本文の埋め込みや，エラーの説明に使う変数                                                                |
+| 項目                                          | 意味・出力条件                                                                                                 |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `event`・`msg`                                | 出来事の識別名と，整形したログの説明                                                                           |
+| `logContextId`・`toolName`                    | Tool 呼び出しごとの UUID と Tool 名．Tool の処理内で付ける                                                     |
+| `outcome`・`durationMs`                       | 成功・失敗・中止と所要時間（ミリ秒）．Tool，YouTube API，字幕取得の各段階，Gemini の解析要求の完了ログで付ける |
+| `reason`・`exitCode`                          | 終了理由と終了コード．`server.stopping` と起動引数不正時に付ける                                               |
+| `source.file`・`source.line`・`source.column` | `logger` のメソッドを呼んだファイルと，1 始まりの行・列．呼び出し位置を取得できなければ `source` 全体を省略    |
+| `source.function`                             | `logger` のメソッドを呼んだ関数名．関数名が不明なら空文字                                                      |
+| `stack`                                       | `logger` のメソッドを呼んだ時点の呼び出し経路                                                                  |
+| `error.name`・`error.code`・`error.message`   | アプリが分類したエラーの種類名・数値コード・公開用メッセージ．エラーの記録時に付ける                           |
+| `error.stack`                                 | エラーを作成した時点の呼び出し経路．取得できなければ省略                                                       |
+| `error.externalCause`                         | 原因の要約．原因を保持する場合だけ付ける                                                                       |
+| `variables`                                   | ログ本文の埋め込みや，エラーの説明に使う変数                                                                   |
 
 `source.file` は実行環境の絶対パスまたはファイル URL です．
 ソースマップが利用できる場合は，元の TypeScript の位置へ対応付けます．
@@ -87,7 +120,7 @@ HTTP の待受完了は `server.started`，開始後の HTTP サーバー障害�
 
 ## 秘密情報の伏字
 
-ロガーの初期化時に `YOUTUBE_API_KEY` を読み取り，前後の空白を除去した値が空でなければ，
+ロガーの初期化時に `YOUTUBE_API_KEY` と `YOUTUBE_MCP_GEMINI_API_KEY` を読み取り，前後の空白を除去した値が空でなければ，
 出力 JSON の文字列値に含まれる完全一致部分を `[Redacted]` に置き換えます．
 プロパティ名，キーのエンコード形，その他の秘密情報は除去しないため，ログへ渡す内容は公開可能な情報に限定します．
 

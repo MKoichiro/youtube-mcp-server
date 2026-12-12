@@ -17,7 +17,7 @@
 一つの npm パッケージとして管理し，`#lib`・`#src` の import エイリアスで基盤とアプリを参照します．
 
 設定は担当する機能の近くへ置きます．
-API キーと HTTP の環境設定は `src/config.ts`，ログの環境設定は `src/logging/config.ts` に置きます．
+YouTube と Gemini の API キー，Gemini のモデル名，HTTP の環境設定は `src/config.ts`，ログの環境設定は `src/logging/config.ts` に置きます．
 終了理由ごとの既定コード，終了コードの決定と 1 秒の共通終了期限は `src/runtime/processShutdown.ts` が管理します．
 `runApplication` は設定とクライアントを用意し，シグナルの登録と接続方式ごとの起動を担当します．
 `src/formatValidationIssues.ts` は，Zod の問題一覧をアプリの表示用パスと詳細の形式へ接続する処理です．
@@ -79,9 +79,12 @@ API キーと HTTP の環境設定は `src/config.ts`，ログの環境設定は
 
 `runApplication` は接続方式に応じた `readStdioConfig`・`readHttpConfig` と runner を `launch` へ渡します．
 `launch` は API キーを検証してから YouTube クライアントを一度生成し，どの方式でも同じ手順で失敗を記録します．
+Gemini API キーが設定されていれば，`launch` は動画の解析器も一度だけ生成し，モデル名とともに渡します．
+キーがなければ解析器を生成せずに `null` を渡し，サーバーはそのまま起動します．
 `createToolDependencies` は API キーのクライアントと，選択中のチャンネルの OAuth クライアントを取得する関数を用意します．
 `createMcpServer` はこれらを `registerTools` に渡し，`registerTools` は各 Tool に必要なものを渡します．
 `runApplication` は，クライアント生成関数を省略すると `createYoutubeClient` を使います．
+解析器の生成関数を省略すると，`createGeminiClient` と `createGeminiVideoAnalyzer` で Gemini の解析器を作ります．
 E2E ではローカル HTTP サーバーへ接続する生成関数を渡します．
 この引数による差し替えはテストの組立てに使い，利用者向けの環境設定には通信先の指定を追加しません．
 
@@ -170,6 +173,94 @@ HTTP 200 の応答の項目 ID・リスト ID・位置が要求と一致する�
 現在位置は同じ項目 ID を一覧で読み直して確認します．
 
 [移動ハンドラー](../../../src/tools/movePlaylistItem/handleMovePlaylistItem.ts)・[更新要求](../../../src/youtubeDataApi/playlists/movePlaylistItem.ts)・[応答の判定](../../../src/youtubeDataApi/playlists/classifyPlaylistManagementResponse.ts)
+
+## 動画の解析
+
+`analyze-video` は，公開動画の指定した区間と利用者の質問を Gemini に送り，回答と根拠の場面を返します．
+この Tool は v1.4.0 で加わりました．
+Tool の処理（`src/tools/analyzeVideo/`）は Gemini の SDK を直接使わず，`src/videoAnalysis.ts` の `VideoAnalyzer` 型を通して解析を依頼します．
+`src/gemini/` がこの型を実装するため，Tool の処理と `src/gemini/` は互いを import しません．
+テストでローカルの模擬 API へ送る場合や，将来ほかの解析方式を使う場合も，Tool の処理を変えずに解析器を差し替えられます．
+
+`VideoAnalyzer` の `analyze(request, signal)` は，1 回の解析要求を再試行せずに送ります．
+`request` は `VideoAnalysisRequest` で，正規化した動画 ID，確定した解析範囲 `range`，省略可能な `fps`・`mediaResolution`，質問，モデル名を持ちます．
+成功すると `Result<VideoAnalysis>` の `data` に，回答 `answer` と根拠の場面の配列 `evidence` が入ります．
+Gemini の拒否や通信の失敗は，分類したエラーを持つ失敗の `Result` で返します．
+`signal` が中止された場合は `signal.reason` で拒否するため，呼び出し側は時間切れとクライアントの中止を区別できます．
+
+次の図の実線は起動時に生成した値の受け渡し，点線は型への依存を表します．
+
+```mermaid
+flowchart LR
+  RA["runApplication：起動時"] -- "キーがあれば一度生成" --> G["createGeminiVideoAnalyzer（src/gemini/）"]
+  RA -- "解析器とモデル名" --> H["handleAnalyzeVideo（src/tools/analyzeVideo/）"]
+  G -.-> T["VideoAnalyzer 型（src/videoAnalysis.ts）"]
+  H -.-> T
+```
+
+### 1 回の呼び出しの流れ
+
+`handleAnalyzeVideo` は次の順に処理します．
+途中の処理が失敗すると，その `Result` をそのまま返し，後の処理には進みません．
+
+1. Gemini の設定 `videoAnalysis` が `null` なら，YouTube にも Gemini にも要求を送らずに `3401` を返します．
+2. `normalizeVideoId` で入力の動画 URL・ID を正規化し，`fetchVideos` の `videos.list` 1 回で動画の長さを読みます．
+   この要求には YouTube の要求の期限を使います．
+   応答に動画がなければ `3005`，長さがなければ（配信中・配信予定の動画）`3411` を返します．
+3. `resolveAnalysisRange` が，入力の `startSeconds`・`endSeconds`，動画の長さ，1 回に解析できる長さから解析範囲を決めます．
+   範囲が不正なら `2011` を返します．
+4. `runWithDeadline` が，50 秒の期限（`ANALYSIS_TIMEOUT_MS`）とクライアントの中止をまとめた `signal` を作り，`analyze` を呼びます．
+   期限に達すると `3407` を返し，クライアントが中止した場合は中止の理由で拒否します．
+5. 成功すると，回答と根拠に，解析した範囲 `analyzedRange`，動画の長さ，使った設定 `settings` を加えて返します．
+   根拠の時刻は Gemini が返した位置のままで，解析範囲の外にあっても除きません．
+
+### 1 回に解析できる長さ
+
+`src/tools/analyzeVideo/analysisLimits.ts` は，画質ごとの 1 フレームのトークン数 `TOKENS_PER_FRAME`，
+音声 1 秒のトークン数 `AUDIO_TOKENS_PER_SECOND`，1 回の入力の上限 `MAX_ANALYSIS_TOKENS` を定めます．
+`resolveAnalysisRange` は，fps と画質から 1 秒あたりのトークン数を見積もり，上限に収まる秒数を求めます．
+終了位置は，開始位置にその秒数を足した位置と，要求された終了位置（省略時は動画の長さ）の小さい方です．
+ただし，上限で切った残りが 2 秒（`MIN_REMAINING_SECONDS`）未満になる場合は，残りも今回の範囲に含めます．
+YouTube が返す長さが再生ページの表示より 1 秒長い動画では，最後の 1 秒から始まる区間を Gemini が拒否するためです．
+見積もりの値は，2026 年 12 月 11 日に既定のモデル `gemini-4-hydrogen` で測ったトークン数に基づきます．
+
+### `src/gemini/` の分担
+
+| ファイル                                  | 担当                                                                                        |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `src/gemini/createGeminiClient.ts`        | キー・API の版 `v1`・送信先を明示した SDK クライアントの生成と，SDK のデバッグ出力の無効化  |
+| `src/gemini/createGeminiVideoAnalyzer.ts` | `VideoAnalyzer` の実装．`interactions.create` を再試行なしで 1 回送り，完了をログに記録する |
+| `src/gemini/buildAnalysisRequest.ts`      | 動画の URL と区間，fps・画質，指示文と質問，回答の JSON スキーマから要求を組み立てる        |
+| `src/gemini/analysisAnswerSchema.ts`      | 回答の形と，根拠の時刻（`M:SS`・`H:MM:SS` の文字列）の検証と秒への変換                      |
+| `src/gemini/parseAnalysisResponse.ts`     | 応答の状態と回答を検証し，`VideoAnalysis` に変換する                                        |
+| `src/gemini/classifyGeminiError.ts`       | SDK の失敗を，HTTP の状態と本文の理由から `3402`〜`3406`・`3408`〜`3410` に分類する         |
+| `src/gemini/readAnalysisUsage.ts`         | ログに記録するトークン数を応答から読み，不正な値を記録から外す                              |
+
+SDK は応答を検証しないため，`parseAnalysisResponse` と `readAnalysisUsage` が使う項目をすべて検証します．
+`createGeminiClient` はキー・送信先・API の版を引数で指定するため，`GEMINI_API_KEY` などの SDK の環境変数はキーの送信先を変えられません．
+SDK のデバッグ出力はキーを含む要求ヘッダーを標準出力に書き，stdio の MCP 通信も壊すため，`GOOGLE_GENAI_DEBUG` を環境から取り除きます．
+
+`classifyGeminiError` は，HTTP の失敗を次のように分類します．
+通信が完了しなければ `3408`，応答の本文を SDK が解析できなければ `3410` です．
+
+| HTTP の状態 | 本文の理由                                                  | 番号   |
+| ----------- | ----------------------------------------------------------- | ------ |
+| 400         | `API_KEY_INVALID`                                           | `3402` |
+| 400         | それ以外，または理由なし                                    | `3406` |
+| 401         | ―                                                           | `3402` |
+| 402         | ―                                                           | `3403` |
+| 403         | 理由なし                                                    | `3405` |
+| 403         | `FREE_TIER_VERIFICATION_REQUIRED` または `BILLING_DISABLED` | `3403` |
+| 403         | それ以外の理由                                              | `3402` |
+| 404         | ―                                                           | `3406` |
+| 429         | ―                                                           | `3404` |
+| それ以外    | ―                                                           | `3409` |
+
+2026 年 12 月 11 日の要求では，理由が付いたのは無効なキーの応答だけでした．
+メンバー限定・配信予定の動画は理由のない 403 だったため，これを `3405` とします．
+動画が扱えない画質，配信中の動画，最後の 1 秒から始まる区間は 400，未知のモデルは 404 で，どれも同じ要求が再び失敗するため `3406` とします．
+
+[解析ハンドラー](../../../src/tools/analyzeVideo/handleAnalyzeVideo.ts)・[解析範囲](../../../src/tools/analyzeVideo/resolveAnalysisRange.ts)・[解析器](../../../src/gemini/createGeminiVideoAnalyzer.ts)・[エラーの分類](../../../src/gemini/classifyGeminiError.ts)
 
 ## 接続方式と終了管理
 
