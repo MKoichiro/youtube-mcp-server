@@ -6,7 +6,7 @@ v1.4.0 の Tool は 15 本で，stdio と Streamable HTTP の両方で使えま�
 サーバーの起動には YouTube Data API の API キー（`YOUTUBE_API_KEY`）が必要です．
 `analyze-video` を使うには，Gemini API キー（`YOUTUBE_MCP_GEMINI_API_KEY`）も必要です．
 Google 連携前でも，起動した版のすべての Tool が一覧に表示されます．
-選択中のチャンネルで v1.1.0 または v1.2.0 の読み書き権限（`youtube.force-ssl`）が有効なら，同じ連携でコメントを読んだり，自分の再生リストを管理したりできます．
+選択中のチャンネルで v1.1.0〜v1.3.0 の読み書き権限（`youtube.force-ssl`）が有効なら，同じ連携でコメントを読んだり，自分の再生リストを管理したりできます．
 読み取り専用の連携でも，引き続き再生リストを読めます．
 コメントを読むときや再生リストに書き込むときは，同じチャンネルで読み書き権限を付与してください．
 [導入手順](../../../README.ja.md)・[Google との連携手順](./connections.md)

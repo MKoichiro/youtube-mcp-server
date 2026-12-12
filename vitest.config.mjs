@@ -9,6 +9,8 @@ export default defineConfig({
     },
   },
   test: {
+    // Limit concurrent workers to reduce resource contention during test runs.
+    maxWorkers: 2,
     // Exclude copies of tests in generated documentation and other output directories.
     include: ['test/**/*.test.ts'],
     // Preserve the full stable ID and description supplied to it.each via $name in test results.

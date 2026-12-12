@@ -6,7 +6,7 @@ YouTube MCP Server v1.4.0 exposes 15 tools over both stdio and Streamable HTTP.
 The server needs a YouTube Data API key (`YOUTUBE_API_KEY`).
 `analyze-video` also needs a Gemini API key (`YOUTUBE_MCP_GEMINI_API_KEY`).
 Clients can list all tools of the running version before connecting a Google account.
-If the selected channel still has a valid `youtube.force-ssl` grant from v1.1.0 or v1.2.0, you can use it to read
+If the selected channel still has a valid `youtube.force-ssl` grant from v1.1.0–v1.3.0, you can use it to read
 comments and manage the channel's playlists. A read-only grant still lets you read playlists. To read comments or
 write to playlists, grant read and write access for that same channel.
 See [Google connection instructions](./connections.md).
