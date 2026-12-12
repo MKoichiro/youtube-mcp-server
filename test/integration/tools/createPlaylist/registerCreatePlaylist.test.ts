@@ -87,7 +87,7 @@ describe('registerCreatePlaylist', () => {
     expect(tool).toMatchObject({
       name,
       title: 'Create a YouTube playlist',
-      annotations: { readOnlyHint: false, idempotentHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
       inputSchema: {
         type: 'object',
         additionalProperties: false,

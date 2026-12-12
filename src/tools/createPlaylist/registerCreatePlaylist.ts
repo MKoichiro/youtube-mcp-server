@@ -42,6 +42,8 @@ export const registerCreatePlaylist = (
       outputSchema: createPlaylistOutputSchema,
       annotations: {
         readOnlyHint: false,
+        // MCP treats an omitted destructiveHint as true, but this tool only creates a playlist.
+        destructiveHint: false,
         idempotentHint: false,
       },
     },

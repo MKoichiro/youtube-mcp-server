@@ -43,6 +43,8 @@ export const registerAddVideosToPlaylist = (
       outputSchema: addVideosToPlaylistOutputSchema,
       annotations: {
         readOnlyHint: false,
+        // MCP treats an omitted destructiveHint as true, but this tool only adds playlist items.
+        destructiveHint: false,
         idempotentHint: false,
       },
     },

@@ -131,7 +131,7 @@ describe('registerAddVideosToPlaylist', () => {
     expect(tool).toMatchObject({
       name,
       title: 'Add videos to a YouTube playlist',
-      annotations: { readOnlyHint: false, idempotentHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
       inputSchema: {
         type: 'object',
         additionalProperties: false,
