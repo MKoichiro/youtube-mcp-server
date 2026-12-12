@@ -10,7 +10,7 @@ export const registerCreatePlaylistSuite = {
       condition:
         'An MCP client lists the registered tools before Google authorization is available.',
       expectedResult:
-        'The list includes create-playlist with readOnlyHint and idempotentHint set to false, the creation input schema, and an output schema covering created, notExecuted, failed and unconfirmed. Listing tools does not read authorization or send a write.',
+        'The list includes create-playlist with readOnlyHint, destructiveHint and idempotentHint set to false, the creation input schema, and an output schema covering created, notExecuted, failed and unconfirmed. Listing tools does not read authorization or send a write.',
     },
     created: {
       id: 'integration.registerCreatePlaylist.created',

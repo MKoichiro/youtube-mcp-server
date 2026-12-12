@@ -37,7 +37,7 @@ const expectPlaylistToolContract = async (
 ) => {
   const result = await client.listTools(undefined, requestOptions)
   const read = { readOnlyHint: true }
-  const write = { readOnlyHint: false, idempotentHint: false }
+  const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: false }
   const destructive = { readOnlyHint: false, destructiveHint: true }
   expect(result.tools).toHaveLength(15)
   expect(

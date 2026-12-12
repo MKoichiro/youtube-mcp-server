@@ -10,7 +10,7 @@ export const registerAddVideosToPlaylistSuite = {
       condition:
         'An MCP client lists the registered tools before Google authorization is available.',
       expectedResult:
-        'The list includes add-videos-to-playlist with readOnlyHint and idempotentHint set to false. The input schema requires a destination and one to ten video references. The output schema describes ordered item results and stopReason. Listing tools does not require authorization.',
+        'The list includes add-videos-to-playlist with readOnlyHint, destructiveHint and idempotentHint set to false. The input schema requires a destination and one to ten video references. The output schema describes ordered item results and stopReason. Listing tools does not require authorization.',
     },
     invalidInput: {
       id: 'integration.registerAddVideosToPlaylist.invalidInput',
