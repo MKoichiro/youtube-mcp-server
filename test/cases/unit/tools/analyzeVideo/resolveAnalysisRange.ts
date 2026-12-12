@@ -51,24 +51,55 @@ export const resolveAnalysisRangeSuite = {
       patterns: {
         low: {
           label: 'low resolution',
-          condition: 'mediaResolution is low, estimated like no resolution: 95 tokens per second.',
+          condition: 'mediaResolution is low, estimated like no resolution: 105 tokens per second.',
         },
         high: {
           label: 'high resolution',
-          condition: 'mediaResolution is high: 305 tokens per second, ending at 280 seconds.',
+          condition:
+            'mediaResolution is high: 303 tokens per second, rounding 311.9 seconds down to 311.',
         },
         threeFps: {
           label: 'three frames per second',
-          condition: 'fps is 3: 235 tokens per second, rounding 363.8 seconds down to 363.',
+          condition: 'fps is 3: 251 tokens per second, rounding 376.5 seconds down to 376.',
         },
         halfFps: {
           label: 'half a frame per second',
-          condition: 'fps is 0.5: 60 tokens per second, ending at 1,425 seconds.',
+          condition: 'fps is 0.5: 68.5 tokens per second, rounding 1,379.6 seconds down to 1,379.',
         },
         maximumSettings: {
           label: 'largest settings',
           condition:
-            'fps is 24 and mediaResolution is ultra_high: 26,905 tokens per second, ending at 3 seconds.',
+            'fps is 24 and mediaResolution is high: 6,536 tokens per second, rounding 14.5 seconds down to 14.',
+        },
+      },
+    },
+    shortRemainder: {
+      id: 'unit.resolveAnalysisRange.shortRemainder',
+      title: 'includes a short remainder of the requested range instead of leaving it',
+      condition:
+        'The token limit cuts the range and leaves part of the requested range for a following request.',
+      expectedResult:
+        'The range ends at the requested end when the remainder is shorter than 2 seconds, and at the token limit otherwise.',
+      patterns: {
+        remainderUnderMinimum: {
+          label: 'remainder under 2 seconds',
+          condition:
+            'A 3,601-second video starting at 2,700 seconds: the limit ends at 3,600 and leaves 1 second.',
+        },
+        remainderAtMinimum: {
+          label: 'remainder of exactly 2 seconds',
+          condition:
+            'A 3,602-second video starting at 2,700 seconds: the limit ends at 3,600 and leaves 2 seconds.',
+        },
+        requestedEndUnderMinimum: {
+          label: 'requested end under 2 seconds past the limit',
+          condition:
+            'A 3,600-second video from 0 to 901.5 seconds: the limit ends at 900 and leaves 1.5 seconds.',
+        },
+        maximumSettingsNearEnd: {
+          label: 'largest settings near the end',
+          condition:
+            'A 54-second video starting at 39 seconds with fps 24 and mediaResolution high: the limit ends at 53 and leaves 1 second.',
         },
       },
     },

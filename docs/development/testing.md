@@ -136,6 +136,64 @@ Live coverage still excludes a comment known to have been rated by the viewer, u
 held replies, and a playlist with non-manual ordering. Interactive chat display limits also remain unverified.
 The local E2E tests cover the manual-order rejection, a lost write response and the request count after dispatch.
 
+## Video analysis tests
+
+This section maps the tests to the implementation of `analyze-video`, added in v1.4.0.
+Automated tests send no requests to the Gemini Developer API. Gemini responses come from an analyzer that the test
+supplies, or from a local fake API.
+
+| Behavior checked                                                                                            | Tests                                                                                                                                                                |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Estimating the length one call can analyze, resolving the range, and handling a remainder under 2 seconds   | [analysisLimits](../../test/unit/tools/analyzeVideo/analysisLimits.test.ts), [resolveAnalysisRange](../../test/unit/tools/analyzeVideo/resolveAnalysisRange.test.ts) |
+| Not calling Gemini without a key or with an invalid range, the time limit, and cancellation                 | [handleAnalyzeVideo](../../test/unit/tools/analyzeVideo/handleAnalyzeVideo.test.ts)                                                                                  |
+| Creating the analyzer once at startup, only when a key is set                                               | [runApplication](../../test/unit/runtime/runApplication.test.ts)                                                                                                     |
+| The request body that the SDK sends                                                                         | [buildAnalysisRequest](../../test/integration/gemini/buildAnalysisRequest.test.ts)                                                                                   |
+| Validating the response, the answer, and the evidence times, and reading token counts                       | [parseAnalysisResponse](../../test/unit/gemini/parseAnalysisResponse.test.ts), [readAnalysisUsage](../../test/unit/gemini/readAnalysisUsage.test.ts)                 |
+| Classifying by HTTP status and reason, and keeping the body and the key out of the logged cause             | [classifyGeminiError](../../test/integration/gemini/classifyGeminiError.test.ts)                                                                                     |
+| Fixing the key, endpoint, and API version, and disabling the SDK's debug output                             | [createGeminiClient](../../test/integration/gemini/createGeminiClient.test.ts)                                                                                       |
+| Sending without retries, logging token counts on completion, and keeping the key and bodies out of the logs | [createGeminiVideoAnalyzer](../../test/integration/gemini/createGeminiVideoAnalyzer.test.ts)                                                                         |
+| The published tool definition, input validation, and passing on cancellation                                | [registerAnalyzeVideo](../../test/integration/tools/analyzeVideo/registerAnalyzeVideo.test.ts)                                                                       |
+
+The [end-to-end test](../../test/e2e/analyzeVideo.test.ts) starts the built server as a child process and calls it
+over stdio, stateful HTTP (`2025-11-25`), and stateless HTTP (`2026-07-28`).
+[geminiHttpServer.ts](../../test/fixtures/geminiHttpServer.ts) is a local HTTP server that acts as the Gemini endpoint and
+records the requests it receives. [geminiAnalyzerFactory.ts](../../test/fixtures/geminiAnalyzerFactory.ts) passes
+`runApplication` in the child process an analyzer factory that uses this endpoint. If a key reaches the child process
+without a fake API URL, the factory throws and startup stops, so tests never send requests to the real Gemini.
+The end-to-end cases check the tool list and `3401` without a key, analyzing in two calls by continuing from the
+returned range, failures before Gemini is called, classifying HTTP 401, 429, and 500 without retrying, and aborting
+the Gemini request when the client cancels.
+
+### Measurements and acceptance on December 11, 2026
+
+With the real Gemini API, we measured token counts for each media resolution and `fps`, response times, evidence
+times, and error responses for `gemini-3.5-flash-lite` and `gemini-4-hydrogen`. These results set the default
+model, the estimates and limit for the length one call can analyze, the removal of `ultra_high`, and the error
+classification.
+
+We then called `analyze-video` with the default model and a paid-tier key over Streamable HTTP and stdio, from a
+script that uses the `Client` of the official TypeScript MCP SDK.
+
+- For all 8 questions in the question set, the evidence scenes overlapped the expected scenes.
+  When a long lecture was analyzed in 4 calls, each `analyzedRange` ended where the next call started.
+- Analyzing 900 seconds with the default settings used about 0.5% more input tokens than estimated.
+  Settings with `fps` above 1 used 2–7% more.
+- We confirmed `2001`, `2003`, `3005`, `3401`, `3402`, `3405`, and `3406`, and that MCP SDK input validation rejects
+  `ultra_high`. `3005` and `3401` returned without calling Gemini, and `get-video-info` succeeded without a key and
+  with an invalid key.
+- Cancelling after 5 seconds recorded `outcome: cancelled` on both `tool.completed` and `gemini.analysis.completed`.
+- For two videos whose length YouTube reports 1 second longer than the player shows, Gemini rejected a range starting
+  in the last second with 400. After the change that includes a remainder under 2 seconds in the same range, a range
+  that used to leave only the last second for a following call was analyzed to the end of the video in one call over
+  stdio.
+
+The following conditions were not checked against the real services:
+
+- Unlisted videos.
+- A time-out (`3407`) with the real API. The time-limit logic is covered by automated tests.
+- The request limit (`3404`) with a paid-tier key. The free-tier daily limit was reached during the measurements.
+- MCP clients other than the acceptance script.
+
 ## Defining test cases
 
 Keep the names, conditions, and expected behavior for one test file in a single case definition file.

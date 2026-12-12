@@ -32,7 +32,13 @@ export const classifyGeminiErrorSuite = {
         badRequest: {
           label: '400 without an invalid key',
           condition: 'The server returns HTTP 400 INVALID_ARGUMENT without a reason.',
-          expectedResult: 'Returns GEMINI_API_ERROR (3409).',
+          expectedResult: 'Returns GEMINI_REQUEST_REJECTED (3406).',
+        },
+        invalidRequest: {
+          label: '400 invalid_request',
+          condition:
+            'The server returns HTTP 400 with the code invalid_request and no details, as Gemini did for a live video.',
+          expectedResult: 'Returns GEMINI_REQUEST_REJECTED (3406).',
         },
         paymentRequired: {
           label: '402',
@@ -49,16 +55,22 @@ export const classifyGeminiErrorSuite = {
           condition: 'The server returns HTTP 403 with the reason BILLING_DISABLED.',
           expectedResult: 'Returns GEMINI_QUOTA_EXCEEDED (3403).',
         },
-        leakedKey: {
-          label: '403 without a billing reason',
+        otherReason: {
+          label: '403 with another reason',
           condition:
-            'The server returns HTTP 403 PERMISSION_DENIED for a key reported as leaked, without a reason.',
+            'The server returns HTTP 403 PERMISSION_DENIED with the reason API_KEY_SERVICE_BLOCKED.',
           expectedResult: 'Returns GEMINI_AUTH_ERROR (3402).',
+        },
+        permissionDenied: {
+          label: '403 without a reason',
+          condition:
+            'The server returns HTTP 403 with the code permission_denied and no details, as Gemini did for members-only and upcoming videos.',
+          expectedResult: 'Returns GEMINI_VIDEO_REJECTED (3405).',
         },
         notFound: {
           label: '404',
           condition: 'The server returns HTTP 404 NOT_FOUND.',
-          expectedResult: 'Returns GEMINI_API_ERROR (3409).',
+          expectedResult: 'Returns GEMINI_REQUEST_REJECTED (3406).',
         },
         rateLimited: {
           label: '429',

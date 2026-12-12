@@ -5,9 +5,11 @@ import type { Result } from '#src/result/index'
  *
  * @remarks
  * The input schema and the Gemini request both use this list. The values are Gemini's own names,
- * so the request sends them unchanged.
+ * so the request sends them unchanged. ultra_high is left out because Gemini does not support it
+ * for video: in measurements on 2026-12-11, gemini-3.5-flash-lite and gemini-4-hydrogen both
+ * rejected it with HTTP 400, also for a 4K video.
  */
-export const MEDIA_RESOLUTIONS = ['low', 'medium', 'high', 'ultra_high'] as const
+export const MEDIA_RESOLUTIONS = ['low', 'medium', 'high'] as const
 
 /**
  * A Gemini media resolution value.
@@ -42,7 +44,7 @@ export type VideoAnalysisRequest = {
 
 /** A scene that Gemini cites as evidence for its answer. */
 export type VideoAnalysisEvidence = {
-  /** Start of the scene in seconds from the beginning of the video, as returned by Gemini. */
+  /** Start of the scene in seconds from the beginning of the video, converted from Gemini's time. */
   readonly startSeconds: number
   /** End of the scene in seconds from the beginning of the video. Not less than startSeconds. */
   readonly endSeconds: number
@@ -54,8 +56,9 @@ export type VideoAnalysisEvidence = {
  * Gemini's checked answer to one analysis request.
  *
  * @remarks
- * The answer and the evidence times are kept as Gemini returned them. Evidence outside the
- * analyzed range is not removed, so clients can compare it with the range.
+ * The answer is kept as Gemini returned it. The evidence times are converted from Gemini's time
+ * text to seconds without changing the positions. Evidence outside the analyzed range is not
+ * removed, so clients can compare it with the range.
  */
 export type VideoAnalysis = {
   /** Gemini's answer, unchanged. */

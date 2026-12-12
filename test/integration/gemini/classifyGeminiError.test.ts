@@ -148,8 +148,21 @@ describe('classifyGeminiError with errors from the Gemini SDK', () => {
         respond: (response: ServerResponse) => {
           respondJson(response, 400, [{ error: googleError(400, 'INVALID_ARGUMENT') }])
         },
-        name: 'GEMINI_API_ERROR',
-        code: 3409,
+        name: 'GEMINI_REQUEST_REJECTED',
+        code: 3406,
+      },
+      invalidRequest: {
+        respond: (response: ServerResponse) => {
+          respondJson(response, 400, {
+            error: {
+              message:
+                'The YouTube video cannot be processed: no supported video format is available for it.',
+              code: 'invalid_request',
+            },
+          })
+        },
+        name: 'GEMINI_REQUEST_REJECTED',
+        code: 3406,
       },
       paymentRequired: {
         respond: (response: ServerResponse) => {
@@ -176,19 +189,30 @@ describe('classifyGeminiError with errors from the Gemini SDK', () => {
         name: 'GEMINI_QUOTA_EXCEEDED',
         code: 3403,
       },
-      leakedKey: {
+      otherReason: {
         respond: (response: ServerResponse) => {
-          respondJson(response, 403, { error: googleError(403, 'PERMISSION_DENIED') })
+          respondJson(response, 403, {
+            error: googleError(403, 'PERMISSION_DENIED', 'API_KEY_SERVICE_BLOCKED'),
+          })
         },
         name: 'GEMINI_AUTH_ERROR',
         code: 3402,
+      },
+      permissionDenied: {
+        respond: (response: ServerResponse) => {
+          respondJson(response, 403, {
+            error: { message: 'The caller does not have permission', code: 'permission_denied' },
+          })
+        },
+        name: 'GEMINI_VIDEO_REJECTED',
+        code: 3405,
       },
       notFound: {
         respond: (response: ServerResponse) => {
           respondJson(response, 404, { error: googleError(404, 'NOT_FOUND') })
         },
-        name: 'GEMINI_API_ERROR',
-        code: 3409,
+        name: 'GEMINI_REQUEST_REJECTED',
+        code: 3406,
       },
       rateLimited: {
         respond: (response: ServerResponse) => {

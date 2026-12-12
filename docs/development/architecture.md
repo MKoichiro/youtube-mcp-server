@@ -15,9 +15,10 @@ and definitions as arguments. This keeps the shared library independent of the a
 environment variable names. Both directories belong to one npm package and can be referenced through the `#lib` and
 `#src` import aliases.
 
-Configuration lives with the feature that uses it. `src/config.ts` handles the API key and HTTP settings, and
-`src/logging/config.ts` handles logging settings. `src/runtime/processShutdown.ts` defines the default exit code for
-each shutdown reason, determines the final exit code, and enforces a shared one-second shutdown deadline.
+Configuration lives with the feature that uses it. `src/config.ts` handles the YouTube and Gemini API keys, the
+Gemini model name, and HTTP settings, and `src/logging/config.ts` handles logging settings.
+`src/runtime/processShutdown.ts` defines the default exit code for each shutdown reason, determines the final exit
+code, and enforces a shared one-second shutdown deadline.
 `runApplication` prepares the configuration and client, registers signal handlers, and starts the selected transport.
 `src/formatValidationIssues.ts` converts Zod validation issues into the paths and details the application displays.
 
@@ -79,11 +80,14 @@ the `server.stopping` event.
 
 `runApplication` selects `readStdioConfig` or `readHttpConfig` and passes its result and the corresponding runner to
 `launch`. Once the API key passes validation, `launch` creates the YouTube client once. Both transports use the same
-startup failure reporting. `createToolDependencies` supplies the API-key client and a provider for the selected
-channel's OAuth client. `createMcpServer` passes these dependencies to `registerTools`, which gives each tool the
-ones it uses. `runApplication` uses `createYoutubeClient` by default. End-to-end
-tests supply a factory that connects to a local HTTP server. Only the test setup selects this endpoint. It is not
-a user-facing environment setting.
+startup failure reporting. When a Gemini API key is set, `launch` also creates the video analyzer once and passes it
+with the model name. Without the key, it passes `null` instead and the server still starts.
+`createToolDependencies` supplies the API-key client and a provider for the selected channel's OAuth client.
+`createMcpServer` passes these dependencies to `registerTools`, which gives each tool the ones it uses.
+`runApplication` uses `createYoutubeClient` by default, and builds the Gemini analyzer with `createGeminiClient` and
+`createGeminiVideoAnalyzer` unless it receives another analyzer factory. End-to-end tests supply a factory that
+connects to a local HTTP server. Only the test setup selects this endpoint. It is not a user-facing environment
+setting.
 
 ## Reading comments
 
@@ -169,6 +173,107 @@ yields `unconfirmed` (`3304`). The server does not retry the update. Read the sa
 See the [move handler](../../src/tools/movePlaylistItem/handleMovePlaylistItem.ts),
 [write request](../../src/youtubeDataApi/playlists/movePlaylistItem.ts) and
 [response classification](../../src/youtubeDataApi/playlists/classifyPlaylistManagementResponse.ts).
+
+## Video analysis
+
+`analyze-video` sends a range of a public video and the user's question to Gemini, and returns the answer with the
+scenes that support it. The tool was added in v1.4.0.
+The tool code (`src/tools/analyzeVideo/`) does not use the Gemini SDK. It asks for an analysis through the
+`VideoAnalyzer` type in `src/videoAnalysis.ts`, which `src/gemini/` implements, so neither imports the other.
+Tests that send requests to a local fake API, or a future analysis method, can replace the analyzer without changing
+the tool code.
+
+`analyze(request, signal)` of `VideoAnalyzer` sends one analysis request without retrying.
+`request` is a `VideoAnalysisRequest`: the normalized video ID, the resolved range `range`, the optional `fps` and
+`mediaResolution`, the question, and the model name.
+On success, the `data` of the `Result<VideoAnalysis>` holds the answer `answer` and the supporting scenes `evidence`.
+A rejection by Gemini or a failed connection is returned as a failed `Result` with a classified error.
+When `signal` aborts, the promise rejects with `signal.reason`, so the caller can tell its time limit from a client
+cancellation.
+
+In the following diagram, solid arrows pass values created at startup, and dotted arrows show a dependency on a type.
+
+```mermaid
+flowchart LR
+  RA["runApplication: at startup"] -- "creates once when a key is set" --> G["createGeminiVideoAnalyzer (src/gemini/)"]
+  RA -- "analyzer and model name" --> H["handleAnalyzeVideo (src/tools/analyzeVideo/)"]
+  G -.-> T["VideoAnalyzer type (src/videoAnalysis.ts)"]
+  H -.-> T
+```
+
+### Steps of one call
+
+`handleAnalyzeVideo` works in the following order.
+When a step fails, it returns that `Result` unchanged and skips the remaining steps.
+
+1. If the Gemini setting `videoAnalysis` is `null`, it returns `3401` without sending any request to YouTube or Gemini.
+2. `normalizeVideoId` normalizes the video URL or ID, and one `videos.list` call through `fetchVideos` reads the video
+   length. This call uses the YouTube request timeout.
+   It returns `3005` when the response has no such video, and `3411` when the video has no length (a live or upcoming
+   stream).
+3. `resolveAnalysisRange` resolves the range from `startSeconds`, `endSeconds`, the video length, and the length one
+   call can analyze. An invalid range returns `2011`.
+4. `runWithDeadline` creates a `signal` that combines the 50-second time limit (`ANALYSIS_TIMEOUT_MS`) with client
+   cancellation, and calls `analyze`. At the time limit it returns `3407`. A client cancellation rejects with the
+   cancellation reason.
+5. On success, it returns the answer and evidence with the analyzed range `analyzedRange`, the video length, and the
+   settings used, `settings`. Evidence times are kept as Gemini gave them and are not removed when they fall outside
+   the analyzed range.
+
+### Range per call
+
+`src/tools/analyzeVideo/analysisLimits.ts` defines the tokens per frame for each media resolution
+(`TOKENS_PER_FRAME`), the audio tokens per second (`AUDIO_TOKENS_PER_SECOND`), and the input limit per call
+(`MAX_ANALYSIS_TOKENS`). `resolveAnalysisRange` estimates the tokens per second from `fps` and the media resolution,
+and finds how many seconds fit within the limit.
+The end is the smaller of the start plus those seconds and the requested end (the video length when omitted).
+When the limit would leave a remainder shorter than 2 seconds (`MIN_REMAINING_SECONDS`), the remainder is included in
+this call. This is because, for a video whose length YouTube reports 1 second longer than the player shows, Gemini
+rejects a range that starts in that last second.
+The estimates are based on token counts measured with the default model `gemini-4-hydrogen` on December 11, 2026.
+
+### Responsibilities in `src/gemini/`
+
+| File                                      | Responsibility                                                                                                                                |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/gemini/createGeminiClient.ts`        | Creates the SDK client with an explicit key, API version `v1`, and endpoint, and disables the SDK's debug output                              |
+| `src/gemini/createGeminiVideoAnalyzer.ts` | Implements `VideoAnalyzer`. Sends one `interactions.create` request without retrying and logs its completion                                  |
+| `src/gemini/buildAnalysisRequest.ts`      | Builds the request from the video URL and range, `fps` and media resolution, the instructions and question, and the JSON schema of the answer |
+| `src/gemini/analysisAnswerSchema.ts`      | Validates the answer and converts the evidence times (`M:SS` or `H:MM:SS` strings) to seconds                                                 |
+| `src/gemini/parseAnalysisResponse.ts`     | Validates the interaction status and the answer, and converts them to `VideoAnalysis`                                                         |
+| `src/gemini/classifyGeminiError.ts`       | Classifies SDK failures as `3402`–`3406` or `3408`–`3410` from the HTTP status and the reasons in the body                                    |
+| `src/gemini/readAnalysisUsage.ts`         | Reads the token counts to log and leaves invalid values out of the log                                                                        |
+
+The SDK does not validate responses, so `parseAnalysisResponse` and `readAnalysisUsage` validate every field they use.
+`createGeminiClient` passes the key, endpoint, and API version as arguments, so SDK environment variables such as
+`GEMINI_API_KEY` cannot change where the key is sent. The SDK's debug output writes the request headers, including the
+key, to stdout and would also corrupt stdio MCP messages, so `GOOGLE_GENAI_DEBUG` is removed from the environment.
+
+`classifyGeminiError` classifies HTTP failures as follows. A request that does not complete is `3408`, and a response
+body that the SDK cannot parse is `3410`.
+
+| HTTP status | Reason in the body                                      | Code   |
+| ----------- | ------------------------------------------------------- | ------ |
+| 400         | `API_KEY_INVALID`                                       | `3402` |
+| 400         | Another reason, or none                                 | `3406` |
+| 401         | ―                                                       | `3402` |
+| 402         | ―                                                       | `3403` |
+| 403         | None                                                    | `3405` |
+| 403         | `FREE_TIER_VERIFICATION_REQUIRED` or `BILLING_DISABLED` | `3403` |
+| 403         | Another reason                                          | `3402` |
+| 404         | ―                                                       | `3406` |
+| 429         | ―                                                       | `3404` |
+| Other       | ―                                                       | `3409` |
+
+In requests on December 11, 2026, only the response for an invalid key had a reason. Members-only and upcoming videos
+returned a 403 without a reason, so that response is `3405`. A media resolution that video does not support, a live
+video, and a range starting in the last second returned 400, and an unknown model returned 404. These are `3406`,
+because the same request fails again.
+
+See the [analysis handler](../../src/tools/analyzeVideo/handleAnalyzeVideo.ts),
+[range resolution](../../src/tools/analyzeVideo/resolveAnalysisRange.ts),
+[analyzer](../../src/gemini/createGeminiVideoAnalyzer.ts) and
+[error classification](../../src/gemini/classifyGeminiError.ts).
 
 ## Transports and shutdown
 

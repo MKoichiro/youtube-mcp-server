@@ -43,10 +43,6 @@ export const analyzeVideoInputSchemaSuite = {
         maximumFps: { label: 'largest fps', condition: 'fps is 24.' },
         lowResolution: { label: 'low resolution', condition: 'mediaResolution is low.' },
         mediumResolution: { label: 'medium resolution', condition: 'mediaResolution is medium.' },
-        ultraHighResolution: {
-          label: 'ultra high resolution',
-          condition: 'mediaResolution is ultra_high.',
-        },
       },
     },
     rejected: {
@@ -71,6 +67,10 @@ export const analyzeVideoInputSchemaSuite = {
         unknownResolution: {
           label: 'unknown resolution',
           condition: 'mediaResolution is the Gemini API enum name MEDIA_RESOLUTION_HIGH.',
+        },
+        ultraHighResolution: {
+          label: 'ultra high resolution',
+          condition: 'mediaResolution is ultra_high, which Gemini does not support for video.',
         },
         stringSeconds: { label: 'string seconds', condition: 'startSeconds is the string 600.' },
         nullOption: { label: 'null option', condition: 'fps is null.' },

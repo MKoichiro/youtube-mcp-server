@@ -17,7 +17,7 @@ export const handleAnalyzeVideoSuite = {
       title: 'sends and reports the requested fps and media resolution',
       condition: 'The input asks for 2 frames per second at high resolution.',
       expectedResult:
-        'The analyzer receives both values, the range ends at the 146 seconds that the limit allows, and the settings report both values.',
+        'The analyzer receives both values, the range ends at the 164 seconds that the limit allows, and the settings report both values.',
     },
     notConfigured: {
       id: 'unit.handleAnalyzeVideo.notConfigured',

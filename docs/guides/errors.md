@@ -2,8 +2,8 @@
 
 [日本語](./ja/errors.md)
 
-Use this guide to look up an error code returned by YouTube MCP Server v1.3.0 and find out how to recover.
-The comment and move tools add codes `2010`, `3013`, `3014`, `3236`, `3310`, and `3311`.
+Use this guide to look up an error code returned by YouTube MCP Server v1.4.0 and find out how to recover.
+In this version, `analyze-video` adds codes `2011` and `3401`–`3411` and returns `3005` again.
 For tool arguments and output examples, see the [tool reference](./tools.md).
 For installation, see the [README](../../README.md).
 For help connecting your Google account, see the [connection guide](./connections.md).
@@ -33,6 +33,7 @@ The MCP SDK rejects argument types and keys that do not match the input schema. 
 For example, a transcript request containing both `video` and `cursor` fails validation.
 Send only `video` for the first page or only `cursor` for the next page.
 The same validation rejects an addition with zero videos or more than ten before any write is sent.
+It also rejects `mediaResolution: "ultra_high"` for `analyze-video` before anything is sent to Gemini.
 
 ### Recovering a playlist write
 
@@ -73,25 +74,26 @@ Changes can take time to appear. Recheck if the results disagree.
 | 1001 | `YOUTUBE_API_KEY` is unset, empty, or contains only whitespace. | Set the API key in the environment your MCP client uses to start the server, then restart it. |
 | 1002 | An HTTP connection setting is invalid.                          | Check `HTTP_PORT`, `HTTP_ALLOWED_HOSTS`, and `HTTP_ALLOWED_ORIGINS`, then restart the server. |
 
-## Inputs and cursors (2001–2010)
+## Inputs and cursors (2001–2011)
 
 Codes `2001`–`2005` apply to one video in `get-video-info` or `add-videos-to-playlist`, and to the entire call in
-`get-video-transcript` and `list-comment-threads` with a `video` argument. A `list-playlist-items` search reports
-invalid `match` references in `inputErrors`.
+`get-video-transcript`, `analyze-video`, and `list-comment-threads` with a `video` argument.
+A `list-playlist-items` search reports invalid `match` references in `inputErrors`.
 A cursor is the `nextCursor` string returned on the previous page.
 
-| Code | Cause                                                                                                                          | What to do                                                                                                                       |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| 2001 | The input could not be recognized as a video ID or parsed as a URL.                                                            | Pass the original video URL or the 11-character video ID.                                                                        |
-| 2002 | The video URL uses an unsupported protocol.                                                                                    | Use an HTTP or HTTPS video URL.                                                                                                  |
-| 2003 | The video URL uses an unsupported host.                                                                                        | Use the YouTube video page or a supported short URL.                                                                             |
-| 2004 | The video URL uses a path that the host does not support or is missing the video ID.                                           | Copy the video page URL again or pass the video ID directly.                                                                     |
-| 2005 | The ID extracted from the URL has an invalid format.                                                                           | Check that it contains exactly 11 ASCII letters, digits, hyphens, or underscores.                                                |
-| 2006 | The transcript cursor has an invalid format or position.                                                                       | Pass the transcript page's `nextCursor` unchanged or start again with the original `video`.                                      |
-| 2007 | The playlist ID or playlist page URL has an invalid format.                                                                    | Use an ID from `list-my-playlists` or a URL of the form `https://www.youtube.com/playlist?list=ID`.                              |
-| 2008 | The playlist cursor is invalid, does not match the tool, channel, or Liked videos playlist, or contains a rejected page token. | For a Google-connected read, check the active channel. Start again with the first-page arguments for the same tool.              |
-| 2009 | The channel reference is not a supported channel ID, @handle or channel URL.                                                   | If you know only the display name, ask for the channel URL.                                                                      |
-| 2010 | The comment cursor is invalid, belongs to another tool or viewing channel, or contains a rejected page token.                  | Select the intended channel. Start the same comment tool with its first-page arguments. For later pages, pass only its `cursor`. |
+| Code | Cause                                                                                                                             | What to do                                                                                                                       |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 2001 | The input could not be recognized as a video ID or parsed as a URL.                                                               | Pass the original video URL or the 11-character video ID.                                                                        |
+| 2002 | The video URL uses an unsupported protocol.                                                                                       | Use an HTTP or HTTPS video URL.                                                                                                  |
+| 2003 | The video URL uses an unsupported host.                                                                                           | Use the YouTube video page or a supported short URL.                                                                             |
+| 2004 | The video URL uses a path that the host does not support or is missing the video ID.                                              | Copy the video page URL again or pass the video ID directly.                                                                     |
+| 2005 | The ID extracted from the URL has an invalid format.                                                                              | Check that it contains exactly 11 ASCII letters, digits, hyphens, or underscores.                                                |
+| 2006 | The transcript cursor has an invalid format or position.                                                                          | Pass the transcript page's `nextCursor` unchanged or start again with the original `video`.                                      |
+| 2007 | The playlist ID or playlist page URL has an invalid format.                                                                       | Use an ID from `list-my-playlists` or a URL of the form `https://www.youtube.com/playlist?list=ID`.                              |
+| 2008 | The playlist cursor is invalid, does not match the tool, channel, or Liked videos playlist, or contains a rejected page token.    | For a Google-connected read, check the active channel. Start again with the first-page arguments for the same tool.              |
+| 2009 | The channel reference is not a supported channel ID, @handle or channel URL.                                                      | If you know only the display name, ask for the channel URL.                                                                      |
+| 2010 | The comment cursor is invalid, belongs to another tool or viewing channel, or contains a rejected page token.                     | Select the intended channel. Start the same comment tool with its first-page arguments. For later pages, pass only its `cursor`. |
+| 2011 | For `analyze-video`, the start is not before the end of the video, or the end is not after the start. Nothing was sent to Gemini. | Choose `startSeconds` and `endSeconds` within the video length shown in the message.                                             |
 
 ## YouTube Data API (3001–3014)
 
@@ -100,22 +102,22 @@ It can also call YouTube to select a subtitle language or identify the channel d
 For the same HTTP status, the code depends on the operation and the reason YouTube returned.
 For a write, check the statuses before retrying. An uncertain outcome after sending a write uses `3304`.
 
-| Code | Cause                                                                                                                 | What to do                                                                                                                                                               |
-| ---- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 3001 | The API request timed out during communication or while reading a successful response body.                           | Check the connection, wait, and retry the same operation.                                                                                                                |
-| 3002 | The server could not complete the network request to the API.                                                         | Check the network connection from the server and retry.                                                                                                                  |
-| 3003 | The API returned an HTTP error that has no more specific code.                                                        | Check the HTTP status in the message and the operation that failed. A playlist read with channel authorization uses this code for HTTP 401. An API-key read uses `3008`. |
-| 3004 | The server could not read a successful HTTP response body or parse it as JSON.                                        | Retry. If the error persists, report the operation and code.                                                                                                             |
-| 3005 | Retired code for an unavailable video.                                                                                | When a successful API response omits a requested video, the corresponding entry has both `result` and `error` set to `null`.                                             |
-| 3006 | The API response has an invalid structure or inconsistent values.                                                     | If the code appears in the `error` for one video, you can use the results for the other inputs. If the entire call failed, retry and report the issue if it persists.    |
-| 3007 | The YouTube API quota has been exceeded.                                                                              | Check the quota for the affected Google Cloud project and retry when quota is available again.                                                                           |
-| 3008 | YouTube rejected authentication with the API key.                                                                     | Check the value of `YOUTUBE_API_KEY` on the server and confirm the key is valid.                                                                                         |
-| 3009 | The API denied access without a more specific classification, or the API configuration or permissions prevent access. | For the credentials used, check that the YouTube Data API is enabled and review any key restrictions or permissions.                                                     |
-| 3010 | The YouTube API returned HTTP 5xx.                                                                                    | Wait and retry.                                                                                                                                                          |
-| 3011 | YouTube rate-limited the requests.                                                                                    | Reduce the request rate and wait before retrying.                                                                                                                        |
-| 3012 | YouTube rejected the requested language code.                                                                         | For `get-video-info`, omit `globalOptions.language` or use a different supported language.                                                                               |
-| 3013 | YouTube reported that comments are disabled for the requested target.                                                 | Choose a target with comments enabled. A successful reply page with no visible replies returns `replies: []`. Follow `nextCursor` if present.                            |
-| 3014 | YouTube could not find the video, channel, or parent comment requested by a comment tool.                             | Check the target ID and its visibility to the selected channel. For replies, obtain the `parentCommentId` again from `list-comment-threads`.                             |
+| Code | Cause                                                                                                                 | What to do                                                                                                                                                                                                        |
+| ---- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3001 | The API request timed out during communication or while reading a successful response body.                           | Check the connection, wait, and retry the same operation.                                                                                                                                                         |
+| 3002 | The server could not complete the network request to the API.                                                         | Check the network connection from the server and retry.                                                                                                                                                           |
+| 3003 | The API returned an HTTP error that has no more specific code.                                                        | Check the HTTP status in the message and the operation that failed. A playlist read with channel authorization uses this code for HTTP 401. An API-key read uses `3008`.                                          |
+| 3004 | The server could not read a successful HTTP response body or parse it as JSON.                                        | Retry. If the error persists, report the operation and code.                                                                                                                                                      |
+| 3005 | For `analyze-video`, YouTube returned no information for the requested video. Nothing was sent to Gemini.             | Check the video ID or URL. The reason, such as a private or deleted video, cannot be determined. `get-video-info` does not return this code; the corresponding entry has both `result` and `error` set to `null`. |
+| 3006 | The API response has an invalid structure or inconsistent values.                                                     | If the code appears in the `error` for one video, you can use the results for the other inputs. If the entire call failed, retry and report the issue if it persists.                                             |
+| 3007 | The YouTube API quota has been exceeded.                                                                              | Check the quota for the affected Google Cloud project and retry when quota is available again.                                                                                                                    |
+| 3008 | YouTube rejected authentication with the API key.                                                                     | Check the value of `YOUTUBE_API_KEY` on the server and confirm the key is valid.                                                                                                                                  |
+| 3009 | The API denied access without a more specific classification, or the API configuration or permissions prevent access. | For the credentials used, check that the YouTube Data API is enabled and review any key restrictions or permissions.                                                                                              |
+| 3010 | The YouTube API returned HTTP 5xx.                                                                                    | Wait and retry.                                                                                                                                                                                                   |
+| 3011 | YouTube rate-limited the requests.                                                                                    | Reduce the request rate and wait before retrying.                                                                                                                                                                 |
+| 3012 | YouTube rejected the requested language code.                                                                         | For `get-video-info`, omit `globalOptions.language` or use a different supported language.                                                                                                                        |
+| 3013 | YouTube reported that comments are disabled for the requested target.                                                 | Choose a target with comments enabled. A successful reply page with no visible replies returns `replies: []`. Follow `nextCursor` if present.                                                                     |
+| 3014 | YouTube could not find the video, channel, or parent comment requested by a comment tool.                             | Check the target ID and its visibility to the selected channel. For replies, obtain the `parentCommentId` again from `list-comment-threads`.                                                                      |
 
 A YouTube HTTP 403 that identifies an exhausted quota maps to `3007`. A 403 that identifies a rate limit maps to `3011`.
 If YouTube denied access to a particular playlist, the code can be `3206`.
@@ -236,6 +238,30 @@ An error such as `3235` means the list could not be retrieved.
 For `3309`, adding a translation to a playlist with no original language set requires `originalLanguage`.
 Adding a new translation requires its `title`. If the translation becoming the original has no usable title,
 supply a `title` containing a non-whitespace character. Omit `targetLanguage` or set it to `originalLanguage`.
+
+## Video analysis (3401–3411)
+
+These codes report a failed `analyze-video` call.
+`3401` and `3411` are returned before any request is sent to Gemini.
+Gemini may charge for a call even after it times out (`3407`) or is canceled.
+For specifying the range and continuing, see the [tool reference](./tools.md#analyze-video).
+
+| Code | Cause                                                                                                                              | What to do                                                                                                                                                                                                   |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 3401 | The server has no Gemini API key (`YOUTUBE_MCP_GEMINI_API_KEY`).                                                                   | Set the key in the server's environment variables and restart the server. Other tools work without the key.                                                                                                  |
+| 3402 | Gemini rejected the key. The key is invalid or blocked.                                                                            | Check the value of `YOUTUBE_MCP_GEMINI_API_KEY`, and create a new key if it is invalid.                                                                                                                      |
+| 3403 | The Gemini usage limit or prepaid balance has been used up, or billing or free-tier verification is required.                      | Check the limits and billing status of the Google project that issued the key.                                                                                                                               |
+| 3404 | The Gemini request limit was exceeded. Per-minute and daily limits are not distinguished.                                          | Wait and try again. A daily limit can take several hours to reset.                                                                                                                                           |
+| 3405 | Gemini did not accept the video. Gemini accepts only public videos and may reject unlisted, private, members-only, or live videos. | Specify a public video. If every video fails, check the key and its billing status.                                                                                                                          |
+| 3406 | Gemini rejected the request. The same request fails again.                                                                         | If the range starts in the last few seconds of the video, start earlier. Otherwise, check that `YOUTUBE_MCP_GEMINI_MODEL` names an available model that accepts video, or unset it to use the default model. |
+| 3407 | Gemini did not answer within 50 seconds.                                                                                           | Narrow the range, or lower `fps` or `mediaResolution`, then try again.                                                                                                                                       |
+| 3408 | The request to Gemini could not be completed.                                                                                      | Check the server's network connection and try again later.                                                                                                                                                   |
+| 3409 | Gemini did not complete the analysis, for example with HTTP 5xx or another failure without a specific code.                        | Try again later.                                                                                                                                                                                             |
+| 3410 | Gemini returned a response in an unexpected format.                                                                                | Try again.                                                                                                                                                                                                   |
+| 3411 | YouTube did not report the video length, so the analysis range cannot be determined.                                               | For a live or upcoming stream, try again after it ends.                                                                                                                                                      |
+
+YouTube can report a video 1 second longer than the player shows.
+Gemini rejects a range that starts in that last second, so the call returns `3406`.
 
 ## Server, MCP, and HTTP failures (9001–9003)
 

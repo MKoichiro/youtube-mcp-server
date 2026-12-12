@@ -378,24 +378,18 @@ describe('Application error parameter types', () => {
     expectTypeOf<AppErrorOptions<'INPUT_INVALID_ANALYSIS_RANGE'>>().toEqualTypeOf<
       { readonly cause?: unknown } & { readonly params: { readonly durationSeconds: number } }
     >()
-    expectTypeOf<AppErrorOptions<'GEMINI_RESPONSE_BLOCKED'>>().toEqualTypeOf<
-      { readonly cause?: unknown } & { readonly params: { readonly reason: string } }
-    >()
     expectTypeOf<AppErrorOptions<'GEMINI_TIMEOUT'>>().toEqualTypeOf<
       { readonly cause?: unknown } & { readonly params: { readonly timeoutMs: number } }
     >()
 
     type ValidArgs =
       | ['INPUT_INVALID_ANALYSIS_RANGE', { params: { durationSeconds: number } }]
-      | ['GEMINI_RESPONSE_BLOCKED', { params: { reason: string } }]
       | ['GEMINI_TIMEOUT', { params: { timeoutMs: number }; cause: unknown }]
 
     type InvalidArgs =
       | ['INPUT_INVALID_ANALYSIS_RANGE']
       | ['INPUT_INVALID_ANALYSIS_RANGE', { params: Record<string, never> }]
       | ['INPUT_INVALID_ANALYSIS_RANGE', { params: { durationSeconds: null } }]
-      | ['GEMINI_RESPONSE_BLOCKED']
-      | ['GEMINI_RESPONSE_BLOCKED', { params: { reason: undefined } }]
       | ['GEMINI_TIMEOUT', { cause: unknown }]
       | ['GEMINI_TIMEOUT', { params: { timeoutMs: string } }]
 
@@ -412,6 +406,7 @@ describe('Application error parameter types', () => {
       | 'GEMINI_QUOTA_EXCEEDED'
       | 'GEMINI_RATE_LIMITED'
       | 'GEMINI_VIDEO_REJECTED'
+      | 'GEMINI_REQUEST_REJECTED'
       | 'GEMINI_NETWORK_ERROR'
       | 'GEMINI_API_ERROR'
       | 'GEMINI_RESPONSE_INVALID'

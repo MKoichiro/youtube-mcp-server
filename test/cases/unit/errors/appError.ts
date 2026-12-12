@@ -956,7 +956,8 @@ export const appErrorSuite = {
         },
         rateLimited: {
           label: 'Gemini rate limit',
-          condition: 'Gemini rejects the request because of its request rate.',
+          condition:
+            'Gemini rejects the request because of a request limit, such as a daily limit.',
           expectedResult:
             'The error has code 3404, level warn, and the public message for this condition.',
         },
@@ -966,11 +967,12 @@ export const appErrorSuite = {
           expectedResult:
             'The error has code 3405, level info, and the public message for this condition.',
         },
-        responseBlocked: {
-          label: 'answer stopped by Gemini',
-          condition: 'Gemini stops the answer with the stop reason SAFETY.',
+        requestRejected: {
+          label: 'request rejected by Gemini',
+          condition:
+            'Gemini rejects a request that would fail again unchanged, such as one for an unknown model.',
           expectedResult:
-            'The error has code 3406, level info, and a message that includes the stop reason.',
+            'The error has code 3406, level error, and the public message for this condition.',
         },
         timeout: {
           label: 'analysis timeout',

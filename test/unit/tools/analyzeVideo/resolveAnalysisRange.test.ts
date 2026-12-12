@@ -64,16 +64,43 @@ describe('resolveAnalysisRange', () => {
   it.each(
     caseRows(cases.tokenLimit, {
       low: { input: { mediaResolution: 'low' }, endSeconds: 900 },
-      high: { input: { mediaResolution: 'high' }, endSeconds: 280 },
-      threeFps: { input: { fps: 3 }, endSeconds: 363 },
-      halfFps: { input: { fps: 0.5 }, endSeconds: 1_425 },
-      maximumSettings: { input: { fps: 24, mediaResolution: 'ultra_high' }, endSeconds: 3 },
+      high: { input: { mediaResolution: 'high' }, endSeconds: 311 },
+      threeFps: { input: { fps: 3 }, endSeconds: 376 },
+      halfFps: { input: { fps: 0.5 }, endSeconds: 1_379 },
+      maximumSettings: { input: { fps: 24, mediaResolution: 'high' }, endSeconds: 14 },
     } satisfies Record<
       string,
       { readonly input: AnalysisRangeInput; readonly endSeconds: number }
     >),
   )('$name', ({ data: { input, endSeconds } }) => {
     expect(resolveAnalysisRange(input, 3_600)).toEqual(success({ startSeconds: 0, endSeconds }))
+  })
+
+  it.each(
+    caseRows(cases.shortRemainder, {
+      remainderUnderMinimum: {
+        input: { startSeconds: 2_700 },
+        durationSeconds: 3_601,
+        expected: { startSeconds: 2_700, endSeconds: 3_601 },
+      },
+      remainderAtMinimum: {
+        input: { startSeconds: 2_700 },
+        durationSeconds: 3_602,
+        expected: { startSeconds: 2_700, endSeconds: 3_600 },
+      },
+      requestedEndUnderMinimum: {
+        input: { startSeconds: 0, endSeconds: 901.5 },
+        durationSeconds: 3_600,
+        expected: { startSeconds: 0, endSeconds: 901.5 },
+      },
+      maximumSettingsNearEnd: {
+        input: { startSeconds: 39, fps: 24, mediaResolution: 'high' },
+        durationSeconds: 54,
+        expected: { startSeconds: 39, endSeconds: 54 },
+      },
+    } satisfies Record<string, RangeRow>),
+  )('$name', ({ data: { input, durationSeconds, expected } }) => {
+    expect(resolveAnalysisRange(input, durationSeconds)).toEqual(success(expected))
   })
 
   it.each(

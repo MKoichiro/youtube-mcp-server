@@ -9,25 +9,35 @@ playlists. For example, ask your client to pick two videos from your study playl
 water temperature. The client can use the video IDs from the playlist to look up details and quote existing captions
 with timestamps.
 
-Version 1.3.0 provides the following 14 tools. For example, if your playlist contains a video twice,
-you can ask the client to remove the second entry and keep the first.
+## Features
 
-| Task                                                               | Tool                          | Google access                                                   |
-| ------------------------------------------------------------------ | ----------------------------- | --------------------------------------------------------------- |
-| Look up a public video's title, description, or duration           | `get-video-info`              | No login                                                        |
-| Read existing captions with timestamps                             | `get-video-transcript`        | No login                                                        |
-| Read published top-level comments on a video or channel            | `list-comment-threads`        | `youtube.force-ssl` for the viewing channel                     |
-| Read published replies to a parent comment                         | `list-comment-replies`        | `youtube.force-ssl` for the viewing channel                     |
-| Find a channel's public playlists                                  | `list-channel-playlists`      | No login                                                        |
-| Find playlists your channel owns, including private playlists      | `list-my-playlists`           | Read                                                            |
-| Read playlist entries in order or find every occurrence of a video | `list-playlist-items`         | No login with API-key access, read access for private playlists |
-| List your Liked videos                                             | `list-my-liked-videos`        | Read                                                            |
-| Create a playlist on your channel                                  | `create-playlist`             | Write                                                           |
-| Add videos to your playlist or Liked videos                        | `add-videos-to-playlist`      | Write                                                           |
-| Move a selected entry within a manually ordered playlist you own   | `move-playlist-item`          | `youtube.force-ssl` for the owning channel                      |
-| Remove selected entries from a playlist you created                | `remove-videos-from-playlist` | Write                                                           |
-| Edit a playlist's original text, translations, or visibility       | `update-playlist`             | Write                                                           |
-| Delete a playlist you created                                      | `delete-playlist`             | Write                                                           |
+Version 1.4.0 provides 15 of the tools in the following table. It adds `analyze-video`, which uses Gemini to
+analyze what a public video shows and sounds like.
+For example, if your playlist contains a video twice, you can ask the client to remove the second entry and keep the
+first. Rows with "―" for the tool and version are features that are not built yet (see [Support](#support)).
+
+| Task                                                                                 | Tool                          | Google access                                                   | Since                                                           |
+| ------------------------------------------------------------------------------------ | ----------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------- |
+| Look up a public video's title, description, or duration                             | `get-video-info`              | No login                                                        | v1.0.0                                                          |
+| Read existing captions with timestamps                                               | `get-video-transcript`        | No login                                                        | v1.0.0                                                          |
+| Ask Gemini about what a public video shows or sounds like                            | `analyze-video`               | No login. Requires a Gemini API key                             | v1.4.0                                                          |
+| Read published top-level comments on a video or channel                              | `list-comment-threads`        | `youtube.force-ssl` for the viewing channel                     | v1.3.0                                                          |
+| Read published replies to a parent comment                                           | `list-comment-replies`        | `youtube.force-ssl` for the viewing channel                     | v1.3.0                                                          |
+| Find a channel's public playlists                                                    | `list-channel-playlists`      | No login                                                        | v1.2.0                                                          |
+| Find playlists your channel owns, including private playlists                        | `list-my-playlists`           | Read                                                            | v1.0.0                                                          |
+| Read playlist entries in order or find every occurrence of a video                   | `list-playlist-items`         | No login with API-key access, read access for private playlists | v1.0.0. Reading without login since v1.1.0, search since v1.2.0 |
+| List your Liked videos                                                               | `list-my-liked-videos`        | Read                                                            | v1.1.0                                                          |
+| Create a playlist on your channel                                                    | `create-playlist`             | Write                                                           | v1.1.0                                                          |
+| Add videos to your playlist or Liked videos                                          | `add-videos-to-playlist`      | Write                                                           | v1.1.0                                                          |
+| Move a selected entry within a manually ordered playlist you own                     | `move-playlist-item`          | `youtube.force-ssl` for the owning channel                      | v1.3.0                                                          |
+| Remove selected entries from a playlist you created                                  | `remove-videos-from-playlist` | Write                                                           | v1.2.0                                                          |
+| Edit a playlist's original text, translations, or visibility                         | `update-playlist`             | Write                                                           | v1.2.0                                                          |
+| Delete a playlist you created                                                        | `delete-playlist`             | Write                                                           | v1.2.0                                                          |
+| Post a comment on a video or reply to a comment                                      | ―                             | ―                                                               | ―                                                               |
+| Upload a local video to your YouTube channel                                         | ―                             | ―                                                               | ―                                                               |
+| List public playlists from other creators that you’ve saved to your YouTube library  | ―                             | ―                                                               | ―                                                               |
+| Save other creators’ public playlists to your YouTube library or remove them from it | ―                             | ―                                                               | ―                                                               |
+| Connect your Google account to the server in fewer steps                             | ―                             | ―                                                               | ―                                                               |
 
 To read comments (including on public videos) or move a playlist entry, grant YouTube read and write access
 (`youtube.force-ssl`) for the selected channel.
@@ -43,6 +53,11 @@ To read comments (including on public videos) or move a playlist entry, grant Yo
 For input and output examples, see [parent comments][parent-comments], [replies][comment-replies],
 and [playlist item moves][playlist-item-moves]. For setup and troubleshooting, see [Google access][github-connections]
 and [error recovery][github-errors].
+
+### Support
+
+If you find YouTube MCP Server useful, you can [support its development on Ko-fi](https://ko-fi.com/birdatnemo).
+With enough support, I'd like to explore the features marked "―" in the table.
 
 ## Connect an MCP client with npx
 
@@ -134,6 +149,42 @@ When the terminal shows the channel ID, registration is complete.
 In the same MCP connection, call `list-my-playlists` with `{}`. The `playlists` array lists the active channel's
 playlists and is empty if the channel owns none.
 Pass a returned `playlistId` as the `playlist` argument to `list-playlist-items` to read its videos in order.
+
+## Analyze video frames and audio (optional)
+
+`analyze-video` sends a range of a public video and your question to Gemini, and returns the answer with timestamped
+scenes that support it. Use it for questions that need the picture, such as a diagram shown in a lecture or the steps
+in a screen demo. For questions that the speech or the video details can answer, use `get-video-transcript` or
+`get-video-info`, which cost nothing on Gemini.
+
+To use it, create a Gemini API key in Google AI Studio and set it in the server's environment, like the YouTube API
+key.
+
+| Environment variable         | When to set it         | Meaning                                                                                                                     |
+| ---------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `YOUTUBE_MCP_GEMINI_API_KEY` | To use `analyze-video` | Gemini API key. Without it, the server still starts and only `analyze-video` returns error `3401`.                          |
+| `YOUTUBE_MCP_GEMINI_MODEL`   | Optional               | Model to use. Defaults to `gemini-4-hydrogen`. To favor cost or response time, set a model such as `gemini-3.5-flash-lite`. |
+
+One call analyzes a limited length: 900 seconds with the default settings. For a longer video, pass the returned
+`analyzedRange.endSeconds` as the next `startSeconds` to continue. For input and output examples, see the
+[tool reference](docs/guides/tools.md#analyze-video). For failures, see [error recovery](docs/guides/errors.md).
+
+### Cost and limits
+
+- Gemini bills the account of the user who created the key.
+- Content sent with a free-tier key, such as the video URL and range and the question, is used to improve Google's
+  products. Content sent with a paid-tier key is not, according to the [Gemini API pricing page][gemini-pricing] as
+  checked on December 8, 2026.
+- A call can still be charged after it times out (`3407`) or is canceled.
+- Analyzing 900 seconds with the default settings used about 95,000 input tokens in measurements on December 11, 2026.
+  At the price on the check date ($1.50 per million input tokens for `gemini-4-hydrogen`), the input alone costs about
+  $0.14 per call. The answer is charged as output too, and the input price of `gemini-3.5-flash-lite` is one fifth of
+  that of `gemini-4-hydrogen`.
+- Continuing a long video without pausing between calls can reach the per-minute request limit and return `3404`.
+  Wait about a minute and call again. On the free tier, `gemini-4-hydrogen` was also limited to 20 requests a day
+  (December 11, 2026).
+
+[gemini-pricing]: https://ai.google.dev/gemini-api/docs/pricing
 
 ## User guides
 
@@ -281,45 +332,6 @@ The table links to the v1.3.0 developer guides. The [v1.0.0 developer guides][de
 [dependencies]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/development/dependencies.md
 [logging]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/development/logging.md
 [dev-guides-v1-0]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs
-
-## Support
-
-If you find YouTube MCP Server useful, you can [support its development on Ko-fi](https://ko-fi.com/birdatnemo).
-
-**Available in v1.0.0**
-
-- [x] Look up a public video's title, description, and duration.
-- [x] Read a public video's existing captions with timestamps.
-- [x] List your playlists, including private ones.
-- [x] Connect your Google account to read the videos in a playlist in order.
-
-**Added in v1.1.0**
-
-- [x] Read public playlists without connecting a Google account.
-- [x] List your liked videos.
-- [x] Create a playlist on your channel.
-- [x] Add videos to one of your playlists or to Liked videos.
-
-**Added in v1.2.0**
-
-- [x] List a channel’s public playlists by ID, handle, or channel URL.
-- [x] Edit the title, description, or visibility of your playlists.
-- [x] Remove selected entries from a playlist, including a single occurrence of a repeated video.
-- [x] Delete a playlist you created.
-
-**Added in v1.3.0**
-
-- [x] Read published top-level comments on a video or across a channel.
-- [x] Read the published replies to a selected parent comment.
-- [x] Move a specific entry within a manually ordered playlist you own.
-
-**Features I’d like to explore with enough support**
-
-- [ ] Upload a local video to your YouTube channel.
-- [ ] Ask questions about what's on screen in public videos, such as a diagram in a lecture or the steps in a demo.
-- [ ] List public playlists from other creators that you’ve saved to your YouTube library.
-- [ ] Save other creators’ public playlists to your YouTube library or remove them from it.
-- [ ] Connect your Google account to the server in fewer steps.
 
 ## License
 

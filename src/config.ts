@@ -27,9 +27,12 @@ export const DEFAULT_HTTP_CONFIG = {
  * Gemini model used when YOUTUBE_MCP_GEMINI_MODEL is unset, empty, or only whitespace.
  *
  * @remarks
- * This value is provisional until measurements with the implemented video analysis confirm it.
+ * Chosen from measurements on 2026-12-11. gemini-4-hydrogen read small text on the screen that
+ * gemini-3.5-flash-lite misread even at high resolution, at five times the input price and about
+ * twice the response time. The token estimates and limits in
+ * src/tools/analyzeVideo/analysisLimits.ts follow this model.
  */
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
+export const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen'
 
 /** Gemini settings for video analysis. They exist only when a Gemini API key is configured. */
 export interface GeminiConfig {

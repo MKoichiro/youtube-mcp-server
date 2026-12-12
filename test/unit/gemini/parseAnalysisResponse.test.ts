@@ -9,7 +9,10 @@ import { parseAnalysisResponseSuite } from '#test/cases/unit/gemini/parseAnalysi
 import { expectFailureResult } from '#test/helpers/resultAssertions'
 
 const cases = parseAnalysisResponseSuite.cases
-const scene = { startSeconds: 687, endSeconds: 690, description: 'The speaker starts a new topic.' }
+const description = 'The speaker starts a new topic.'
+// A scene as Gemini returns it, and the same scene after parsing.
+const scene = { startTime: '11:27', endTime: '11:30', description }
+const parsedScene = { startSeconds: 687, endSeconds: 690, description }
 const validAnswer = { answer: 'The topic starts at about 11:27.', evidence: [scene] }
 
 /**
@@ -46,17 +49,43 @@ const expectGeminiFailure = (
 describe('parseAnalysisResponse', () => {
   it.each(
     caseRows(cases.answer, {
-      evidenceAsGiven: {
-        answer: 'The topic starts at about 11:23.',
+      minutesSeconds: { evidence: [scene], expected: [parsedScene] },
+      hoursMinutesSeconds: {
+        evidence: [{ startTime: '1:02:15', endTime: '1:02:40', description }],
+        expected: [{ startSeconds: 3735, endSeconds: 3760, description }],
+      },
+      lenientFirstField: {
+        evidence: [{ startTime: '09:40', endTime: '75:10', description }],
+        expected: [{ startSeconds: 580, endSeconds: 4510, description }],
+      },
+      oneDigitFields: {
         evidence: [
+          { startTime: '9:39', endTime: '10:5', description },
+          { startTime: '1:2:5', endTime: '1:2:15', description },
+        ],
+        expected: [
+          { startSeconds: 579, endSeconds: 605, description },
+          { startSeconds: 3725, endSeconds: 3735, description },
+        ],
+      },
+      evidenceAsGiven: {
+        evidence: [
+          { startTime: '18:43', endTime: '18:49', description: 'The slide changes.' },
+          { startTime: '0:00', endTime: '0:00', description: 'The title appears.' },
+        ],
+        expected: [
           { startSeconds: 1123, endSeconds: 1129, description: 'The slide changes.' },
           { startSeconds: 0, endSeconds: 0, description: 'The title appears.' },
         ],
       },
-      noEvidence: { answer: 'The video does not show a diagram.', evidence: [] },
+      noEvidence: { evidence: [], expected: [] },
     }),
-  )('$name', ({ data }) => {
-    expect(parseCompleted(data)).toStrictEqual({ ok: true, data })
+  )('$name', ({ data: { evidence, expected } }) => {
+    const answer = 'The topic starts at about 11:27.'
+    expect(parseCompleted({ answer, evidence })).toStrictEqual({
+      ok: true,
+      data: { answer, evidence: expected },
+    })
   })
 
   it(caseTitle(cases.unknownKeys), () => {
@@ -65,7 +94,10 @@ describe('parseAnalysisResponse', () => {
       confidence: 'high',
       evidence: [{ ...scene, frame: 12 }],
     })
-    expect(result).toStrictEqual({ ok: true, data: validAnswer })
+    expect(result).toStrictEqual({
+      ok: true,
+      data: { answer: validAnswer.answer, evidence: [parsedScene] },
+    })
   })
 
   it.each(
@@ -97,17 +129,47 @@ describe('parseAnalysisResponse', () => {
 
   it.each(
     caseRows(cases.invalidAnswer, {
-      negativeSeconds: { ...validAnswer, evidence: [scene, { ...scene, startSeconds: -1 }] },
+      secondsOnly: { ...validAnswer, evidence: [scene, { ...scene, startTime: '940' }] },
+      threeDigitSeconds: { ...validAnswer, evidence: [scene, { ...scene, startTime: '9:040' }] },
+      secondsOver59: { ...validAnswer, evidence: [scene, { ...scene, startTime: '9:60' }] },
+      minutesOver59WithHours: {
+        ...validAnswer,
+        evidence: [scene, { ...scene, startTime: '1:60:00' }],
+      },
+      fractionalSeconds: { ...validAnswer, evidence: [scene, { ...scene, startTime: '9:40.5' }] },
+      negativeTime: { ...validAnswer, evidence: [scene, { ...scene, startTime: '-0:01' }] },
+      unsafeSeconds: {
+        ...validAnswer,
+        evidence: [scene, { ...scene, startTime: '9007199254740992:00' }],
+      },
       startAfterEnd: {
         ...validAnswer,
-        evidence: [scene, { ...scene, startSeconds: 800, endSeconds: 700 }],
+        evidence: [scene, { ...scene, startTime: '13:20', endTime: '11:40' }],
       },
       missingKey: { answer: validAnswer.answer },
-      wrongType: { ...validAnswer, evidence: [scene, { ...scene, startSeconds: '1:30' }] },
+      wrongType: { ...validAnswer, evidence: [scene, { ...scene, startTime: 580 }] },
     }),
   )('$name', ({ data }) => {
     const error = expectGeminiFailure(parseCompleted(data), 'GEMINI_RESPONSE_INVALID', 3410)
     expect(error.cause).toBeInstanceOf(ZodError)
+  })
+
+  it.each(
+    caseRows(cases.invalidTimeIssues, {
+      invalidFormat: {
+        times: { startTime: '13:20', endTime: '9:60' },
+        issue: { code: 'invalid_format', path: ['evidence', 0, 'endTime'] },
+      },
+      unsafeSeconds: {
+        times: { startTime: '9007199254740992:00', endTime: '11:30' },
+        issue: { code: 'too_big', path: ['evidence', 0, 'startTime'] },
+      },
+    }),
+  )('$name', ({ data: { times, issue } }) => {
+    const result = parseCompleted({ ...validAnswer, evidence: [{ ...times, description }] })
+    const { cause } = expectGeminiFailure(result, 'GEMINI_RESPONSE_INVALID', 3410)
+    assert(cause instanceof ZodError, 'Expected a ZodError cause')
+    expect(cause.issues.map(({ code, path }) => ({ code, path }))).toStrictEqual([issue])
   })
 
   it(caseTitle(cases.unexpectedException), () => {

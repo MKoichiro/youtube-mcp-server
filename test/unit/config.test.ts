@@ -16,7 +16,7 @@ const defaultHttp = {
   allowedHostnames: ['localhost', '127.0.0.1', '[::1]'],
   allowedOriginHostnames: ['localhost', '127.0.0.1', '[::1]'],
 }
-const defaultGeminiModel = 'gemini-3.5-flash-lite'
+const defaultGeminiModel = 'gemini-4-hydrogen'
 
 /**
  * Runs the configuration reader for the transport under test.

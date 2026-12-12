@@ -62,6 +62,41 @@ For example, if 2 of 10 segments have unreadable timestamps, `variables.affected
 If the server can return a page from that transcript, `tool.completed` records `outcome` as `success`.
 Cleanup can continue after the response, so `transcript.cleanup.unconfirmed` can appear after `tool.completed`.
 
+### Video analysis
+
+When `analyze-video` sends a request to Gemini, the records with the same `logContextId` include the following events.
+A call that ends before reaching Gemini, such as with `3401`, `2011`, `3005`, or `3411`, has none of them.
+
+| Event                       | Level   | How to read it                                                                                                                                                                                        |
+| --------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gemini.analysis.started`   | `debug` | The request to Gemini is being sent.                                                                                                                                                                  |
+| `gemini.analysis.completed` | `info`  | The request ended. `outcome` is `success`, `failure`, or `cancelled`, and `durationMs` is the duration of the Gemini request. When a response arrived, `variables` holds its status and token counts. |
+
+When a response arrived, `variables` has the following fields. A value that the response omits or that is invalid is
+left out together with its field.
+
+| Field                   | Meaning                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| `interactionStatus`     | Status of the response, such as `completed`. `unrecognized` unless it is a short lowercase identifier. |
+| `totalInputTokens`      | Input tokens, including the video and the text.                                                        |
+| `inputTokensByModality` | Array of input tokens per modality, such as `video` or `text`.                                         |
+| `totalOutputTokens`     | Tokens in the answer.                                                                                  |
+| `totalThoughtTokens`    | Tokens that the model used for thinking.                                                               |
+| `totalCachedTokens`     | Input tokens read from the cache.                                                                      |
+| `totalToolUseTokens`    | Tokens used by tools.                                                                                  |
+
+Gemini may charge for a response whose answer fails validation, or one that arrives just after cancellation.
+So when a response arrives, the token counts are logged even if `outcome` is `failure` or `cancelled`.
+The key, the request body with the question, and the response body with the answer are not logged.
+
+When the 50-second time limit is reached, `tool.completed` records the failure with code `3407`, and
+`gemini.analysis.completed` has `outcome: cancelled`. When the client cancels, both events have `outcome: cancelled`.
+
+When a Gemini API key is set and the environment variable `GOOGLE_GENAI_DEBUG` is set too, the server removes the
+variable at startup and logs
+`gemini.sdk_debug.ignored` at `warn`. The SDK's debug output writes the request headers, including the key, and the
+request body to stdout.
+
 ## Error records
 
 The `error` field in a failure record contains the application's error type name, numeric code, public message,
@@ -75,19 +110,19 @@ For all failure classifications, it omits the cause's `message`, `stack`, and ot
 
 The log call site and the error creation site have separate fields.
 
-| Field                                         | Meaning and when it appears                                                                                                                                   |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `event`, `msg`                                | Event identifier and formatted log message.                                                                                                                   |
-| `logContextId`, `toolName`                    | Per-call UUID and tool name. Included during a tool call.                                                                                                     |
-| `outcome`, `durationMs`                       | Success, failure, or cancellation and duration in milliseconds. Included on completion of a tool call, YouTube API request, or transcript retrieval stage.    |
-| `reason`, `exitCode`                          | Shutdown reason and exit code. Included on `server.stopping` and for invalid startup arguments.                                                               |
-| `source.file`, `source.line`, `source.column` | File containing the call to a `logger` method and its one-based line and column. If the location is unavailable, the logger omits the entire `source` object. |
-| `source.function`                             | Name of the function that called the `logger` method, or an empty string when unknown.                                                                        |
-| `stack`                                       | Call stack when the `logger` method was called.                                                                                                               |
-| `error.name`, `error.code`, `error.message`   | Application error type name, numeric code, and public message. Included when recording an error.                                                              |
-| `error.stack`                                 | Call stack when the error was created. Omitted if unavailable.                                                                                                |
-| `error.externalCause`                         | Summary of the cause. Only included if the error retains the cause.                                                                                           |
-| `variables`                                   | Values used to format the log message or explain an error.                                                                                                    |
+| Field                                         | Meaning and when it appears                                                                                                                                                         |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `event`, `msg`                                | Event identifier and formatted log message.                                                                                                                                         |
+| `logContextId`, `toolName`                    | Per-call UUID and tool name. Included during a tool call.                                                                                                                           |
+| `outcome`, `durationMs`                       | Success, failure, or cancellation and duration in milliseconds. Included on completion of a tool call, YouTube API request, transcript retrieval stage, or Gemini analysis request. |
+| `reason`, `exitCode`                          | Shutdown reason and exit code. Included on `server.stopping` and for invalid startup arguments.                                                                                     |
+| `source.file`, `source.line`, `source.column` | File containing the call to a `logger` method and its one-based line and column. If the location is unavailable, the logger omits the entire `source` object.                       |
+| `source.function`                             | Name of the function that called the `logger` method, or an empty string when unknown.                                                                                              |
+| `stack`                                       | Call stack when the `logger` method was called.                                                                                                                                     |
+| `error.name`, `error.code`, `error.message`   | Application error type name, numeric code, and public message. Included when recording an error.                                                                                    |
+| `error.stack`                                 | Call stack when the error was created. Omitted if unavailable.                                                                                                                      |
+| `error.externalCause`                         | Summary of the cause. Only included if the error retains the cause.                                                                                                                 |
+| `variables`                                   | Values used to format the log message or explain an error.                                                                                                                          |
 
 `source.file` is an absolute path or a file URL in the runtime environment. When source maps are available,
 the logger maps source locations back to the original TypeScript. Starting the compiled application with
@@ -96,8 +131,9 @@ include this option.
 
 ## Redaction
 
-On initialization, the logger reads `YOUTUBE_API_KEY` and trims surrounding whitespace. If the trimmed key
-is nonempty, the logger replaces every exact occurrence of it in output JSON string values with `[Redacted]`.
+On initialization, the logger reads `YOUTUBE_API_KEY` and `YOUTUBE_MCP_GEMINI_API_KEY` and trims surrounding
+whitespace. If a trimmed key is nonempty, the logger replaces every exact occurrence of it in output JSON string values
+with `[Redacted]`.
 Property names, encoded forms of the key, and other secrets are outside the scope of redaction.
 Pass only information suitable for disclosure to the logger.
 

@@ -209,10 +209,7 @@ export type ErrorParams = {
   GEMINI_QUOTA_EXCEEDED: undefined
   GEMINI_RATE_LIMITED: undefined
   GEMINI_VIDEO_REJECTED: undefined
-  GEMINI_RESPONSE_BLOCKED: {
-    // Pass only the stop reason value from the response. Response text may contain user content.
-    readonly reason: string
-  }
+  GEMINI_REQUEST_REJECTED: undefined
   GEMINI_TIMEOUT: {
     readonly timeoutMs: number
   }
@@ -849,19 +846,25 @@ export const errorConfigs = {
   GEMINI_RATE_LIMITED: {
     code: 3404,
     level: 'warn',
-    message: 'The Gemini API request rate limit has been exceeded. Wait before trying again.',
+    message:
+      'The Gemini API request limit has been exceeded. Wait before trying again. ' +
+      'A daily limit can take several hours to reset.',
   },
   GEMINI_VIDEO_REJECTED: {
     code: 3405,
     level: 'info',
     message:
-      'Gemini could not use this video. Gemini accepts only public YouTube videos and may reject unlisted, private, members-only, or live videos.',
+      'Gemini could not use this video. Gemini accepts only public YouTube videos and may reject unlisted, private, members-only, or live videos. ' +
+      'If every video fails with this error, check the API key and the billing status of its Google project.',
   },
-  GEMINI_RESPONSE_BLOCKED: {
+  GEMINI_REQUEST_REJECTED: {
     code: 3406,
-    level: 'info',
+    level: 'error',
     message:
-      'Gemini stopped the answer ({reason}). Rephrase the question or choose a different range.',
+      'Gemini rejected the analysis request. ' +
+      'If the range starts in the last few seconds of the video, start earlier: the video can end before the length that YouTube reports. ' +
+      'Otherwise, check that YOUTUBE_MCP_GEMINI_MODEL names an available model that accepts video, or unset it to use the default model. ' +
+      'The same request will fail again without changes.',
   },
   GEMINI_TIMEOUT: {
     code: 3407,

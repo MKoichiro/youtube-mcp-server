@@ -145,13 +145,13 @@ describe('handleAnalyzeVideo', () => {
     expect(result).toMatchObject({
       ok: true,
       data: {
-        analyzedRange: { startSeconds: 0, endSeconds: 146 },
+        analyzedRange: { startSeconds: 0, endSeconds: 164 },
         settings: { fps: 2, mediaResolution: 'high', model },
       },
     })
     expect(analyze.mock.calls[0]?.[0]).toStrictEqual({
       videoId,
-      range: { startSeconds: 0, endSeconds: 146 },
+      range: { startSeconds: 0, endSeconds: 164 },
       fps: 2,
       mediaResolution: 'high',
       question,

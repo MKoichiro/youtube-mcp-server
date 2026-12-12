@@ -6,6 +6,7 @@ import {
   AUDIO_TOKENS_PER_SECOND,
   DEFAULT_ESTIMATE_FPS,
   MAX_ANALYSIS_TOKENS,
+  MIN_REMAINING_SECONDS,
   TOKENS_PER_FRAME,
 } from './analysisLimits.ts'
 
@@ -44,9 +45,11 @@ const calculateMaxAnalysisSeconds = (
  * Resolves the range of the video to send to Gemini.
  *
  * @remarks
- * The start defaults to 0. The end is the smallest of the requested end (the video length when
- * omitted), the video length, and the start plus the longest range that the token limit allows.
- * Fractional seconds are kept as given.
+ * The start defaults to 0. The end is the smaller of the requested end (the video length when
+ * omitted) and the video length, cut to the start plus the longest range that the token limit
+ * allows. When the cut would leave less than MIN_REMAINING_SECONDS of the requested range, the
+ * range ends at the requested end instead, so that a following request never starts in the last
+ * seconds of the range. Fractional seconds are kept as given.
  *
  * @param input - Requested range and sampling settings.
  * @param durationSeconds - Video length in seconds. Never null: the handler returns error 3411
@@ -62,12 +65,11 @@ export const resolveAnalysisRange = (
     return failure(EN.INPUT_INVALID_ANALYSIS_RANGE, { params: { durationSeconds } })
   }
 
+  const requestedEnd = Math.min(endSeconds ?? durationSeconds, durationSeconds)
+  const limitEnd = startSeconds + calculateMaxAnalysisSeconds(fps, mediaResolution)
   return success({
     startSeconds,
-    endSeconds: Math.min(
-      endSeconds ?? durationSeconds,
-      durationSeconds,
-      startSeconds + calculateMaxAnalysisSeconds(fps, mediaResolution),
-    ),
+    // Leave no part shorter than MIN_REMAINING_SECONDS for a following request.
+    endSeconds: requestedEnd - limitEnd < MIN_REMAINING_SECONDS ? requestedEnd : limitEnd,
   })
 }

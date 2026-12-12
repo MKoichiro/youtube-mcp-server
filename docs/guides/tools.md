@@ -2,9 +2,10 @@
 
 [日本語](./ja/tools.md) · [Setup](../../README.md)
 
-YouTube MCP Server v1.3.0 exposes 14 tools over both stdio and Streamable HTTP.
+YouTube MCP Server v1.4.0 exposes 15 tools over both stdio and Streamable HTTP.
 The server needs a YouTube Data API key (`YOUTUBE_API_KEY`).
-Clients can list all 14 tools before connecting a Google account.
+`analyze-video` also needs a Gemini API key (`YOUTUBE_MCP_GEMINI_API_KEY`).
+Clients can list all tools of the running version before connecting a Google account.
 If the selected channel still has a valid `youtube.force-ssl` grant from v1.1.0 or v1.2.0, you can use it to read
 comments and manage the channel's playlists. A read-only grant still lets you read playlists. To read comments or
 write to playlists, grant read and write access for that same channel.
@@ -26,14 +27,16 @@ See [Google connection instructions](./connections.md).
 | Read published parent comments on a video or channel (v1.3.0)        | `list-comment-threads`        | `youtube.force-ssl`                                                                                     |
 | Read published replies to a parent comment (v1.3.0)                  | `list-comment-replies`        | `youtube.force-ssl`                                                                                     |
 | Move an entry within your manually ordered playlist (v1.3.0)         | `move-playlist-item`          | Write                                                                                                   |
+| Ask Gemini about what a public video shows or sounds like (v1.4.0)   | `analyze-video`               | None (needs a Gemini API key)                                                                           |
 
 For example, a user might ask which video in their study playlist explains how to brew tea, and when.
-The client can answer in four steps.
+The client can answer in these steps.
 
 1. Find the study playlist with `list-my-playlists` and take its `playlistId`.
 2. Pass that ID to `list-playlist-items` to get the video IDs.
 3. Call `get-video-info` with those IDs and use the titles and descriptions to choose a video.
 4. If the video has subtitles, use `get-video-transcript` to find the relevant passage and its timestamp.
+5. For what the subtitles cannot tell, such as hand movements, pass the chosen video to `analyze-video`.
 
 To save two Liked videos, get their video IDs from `list-my-liked-videos`, then give `create-playlist` a title.
 Pass the returned playlist ID and the two video IDs to `add-videos-to-playlist`.
@@ -42,7 +45,7 @@ Check that both items are `added` and open the returned `playlistUrl` to see the
 ## How to read the examples
 
 Each input is the argument object to pass to the tool over either stdio or Streamable HTTP.
-The IDs, metadata, subtitles, and cursors are illustrative. The example videos have Japanese titles.
+The IDs, metadata, subtitles, answers, and cursors are illustrative. The example videos have Japanese titles.
 
 When a tool returns data, read `structuredContent` or parse the JSON in `content[0].text`.
 For `get-video-info`, the shape of `structuredContent` depends on the negotiated MCP version.
@@ -198,10 +201,117 @@ It expires 30 minutes after storage or the last successful use. A restart or evi
 (100 transcripts and 64 MiB total) can also invalidate it.
 If you receive error `3117`, start again with the original `video`.
 
+## analyze-video
+
+Added in v1.4.0, this tool sends the video and audio of a range of one public video to Gemini and returns the answer
+to a question with the scenes that support it.
+For questions that the speech or the video details can answer, use `get-video-transcript` or `get-video-info` first.
+They do not use Gemini, so they cost nothing on Gemini and return quickly.
+Use `analyze-video` for what the picture itself shows, such as slides, text on the screen, or people's movements,
+and for sounds other than speech.
+
+To use it, set your Gemini API key in the server's `YOUTUBE_MCP_GEMINI_API_KEY` environment variable.
+Without the key, the tool is still listed and a call returns `3401`. Other tools keep working.
+Gemini bills the analysis to the account that issued the key, and may charge even when a call times out or is canceled.
+`YOUTUBE_MCP_GEMINI_MODEL` selects the model. The default is `gemini-4-hydrogen`.
+See [Setup](../../README.md).
+
+This input analyzes the video from the start with the default settings.
+
+```json
+{ "video": "abcdefghijk", "question": "When is hot water poured into the teapot?" }
+```
+
+| Key               | Type, default, and behavior                                                                                          |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `video`           | Required. A video ID or a [video URL](#accepted-video-urls) string. Specify a public video.                          |
+| `question`        | Required. A question about what the video shows or what can be heard. Must contain a non-whitespace character.       |
+| `startSeconds`    | Number, 0 or greater. Where analysis begins, in seconds from the start of the video. Defaults to 0.                  |
+| `endSeconds`      | Positive number. Where analysis ends. Defaults to the end of the video. One call may stop earlier at its limit.      |
+| `fps`             | Number greater than 0 and up to 24. Frames sent per second. Omit it to use Gemini's default of one frame per second. |
+| `mediaResolution` | `low`, `medium`, or `high`. Resolution of each frame. Omit it to use Gemini's default.                               |
+
+Seconds can have fractions.
+With Gemini 3 and 4 models, `low` and `medium` use the same number of tokens per frame.
+
+This is an example of the output.
+
+```json
+{
+  "videoId": "abcdefghijk",
+  "answer": "Hot water is poured into the teapot from about 0:42.",
+  "evidence": [
+    {
+      "startSeconds": 42,
+      "endSeconds": 51,
+      "description": "Hot water is poured from a kettle into the teapot."
+    }
+  ],
+  "analyzedRange": { "startSeconds": 0, "endSeconds": 90 },
+  "videoDurationSeconds": 90,
+  "settings": { "fps": null, "mediaResolution": null, "model": "gemini-4-hydrogen" }
+}
+```
+
+All six keys are always present.
+`answer` is Gemini's answer, returned unchanged.
+`evidence` lists the scenes that support the answer and is `[]` when Gemini cites none.
+For scene times, use `startSeconds` and `endSeconds` in `evidence`, which count seconds from the start of the original
+video, not times written in `answer`.
+Evidence times are returned as Gemini gave them and can fall outside `analyzedRange`.
+`analyzedRange` is the range sent to Gemini, and `videoDurationSeconds` is the video length in seconds that YouTube
+reported.
+`settings` shows the settings and model sent to Gemini. An omitted `fps` or `mediaResolution` is `null`.
+
+### Range per call and continuing
+
+How long one call can analyze depends on the estimated tokens for the video and audio, so it changes with `fps` and
+`mediaResolution`.
+
+| Settings                                   | Longest range per call |
+| ------------------------------------------ | ---------------------- |
+| Default (both omitted), `low`, or `medium` | 900 seconds            |
+| `fps: 0.5`                                 | 1,379 seconds          |
+| `fps: 2`                                   | 530 seconds            |
+| `fps: 3`                                   | 376 seconds            |
+| `mediaResolution: "high"`                  | 311 seconds            |
+| `fps: 24` and `mediaResolution: "high"`    | 14 seconds             |
+
+When the limit would leave less than 2 seconds, the call includes that remainder.
+If `analyzedRange.endSeconds` is less than `videoDurationSeconds`, more of the video remains.
+To continue, call again with the same arguments and `startSeconds` set to that value.
+For example, a 3,600-second video analyzed with the default settings returns an `analyzedRange` of 0 to 900 seconds
+on the first call. The second call uses these arguments.
+
+```json
+{
+  "video": "lecture0123",
+  "question": "When does the architecture diagram slide appear?",
+  "startSeconds": 900
+}
+```
+
+When the range has no matching scene, Gemini may say so and return `[]` for `evidence`.
+Calls in quick succession can reach Gemini's per-minute limit and return `3404`. Wait before calling again.
+
+### When a call fails
+
+| Situation                                                                       | Error  | What to do                                                  |
+| ------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------- |
+| The start is not before the end of the video, or the end is not after the start | `2011` | Choose a range within the video length shown in the message |
+| The video is live or upcoming, so its length is unknown                         | `3411` | Call again after the stream ends                            |
+| Gemini does not accept the video, for example a members-only video              | `3405` | Specify a public video                                      |
+| The range starts in the last few seconds of the video                           | `3406` | Start earlier                                               |
+| Gemini does not answer within 50 seconds                                        | `3407` | Narrow the range, or lower `fps` or `mediaResolution`       |
+
+YouTube can report a video 1 second longer than the player shows.
+Gemini rejects a range that starts in that last second, so the call returns `3406`.
+For other errors, see [Error codes and recovery](./errors.md).
+
 ## Accepted video URLs
 
-`get-video-info`, `get-video-transcript`, and entries in `add-videos-to-playlist`'s `videos` array accept
-an 11-character video ID made up of ASCII letters, digits, `_`, or `-`.
+`get-video-info`, `get-video-transcript`, `analyze-video`, and entries in `add-videos-to-playlist`'s `videos` array
+accept an 11-character video ID made up of ASCII letters, digits, `_`, or `-`.
 They also accept HTTP and HTTPS URLs in the following forms. Replace `ID` with the video ID.
 
 | Host                                               | Path                                                          |

@@ -29,7 +29,7 @@ describe('analyzeVideoInputSchema', () => {
         startSeconds: { type: 'number', minimum: 0 },
         endSeconds: { type: 'number', exclusiveMinimum: 0 },
         fps: { type: 'number', exclusiveMinimum: 0, maximum: 24 },
-        mediaResolution: { type: 'string', enum: ['low', 'medium', 'high', 'ultra_high'] },
+        mediaResolution: { type: 'string', enum: ['low', 'medium', 'high'] },
       },
     })
     expect(new Set(Object.keys(publicSchema.properties ?? {}))).toEqual(
@@ -57,7 +57,6 @@ describe('analyzeVideoInputSchema', () => {
       maximumFps: { ...input, fps: 24 },
       lowResolution: { ...input, mediaResolution: 'low' },
       mediumResolution: { ...input, mediaResolution: 'medium' },
-      ultraHighResolution: { ...input, mediaResolution: 'ultra_high' },
     }),
   )('$name', ({ data }) => {
     expect(validatePublicInput(data).valid).toBe(true)
@@ -76,6 +75,7 @@ describe('analyzeVideoInputSchema', () => {
       zeroFps: { ...input, fps: 0 },
       fpsAboveMaximum: { ...input, fps: 24.1 },
       unknownResolution: { ...input, mediaResolution: 'MEDIA_RESOLUTION_HIGH' },
+      ultraHighResolution: { ...input, mediaResolution: 'ultra_high' },
       stringSeconds: { ...input, startSeconds: '600' },
       nullOption: { ...input, fps: null },
       unknownKey: { ...input, model: 'gemini-3.5-flash-lite' },

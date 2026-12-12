@@ -16,7 +16,7 @@ export const analyzeVideoOutputSchemaSuite = {
         },
         requestedSettings: {
           label: 'requested settings',
-          condition: 'fps is 24 and mediaResolution is ultra_high.',
+          condition: 'fps is 24 and mediaResolution is high.',
         },
         noEvidence: { label: 'no evidence', condition: 'Gemini cites no scene.' },
         evidenceOutsideRange: {

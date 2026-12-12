@@ -60,7 +60,7 @@ describe('classifyGeminiError', () => {
       ]),
     }),
   )('$name', ({ data }) => {
-    expectAnalysisError(classify(data), 'GEMINI_AUTH_ERROR', 3402, data)
+    expectAnalysisError(classify(data), 'GEMINI_VIDEO_REJECTED', 3405, data)
   })
 
   it(caseTitle(cases.reasonWithoutDomain), () => {
