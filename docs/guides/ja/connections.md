@@ -2,10 +2,12 @@
 
 [English](../connections.md)
 
-以下の `npx` コマンドで，npm 配布版の v1.3.0 を起動できます．
+以下の `npx` コマンドで，npm 配布版の v1.4.0 を起動できます．
 各 Tool の引数と出力は [Tool リファレンス](./tools.md) を参照してください．
-以前の版を使う場合は，該当する版の接続ガイド（[v1.2.0][connections-v12]，[v1.1.0][connections-v11]，[v1.0.0][connections-v10]）を参照してください．
+以前の版を使う場合は，該当する版の接続ガイド（[v1.3.0][connections-v13]，
+[v1.2.0][connections-v12]，[v1.1.0][connections-v11]，[v1.0.0][connections-v10]）を参照してください．
 
+[connections-v13]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/guides/ja/connections.md
 [connections-v12]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/docs/guides/ja/connections.md
 [connections-v11]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.1.0/docs/guides/ja/connections.md
 [connections-v10]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.0.0/docs/guides/ja/connections.md
@@ -50,8 +52,8 @@ stdio は，MCP クライアントがサーバーを子プロセスとして起�
 
 | サーバーを起動する環境 | コマンド  | 引数（左から順に指定）                                                |
 | ---------------------- | --------- | --------------------------------------------------------------------- |
-| Windows                | `cmd.exe` | `/d`，`/c`，`npx.cmd`，`-y`，`@bird-at-nemo/youtube-mcp-server@1.3.0` |
-| WSL2（Ubuntu）         | `npx`     | `-y`，`@bird-at-nemo/youtube-mcp-server@1.3.0`                        |
+| Windows                | `cmd.exe` | `/d`，`/c`，`npx.cmd`，`-y`，`@bird-at-nemo/youtube-mcp-server@1.4.0` |
+| WSL2（Ubuntu）         | `npx`     | `-y`，`@bird-at-nemo/youtube-mcp-server@1.4.0`                        |
 
 Windows の `/d` はコマンドプロンプトの自動実行設定を無効にし，`/c` は `npx.cmd` を実行して終了します．
 クライアントのサーバー用環境変数に `YOUTUBE_API_KEY` を設定し，接続します．
@@ -76,14 +78,14 @@ Windows の PowerShell で起動する場合は，次を実行します．
 
 ```powershell
 $env:YOUTUBE_API_KEY = 'replace_with_your_api_key'
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.3.0' --transport http
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.4.0' --transport http
 ```
 
 WSL2 の Bash で起動する場合は，次を実行します．
 
 ```bash
 export YOUTUBE_API_KEY='replace_with_your_api_key'
-npx -y '@bird-at-nemo/youtube-mcp-server@1.3.0' --transport http
+npx -y '@bird-at-nemo/youtube-mcp-server@1.4.0' --transport http
 ```
 
 `--transport http` が HTTP を選ぶ指定です．
@@ -140,13 +142,13 @@ Google での同意は，選んだチャンネルの権限でサーバーが You
 Windows の PowerShell では，保存した設定 JSON のパスを次のように指定します．
 
 ```powershell
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.3.0' auth login --client-file 'C:\path\to\desktop-client.json'
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.4.0' auth login --client-file 'C:\path\to\desktop-client.json'
 ```
 
 WSL2 の Bash では，WSL2 から読めるパスを指定します．
 
 ```bash
-npx -y '@bird-at-nemo/youtube-mcp-server@1.3.0' auth login --client-file '/path/to/desktop-client.json'
+npx -y '@bird-at-nemo/youtube-mcp-server@1.4.0' auth login --client-file '/path/to/desktop-client.json'
 ```
 
 端末に表示された URL を同じ PC のブラウザーで開き，登録したいチャンネルを選んで YouTube の読み書き権限（`youtube.force-ssl`）に同意します．
@@ -157,14 +159,14 @@ WSL2 から始めた場合も Windows のブラウザーを使えます．
 
 ## 既存のチャンネル登録を使う
 
-v1.1.0 または v1.2.0 で付与した `youtube.force-ssl` が有効なら，同じ OS ユーザーと保管庫でその連携を引き続き使えます．
-v1.3.0 では，その権限でコメントを取得し，自分の再生リストの収録項目を移動できます．
+v1.1.0〜v1.3.0 で付与した `youtube.force-ssl` が有効なら，同じ OS ユーザーと保管庫でその連携を引き続き使えます．
+v1.4.0 では，その権限でコメントを取得し，自分の再生リストの収録項目を移動できます．
 v1.0.0 の読み取り専用連携を使っていて，コメント取得やリストへの書き込みが必要な場合は，次の手順で再連携します．
 
 1. 既存のチャンネル登録はそのまま使います．
    読み取り専用の認可が有効な間は，所有リスト，高評価動画，非公開リストの収録項目を読めます．
    その認可でコメントを取得すると `3236`，移動を含むリストへの書き込みでは `3233` が，YouTube への要求を送る前に返ります．
-2. サーバーと同じ環境で `npx -y '@bird-at-nemo/youtube-mcp-server@1.3.0' auth login` を実行します．
+2. サーバーと同じ環境で `npx -y '@bird-at-nemo/youtube-mcp-server@1.4.0' auth login` を実行します．
    Windows の PowerShell では `npx` を `npx.cmd` に置き換えます．
    保存済みのクライアント設定を使って同意画面が開きます．
    ブラウザーで **以前と同じ YouTube チャンネル** を選び，読み書きに同意し，端末に表示されたチャンネル ID を確認します．
@@ -175,8 +177,8 @@ v1.0.0 の読み取り専用連携を使っていて，コメント取得やリ�
 
 ## チャンネルを追加する・切り替える・一括解除する
 
-サーバーと同じ環境の端末で，`npx -y '@bird-at-nemo/youtube-mcp-server@1.3.0'` の後ろに目的に合う引数を付けます．
-たとえば，使用中のチャンネルを切り替えるには `npx -y '@bird-at-nemo/youtube-mcp-server@1.3.0' auth use` を実行します．
+サーバーと同じ環境の端末で，`npx -y '@bird-at-nemo/youtube-mcp-server@1.4.0'` の後ろに目的に合う引数を付けます．
+たとえば，使用中のチャンネルを切り替えるには `npx -y '@bird-at-nemo/youtube-mcp-server@1.4.0' auth use` を実行します．
 Windows の PowerShell では `npx.cmd` を使います．
 
 | やりたいこと                 | 引数          | 操作後の状態                                                                                                                          |

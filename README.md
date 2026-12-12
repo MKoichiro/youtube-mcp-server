@@ -2,7 +2,7 @@
 
 English · [日本語][readme-ja]
 
-[readme-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/README.ja.md
+[readme-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.4.0/README.ja.md
 
 This Model Context Protocol (MCP) server lets an AI client read YouTube video information, timestamped captions, and
 playlists. For example, ask your client to pick two videos from your study playlist and find where each one discusses
@@ -77,8 +77,8 @@ Name the server `youtube`. Use the command for the environment that runs the ser
 
 | Environment   | Command   | Arguments in order                                                    |
 | ------------- | --------- | --------------------------------------------------------------------- |
-| Windows       | `cmd.exe` | `/d`, `/c`, `npx.cmd`, `-y`, `@bird-at-nemo/youtube-mcp-server@1.3.0` |
-| WSL2 (Ubuntu) | `npx`     | `-y`, `@bird-at-nemo/youtube-mcp-server@1.3.0`                        |
+| Windows       | `cmd.exe` | `/d`, `/c`, `npx.cmd`, `-y`, `@bird-at-nemo/youtube-mcp-server@1.4.0` |
+| WSL2 (Ubuntu) | `npx`     | `-y`, `@bird-at-nemo/youtube-mcp-server@1.4.0`                        |
 
 Set `YOUTUBE_API_KEY` to your API key in the client's environment settings for this server.
 If your client accepts an `mcpServers` configuration file, replace `replace_with_your_api_key` in this WSL2 example.
@@ -89,7 +89,7 @@ On Windows, also replace `command` and `args` with the values in the Windows row
   "mcpServers": {
     "youtube": {
       "command": "npx",
-      "args": ["-y", "@bird-at-nemo/youtube-mcp-server@1.3.0"],
+      "args": ["-y", "@bird-at-nemo/youtube-mcp-server@1.4.0"],
       "env": { "YOUTUBE_API_KEY": "replace_with_your_api_key" }
     }
   }
@@ -98,7 +98,7 @@ On Windows, also replace `command` and `args` with the values in the Windows row
 
 On first use, `npx` downloads and runs the specified package version. The `-y` option skips the download prompt.
 On Windows, `/d` disables Command Prompt's AutoRun commands and `/c` runs `npx.cmd` and exits.
-Save the settings and connect. The client lists all 14 tools, even before you connect a Google account.
+Save the settings and connect. The client lists all 15 tools, even before you connect a Google account.
 If you see `1001` at startup, check the client's `YOUTUBE_API_KEY` setting for this server.
 
 ### 3. Look up a public video title
@@ -135,13 +135,13 @@ If you run the server in both Windows and WSL2, register your channel in each en
 Windows (PowerShell)
 
 ```text
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.3.0' auth login --client-file 'C:\path\to\desktop-client.json'
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.4.0' auth login --client-file 'C:\path\to\desktop-client.json'
 ```
 
 WSL2 (Bash)
 
 ```bash
-npx -y '@bird-at-nemo/youtube-mcp-server@1.3.0' auth login --client-file '/path/to/desktop-client.json'
+npx -y '@bird-at-nemo/youtube-mcp-server@1.4.0' auth login --client-file '/path/to/desktop-client.json'
 ```
 
 Open the URL from the terminal in a browser on the same computer, select the YouTube channel, and grant YouTube read and write access.
@@ -188,15 +188,16 @@ One call analyzes a limited length: 900 seconds with the default settings. For a
 
 ## User guides
 
-These links open the v1.3.0 release guides.
+These links open the v1.4.0 release guides.
 
-- [Tool reference][github-tools] — examples for all 14 tools, including how to page through a discussion and move one
+- [Tool reference][github-tools] — examples for all 15 tools, including how to page through a discussion and move one
   occurrence of a video within a playlist.
 - [Error codes and recovery][github-errors] — partial results and what to check before retrying.
 - [Windows and WSL2 connections][github-connections] — how to connect a client and select a channel with
   the read or write access you need.
 
-Earlier guides are available for [v1.2.0][guides-v1-2], [v1.1.0][guides-v1-1], and [v1.0.0][guides-v1-0].
+Earlier guides are available for [v1.3.0][guides-v1-3], [v1.2.0][guides-v1-2],
+[v1.1.0][guides-v1-1], and [v1.0.0][guides-v1-0].
 The [documentation on GitHub Pages][pages] follows the `main` branch.
 
 The npm package includes this README and all three guides in English and Japanese.
@@ -204,8 +205,8 @@ To read the bundled guides locally, run the following commands in an empty direc
 In Windows PowerShell, use `npm.cmd` for the first command.
 
 ```bash
-npm pack '@bird-at-nemo/youtube-mcp-server@1.3.0'
-tar -xf bird-at-nemo-youtube-mcp-server-1.3.0.tgz
+npm pack '@bird-at-nemo/youtube-mcp-server@1.4.0'
+tar -xf bird-at-nemo-youtube-mcp-server-1.4.0.tgz
 ```
 
 `npm pack` downloads the specified package version. For `tar`, `-x` extracts the archive and `-f` specifies its file.
@@ -219,7 +220,7 @@ Set `YOUTUBE_API_KEY` in a terminal and start the server using the command below
 In Windows PowerShell, replace `npx` with `npx.cmd`.
 
 ```bash
-npx -y '@bird-at-nemo/youtube-mcp-server@1.3.0' --transport http
+npx -y '@bird-at-nemo/youtube-mcp-server@1.4.0' --transport http
 ```
 
 The `--transport http` option selects Streamable HTTP.
@@ -230,12 +231,13 @@ HTTP request bodies are limited to 4 MiB and headers to 16 KiB.
 The server allows 60 seconds to receive headers, 300 seconds to receive the whole request,
 and 5 seconds of idle time on a connection after a response.
 
-[parent-comments]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/guides/tools.md#list-comment-threads
-[comment-replies]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/guides/tools.md#list-comment-replies
-[playlist-item-moves]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/guides/tools.md#move-playlist-item
-[github-tools]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/guides/tools.md
-[github-errors]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/guides/errors.md
-[github-connections]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/guides/connections.md
+[parent-comments]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.4.0/docs/guides/tools.md#list-comment-threads
+[comment-replies]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.4.0/docs/guides/tools.md#list-comment-replies
+[playlist-item-moves]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.4.0/docs/guides/tools.md#move-playlist-item
+[github-tools]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.4.0/docs/guides/tools.md
+[github-errors]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.4.0/docs/guides/errors.md
+[github-connections]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.4.0/docs/guides/connections.md
+[guides-v1-3]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.3.0/docs/guides
 [guides-v1-2]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.2.0/docs/guides
 [guides-v1-0]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs/guides
 [pages]: https://mkoichiro.github.io/youtube-mcp-server/
@@ -243,14 +245,14 @@ and 5 seconds of idle time on a connection after a response.
 [youtube-api]: https://developers.google.com/youtube/data/getting-started
 [google-consent]: https://developers.google.com/workspace/guides/configure-oauth-consent
 [google-desktop]: https://developers.google.com/identity/protocols/oauth2/native-app
-[http-settings]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/guides/connections.md#change-the-port-or-allowed-hosts-and-origins
+[http-settings]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.4.0/docs/guides/connections.md#change-the-port-or-allowed-hosts-and-origins
 
 ## Use the playlist tools
 
-In v1.3.0, `auth login` requests YouTube read and write access (`youtube.force-ssl`).
+In v1.4.0, `auth login` requests YouTube read and write access (`youtube.force-ssl`).
 An existing v1.0.0 read-only grant can still list playlists and their items while the grant is valid.
-A channel with a valid v1.1.0 or v1.2.0 write grant can use the same connection to read comments and move playlist entries.
-To add write access, run `npx -y '@bird-at-nemo/youtube-mcp-server@1.3.0' auth login` (`npx.cmd` in PowerShell),
+A channel with a valid v1.1.0–v1.3.0 write grant can use the same connection to read comments and move playlist entries.
+To add write access, run `npx -y '@bird-at-nemo/youtube-mcp-server@1.4.0' auth login` (`npx.cmd` in PowerShell),
 select the same channel, and approve the request.
 
 To read a public playlist, call `list-playlist-items` with its ID or URL in `playlist`.
@@ -316,7 +318,7 @@ You can then run `node dist/src/index.js` from the root with the same server or 
 `npm run docs:build` generates HTML for the user guides, developer guides, and internal API in `docs/api/`.
 Open `docs/api/index.html` to browse it.
 
-The table links to the v1.3.0 developer guides. The [v1.0.0 developer guides][dev-guides-v1-0] are available in Japanese.
+The table links to the v1.4.0 developer guides. The [v1.0.0 developer guides][dev-guides-v1-0] are available in Japanese.
 
 | Document                                      | Contents                                                         |
 | --------------------------------------------- | ---------------------------------------------------------------- |
@@ -326,16 +328,16 @@ The table links to the v1.3.0 developer guides. The [v1.0.0 developer guides][de
 | [Dependencies][dependencies]                  | Direct dependencies, their roles, and checks when updating them  |
 | [Logging][logging]                            | Events, fields, redaction, and shutdown behavior                 |
 
-[workflow]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/development/workflow.md
-[architecture]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/development/architecture.md
-[testing]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/development/testing.md
-[dependencies]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/development/dependencies.md
-[logging]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/development/logging.md
+[workflow]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.4.0/docs/development/workflow.md
+[architecture]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.4.0/docs/development/architecture.md
+[testing]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.4.0/docs/development/testing.md
+[dependencies]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.4.0/docs/development/dependencies.md
+[logging]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.4.0/docs/development/logging.md
 [dev-guides-v1-0]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs
 
 ## License
 
-The server is distributed under the [MIT License](https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/LICENSE).
+The server is distributed under the [MIT License](https://github.com/MKoichiro/youtube-mcp-server/blob/v1.4.0/LICENSE).
 
 ### yt-dlp for captions
 
