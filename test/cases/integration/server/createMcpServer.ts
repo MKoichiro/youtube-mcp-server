@@ -7,20 +7,28 @@ export const createMcpServerSuite = {
     publishedTools: {
       id: 'integration.createMcpServer.publishedTools',
       title:
-        'publishes server information and all fifteen registered tools without reading authorization, requesting YouTube or calling Gemini',
+        'publishes server information and all sixteen registered tools without reading authorization, requesting YouTube or calling Gemini',
       condition:
         'A factory-created server with a stub video analyzer connects to a real MCP client through an in-memory transport, and the client lists tools.',
       expectedResult:
-        'The client sees the configured server information, nine read-only and six write tools, including four destructive tools. Their input and output schemas cover video analysis, public channel playlists, regular and filtered playlist items, parent comments and replies, and status-specific playlist management results including moves. Listing tools starts no authorization, metadata or subtitle retrieval, or video analysis.',
+        'The client sees the configured server information, ten read-only and six write tools, including four destructive tools. Their input and output schemas cover public search, video analysis, public channel playlists, regular and filtered playlist items, parent comments and replies, and status-specific playlist management results including moves. Listing tools starts no authorization, metadata or subtitle retrieval, or video analysis.',
     },
     publishedInput: {
       id: 'integration.createMcpServer.publishedInput',
       title: 'applies the input contract advertised by the complete server',
       condition:
-        'A client checks paired inputs against the schema from tools/list and calls the same tool with both. References are intentionally invalid and no Gemini API key is configured, so accepted shapes can be distinguished from SDK rejection without reading YouTube or calling Gemini.',
+        'A client checks paired inputs against the schema from tools/list and calls the same tool with both. Search conditions conflict, references are intentionally invalid and no Gemini API key is configured, so accepted shapes can be distinguished from SDK rejection without reading YouTube or calling Gemini.',
       expectedResult:
-        'The advertised schema accepts the first shape and rejects the second. The first call returns its application-level reference, cursor or configuration error, and the second returns an SDK input validation error. Neither reads authorization.',
+        'The advertised schema accepts the first shape and rejects the second. The first call returns its application-level condition, reference, cursor or configuration error, and the second returns an SDK input validation error. Neither reads authorization.',
       patterns: {
+        search: {
+          label: 'search targets',
+          condition: 'A playlist array conflicts with a video filter, or types is a string.',
+        },
+        searchContinuation: {
+          label: 'search continuation',
+          condition: 'An invalid search cursor is passed alone or alongside a new query.',
+        },
         regular: { label: 'regular item page', condition: 'The page size is one or zero.' },
         match: {
           label: 'filtered item search',
@@ -146,7 +154,7 @@ export const createMcpServerSuite = {
       condition:
         'Two factory-created servers share a lifecycle and YouTube client; one has a pending tool call while the other closes, and SDK rejection is held until explicitly released after lifecycle shutdown.',
       expectedResult:
-        'Closing the idle server leaves the active request and all fifteen tools accessible on the remaining connection. Lifecycle shutdown aborts the request and waits for tool cleanup without a runtime error.',
+        'Closing the idle server leaves the active request and all sixteen tools accessible on the remaining connection. Lifecycle shutdown aborts the request and waits for tool cleanup without a runtime error.',
     },
   },
 } as const satisfies CaseSuite

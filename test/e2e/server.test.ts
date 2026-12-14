@@ -467,6 +467,7 @@ describe('MCP server startup', { timeout: 20_000 }, () => {
         'list-playlist-items',
         'move-playlist-item',
         'remove-videos-from-playlist',
+        'search-youtube',
         'update-playlist',
       ])
 

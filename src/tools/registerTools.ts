@@ -16,13 +16,14 @@ import { registerListPlaylistItems } from './listPlaylistItems/registerListPlayl
 import { registerMovePlaylistItem } from './movePlaylistItem/registerMovePlaylistItem.ts'
 import { registerRemoveVideosFromPlaylist } from './removeVideosFromPlaylist/registerRemoveVideosFromPlaylist.ts'
 import { createToolRunner } from './runTool.ts'
+import { registerSearchYoutube } from './searchYoutube/registerSearchYoutube.ts'
 import { registerUpdatePlaylist } from './updatePlaylist/registerUpdatePlaylist.ts'
 
 /**
  * Registers every public tool on one MCP instance, using a shared {@link createToolRunner} to track all executions.
  *
  * @param server - MCP instance on which to register the tools.
- * @param dependencies - Shared video, subtitle and video analysis dependencies and the active-channel
+ * @param dependencies - Shared search, video, subtitle and video analysis dependencies and the active-channel
  * authorization provider for playlist and comment tools.
  * @returns A function to call after closing the connection. Its promise settles when all tool calls
  * pending at invocation have finished.
@@ -34,6 +35,7 @@ export const registerTools = (
 ): (() => Promise<void>) => {
   const { runTool, waitForTools } = createToolRunner()
 
+  registerSearchYoutube(server, dependencies.youtubeClient, runTool)
   registerGetVideoInfo(server, dependencies.youtubeClient, runTool)
   registerGetVideoTranscript(server, dependencies, runTool)
   registerAnalyzeVideo(server, dependencies, runTool)

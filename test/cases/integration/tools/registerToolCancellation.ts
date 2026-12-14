@@ -28,6 +28,7 @@ export const registerToolCancellationSuite = {
           label: 'playlist items',
           condition: 'The tool is list-playlist-items.',
         },
+        searchYoutube: { label: 'public search', condition: 'The tool is search-youtube.' },
       },
     },
   },

@@ -51,6 +51,7 @@ const publishedNames = [
   'list-playlist-items',
   'move-playlist-item',
   'remove-videos-from-playlist',
+  'search-youtube',
   'update-playlist',
 ]
 const requestOptions = { timeout: 3_000 }
@@ -236,6 +237,15 @@ describe('HTTP transport', () => {
         type: 'object',
         required: ['videoId', 'language', 'subtitleType', 'segments', 'nextCursor'],
       },
+    })
+    expect(tools.find((tool) => tool.name === 'search-youtube')).toMatchObject({
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        properties: { q: { type: 'string' }, types: { type: 'array' }, cursor: { type: 'string' } },
+        if: { required: ['cursor'] },
+        then: { maxProperties: 1 },
+      },
+      outputSchema: { type: 'object', required: ['items', 'regionCode', 'pageInfo', 'nextCursor'] },
     })
     expect(tools.find((tool) => tool.name === 'list-my-playlists')).toMatchObject({
       annotations: { readOnlyHint: true },

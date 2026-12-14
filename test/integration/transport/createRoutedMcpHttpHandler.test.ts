@@ -101,6 +101,7 @@ describe('createRoutedMcpHttpHandler', () => {
           'list-playlist-items',
           'move-playlist-item',
           'remove-videos-from-playlist',
+          'search-youtube',
           'update-playlist',
         ])
         expect(transport.protocolVersion).toBe(version)
