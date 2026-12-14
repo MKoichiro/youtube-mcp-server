@@ -49,6 +49,7 @@ import { playlistPaginationSuite } from './integration/tools/playlistPagination/
 import { registerToolCancellationSuite } from './integration/tools/registerToolCancellation.ts'
 import { handleRemoveVideosFromPlaylistSuite } from './integration/tools/removeVideosFromPlaylist/handleRemoveVideosFromPlaylist.ts'
 import { registerRemoveVideosFromPlaylistSuite } from './integration/tools/removeVideosFromPlaylist/registerRemoveVideosFromPlaylist.ts'
+import { handleSearchYoutubeSuite } from './integration/tools/searchYoutube/handleSearchYoutube.ts'
 import { handleUpdatePlaylistSuite } from './integration/tools/updatePlaylist/handleUpdatePlaylist.ts'
 import { registerUpdatePlaylistSuite } from './integration/tools/updatePlaylist/registerUpdatePlaylist.ts'
 import { connectLegacyHttpSessionSuite } from './integration/transport/connectLegacyHttpSession.ts'
@@ -110,6 +111,7 @@ export const integrationCases = {
   handleDeletePlaylist: handleDeletePlaylistSuite,
   handleMovePlaylistItem: handleMovePlaylistItemSuite,
   handleRemoveVideosFromPlaylist: handleRemoveVideosFromPlaylistSuite,
+  handleSearchYoutube: handleSearchYoutubeSuite,
   handleUpdatePlaylist: handleUpdatePlaylistSuite,
   registerAddVideosToPlaylist: registerAddVideosToPlaylistSuite,
   registerAnalyzeVideo: registerAnalyzeVideoSuite,
