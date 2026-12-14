@@ -1092,6 +1092,34 @@ describe('AppError', () => {
     expect(error.message).toBe(message)
   })
 
+  it(caseTitle(cases.invalidSearchConditions), () => {
+    const reason = 'Set types to video only when using videoCaption.'
+    const error = new AppError('INPUT_INVALID_SEARCH_CONDITIONS', {
+      params: { reason },
+      cause: new Error('private search terms'),
+    })
+
+    expect(error.name).toBe('INPUT_INVALID_SEARCH_CONDITIONS')
+    expect(error.code).toBe(2014)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(
+      'Invalid search conditions. Set types to video only when using videoCaption.',
+    )
+  })
+
+  it(caseTitle(cases.invalidSearchCursor), () => {
+    const error = new AppError('INPUT_INVALID_SEARCH_CURSOR', {
+      cause: new Error('private page token'),
+    })
+
+    expect(error.name).toBe('INPUT_INVALID_SEARCH_CURSOR')
+    expect(error.code).toBe(2015)
+    expect(error.level).toBe('info')
+    expect(error.message).toBe(
+      'Invalid search cursor. Use the nextCursor from the previous page or restart the search with the original conditions.',
+    )
+  })
+
   it(caseTitle(cases.uniqueCodes), () => {
     const codes = Object.values(errorConfigs).map(({ code }) => code)
 

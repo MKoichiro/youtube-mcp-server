@@ -138,6 +138,9 @@ import { removeVideosFromPlaylistInputSchemaSuite } from './unit/tools/removeVid
 import { removeVideosFromPlaylistOutputSchemaSuite } from './unit/tools/removeVideosFromPlaylist/schema/structuredContentSchema.ts'
 import { runToolSuite } from './unit/tools/runTool.ts'
 import { runWithDeadlineSuite } from './unit/tools/runWithDeadline.ts'
+import { resolveSearchPageRequestSuite } from './unit/tools/searchYoutube/resolveSearchPageRequest.ts'
+import { searchYoutubeInputSchemaSuite } from './unit/tools/searchYoutube/schema/inputSchema.ts'
+import { searchCursorCodecSuite } from './unit/tools/searchYoutube/searchCursorCodec.ts'
 import { handleUpdatePlaylistSuite } from './unit/tools/updatePlaylist/handleUpdatePlaylist.ts'
 import { updatePlaylistInputSchemaSuite } from './unit/tools/updatePlaylist/schema/inputSchema.ts'
 import { updatePlaylistOutputSchemaSuite } from './unit/tools/updatePlaylist/schema/structuredContentSchema.ts'
@@ -185,6 +188,7 @@ import { sendPlaylistInsertSuite } from './unit/youtubeDataApi/playlists/sendPla
 import { updatePlaylistSuite } from './unit/youtubeDataApi/playlists/updatePlaylist.ts'
 import { requestYoutubeApiSuite } from './unit/youtubeDataApi/requestYoutubeApi.ts'
 import { requestYoutubeApiCancellationSuite } from './unit/youtubeDataApi/requestYoutubeApiCancellation.ts'
+import { createSearchListParamsSuite } from './unit/youtubeDataApi/search/createSearchListParams.ts'
 import { sendYoutubeApiRequestSuite } from './unit/youtubeDataApi/sendYoutubeApiRequest.ts'
 import { captionSchemaSuite } from './unit/youtubeDataApi/videoInfo/captionSchema.ts'
 import { createVideosListParamsSuite } from './unit/youtubeDataApi/videoInfo/createVideosListParams.ts'
@@ -314,6 +318,9 @@ export const unitCases = {
   removeVideosFromPlaylistOutputSchema: removeVideosFromPlaylistOutputSchemaSuite,
   runTool: runToolSuite,
   runWithDeadline: runWithDeadlineSuite,
+  searchYoutubeInputSchema: searchYoutubeInputSchemaSuite,
+  resolveSearchPageRequest: resolveSearchPageRequestSuite,
+  searchCursorCodec: searchCursorCodecSuite,
   handleUpdatePlaylist: handleUpdatePlaylistSuite,
   updatePlaylistInputSchema: updatePlaylistInputSchemaSuite,
   updatePlaylistOutputSchema: updatePlaylistOutputSchemaSuite,
@@ -387,6 +394,7 @@ export const unitCases = {
   removePlaylistItem: removePlaylistItemSuite,
   sendPlaylistInsert: sendPlaylistInsertSuite,
   updatePlaylist: updatePlaylistSuite,
+  createSearchListParams: createSearchListParamsSuite,
   createVideosListParams: createVideosListParamsSuite,
   createLegacyHttpSessionRegistry: createLegacyHttpSessionRegistrySuite,
   trackLegacyHttpResponse: trackLegacyHttpResponseSuite,

@@ -1006,6 +1006,21 @@ export const appErrorSuite = {
         },
       },
     },
+    invalidSearchConditions: {
+      id: 'unit.errors.invalidSearchConditions',
+      title: 'explains how to correct conflicting search conditions',
+      condition:
+        'A public reason names the conflicting arguments and a private cause contains search terms.',
+      expectedResult:
+        'Code 2014 at level info includes the public reason and excludes the private cause.',
+    },
+    invalidSearchCursor: {
+      id: 'unit.errors.invalidSearchCursor',
+      title: 'explains how to recover from an invalid search cursor',
+      condition: 'An invalid search cursor error wraps a cause containing a private page token.',
+      expectedResult:
+        'Code 2015 at level info suggests using the previous nextCursor or restarting the search without exposing the token.',
+    },
     uniqueCodes: {
       id: 'unit.errors.uniqueCodes',
       title: 'assigns a distinct public code to every error classification',
