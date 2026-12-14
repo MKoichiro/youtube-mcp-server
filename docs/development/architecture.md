@@ -89,6 +89,31 @@ with the model name. Without the key, it passes `null` instead and the server st
 connects to a local HTTP server. Only the test setup selects this endpoint. It is not a user-facing environment
 setting.
 
+## Public search
+
+[`search-youtube`](../guides/tools.md#search-youtube) returns one page of public videos, channels and playlists.
+For example, adding a caption filter to a Kyoto walking tour query restricts the results to videos.
+For details, the client selects a video's `id` and calls `get-video-info` separately.
+
+`registerTools` passes the server's API-key client and the shared `runTool` to
+[registerSearchYoutube](../../src/tools/searchYoutube/registerSearchYoutube.ts).
+Search never reads the user's Google authorization. The MCP SDK checks argument types and keys before dispatching
+the call through `runTool` to [handleSearchYoutube](../../src/tools/searchYoutube/handleSearchYoutube.ts).
+
+1. `resolveSearchPageRequest` determines the initial criteria, target types and page size.
+   Missing or conflicting criteria return `2014` before any channel lookup.
+   On subsequent calls, `decodeSearchCursor` restores the resolved criteria, page size and position or returns `2015`.
+2. If the first page specifies `channel`, `normalizeChannelReference` extracts an ID or handle.
+   Only a handle requires `fetchChannelIdForHandle` to call `channels.list` for the search filter's `channelId`.
+3. [fetchSearchPage](../../src/youtubeDataApi/search/fetchSearchPage.ts) calls `search.list` once.
+   `parseSearchResponse` reads the ID corresponding to each resource type and adds its URL and display fields
+   in the original order. A single unidentified resource fails the whole page with `3006`.
+4. When YouTube supplies a `nextPageToken`, `encodeSearchCursor` encodes it with the resolved criteria and page size.
+   `handleSearchYoutube` sets `nextCursor` to this string or to `null` if the token is absent, even on an empty page.
+
+The lookup and search share a cancellation signal. Cancellation stops further requests and discards any late result.
+Keep cursors out of logs because they can contain the query and location.
+
 ## Reading comments
 
 A parent comment starts a thread. To read its replies, pass the returned `parentCommentId` to `list-comment-replies`.

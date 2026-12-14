@@ -194,7 +194,7 @@ describe('analyze-video over MCP', () => {
         { respond: unexpectedRequest, geminiConfigured: false },
         async ({ client, gemini, youtube }) => {
           const { tools } = await client.listTools(undefined, requestOptions)
-          expect(tools).toHaveLength(15)
+          expect(tools).toHaveLength(16)
           expect(tools.map((tool) => tool.name)).toContain(name)
 
           expectMcpErrorContaining(await analyze(client, { video, question }), '[3401]')

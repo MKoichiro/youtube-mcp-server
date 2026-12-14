@@ -3,6 +3,7 @@
 [English](../tools.md)
 
 v1.4.0 の Tool は 15 本で，stdio と Streamable HTTP の両方で使えます．
+v1.6.0 開発版では，両方の接続で [search-youtube](#search-youtube) を含む 16 本を使えます．
 サーバーの起動には YouTube Data API の API キー（`YOUTUBE_API_KEY`）が必要です．
 `analyze-video` を使うには，Gemini API キー（`YOUTUBE_MCP_GEMINI_API_KEY`）も必要です．
 Google 連携前でも，起動した版のすべての Tool が一覧に表示されます．
@@ -28,6 +29,7 @@ Google 連携前でも，起動した版のすべての Tool が一覧に表示�
 | 親コメントの公開済み返信を読む（v1.3.0）                 | `list-comment-replies`        | `youtube.force-ssl`                                                        |
 | 自分の手動順リスト内で選んだ収録分を移動する（v1.3.0）   | `move-playlist-item`          | 書き込み                                                                   |
 | 公開動画の映像と音声について Gemini に質問する（v1.4.0） | `analyze-video`               | 不要（Gemini API キーが必要）                                              |
+| 公開動画・チャンネル・再生リストを検索する（開発版）     | `search-youtube`              | 不要                                                                       |
 
 たとえば「自分の『勉強用』リストから，お茶のいれ方を説明した動画とその発言時刻を教えて」という依頼には，次の順で使えます．
 
@@ -54,6 +56,145 @@ Tool がデータを返すときは `structuredContent` に結果が入り，`co
 結果本体を返せない場合は `content[0].text` に説明と `[番号]` が入ります．
 入力スキーマに合わず MCP SDK が拒否した要求には，サーバー独自のエラー番号は付きません．
 [エラー番号と対処](./errors.md)
+
+## search-youtube
+
+v1.6.0 開発版では，Google 連携なしで公開動画・チャンネル・再生リストを検索できます．
+サーバーの YouTube Data API キーを使い，1 回の呼び出しで 1 ページを取得します．
+たとえば，次の入力は「お茶」で 3 種類をまとめて検索し，最大 3 件を要求します．
+
+```json
+{ "q": "お茶", "pageSize": 3 }
+```
+
+候補は YouTube が返した順に `items` に並びます．
+次は 3 種類が混在するページの例です．
+
+```json
+{
+  "items": [
+    {
+      "type": "video",
+      "id": "abcdefghijk",
+      "url": "https://www.youtube.com/watch?v=abcdefghijk",
+      "title": "お茶のいれ方",
+      "description": "",
+      "channelId": "UCabcdefghijklmnopqrstuv",
+      "channelTitle": "お茶の時間",
+      "publishedAt": "2026-11-20T00:00:00Z",
+      "liveBroadcastContent": "none",
+      "thumbnails": {
+        "medium": { "url": "https://example.com/tea.jpg", "width": 320, "height": 180 }
+      }
+    },
+    {
+      "type": "channel",
+      "id": "UCabcdefghijklmnopqrstuv",
+      "url": "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv",
+      "title": "お茶の時間",
+      "description": null,
+      "channelId": "UCabcdefghijklmnopqrstuv",
+      "channelTitle": "お茶の時間",
+      "publishedAt": null,
+      "liveBroadcastContent": null,
+      "thumbnails": {
+        "default": { "url": "https://example.com/channel.jpg", "width": null, "height": null }
+      }
+    },
+    {
+      "type": "playlist",
+      "id": "PL-tea",
+      "url": "https://www.youtube.com/playlist?list=PL-tea",
+      "title": "お茶の基本",
+      "description": "お茶の選び方といれ方",
+      "channelId": "UCabcdefghijklmnopqrstuv",
+      "channelTitle": "お茶の時間",
+      "publishedAt": null,
+      "liveBroadcastContent": null,
+      "thumbnails": {}
+    }
+  ],
+  "regionCode": "JP",
+  "pageInfo": { "totalResults": 120, "resultsPerPage": 3 },
+  "nextCursor": "next-search-page"
+}
+```
+
+### 候補を選んで続きを読む
+
+各候補の `type` は種類，`id` は候補自身の ID，`url` は YouTube で開ける URL です．
+`channelId` は投稿元の ID です．
+たとえば 1 件目の動画の長さを調べるには，`id` の `abcdefghijk` を次の節の `get-video-info` に渡します．
+
+| `type`     | 次にしたいこと       | `id` の渡し先                                                        |
+| ---------- | -------------------- | -------------------------------------------------------------------- |
+| `video`    | 動画の詳細を調べる   | [get-video-info](#get-video-info) の `videos` 配列の各要素の `video` |
+| `channel`  | 公開再生リストを探す | [list-channel-playlists](#list-channel-playlists) の `channel`       |
+| `playlist` | 収録動画を読む       | [list-playlist-items](#list-playlist-items) の `playlist`            |
+
+タイトル・説明文・投稿元の ID と名前・公開日時・配信状態が不明な場合は，該当するキーに `null` が入ります．
+空の説明文は `""` のままです．
+`thumbnails` はサイズ名ごとに画像 URL と幅・高さを持ち，不明な寸法は `null`，画像がなければ全体が `{}` です．
+`regionCode` は応答の視聴国，`pageInfo.totalResults` は全体の概算件数，`pageInfo.resultsPerPage` はこのページについて API が返した件数です．
+これらの値も不明なら `null` です．
+
+`items` が空でも，`nextCursor` が文字列なら続きがあります．
+同じ Tool の `cursor` に，直前のページで得た文字列だけを渡します．
+例の `next-search-page` は仮の値です．
+そのまま渡すと `2015` になるため，実際の `nextCursor` の値に置き換えてください．
+
+```json
+{ "cursor": "next-search-page" }
+```
+
+カーソルには初回の検索条件・件数と次ページの位置が含まれます．
+検索語や位置情報を読み取れるため，共有やログへの記録は避けてください．
+`nextCursor` が `null` なら最終ページです．
+
+### 初回の条件を指定する
+
+検索語 `q`，種類 `types`，絞り込み条件，並び順 `order` のうち一つ以上を入力の直下に指定します．
+空の入力や `pageSize` だけの入力には，YouTube を呼ぶ前に `2014` を返します．
+`{"order":"date"}` だけでも新着順で検索できます．
+字幕付きの動画を探すには，次のように字幕条件を使います．
+
+```json
+{ "q": "お茶のいれ方", "videoCaption": "closedCaption" }
+```
+
+`types` を省くと，動画専用の条件があれば動画だけ，`channelType` があればチャンネルだけを検索します．
+専用の条件は値が `"any"` でも対象を限定します．
+対象が矛盾すると [検索条件のエラー](./errors.md#search-youtube) になります．
+`types` と `pageSize` 以外の引数は文字列です．
+使わない引数は省略します．
+`null` は指定できません．
+
+| 引数                                | 指定する値                                                                                |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| `q`                                 | 空白以外を含む語句．語句なしで探すときは省略                                              |
+| `types`                             | `video`・`channel`・`playlist` から 1 種類以上．1 種類でも `["video"]` のように配列で指定 |
+| `pageSize`                          | 1〜50 の整数．省略時は 50                                                                 |
+| `channel`                           | 投稿元のチャンネル ID・`@ハンドル`・[チャンネル URL](#list-channel-playlists)             |
+| `order`                             | `relevance`・`date`・`rating`・`viewCount`・`title`・`videoCount`                         |
+| `regionCode`・`relevanceLanguage`   | 視聴国（例 `JP`，省略時は YouTube の既定）と優先言語（例 `ja`）                           |
+| `publishedAfter`・`publishedBefore` | 公開日時の下限・上限．例 `2026-10-01T00:00:00+09:00`                                      |
+| `safeSearch`・`topicId`             | 制限付きコンテンツの扱い（`none`・`moderate`・`strict`）とトピック ID                     |
+| `channelType`                       | チャンネル専用．`any`・`show`                                                             |
+
+以下は動画専用です．
+たとえば，配信中の動画は `{"channel":"@lectures","eventType":"live"}` で探せます．
+位置検索の半径には `m`・`km`・`ft`・`mi` の単位を使え，上限は 1,000 km です．
+
+| 引数                                                              | 指定する値                                                                                    |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `eventType`                                                       | 配信状態．`none`・`upcoming`・`live`・`completed`                                             |
+| `videoCaption`                                                    | 字幕．`any`・`closedCaption`・`none`                                                          |
+| `location`・`locationRadius`                                      | 動画に登録された位置で絞る．緯度・経度（例 `34.9858,135.7588`）と半径（例 `5km`）を一緒に指定 |
+| `videoDuration`                                                   | 長さ．`any`・`short`・`medium`・`long`                                                        |
+| `videoDefinition`・`videoDimension`                               | 画質（`any`・`standard`・`high`）と映像形式（`any`・`2d`・`3d`）                              |
+| `videoCategoryId`・`videoType`                                    | カテゴリ ID と作品種別（`any`・`movie`・`episode`）                                           |
+| `videoLicense`                                                    | ライセンス．`any`・`youtube`・`creativeCommon`                                                |
+| `videoEmbeddable`・`videoSyndicated`・`videoPaidProductPlacement` | 埋め込み可・YouTube 外で再生可・有料プロモーションあり．それぞれ `"any"` または `"true"`      |
 
 ## get-video-info
 

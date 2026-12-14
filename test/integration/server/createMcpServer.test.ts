@@ -70,6 +70,7 @@ const publishedNames = [
   'list-playlist-items',
   'move-playlist-item',
   'remove-videos-from-playlist',
+  'search-youtube',
   'update-playlist',
 ]
 const clients: Client[] = []
@@ -206,6 +207,15 @@ describe('createMcpServer', () => {
         type: 'object',
         required: ['videoId', 'language', 'subtitleType', 'segments', 'nextCursor'],
       },
+    })
+    expect(tools.find((tool) => tool.name === 'search-youtube')).toMatchObject({
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        properties: { q: { type: 'string' }, types: { type: 'array' }, cursor: { type: 'string' } },
+        if: { required: ['cursor'] },
+        then: { maxProperties: 1 },
+      },
+      outputSchema: { type: 'object', required: ['items', 'regionCode', 'pageInfo', 'nextCursor'] },
     })
     expect(tools.find((tool) => tool.name === 'list-my-playlists')).toMatchObject({
       title: 'List my YouTube playlists',
@@ -402,6 +412,18 @@ describe('createMcpServer', () => {
 
   it.each(
     caseRows(cases.publishedInput, {
+      search: {
+        name: 'search-youtube',
+        accepted: { types: ['playlist'], videoCaption: 'closedCaption' },
+        rejected: { types: 'playlist' },
+        code: 2014,
+      },
+      searchContinuation: {
+        name: 'search-youtube',
+        accepted: { cursor: 'invalid' },
+        rejected: { cursor: 'invalid', q: 'Kyoto' },
+        code: 2015,
+      },
       regular: {
         name: 'list-playlist-items',
         accepted: { playlist: 'invalid playlist', pageSize: 1 },

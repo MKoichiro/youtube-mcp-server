@@ -19,6 +19,7 @@ import { registerMovePlaylistItem } from '#src/tools/movePlaylistItem/registerMo
 import { registerTools } from '#src/tools/registerTools'
 import { registerRemoveVideosFromPlaylist } from '#src/tools/removeVideosFromPlaylist/registerRemoveVideosFromPlaylist'
 import { createToolRunner, type ToolRunner } from '#src/tools/runTool'
+import { registerSearchYoutube } from '#src/tools/searchYoutube/registerSearchYoutube'
 import { registerUpdatePlaylist } from '#src/tools/updatePlaylist/registerUpdatePlaylist'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { caseTitle } from '#test/cases/helpers'
@@ -43,6 +44,7 @@ vi.mock('#src/tools/listPlaylistItems/registerListPlaylistItems')
 vi.mock('#src/tools/movePlaylistItem/registerMovePlaylistItem')
 vi.mock('#src/tools/removeVideosFromPlaylist/registerRemoveVideosFromPlaylist')
 vi.mock('#src/tools/runTool')
+vi.mock('#src/tools/searchYoutube/registerSearchYoutube')
 vi.mock('#src/tools/updatePlaylist/registerUpdatePlaylist')
 
 beforeEach(() => {
@@ -67,7 +69,11 @@ describe('registerTools', () => {
     const waitForTools = registerTools(server, dependencies)
 
     expect(createToolRunner).toHaveBeenCalledExactlyOnceWith()
-    for (const register of [registerGetVideoInfo, registerListChannelPlaylists]) {
+    for (const register of [
+      registerSearchYoutube,
+      registerGetVideoInfo,
+      registerListChannelPlaylists,
+    ]) {
       expect(register).toHaveBeenCalledExactlyOnceWith(server, youtubeClient, runner.runTool)
     }
     for (const register of [registerGetVideoTranscript, registerAnalyzeVideo]) {

@@ -24,6 +24,7 @@ describe('registered tool cancellation', () => {
       listMyLikedVideos: 'list-my-liked-videos',
       listMyPlaylists: 'list-my-playlists',
       listPlaylistItems: 'list-playlist-items',
+      searchYoutube: 'search-youtube',
     }),
   )('$name', async ({ data: name }) => {
     const mcp = new AbortController()

@@ -48,7 +48,7 @@ export const exerciseCommentListings = async (
   requestsPath: string,
 ): Promise<void> => {
   const tools = await client.listTools()
-  expect(tools.tools).toHaveLength(15)
+  expect(tools.tools).toHaveLength(16)
   const threads = 'list-comment-threads'
   const replies = 'list-comment-replies'
   const firstThreads = {
