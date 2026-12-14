@@ -181,6 +181,38 @@ Streamable HTTP と stdio の `analyze-video` を呼んで確かめました．
 - 有料枠のキーでの要求数の上限（`3404`）．無料枠の 1 日の上限には，測定の途中で達しました
 - 受入用のスクリプト以外の MCP クライアント
 
+## 公開検索のテスト
+
+`search-youtube` の自動テストは固定した応答を使います．
+検索結果が日々変わる実 API では，指定した条件の受理，ページ送り，動画 ID の引き渡しを確認します．
+
+| 確認する動作                                                                 | 対応するテスト                                                                                                                                                                             |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 初回の条件，専用条件からの種類の決定，続きの復元と拒否                       | [resolveSearchPageRequest](../../../test/unit/tools/searchYoutube/resolveSearchPageRequest.test.ts)，[searchCursorCodec](../../../test/unit/tools/searchYoutube/searchCursorCodec.test.ts) |
+| 3 種類の候補の混在，欠損値，識別できない行，送信内容と利用枠超過             | [parseSearchResponse](../../../test/unit/youtubeDataApi/search/parseSearchResponse.test.ts)，[fetchSearchPage](../../../test/integration/youtubeDataApi/search/fetchSearchPage.test.ts)    |
+| ハンドル照会が初回だけであること，空の中間ページ，照会中・検索中の中止       | [handleSearchYoutube](../../../test/integration/tools/searchYoutube/handleSearchYoutube.test.ts)                                                                                           |
+| 入出力スキーマ，読み取り専用の注釈，SDK の入力エラーと `2014`・`2015` の区別 | [registerSearchYoutube](../../../test/integration/tools/searchYoutube/registerSearchYoutube.test.ts)                                                                                       |
+
+[検索の E2E テスト](../../../test/e2e/searchYoutube.test.ts) は，ビルド済みサーバーを stdio と Streamable HTTP で起動します．
+それぞれ MCP `2025-11-25` と `2026-07-28` で初回と続きの検索ページを取得し，`structuredContent` と `content[0].text` の JSON を照合します．
+続いて動画の `id` を `get-video-info` に渡したときだけ，動画詳細の要求が届くことを確認します．
+
+### 2026 年 12 月 14 日の実機受入
+
+21:17 JST に，WSL2 の Node.js 24.22.3 で `76d6efe` に公開検索の登録を加えた v1.6.0 開発版を検証しました．
+TypeScript MCP SDK のクライアントから `dist/src/index.js` に stdio（MCP `2026-07-28`）で接続しました．
+Google 連携を使わず，サーバーの YouTube API キーだけで次の結果を得ました．
+
+| 入力と操作                                                                    | 結果                                                                                                                                                |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `q` に「京都散歩」を指定し，次に `cursor` だけを指定                          | 初回は動画 49 件とチャンネル 1 件，続きは動画 48 件とチャンネル 2 件．種類・ID・URL が対応し，続きの動画 1 件の ID が `get-video-info` の結果と一致 |
+| `order` に `date` だけを指定                                                  | 動画 50 件                                                                                                                                          |
+| `channel` に `https://www.youtube.com/@YouTube`，`eventType` に `live` を指定 | ハンドル照会後にチャンネル ID と配信条件で検索し，0 件で成功．続きなし                                                                              |
+| `location` に `34.9858,135.7588`，`locationRadius` に `5km` を指定            | 動画 50 件                                                                                                                                          |
+
+送信した HTTP 要求をメソッド別に数えると，`search.list` は 5 回，`channels.list` と `videos.list` は各 1 回でした．
+再生リストを含む混在ページ，応答の欠損，利用枠超過，HTTP 接続での検索は自動テストで確認しました．
+
 ## ケースの説明定義
 
 ケース名・条件・期待する振る舞いの説明は，1 テストファイルに対応する定義を 1 ファイルにまとめます．

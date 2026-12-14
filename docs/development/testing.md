@@ -194,6 +194,39 @@ The following conditions were not checked against the real services:
 - The request limit (`3404`) with a paid-tier key. The free-tier daily limit was reached during the measurements.
 - MCP clients other than the acceptance script.
 
+## Public search tests
+
+Automated tests for `search-youtube` use fixed responses. Live checks cover acceptance of the search criteria,
+pagination and handing a video ID to another tool. The actual results can change between runs.
+
+| Behavior checked                                                                                      | Tests                                                                                                                                                                                |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| First-page criteria, target inference, restoring or rejecting a continuation                          | [resolveSearchPageRequest](../../test/unit/tools/searchYoutube/resolveSearchPageRequest.test.ts), [searchCursorCodec](../../test/unit/tools/searchYoutube/searchCursorCodec.test.ts) |
+| Mixed resource types, missing fields, unidentified items, outgoing requests and quota errors          | [parseSearchResponse](../../test/unit/youtubeDataApi/search/parseSearchResponse.test.ts), [fetchSearchPage](../../test/integration/youtubeDataApi/search/fetchSearchPage.test.ts)    |
+| A single handle lookup across pages, an empty intermediate page, cancellation during lookup or search | [handleSearchYoutube](../../test/integration/tools/searchYoutube/handleSearchYoutube.test.ts)                                                                                        |
+| Public schemas, the read-only annotation, SDK input errors and tool errors `2014` and `2015`          | [registerSearchYoutube](../../test/integration/tools/searchYoutube/registerSearchYoutube.test.ts)                                                                                    |
+
+The [end-to-end test](../../test/e2e/searchYoutube.test.ts) runs the built server over stdio and Streamable HTTP.
+For both MCP `2025-11-25` and `2026-07-28` on each transport, it compares `structuredContent` with the JSON in
+`content[0].text` on the first and next pages. Only the subsequent `get-video-info` call with the selected video's
+`id` requests video metadata.
+
+### Live acceptance on December 14, 2026
+
+At 21:17 JST, we tested the v1.6.0 development build with public search registered on top of `76d6efe` using
+Node.js 24.22.3 on WSL2. A TypeScript MCP SDK client connected to `dist/src/index.js` over stdio (MCP `2026-07-28`).
+The server used only its YouTube API key, without Google account authorization.
+
+| Input and operation                                                           | Observed result                                                                                                                                                                         |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Set `q` to “京都散歩”, then pass only `cursor`                                | 49 videos and 1 channel on the first page, 48 videos and 2 channels on the next. Types, IDs and URLs matched. One video ID from the second page matched the result of `get-video-info`. |
+| Set only `order` to `date`                                                    | 50 videos                                                                                                                                                                               |
+| Set `channel` to `https://www.youtube.com/@YouTube` and `eventType` to `live` | After resolving the handle, the search used the channel ID and live filter. It succeeded with no results and no next page.                                                              |
+| Set `location` to `34.9858,135.7588` and `locationRadius` to `5km`            | 50 videos                                                                                                                                                                               |
+
+The outgoing HTTP requests included five calls to `search.list`, one to `channels.list` and one to `videos.list`.
+Automated tests covered mixed pages including playlists, missing response fields, quota errors and search over HTTP.
+
 ## Defining test cases
 
 Keep the names, conditions, and expected behavior for one test file in a single case definition file.

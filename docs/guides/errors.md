@@ -4,6 +4,7 @@
 
 Use this guide to look up an error code returned by YouTube MCP Server v1.4.0 and find out how to recover.
 In this version, `analyze-video` adds codes `2011` and `3401`–`3411` and returns `3005` again.
+The v1.6.0 development build adds `2014` and `2015` for [search-youtube](#search-youtube).
 For tool arguments and output examples, see the [tool reference](./tools.md).
 For installation, see the [README](../../README.md).
 For help connecting your Google account, see the [connection guide](./connections.md).
@@ -94,6 +95,21 @@ A cursor is the `nextCursor` string returned on the previous page.
 | 2009 | The channel reference is not a supported channel ID, @handle or channel URL.                                                      | If you know only the display name, ask for the channel URL.                                                                      |
 | 2010 | The comment cursor is invalid, belongs to another tool or viewing channel, or contains a rejected page token.                     | Select the intended channel. Start the same comment tool with its first-page arguments. For later pages, pass only its `cursor`. |
 | 2011 | For `analyze-video`, the start is not before the end of the video, or the end is not after the start. Nothing was sent to Gemini. | Choose `startSeconds` and `endSeconds` within the video length shown in the message.                                             |
+
+## search-youtube
+
+In the v1.6.0 development build, [search-youtube](./tools.md#search-youtube) distinguishes a problem with the
+initial search from a problem continuing it.
+
+| Code | Cause                                                                 | What to do                                                                                                                                                                        |
+| ---- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2014 | Missing or conflicting criteria, or YouTube rejected a search filter. | Correct the first-page arguments. For example, to find captioned videos, replace `{"types":["playlist"],"videoCaption":"closedCaption"}` with `{"videoCaption":"closedCaption"}`. |
+| 2015 | The search cursor is invalid or YouTube rejected its page token.      | Pass the previous search page's `nextCursor` unchanged in `cursor` alone. If that fails, start again with the original criteria.                                                  |
+
+Passing `cursor` with other arguments, such as `pageSize`, triggers an SDK validation error without a server code.
+If `channel` is invalid (`2009`) or the handle cannot be resolved (`3235`), check the channel ID, handle, or URL.
+A successful page can have an empty `items` array. If even one result lacks a usable type or matching ID,
+the whole page fails with `3006`. For quota or rate limits, see `3007` and `3011` below.
 
 ## YouTube Data API (3001–3014)
 

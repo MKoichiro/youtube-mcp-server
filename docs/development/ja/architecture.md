@@ -88,6 +88,34 @@ Gemini API キーが設定されていれば，`launch` は動画の解析器も
 E2E ではローカル HTTP サーバーへ接続する生成関数を渡します．
 この引数による差し替えはテストの組立てに使い，利用者向けの環境設定には通信先の指定を追加しません．
 
+## 公開検索
+
+[`search-youtube`](../../guides/ja/tools.md#search-youtube) は，公開動画・チャンネル・再生リストの候補を 1 ページずつ返します．
+たとえば「京都散歩」に字幕条件を加えると，検索対象は動画だけになります．
+動画の詳細が必要な場合は，クライアントが候補の `id` を選んで `get-video-info` を別に呼びます．
+
+`registerTools` は [registerSearchYoutube](../../../src/tools/searchYoutube/registerSearchYoutube.ts) に，
+サーバーの API キーを使う `youtubeClient` と共有の `runTool` を渡します．
+この Tool は Google 連携の状態を読みません．
+MCP SDK が入力の型やキーを検査します．
+登録した関数は検査を通った入力を `runTool` 経由で [handleSearchYoutube](../../../src/tools/searchYoutube/handleSearchYoutube.ts) に渡します．
+
+1. `resolveSearchPageRequest` が初回の条件・種類・件数を決めます．
+   条件が空または矛盾している場合は，チャンネルを照会する前に `2014` を返します．
+   続きでは `decodeSearchCursor` が確定済みの条件・件数・ページ位置を復元し，復元できなければ `2015` を返します．
+2. 初回に `channel` があれば，`normalizeChannelReference` が ID またはハンドルを取り出します．
+   ハンドルの場合だけ `fetchChannelIdForHandle` が `channels.list` を呼び，検索条件に使う `channelId` を得ます．
+3. [fetchSearchPage](../../../src/youtubeDataApi/search/fetchSearchPage.ts) が `search.list` を 1 回呼びます．
+   `parseSearchResponse` は各候補の種類に対応する ID を読み，順序を保って URL と表示項目を付けます．
+   1 件でも識別できなければページ全体が `3006` で失敗します．
+4. 次の位置を示す `nextPageToken` があれば，`encodeSearchCursor` が検索条件・件数と一緒に符号化します．
+   `handleSearchYoutube` はその文字列を `nextCursor` に入れ，トークンがなければ `null` を入れます．
+   空のページでも同じ規則を使います．
+
+ハンドル照会と検索は同じ中止信号を受け取ります．
+中止後は次の要求を開始せず，結果も返しません．
+カーソルには検索語や位置が含まれ得るため，ログに残しません．
+
 ## コメントの取得
 
 親コメントはスレッドの起点です．

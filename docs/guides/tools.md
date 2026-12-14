@@ -3,6 +3,7 @@
 [日本語](./ja/tools.md) · [Setup](../../README.md)
 
 YouTube MCP Server v1.4.0 exposes 15 tools over both stdio and Streamable HTTP.
+The v1.6.0 development build exposes 16 tools over both transports, including [search-youtube](#search-youtube).
 The server needs a YouTube Data API key (`YOUTUBE_API_KEY`).
 `analyze-video` also needs a Gemini API key (`YOUTUBE_MCP_GEMINI_API_KEY`).
 Clients can list all tools of the running version before connecting a Google account.
@@ -28,6 +29,7 @@ See [Google connection instructions](./connections.md).
 | Read published replies to a parent comment (v1.3.0)                  | `list-comment-replies`        | `youtube.force-ssl`                                                                                     |
 | Move an entry within your manually ordered playlist (v1.3.0)         | `move-playlist-item`          | Write                                                                                                   |
 | Ask Gemini about what a public video shows or sounds like (v1.4.0)   | `analyze-video`               | None (needs a Gemini API key)                                                                           |
+| Search public videos, channels, and playlists (development build)    | `search-youtube`              | None                                                                                                    |
 
 For example, a user might ask which video in their study playlist explains how to brew tea, and when.
 The client can answer in these steps.
@@ -53,6 +55,141 @@ For `get-video-info`, the shape of `structuredContent` depends on the negotiated
 If the server cannot return a result body, `content[0].text` contains an explanation and an error number in brackets.
 If the MCP SDK rejects the arguments during validation, it does not assign a server error number.
 See [Error codes](./errors.md).
+
+## search-youtube
+
+In the v1.6.0 development build, search public videos, channels, and playlists without connecting a Google account.
+Each call uses the server's YouTube Data API key to retrieve one page.
+For example, this request searches all three types for "お茶" (tea) and asks for up to three results.
+
+```json
+{ "q": "お茶", "pageSize": 3 }
+```
+
+The entries in `items` follow YouTube's order. Here is a page with one result of each type.
+
+```json
+{
+  "items": [
+    {
+      "type": "video",
+      "id": "abcdefghijk",
+      "url": "https://www.youtube.com/watch?v=abcdefghijk",
+      "title": "お茶のいれ方",
+      "description": "",
+      "channelId": "UCabcdefghijklmnopqrstuv",
+      "channelTitle": "お茶の時間",
+      "publishedAt": "2026-11-20T00:00:00Z",
+      "liveBroadcastContent": "none",
+      "thumbnails": {
+        "medium": { "url": "https://example.com/tea.jpg", "width": 320, "height": 180 }
+      }
+    },
+    {
+      "type": "channel",
+      "id": "UCabcdefghijklmnopqrstuv",
+      "url": "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv",
+      "title": "お茶の時間",
+      "description": null,
+      "channelId": "UCabcdefghijklmnopqrstuv",
+      "channelTitle": "お茶の時間",
+      "publishedAt": null,
+      "liveBroadcastContent": null,
+      "thumbnails": {
+        "default": { "url": "https://example.com/channel.jpg", "width": null, "height": null }
+      }
+    },
+    {
+      "type": "playlist",
+      "id": "PL-tea",
+      "url": "https://www.youtube.com/playlist?list=PL-tea",
+      "title": "お茶の基本",
+      "description": "お茶の選び方といれ方",
+      "channelId": "UCabcdefghijklmnopqrstuv",
+      "channelTitle": "お茶の時間",
+      "publishedAt": null,
+      "liveBroadcastContent": null,
+      "thumbnails": {}
+    }
+  ],
+  "regionCode": "JP",
+  "pageInfo": { "totalResults": 120, "resultsPerPage": 3 },
+  "nextCursor": "next-search-page"
+}
+```
+
+### Choose a result and read more pages
+
+Each result has a resource type (`type`), its own ID (`id`), and a link to open it on YouTube (`url`).
+The `channelId` identifies the publisher. For example, to check the duration of the first video, pass its `id`,
+`abcdefghijk`, to `get-video-info` as shown in the next section.
+
+| `type`     | Task                  | Where to pass `id`                                                              |
+| ---------- | --------------------- | ------------------------------------------------------------------------------- |
+| `video`    | Look up video details | `video` in an entry of the `videos` array for [get-video-info](#get-video-info) |
+| `channel`  | Find public playlists | `channel` for [list-channel-playlists](#list-channel-playlists)                 |
+| `playlist` | Read playlist entries | `playlist` for [list-playlist-items](#list-playlist-items)                      |
+
+The title, description, publisher ID and name, publication time, and broadcast status are `null` when unknown.
+An empty description stays `""`. Each size in `thumbnails` has an image URL, width, and height.
+An unknown dimension is `null`. With no images, `thumbnails` is `{}`.
+The response reports the viewing country in `regionCode`, the estimated total in `pageInfo.totalResults`, and
+YouTube's count for this page in `pageInfo.resultsPerPage`. Each value is `null` when unavailable.
+
+Even if `items` is empty, a string in `nextCursor` means there is another page.
+Call the same tool with just that string in `cursor`.
+Replace the placeholder `next-search-page` with the actual `nextCursor` value. Using the placeholder returns `2015`.
+
+```json
+{ "cursor": "next-search-page" }
+```
+
+The cursor carries the original search criteria, page size, and the position of the next page.
+Avoid sharing or logging it because the search terms and location can be read from it.
+A `null` value in `nextCursor` marks the last page.
+
+### Set first-page search criteria
+
+Supply at least one of `q`, `types`, a filter, or `order` at the top level of the input.
+An empty input or `pageSize` alone returns `2014` before contacting YouTube.
+Use `{"order":"date"}` alone to find recent results. To find captioned videos about brewing tea, use the caption filter.
+
+```json
+{ "q": "お茶のいれ方", "videoCaption": "closedCaption" }
+```
+
+If you omit `types`, a video filter selects videos only and `channelType` selects channels only.
+Each restriction applies even for the value `"any"`.
+Conflicting targets produce a [search error](./errors.md#search-youtube).
+All arguments except `types` and `pageSize` are strings.
+Omit unused fields. Explicit `null` values are invalid.
+
+| Argument                            | Value                                                                                                   |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `q`                                 | Search terms with at least one non-whitespace character. Omit to search without keywords.               |
+| `types`                             | One or more of `video`, `channel`, and `playlist`. Use an array even for one type, such as `["video"]`. |
+| `pageSize`                          | Integer from 1 through 50. Defaults to 50.                                                              |
+| `channel`                           | Publishing channel's ID, `@handle`, or [channel URL](#list-channel-playlists).                          |
+| `order`                             | `relevance`, `date`, `rating`, `viewCount`, `title`, or `videoCount`.                                   |
+| `regionCode`, `relevanceLanguage`   | Viewing country (e.g. `JP`, defaults to YouTube's choice) and preferred language (e.g. `ja`).           |
+| `publishedAfter`, `publishedBefore` | Earliest and latest publication times, such as `2026-10-01T00:00:00+09:00`.                             |
+| `safeSearch`, `topicId`             | Restricted content filtering (`none`, `moderate`, or `strict`) and topic ID.                            |
+| `channelType`                       | Channels only. Use `any` or `show`.                                                                     |
+
+The following filters apply only to videos.
+For example, use `{"channel":"@lectures","eventType":"live"}` to find live streams from a channel.
+For a location search, use `m`, `km`, `ft`, or `mi` for the radius, up to 1,000 km.
+
+| Argument                                                          | Value                                                                                                                               |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `eventType`                                                       | Broadcast status. Use `none`, `upcoming`, `live`, or `completed`.                                                                   |
+| `videoCaption`                                                    | Caption availability. Use `any`, `closedCaption`, or `none`.                                                                        |
+| `location`, `locationRadius`                                      | Search by the location recorded on a video. Supply both latitude and longitude (e.g. `34.9858,135.7588`) and a radius (e.g. `5km`). |
+| `videoDuration`                                                   | Duration. Use `any`, `short`, `medium`, or `long`.                                                                                  |
+| `videoDefinition`, `videoDimension`                               | Definition (`any`, `standard`, or `high`) and dimension (`any`, `2d`, or `3d`).                                                     |
+| `videoCategoryId`, `videoType`                                    | Category ID and program type (`any`, `movie`, or `episode`).                                                                        |
+| `videoLicense`                                                    | License. Use `any`, `youtube`, or `creativeCommon`.                                                                                 |
+| `videoEmbeddable`, `videoSyndicated`, `videoPaidProductPlacement` | Embeddable, playable outside YouTube, and includes paid promotion, respectively. Use `"any"` or `"true"` for each.                  |
 
 ## get-video-info
 

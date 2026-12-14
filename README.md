@@ -18,6 +18,7 @@ first. Rows with "―" for the tool and version are features that are not built 
 
 | Task                                                                                 | Tool                          | Google access                                                   | Since                                                           |
 | ------------------------------------------------------------------------------------ | ----------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------- |
+| Search for public videos, channels, and playlists                                    | `search-youtube`              | No login                                                        | v1.6.0 development build                                        |
 | Look up a public video's title, description, or duration                             | `get-video-info`              | No login                                                        | v1.0.0                                                          |
 | Read existing captions with timestamps                                               | `get-video-transcript`        | No login                                                        | v1.0.0                                                          |
 | Ask Gemini about what a public video shows or sounds like                            | `analyze-video`               | No login. Requires a Gemini API key                             | v1.4.0                                                          |
@@ -38,6 +39,10 @@ first. Rows with "―" for the tool and version are features that are not built 
 | List public playlists from other creators that you’ve saved to your YouTube library  | ―                             | ―                                                               | ―                                                               |
 | Save other creators’ public playlists to your YouTube library or remove them from it | ―                             | ―                                                               | ―                                                               |
 | Connect your Google account to the server in fewer steps                             | ―                             | ―                                                               | ―                                                               |
+
+The v1.6.0 development build adds [`search-youtube`](./docs/guides/tools.md#search-youtube) as the 16th tool.
+For example, ask the client to find captioned videos about brewing tea, then compare the lengths of two results.
+The client passes the selected video IDs to `get-video-info`.
 
 To read comments (including on public videos) or move a playlist entry, grant YouTube read and write access
 (`youtube.force-ssl`) for the selected channel.
