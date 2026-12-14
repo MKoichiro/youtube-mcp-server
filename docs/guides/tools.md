@@ -2,12 +2,12 @@
 
 [日本語](./ja/tools.md) · [Setup](../../README.md)
 
-YouTube MCP Server v1.4.0 exposes 15 tools over both stdio and Streamable HTTP.
-The v1.6.0 development build exposes 16 tools over both transports, including [search-youtube](#search-youtube).
+YouTube MCP Server v1.6.0 provides 16 tools over both stdio and Streamable HTTP, including
+[search-youtube](#search-youtube).
 The server needs a YouTube Data API key (`YOUTUBE_API_KEY`).
 `analyze-video` also needs a Gemini API key (`YOUTUBE_MCP_GEMINI_API_KEY`).
-Clients can list all tools of the running version before connecting a Google account.
-If the selected channel still has a valid `youtube.force-ssl` grant from v1.1.0–v1.3.0, you can use it to read
+Clients can list all 16 tools before connecting a Google account.
+If the selected channel still has a valid `youtube.force-ssl` grant from v1.1.0–v1.4.0, you can use it to read
 comments and manage the channel's playlists. A read-only grant still lets you read playlists. To read comments or
 write to playlists, grant read and write access for that same channel.
 See [Google connection instructions](./connections.md).
@@ -29,7 +29,7 @@ See [Google connection instructions](./connections.md).
 | Read published replies to a parent comment (v1.3.0)                  | `list-comment-replies`        | `youtube.force-ssl`                                                                                     |
 | Move an entry within your manually ordered playlist (v1.3.0)         | `move-playlist-item`          | Write                                                                                                   |
 | Ask Gemini about what a public video shows or sounds like (v1.4.0)   | `analyze-video`               | None (needs a Gemini API key)                                                                           |
-| Search public videos, channels, and playlists (development build)    | `search-youtube`              | None                                                                                                    |
+| Search public videos, channels, and playlists (v1.6.0)               | `search-youtube`              | None                                                                                                    |
 
 For example, a user might ask which video in their study playlist explains how to brew tea, and when.
 The client can answer in these steps.
@@ -58,7 +58,7 @@ See [Error codes](./errors.md).
 
 ## search-youtube
 
-In the v1.6.0 development build, search public videos, channels, and playlists without connecting a Google account.
+Search for public videos, channels, and playlists without connecting a Google account.
 Each call uses the server's YouTube Data API key to retrieve one page.
 For example, this request searches all three types for "お茶" (tea) and asks for up to three results.
 
