@@ -2,12 +2,11 @@
 
 [English](../tools.md)
 
-v1.4.0 の Tool は 15 本で，stdio と Streamable HTTP の両方で使えます．
-v1.6.0 開発版では，両方の接続で [search-youtube](#search-youtube) を含む 16 本を使えます．
+v1.6.0 では，stdio と Streamable HTTP のどちらでも [search-youtube](#search-youtube) を含む 16 本の Tool を使えます．
 サーバーの起動には YouTube Data API の API キー（`YOUTUBE_API_KEY`）が必要です．
 `analyze-video` を使うには，Gemini API キー（`YOUTUBE_MCP_GEMINI_API_KEY`）も必要です．
-Google 連携前でも，起動した版のすべての Tool が一覧に表示されます．
-選択中のチャンネルで v1.1.0〜v1.3.0 の読み書き権限（`youtube.force-ssl`）が有効なら，同じ連携でコメントを読んだり，自分の再生リストを管理したりできます．
+Google 連携前でも，すべての Tool が一覧に表示されます．
+選択中のチャンネルで v1.1.0〜v1.4.0 の読み書き権限（`youtube.force-ssl`）が有効なら，同じ連携でコメントを読んだり，自分の再生リストを管理したりできます．
 読み取り専用の連携でも，引き続き再生リストを読めます．
 コメントを読むときや再生リストに書き込むときは，同じチャンネルで読み書き権限を付与してください．
 [導入手順](../../../README.ja.md)・[Google との連携手順](./connections.md)
@@ -29,7 +28,7 @@ Google 連携前でも，起動した版のすべての Tool が一覧に表示�
 | 親コメントの公開済み返信を読む（v1.3.0）                 | `list-comment-replies`        | `youtube.force-ssl`                                                        |
 | 自分の手動順リスト内で選んだ収録分を移動する（v1.3.0）   | `move-playlist-item`          | 書き込み                                                                   |
 | 公開動画の映像と音声について Gemini に質問する（v1.4.0） | `analyze-video`               | 不要（Gemini API キーが必要）                                              |
-| 公開動画・チャンネル・再生リストを検索する（開発版）     | `search-youtube`              | 不要                                                                       |
+| 公開動画・チャンネル・再生リストを検索する（v1.6.0）     | `search-youtube`              | 不要                                                                       |
 
 たとえば「自分の『勉強用』リストから，お茶のいれ方を説明した動画とその発言時刻を教えて」という依頼には，次の順で使えます．
 
@@ -59,7 +58,7 @@ Tool がデータを返すときは `structuredContent` に結果が入り，`co
 
 ## search-youtube
 
-v1.6.0 開発版では，Google 連携なしで公開動画・チャンネル・再生リストを検索できます．
+Google 連携なしで公開動画・チャンネル・再生リストを検索できます．
 サーバーの YouTube Data API キーを使い，1 回の呼び出しで 1 ページを取得します．
 たとえば，次の入力は「お茶」で 3 種類をまとめて検索し，最大 3 件を要求します．
 

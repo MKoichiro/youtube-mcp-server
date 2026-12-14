@@ -2,9 +2,9 @@
 
 [日本語](./ja/errors.md)
 
-Use this guide to look up an error code returned by YouTube MCP Server v1.4.0 and find out how to recover.
-In this version, `analyze-video` adds codes `2011` and `3401`–`3411` and returns `3005` again.
-The v1.6.0 development build adds `2014` and `2015` for [search-youtube](#search-youtube).
+Use this guide to look up an error code returned by YouTube MCP Server v1.6.0 and find out how to recover.
+For [search-youtube](#search-youtube), check the search criteria for `2014` and the search cursor for `2015`.
+Version 1.4.0 introduced `2011` and `3401`–`3411` for `analyze-video` and restored `3005`.
 For tool arguments and output examples, see the [tool reference](./tools.md).
 For installation, see the [README](../../README.md).
 For help connecting your Google account, see the [connection guide](./connections.md).
@@ -98,8 +98,8 @@ A cursor is the `nextCursor` string returned on the previous page.
 
 ## search-youtube
 
-In the v1.6.0 development build, [search-youtube](./tools.md#search-youtube) distinguishes a problem with the
-initial search from a problem continuing it.
+For [search-youtube](./tools.md#search-youtube), use the code to decide whether to change the initial search
+criteria or retry with the cursor from the previous page.
 
 | Code | Cause                                                                 | What to do                                                                                                                                                                        |
 | ---- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
