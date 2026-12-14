@@ -19,8 +19,9 @@ export type { YoutubeApiCall, YoutubeApiStreamResponse } from './sendYoutubeApiR
  * A single ten-second timeout covers transport and body consumption. The SDK accepts all HTTP
  * statuses without retrying. Non-success responses are classified by status and, when available, the
  * error body.
- * Only the default API-key context retains transport exceptions as causes. Playlist listings and
- * channel-login requests omit them. Client cancellation takes precedence over timeout and HTTP failures.
+ * Only the default API-key context retains transport exceptions as causes. Method-specific requests
+ * (including search.list) and channel login omit them. Client cancellation takes precedence over
+ * timeout and HTTP failures.
  * The body is cleaned up before completion. Debug logs record duration and outcome without request
  * URLs, bodies, credentials, causes, or abort reasons.
  *
@@ -28,8 +29,8 @@ export type { YoutubeApiCall, YoutubeApiStreamResponse } from './sendYoutubeApiR
  * method arguments.
  *
  * @param requestSignal - Optional client cancellation signal. When omitted only the timeout applies.
- * @param context - API-key access by default, channel-login for OAuth verification, or playlist
- * method, authentication method, and token presence for a listing.
+ * @param context - API-key access by default, channel-login for OAuth verification, or the API
+ * method, authentication method and token presence for a listing or search.
  * @returns A promise resolving to the unvalidated JSON value on success or a classified application
  * failure.
  * @throws Rejects with the request signal's reason on cancellation.
@@ -47,7 +48,7 @@ export const requestYoutubeApi = async (
    *
    * @param cause - Exception raised by the SDK or response reader.
    * @returns Error options with the cause for the default API-key context, or an empty object for
-   * playlist listings and channel-login requests.
+   * method-specific and channel-login requests.
    */
   const causeOptions = (cause: unknown): ErrorOptions => (context === 'api-key' ? { cause } : {})
 

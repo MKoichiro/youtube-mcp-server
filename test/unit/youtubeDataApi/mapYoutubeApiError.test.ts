@@ -15,6 +15,11 @@ const firstApiKeyItemPage = {
   authMethod: 'api-key',
   hasPageToken: false,
 } as const
+const firstSearchPage = {
+  method: 'search.list',
+  authMethod: 'api-key',
+  hasPageToken: false,
+} as const
 
 const commentRequests = {
   video: {
@@ -352,6 +357,92 @@ describe('mapYoutubeApiError', () => {
       expectClassification(status, body, expected, { method, authMethod: 'oauth', hasPageToken })
     }
     expectClassification(status, body, expected, { ...firstApiKeyItemPage, hasPageToken })
+  })
+
+  it.each(
+    caseRows(cases.searchConditions, {
+      badRequest: 'badRequest',
+      filter: 'invalidSearchFilter',
+      combination: 'invalidFilters',
+    }),
+  )('$name', ({ data: reason }) => {
+    for (const entries of [
+      { errors: [{ reason }] },
+      { details: [{ '@type': errorInfoType, domain: 'googleapis.com', reason }] },
+    ]) {
+      const body = { error: { message: 'private search terms and coordinates', ...entries } }
+      for (const hasPageToken of [false, true]) {
+        const context = { ...firstSearchPage, hasPageToken }
+        const error = mapYoutubeApiError(400, body, context)
+        const guidance = 'YouTube rejected the search. Check the filter values and combinations.'
+        expect(error).toMatchObject({
+          name: 'INPUT_INVALID_SEARCH_CONDITIONS',
+          code: 2014,
+          level: 'info',
+          message: `Invalid search conditions. ${guidance}`,
+        })
+        expect(error.params).toStrictEqual({ reason: guidance })
+        expect(Object.hasOwn(error, 'cause')).toBe(false)
+        expectClassification(403, body, 'permission', context)
+      }
+      expectClassification(400, body, 'http', firstApiKeyItemPage)
+      expectClassification(400, body, 'http', 'api-key')
+    }
+  })
+
+  it(caseTitle(cases.searchCursor), () => {
+    const body = {
+      error: {
+        message: 'private continuation token',
+        details: [{ '@type': errorInfoType, domain: 'googleapis.com', reason: 'invalidPageToken' }],
+      },
+    }
+    const continuation = { ...firstSearchPage, hasPageToken: true }
+    expectClassification(400, body, 'http', firstSearchPage)
+    expectClassification(403, body, 'permission', continuation)
+    for (const errors of [[], [{ reason: 'badRequest' }]]) {
+      const error = mapYoutubeApiError(400, { error: { ...body.error, errors } }, continuation)
+      expect(error).toMatchObject({
+        name: 'INPUT_INVALID_SEARCH_CURSOR',
+        code: 2015,
+        level: 'info',
+      })
+      expect(error.params).toStrictEqual({})
+      expect(error.message).not.toContain(body.error.message)
+      expect(Object.hasOwn(error, 'cause')).toBe(false)
+    }
+  })
+
+  it(caseTitle(cases.searchFallback), () => {
+    const body = {
+      error: { message: 'badRequest invalidPageToken', errors: [{ reason: 'unknownReason' }] },
+    }
+    for (const hasPageToken of [false, true]) {
+      const context = { ...firstSearchPage, hasPageToken }
+      expectClassification(400, body, 'http', context)
+      expectClassification(400, undefined, 'http', context)
+    }
+  })
+
+  it.each(
+    caseRows(cases.searchPriority, {
+      auth: { status: 400, reason: 'API_KEY_INVALID', expected: 'auth' },
+      config: { status: 400, reason: 'SERVICE_DISABLED', expected: 'permission' },
+      permission: { status: 400, reason: 'insufficientPermissions', expected: 'permission' },
+      quota: { status: 403, reason: 'quotaExceeded', expected: 'quota' },
+      rate: { status: 403, reason: 'rateLimitExceeded', expected: 'rate' },
+      server: { status: 503, reason: 'quotaExceeded', expected: 'server' },
+    } as const),
+  )('$name', ({ data: { status, reason, expected } }) => {
+    const body = {
+      error: {
+        errors: [{ reason: 'invalidSearchFilter' }, { reason: 'invalidPageToken' }],
+        details: [{ '@type': errorInfoType, domain: 'googleapis.com', reason }],
+      },
+    }
+    for (const hasPageToken of [false, true]) {
+      expectClassification(status, body, expected, { ...firstSearchPage, hasPageToken })
+    }
   })
 
   it.each(
