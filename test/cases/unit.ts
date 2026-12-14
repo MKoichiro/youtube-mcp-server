@@ -140,6 +140,7 @@ import { runToolSuite } from './unit/tools/runTool.ts'
 import { runWithDeadlineSuite } from './unit/tools/runWithDeadline.ts'
 import { resolveSearchPageRequestSuite } from './unit/tools/searchYoutube/resolveSearchPageRequest.ts'
 import { searchYoutubeInputSchemaSuite } from './unit/tools/searchYoutube/schema/inputSchema.ts'
+import { searchYoutubeOutputSchemaSuite } from './unit/tools/searchYoutube/schema/structuredContentSchema.ts'
 import { searchCursorCodecSuite } from './unit/tools/searchYoutube/searchCursorCodec.ts'
 import { handleUpdatePlaylistSuite } from './unit/tools/updatePlaylist/handleUpdatePlaylist.ts'
 import { updatePlaylistInputSchemaSuite } from './unit/tools/updatePlaylist/schema/inputSchema.ts'
@@ -189,6 +190,7 @@ import { updatePlaylistSuite } from './unit/youtubeDataApi/playlists/updatePlayl
 import { requestYoutubeApiSuite } from './unit/youtubeDataApi/requestYoutubeApi.ts'
 import { requestYoutubeApiCancellationSuite } from './unit/youtubeDataApi/requestYoutubeApiCancellation.ts'
 import { createSearchListParamsSuite } from './unit/youtubeDataApi/search/createSearchListParams.ts'
+import { parseSearchResponseSuite } from './unit/youtubeDataApi/search/parseSearchResponse.ts'
 import { sendYoutubeApiRequestSuite } from './unit/youtubeDataApi/sendYoutubeApiRequest.ts'
 import { captionSchemaSuite } from './unit/youtubeDataApi/videoInfo/captionSchema.ts'
 import { createVideosListParamsSuite } from './unit/youtubeDataApi/videoInfo/createVideosListParams.ts'
@@ -319,6 +321,7 @@ export const unitCases = {
   runTool: runToolSuite,
   runWithDeadline: runWithDeadlineSuite,
   searchYoutubeInputSchema: searchYoutubeInputSchemaSuite,
+  searchYoutubeOutputSchema: searchYoutubeOutputSchemaSuite,
   resolveSearchPageRequest: resolveSearchPageRequestSuite,
   searchCursorCodec: searchCursorCodecSuite,
   handleUpdatePlaylist: handleUpdatePlaylistSuite,
@@ -395,6 +398,7 @@ export const unitCases = {
   sendPlaylistInsert: sendPlaylistInsertSuite,
   updatePlaylist: updatePlaylistSuite,
   createSearchListParams: createSearchListParamsSuite,
+  parseSearchResponse: parseSearchResponseSuite,
   createVideosListParams: createVideosListParamsSuite,
   createLegacyHttpSessionRegistry: createLegacyHttpSessionRegistrySuite,
   trackLegacyHttpResponse: trackLegacyHttpResponseSuite,
