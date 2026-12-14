@@ -26,6 +26,11 @@ export type YoutubeApiRequestContext =
       readonly hasPageToken: false
     }
   | {
+      readonly method: 'search.list'
+      readonly authMethod: 'api-key'
+      readonly hasPageToken: boolean
+    }
+  | {
       readonly method: 'playlists.list'
       readonly authMethod: 'api-key' | 'oauth'
       readonly hasPageToken: boolean
@@ -139,6 +144,7 @@ const UNAVAILABLE_CHANNEL_REASONS = [
 ] as const
 
 const LANGUAGE_REASONS = ['invalidLanguage', 'unsupportedLanguageCode']
+const SEARCH_CONDITION_REASONS = ['badRequest', 'invalidSearchFilter', 'invalidFilters']
 
 /**
  * Collects distinct reasons from both error formats, ignoring malformed entries.
@@ -309,7 +315,8 @@ const mapManagementRejection = (
  *
  * @remarks
  * Server errors take precedence over quota, rate limits, and context-specific errors. Paginated
- * list requests classify invalid tokens by method. Comment requests also distinguish disabled
+ * list requests classify invalid tokens by method. Search requests prioritize authentication
+ * and permission errors over invalid tokens and filters. Comment requests also distinguish disabled
  * comments and missing targets when the reason matches the request.
  * For API-key and channel-login requests, check authentication and permissions before language
  * errors. The public error does not copy the upstream body or cause.
@@ -376,10 +383,9 @@ export const mapYoutubeApiError = (
       if (httpStatus === 401 || hasAuthReason) {
         return new AppError(EN.YOUTUBE_AUTH_ERROR, options)
       }
-      if (
-        isBadRequestOrForbidden &&
-        API_CONFIGURATION_REASONS.some((reason) => reasons.has(reason))
-      ) {
+      const permissionReasons =
+        context.method === 'search.list' ? PERMISSION_REASONS : API_CONFIGURATION_REASONS
+      if (isBadRequestOrForbidden && permissionReasons.some((reason) => reasons.has(reason))) {
         return new AppError(EN.YOUTUBE_PERMISSION_ERROR, options)
       }
       if (context.method === 'channels.list' || context.method === 'playlists.list') {
@@ -394,6 +400,8 @@ export const mapYoutubeApiError = (
 
     if (context.hasPageToken && httpStatus === 400 && reasons.has('invalidPageToken')) {
       switch (context.method) {
+        case 'search.list':
+          return new AppError(EN.INPUT_INVALID_SEARCH_CURSOR)
         case 'commentThreads.list':
         case 'comments.list':
           return new AppError(EN.INPUT_INVALID_COMMENT_CURSOR)
@@ -401,6 +409,18 @@ export const mapYoutubeApiError = (
         case 'playlistItems.list':
           return new AppError(EN.INPUT_INVALID_PLAYLIST_CURSOR)
       }
+    }
+
+    if (
+      context.method === 'search.list' &&
+      httpStatus === 400 &&
+      SEARCH_CONDITION_REASONS.some((reason) => reasons.has(reason))
+    ) {
+      return new AppError(EN.INPUT_INVALID_SEARCH_CONDITIONS, {
+        params: {
+          reason: 'YouTube rejected the search. Check the filter values and combinations.',
+        },
+      })
     }
 
     if (context.method === 'commentThreads.list') {

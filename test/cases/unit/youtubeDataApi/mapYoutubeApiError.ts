@@ -287,6 +287,73 @@ export const mapYoutubeApiErrorSuite = {
         },
       },
     },
+    searchConditions: {
+      id: 'unit.mapYoutubeApiError.searchConditions',
+      title: 'recognizes a rejected search condition',
+      condition:
+        'Both Google error formats carry the reason and a private message on first and continued search pages.',
+      expectedResult:
+        'Search HTTP 400 returns 2014 with fixed guidance and no cause. HTTP 403 returns 3009. Generic API-key and playlist item requests keep 3003 on HTTP 400.',
+      patterns: {
+        badRequest: { label: 'bad request', condition: 'The reason is badRequest.' },
+        filter: { label: 'search filter', condition: 'The reason is invalidSearchFilter.' },
+        combination: { label: 'filter combination', condition: 'The reason is invalidFilters.' },
+      },
+    },
+    searchCursor: {
+      id: 'unit.mapYoutubeApiError.searchCursor',
+      title: 'recognizes a rejected token only on a continued search',
+      condition:
+        'Google ErrorInfo reports invalidPageToken on first and continued searches. The continued HTTP 400 may also include badRequest.',
+      expectedResult:
+        'Only the continued HTTP 400 returns 2015 with empty params and no private message or cause. The first page returns 3003 and HTTP 403 returns 3009.',
+    },
+    searchFallback: {
+      id: 'unit.mapYoutubeApiError.searchFallback',
+      title: 'keeps an unclassified search failure as an HTTP error',
+      condition:
+        'A first or continued search receives HTTP 400 with no body or an unknown reason and a message mentioning badRequest and invalidPageToken.',
+      expectedResult: 'Returns 3003 with the HTTP status and no cause.',
+    },
+    searchPriority: {
+      id: 'unit.mapYoutubeApiError.searchPriority',
+      title: 'preserves shared error priorities for a search',
+      condition:
+        'First and continued searches receive invalidSearchFilter and invalidPageToken together with another reason in Google ErrorInfo.',
+      expectedResult: 'Uses the shared classification with only the HTTP status in params.',
+      patterns: {
+        auth: {
+          label: 'API key',
+          condition: 'HTTP 400 includes API_KEY_INVALID.',
+          expectedResult: 'Returns 3008.',
+        },
+        config: {
+          label: 'API configuration',
+          condition: 'HTTP 400 includes SERVICE_DISABLED.',
+          expectedResult: 'Returns 3009.',
+        },
+        permission: {
+          label: 'permissions',
+          condition: 'HTTP 400 includes insufficientPermissions.',
+          expectedResult: 'Returns 3009.',
+        },
+        quota: {
+          label: 'quota',
+          condition: 'HTTP 403 includes quotaExceeded.',
+          expectedResult: 'Returns 3007.',
+        },
+        rate: {
+          label: 'rate limit',
+          condition: 'HTTP 403 includes rateLimitExceeded.',
+          expectedResult: 'Returns 3011.',
+        },
+        server: {
+          label: 'server failure',
+          condition: 'HTTP 503 includes quotaExceeded.',
+          expectedResult: 'Returns 3010.',
+        },
+      },
+    },
     commentTarget: {
       id: 'unit.mapYoutubeApiError.commentTarget',
       title: 'matches a missing comment target to the requested resource',
