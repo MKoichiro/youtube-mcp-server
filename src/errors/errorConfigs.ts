@@ -32,6 +32,11 @@ export type ErrorParams = {
   INPUT_INVALID_ANALYSIS_RANGE: {
     readonly durationSeconds: number
   }
+  INPUT_INVALID_SEARCH_CONDITIONS: {
+    /** Public guidance using argument names only. Never include input values or API responses. */
+    readonly reason: string
+  }
+  INPUT_INVALID_SEARCH_CURSOR: undefined
   YOUTUBE_TIMEOUT: {
     readonly timeoutMs: number
   }
@@ -324,6 +329,17 @@ export const errorConfigs = {
     message:
       'Invalid analysis range for a video of {durationSeconds} seconds. ' +
       'startSeconds must be less than {durationSeconds}, and endSeconds must be greater than startSeconds.',
+  },
+  INPUT_INVALID_SEARCH_CONDITIONS: {
+    code: 2014,
+    level: 'info',
+    message: 'Invalid search conditions. {reason}',
+  },
+  INPUT_INVALID_SEARCH_CURSOR: {
+    code: 2015,
+    level: 'info',
+    message:
+      'Invalid search cursor. Use the nextCursor from the previous page or restart the search with the original conditions.',
   },
   YOUTUBE_TIMEOUT: {
     code: 3001,

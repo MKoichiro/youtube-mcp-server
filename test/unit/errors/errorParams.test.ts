@@ -417,6 +417,24 @@ describe('Application error parameter types', () => {
     >()
   })
 
+  it(caseTitle(cases.searchParameters), () => {
+    type ValidArgs =
+      | ['INPUT_INVALID_SEARCH_CONDITIONS', { params: { reason: string } }]
+      | ['INPUT_INVALID_SEARCH_CURSOR']
+      | ['INPUT_INVALID_SEARCH_CURSOR', { cause: unknown }]
+
+    type InvalidArgs =
+      | ['INPUT_INVALID_SEARCH_CONDITIONS']
+      | ['INPUT_INVALID_SEARCH_CONDITIONS', { params: Record<string, never> }]
+      | ['INPUT_INVALID_SEARCH_CONDITIONS', { params: { reason: number } }]
+      | ['INPUT_INVALID_SEARCH_CURSOR', { params: { reason: string } }]
+
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+  })
+
   it(caseTitle(cases.authStoreAndLoginParameters), () => {
     expectTypeOf<AppErrorOptions<'AUTH_STORE_RECORD_INVALID'>>().toEqualTypeOf<
       { readonly cause?: unknown } & {

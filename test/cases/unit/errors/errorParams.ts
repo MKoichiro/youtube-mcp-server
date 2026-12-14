@@ -138,6 +138,15 @@ export const errorParamsSuite = {
         'The options of each Gemini and video length classification with a fixed public message are compared with cause-only options.',
       expectedResult: 'Each classification accepts a cause and excludes params.',
     },
+    searchParameters: {
+      id: 'unit.error-params.searchParameters',
+      title:
+        'requires a reason for invalid search conditions and excludes search cursor parameters',
+      condition:
+        'The AppError and failure arguments for search errors are checked at compile time.',
+      expectedResult:
+        'Invalid conditions require a string reason. Invalid cursors accept only an optional cause.',
+    },
     authStoreAndLoginParameters: {
       id: 'unit.error-params.authStoreAndLoginParameters',
       title: 'restricts record errors to two reasons and excludes login error parameters',
