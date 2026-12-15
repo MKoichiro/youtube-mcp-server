@@ -527,6 +527,7 @@ describe('Application error parameter types', () => {
       | 'AUTH_SCOPE_NOT_GRANTED'
       | 'AUTH_WRITE_SCOPE_NOT_GRANTED'
       | 'AUTH_COMMENT_READ_SCOPE_NOT_GRANTED'
+      | 'AUTH_EXPECTED_CHANNEL_MISMATCH'
       | 'AUTH_REFRESH_TOKEN_REQUIRED'
 
     expectTypeOf<AppErrorOptions<TokenOrChannelError>>().toEqualTypeOf<

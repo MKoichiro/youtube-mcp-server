@@ -171,6 +171,7 @@ export type ErrorParams = {
       | 'The requested channel is suspended'
   }
   AUTH_COMMENT_READ_SCOPE_NOT_GRANTED: undefined
+  AUTH_EXPECTED_CHANNEL_MISMATCH: undefined
   PLAYLIST_VIDEO_REJECTED: {
     readonly reason:
       'video not found' | 'already in this playlist' | 'already in another series playlist'
@@ -716,6 +717,12 @@ export const errorConfigs = {
     level: 'warn',
     message:
       'Reading YouTube comments requires the youtube.force-ssl scope. Run youtube-mcp-server auth login and grant the requested access for the selected channel.',
+  },
+  AUTH_EXPECTED_CHANNEL_MISMATCH: {
+    code: 3237,
+    level: 'info',
+    message:
+      'The selected channel differs from expectedActiveChannelId. Check list-connected-channels and confirm the intended channel before trying again.',
   },
   PLAYLIST_VIDEO_REJECTED: {
     code: 3301,

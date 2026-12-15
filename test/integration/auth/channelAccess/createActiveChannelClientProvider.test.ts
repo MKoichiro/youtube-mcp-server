@@ -296,6 +296,44 @@ describe('createActiveChannelClientProvider', () => {
     expect(store.write).not.toHaveBeenCalled()
   })
 
+  it(caseTitle(cases.commentWriteMismatch), async () => {
+    const store = prepareStore()
+    const get = createActiveChannelClientProvider()
+    const signal = new AbortController().signal
+
+    expectAuthFailure(
+      await get('write', signal, second.channelId),
+      EN.AUTH_EXPECTED_CHANNEL_MISMATCH,
+      3237,
+    )
+    expect(store.read).toHaveBeenCalledOnce()
+    expect(store.lock).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.commentWriteAfterSwitch), async () => {
+    const store = prepareStore()
+    const get = createActiveChannelClientProvider()
+    const signal = new AbortController().signal
+    queueToken('first-write-access', { expires_in: 600, scope: YOUTUBE_FORCE_SSL_SCOPE })
+    const previous = await get('write', signal, first.channelId)
+    if (!previous.ok) {
+      throw previous.error
+    }
+    expect(previous.data.channelId).toBe(first.channelId)
+    expectRefresh(first.refreshToken)
+
+    store.replace({ ...ready, activeChannelId: second.channelId })
+    expectAuthFailure(
+      await get('write', signal, first.channelId),
+      EN.AUTH_EXPECTED_CHANNEL_MISMATCH,
+      3237,
+    )
+    expectAuthFailure(await previous.data.confirmStillActive(), EN.AUTH_REGISTRATION_CHANGED, 3210)
+    expect(store.lock).toHaveBeenCalledOnce()
+    expect(send).toHaveBeenCalledOnce()
+  })
+
   it(caseTitle(cases.commentsAfterConsent), async () => {
     const store = prepareStore()
     const get = createActiveChannelClientProvider()

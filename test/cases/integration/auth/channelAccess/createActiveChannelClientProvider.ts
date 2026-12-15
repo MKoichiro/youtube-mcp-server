@@ -20,6 +20,21 @@ export const createActiveChannelClientProviderSuite = {
       expectedResult:
         'A playlist read succeeds before consent and a write returns 3233 with no YouTube POST. After consent, the running provider and a new provider each refresh the same grant once and send an insert with their own write token. The running provider reuses its token for later requests and the store is never rewritten.',
     },
+    commentWriteMismatch: {
+      id: 'integration.createActiveChannelClientProvider.commentWriteMismatch',
+      title: 'rejects a different comment author before the first token refresh',
+      condition: 'The first write specifies a registered channel other than the selected channel.',
+      expectedResult:
+        'Returns 3237 after one store read without locking the store or sending any Google request.',
+    },
+    commentWriteAfterSwitch: {
+      id: 'integration.createActiveChannelClientProvider.commentWriteAfterSwitch',
+      title: 'distinguishes a new author mismatch from a selection change during a request',
+      condition:
+        'A write obtains a client for the first channel. Another channel is selected before the next write for the first channel.',
+      expectedResult:
+        'The next write returns 3237 and the original client reports 3210 on confirmation. Only the initial token refresh reaches Google.',
+    },
     commentsAfterConsent: {
       id: 'integration.createActiveChannelClientProvider.commentsAfterConsent',
       title: 'rechecks a cached read-only grant for comments before and after consent',

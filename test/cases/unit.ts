@@ -79,6 +79,8 @@ import { analyzeVideoInputSchemaSuite } from './unit/tools/analyzeVideo/schema/i
 import { analyzeVideoOutputSchemaSuite } from './unit/tools/analyzeVideo/schema/structuredContentSchema.ts'
 import { commentCursorCodecSuite } from './unit/tools/commentPagination/commentCursorCodec.ts'
 import { resolveCommentPageRequestSuite } from './unit/tools/commentPagination/resolveCommentPageRequest.ts'
+import { commentWriteInputSchemasSuite } from './unit/tools/commentWrite/inputSchemas.ts'
+import { normalizeCommentWriteSuite } from './unit/tools/commentWrite/normalizeCommentWrite.ts'
 import { handleCreatePlaylistSuite } from './unit/tools/createPlaylist/handleCreatePlaylist.ts'
 import { createPlaylistInputSchemaSuite } from './unit/tools/createPlaylist/schema/inputSchema.ts'
 import { createPlaylistOutputSchemaSuite } from './unit/tools/createPlaylist/schema/structuredContentSchema.ts'
@@ -301,6 +303,8 @@ export const unitCases = {
   analyzeVideoOutputSchema: analyzeVideoOutputSchemaSuite,
   commentCursorCodec: commentCursorCodecSuite,
   resolveCommentPageRequest: resolveCommentPageRequestSuite,
+  commentWriteInputSchemas: commentWriteInputSchemasSuite,
+  normalizeCommentWrite: normalizeCommentWriteSuite,
   handleCreatePlaylist: handleCreatePlaylistSuite,
   createPlaylistInputSchema: createPlaylistInputSchemaSuite,
   createPlaylistOutputSchema: createPlaylistOutputSchemaSuite,
