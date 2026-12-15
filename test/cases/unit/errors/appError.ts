@@ -271,6 +271,8 @@ export const appErrorSuite = {
           label: 'parent comment',
           condition: 'The request targeted the parent comment of a reply list.',
         },
+        thread: { label: 'comment thread', condition: 'The request targeted one thread by ID.' },
+        reply: { label: 'reply', condition: 'The request targeted a reply by its own ID.' },
       },
     },
     publicChannelUnavailable: {

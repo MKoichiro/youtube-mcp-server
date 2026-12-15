@@ -94,7 +94,7 @@ describe('Application error parameter types', () => {
   it(caseTitle(cases.commentListParameters), () => {
     type FixedError = 'INPUT_INVALID_COMMENT_CURSOR' | 'YOUTUBE_COMMENTS_DISABLED'
     type Unavailable = 'YOUTUBE_COMMENT_TARGET_UNAVAILABLE'
-    type Target = 'video' | 'channel' | 'parent comment'
+    type Target = 'video' | 'channel' | 'parent comment' | 'comment thread' | 'reply'
     type ValidArgs = [FixedError] | [Unavailable, { params: { target: Target } }]
     type InvalidArgs =
       | [FixedError, { params: { target: Target } }]

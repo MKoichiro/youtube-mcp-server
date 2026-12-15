@@ -77,7 +77,7 @@ export type ErrorParams = {
   }
   YOUTUBE_COMMENTS_DISABLED: undefined
   YOUTUBE_COMMENT_TARGET_UNAVAILABLE: {
-    readonly target: 'video' | 'channel' | 'parent comment'
+    readonly target: 'video' | 'channel' | 'parent comment' | 'comment thread' | 'reply'
   }
   TRANSCRIPT_PREPARATION_FAILED: undefined
   TRANSCRIPT_LIST_FAILED: undefined
@@ -223,6 +223,17 @@ export type ErrorParams = {
   GEMINI_API_ERROR: undefined
   GEMINI_RESPONSE_INVALID: undefined
   VIDEO_DURATION_UNAVAILABLE: undefined
+  COMMENT_TARGET_MISMATCH: {
+    readonly reason:
+      | 'Check that threadId belongs to the specified video'
+      | 'Use the top-level comment of this thread as parentCommentId'
+      | 'Check that commentId is the top-level comment of this thread'
+      | 'Check that commentId is a reply to the top-level comment of this thread'
+  }
+  COMMENT_NOT_OWNED: undefined
+  COMMENT_AUTHOR_UNKNOWN: undefined
+  COMMENT_REPLY_DISABLED: undefined
+  COMMENT_ATTACHMENT_EDIT_UNSUPPORTED: undefined
   UNEXPECTED_ERROR: undefined
   MCP_RUNTIME_ERROR: undefined
   HTTP_SERVER_ERROR: undefined
@@ -918,6 +929,31 @@ export const errorConfigs = {
     message:
       'YouTube did not report the length of this video, so the analysis range cannot be determined. ' +
       'For a live or upcoming stream, try again after it ends and YouTube reports its length.',
+  },
+  COMMENT_TARGET_MISMATCH: {
+    code: 3601,
+    level: 'info',
+    message: '{reason}.',
+  },
+  COMMENT_NOT_OWNED: {
+    code: 3602,
+    level: 'info',
+    message: 'You can edit or delete only comments posted by the selected channel.',
+  },
+  COMMENT_AUTHOR_UNKNOWN: {
+    code: 3603,
+    level: 'info',
+    message: 'Could not verify the author of this comment. Check the comment on YouTube.',
+  },
+  COMMENT_REPLY_DISABLED: {
+    code: 3604,
+    level: 'info',
+    message: 'The selected channel cannot reply to this top-level comment.',
+  },
+  COMMENT_ATTACHMENT_EDIT_UNSUPPORTED: {
+    code: 3605,
+    level: 'info',
+    message: 'Comments with an image or GIF cannot be edited with this tool.',
   },
   UNEXPECTED_ERROR: {
     code: 9001,

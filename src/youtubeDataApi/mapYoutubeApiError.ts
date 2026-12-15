@@ -15,7 +15,7 @@ import type {
 export type PlaylistItemsAuthMethod = 'api-key' | 'oauth'
 
 /**
- * Purpose of the request. Tool list requests record the API method, authentication, and token presence.
+ * Purpose of the request. Comment lookups by ID also identify the target and never send a page token.
  */
 export type YoutubeApiRequestContext =
   | 'api-key'
@@ -47,9 +47,22 @@ export type YoutubeApiRequestContext =
       readonly target: 'video' | 'channel'
     }
   | {
+      readonly method: 'commentThreads.list'
+      readonly authMethod: 'oauth'
+      readonly hasPageToken: false
+      readonly target: 'comment thread'
+    }
+  | {
       readonly method: 'comments.list'
       readonly authMethod: 'oauth'
       readonly hasPageToken: boolean
+      readonly target?: 'parent comment'
+    }
+  | {
+      readonly method: 'comments.list'
+      readonly authMethod: 'oauth'
+      readonly hasPageToken: false
+      readonly target: 'reply'
     }
 
 /** OAuth insert context used when mapping a rejection received after dispatch. */
@@ -145,6 +158,12 @@ const UNAVAILABLE_CHANNEL_REASONS = [
 
 const LANGUAGE_REASONS = ['invalidLanguage', 'unsupportedLanguageCode']
 const SEARCH_CONDITION_REASONS = ['badRequest', 'invalidSearchFilter', 'invalidFilters']
+
+const THREAD_NOT_FOUND_REASONS = {
+  video: 'videoNotFound',
+  channel: 'channelNotFound',
+  'comment thread': 'commentThreadNotFound',
+} as const
 
 /**
  * Collects distinct reasons from both error formats, ignoring malformed entries.
@@ -427,8 +446,7 @@ export const mapYoutubeApiError = (
       if (httpStatus === 403 && reasons.has('commentsDisabled')) {
         return new AppError(EN.YOUTUBE_COMMENTS_DISABLED)
       }
-      const notFoundReason = context.target === 'video' ? 'videoNotFound' : 'channelNotFound'
-      if (httpStatus === 404 && reasons.has(notFoundReason)) {
+      if (httpStatus === 404 && reasons.has(THREAD_NOT_FOUND_REASONS[context.target])) {
         return new AppError(EN.YOUTUBE_COMMENT_TARGET_UNAVAILABLE, {
           params: { target: context.target },
         })
@@ -441,7 +459,7 @@ export const mapYoutubeApiError = (
       reasons.has('commentNotFound')
     ) {
       return new AppError(EN.YOUTUBE_COMMENT_TARGET_UNAVAILABLE, {
-        params: { target: 'parent comment' },
+        params: { target: context.target ?? 'parent comment' },
       })
     }
 

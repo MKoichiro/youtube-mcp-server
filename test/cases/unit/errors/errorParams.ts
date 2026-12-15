@@ -34,7 +34,7 @@ export const errorParamsSuite = {
       condition:
         'The constructor and failure signatures receive missing, valid, or invalid targets and parameters for fixed comment errors.',
       expectedResult:
-        'An unavailable target requires video, channel, or parent comment. An invalid cursor and disabled comments accept no params.',
+        'An unavailable target requires video, channel, parent comment, comment thread, or reply. An invalid cursor and disabled comments accept no params.',
     },
     playlistManagementTargetParameters: {
       id: 'unit.error-params.playlistManagementTargetParameters',

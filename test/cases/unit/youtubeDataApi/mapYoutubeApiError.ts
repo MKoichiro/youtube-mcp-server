@@ -425,11 +425,11 @@ export const mapYoutubeApiErrorSuite = {
     },
     commentContextType: {
       id: 'unit.mapYoutubeApiError.commentContextType',
-      title: 'restricts comment requests to OAuth and requires a target for thread listings',
+      title: 'restricts comment requests to OAuth and disallows pagination for lookups by ID',
       condition:
-        'The authentication fields for both listing methods and the target for a thread listing are checked at compile time.',
+        'The authentication method, thread request target and page token flags are checked at compile time.',
       expectedResult:
-        'Both methods require OAuth. A thread request must specify video or channel as its target.',
+        'Both methods require OAuth. Thread requests specify a video, channel or comment thread. Thread and reply lookups by ID require a false page token flag.',
     },
     channelLookup: {
       id: 'unit.mapYoutubeApiError.channelLookup',

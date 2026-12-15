@@ -529,8 +529,12 @@ describe('mapYoutubeApiError', () => {
     type Replies = Extract<YoutubeApiRequestContext, { method: 'comments.list' }>
     expectTypeOf<Threads['authMethod']>().toEqualTypeOf<'oauth'>()
     expectTypeOf<Replies['authMethod']>().toEqualTypeOf<'oauth'>()
-    expectTypeOf<Threads['target']>().toEqualTypeOf<'video' | 'channel'>()
+    expectTypeOf<Threads['target']>().toEqualTypeOf<'video' | 'channel' | 'comment thread'>()
     expectTypeOf<Omit<Threads, 'target'>>().not.toExtend<YoutubeApiRequestContext>()
+    type ThreadLookup = Extract<Threads, { target: 'comment thread' }>
+    type ReplyLookup = Extract<Replies, { target: 'reply' }>
+    expectTypeOf<ThreadLookup['hasPageToken']>().toEqualTypeOf<false>()
+    expectTypeOf<ReplyLookup['hasPageToken']>().toEqualTypeOf<false>()
   })
 
   it.each(
