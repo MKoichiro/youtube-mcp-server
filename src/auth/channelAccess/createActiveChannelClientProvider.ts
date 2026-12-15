@@ -34,12 +34,14 @@ export interface ActiveChannelClient {
  *
  * @param operation - Ordinary reads accept either grant. Comment reads and writes require read-write access.
  * @param signal - Cancels preparation and the selection check.
- * @returns The channel ID, authorized client and selection check, or a store or authorization failure.
+ * @param expectedActiveChannelId - Channel required for a comment write. Omit to accept the current selection.
+ * @returns The channel ID, authorized client and selection check, or a store, channel mismatch or authorization failure.
  * @throws The abort reason if the request is canceled.
  */
 export type GetActiveChannelClient = (
   operation: ActiveChannelOperation,
   signal: AbortSignal,
+  expectedActiveChannelId?: string,
 ) => Promise<Result<ActiveChannelClient>>
 
 /**
@@ -53,7 +55,7 @@ export const createActiveChannelClientProvider = (): GetActiveChannelClient => {
   let cached: ActiveChannelAccessToken | undefined
   let latestRefresh: symbol | undefined
 
-  return async (operation, signal) => {
+  return async (operation, signal, expectedActiveChannelId) => {
     signal.throwIfAborted()
     if (!store.ok) {
       return store
@@ -67,6 +69,13 @@ export const createActiveChannelClientProvider = (): GetActiveChannelClient => {
       return active
     }
     signal.throwIfAborted()
+
+    if (
+      expectedActiveChannelId !== undefined &&
+      active.data.channelId !== expectedActiveChannelId
+    ) {
+      return failure(EN.AUTH_EXPECTED_CHANNEL_MISMATCH)
+    }
 
     let token = cached
     if (

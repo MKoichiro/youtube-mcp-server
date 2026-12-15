@@ -34,7 +34,7 @@ export const errorParamsSuite = {
       condition:
         'The constructor and failure signatures receive missing, valid, or invalid targets and parameters for fixed comment errors.',
       expectedResult:
-        'An unavailable target requires video, channel, or parent comment. An invalid cursor and disabled comments accept no params.',
+        'An unavailable target requires video, channel, parent comment, comment thread, or reply. An invalid cursor and disabled comments accept no params.',
     },
     playlistManagementTargetParameters: {
       id: 'unit.error-params.playlistManagementTargetParameters',
@@ -190,7 +190,7 @@ export const errorParamsSuite = {
       title:
         'requires the HTTP status for denied channel access and excludes other token diagnostics',
       condition:
-        'Options for token and channel verification errors, including missing comment reading and write access, are checked at compile time.',
+        'Options for token and channel verification errors, including an unexpected selected channel and missing comment reading and write access, are checked at compile time.',
       expectedResult:
         'Denied channel access requires a numeric HTTP status. The other token and channel classifications, including missing write access, accept no params.',
     },

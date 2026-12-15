@@ -120,6 +120,42 @@ describe('createActiveChannelClientProvider', () => {
     expect(refresh).toHaveBeenCalledTimes(1)
   })
 
+  it(caseTitle(cases.commentWriteConnectionRequired), async () => {
+    const problem = failure(EN.AUTH_CONNECTION_REQUIRED, {
+      params: { loginCommand: 'auth login --client-file <path>' },
+    })
+    read.mockResolvedValueOnce(problem)
+    const get = createActiveChannelClientProvider()
+
+    expect(await get('write', signal, first.channelId)).toBe(problem)
+    expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.commentWriteReadOnly), async () => {
+    const get = createActiveChannelClientProvider()
+
+    expectAuthFailure(
+      await get('write', signal, first.channelId),
+      EN.AUTH_WRITE_SCOPE_NOT_GRANTED,
+      3233,
+    )
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it(caseTitle(cases.commentWriteCachedMismatch), async () => {
+    refresh.mockResolvedValueOnce(success({ ...firstToken, access: 'readWrite' }))
+    const get = createActiveChannelClientProvider()
+    expect((await get('write', signal, first.channelId)).ok).toBe(true)
+
+    expectAuthFailure(
+      await get('write', signal, second.channelId),
+      EN.AUTH_EXPECTED_CHANNEL_MISMATCH,
+      3237,
+    )
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
   it(caseTitle(cases.readOnlyOnFirstWrite), async () => {
     const get = createActiveChannelClientProvider()
 

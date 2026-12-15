@@ -37,6 +37,26 @@ export const createActiveChannelClientProviderSuite = {
       expectedResult:
         'Both requests succeed. The write rereads the registration and uses the cached token without refreshing.',
     },
+    commentWriteConnectionRequired: {
+      id: 'unit.createActiveChannelClientProvider.commentWriteConnectionRequired',
+      title: 'preserves the login instruction for a comment write without a connection',
+      condition: 'The write specifies a channel but the store reports no connection.',
+      expectedResult: 'Returns the original connection failure (3201) and skips token refresh.',
+    },
+    commentWriteReadOnly: {
+      id: 'unit.createActiveChannelClientProvider.commentWriteReadOnly',
+      title: 'requires write access when the requested channel matches',
+      condition:
+        'The selected channel matches the comment author but refresh grants read-only access.',
+      expectedResult: 'Returns AUTH_WRITE_SCOPE_NOT_GRANTED (3233) after one refresh.',
+    },
+    commentWriteCachedMismatch: {
+      id: 'unit.createActiveChannelClientProvider.commentWriteCachedMismatch',
+      title: 'checks the requested channel before reusing cached write access',
+      condition:
+        'The current channel has a valid write token and the next write specifies another channel.',
+      expectedResult: 'Rereads the selection and returns 3237 without another refresh.',
+    },
     readOnlyOnFirstWrite: {
       id: 'unit.createActiveChannelClientProvider.readOnlyOnFirstWrite',
       title: 'rejects a first write with a freshly issued read-only token',

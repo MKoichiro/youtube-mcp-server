@@ -279,6 +279,8 @@ describe('AppError', () => {
       video: 'video',
       channel: 'channel',
       parentComment: 'parent comment',
+      thread: 'comment thread',
+      reply: 'reply',
     } as const),
   )('$name', ({ data: target }) => {
     const error = new AppError('YOUTUBE_COMMENT_TARGET_UNAVAILABLE', { params: { target } })
