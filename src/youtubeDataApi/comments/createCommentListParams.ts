@@ -39,7 +39,7 @@ const COMMENT_SNIPPET_FIELDS = [
  *
  * @param request - Resolved target, order, page size from 1 to 100, and optional continuation token.
  * @returns Parameters for commentThreads.list with exactly one target filter and the fields
- * needed to validate parent comments and continue the listing.
+ * needed to identify threads, validate parent comments and continue the listing.
  */
 export const createCommentThreadsListParams = (
   request: CommentThreadsPageRequest,
@@ -54,8 +54,8 @@ export const createCommentThreadsListParams = (
   maxResults: request.pageSize,
   ...(request.pageToken === undefined ? {} : { pageToken: request.pageToken }),
   fields:
-    'nextPageToken,items/snippet(videoId,channelId,totalReplyCount,' +
-    `topLevelComment(id,snippet(${COMMENT_SNIPPET_FIELDS})))`,
+    'nextPageToken,items(id,snippet(videoId,channelId,totalReplyCount,' +
+    `topLevelComment(id,snippet(${COMMENT_SNIPPET_FIELDS}))))`,
 })
 
 /**

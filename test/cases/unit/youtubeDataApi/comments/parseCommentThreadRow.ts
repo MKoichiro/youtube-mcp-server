@@ -9,7 +9,7 @@ export const parseCommentThreadRowSuite = {
       title: 'returns the published parent for the requested target',
       condition: 'The comment is published and every supplied ID is consistent with the request.',
       expectedResult:
-        'Returns the nested parent ID, video ID, common attributes, resolved owner and reported reply count.',
+        'Returns the outer thread ID, nested parent ID, video ID, common attributes, resolved owner and reported reply count.',
       patterns: {
         matching: {
           label: 'matching owners',
@@ -35,7 +35,7 @@ export const parseCommentThreadRowSuite = {
     excluded: {
       id: 'unit.parseCommentThreadRow.excluded',
       title: 'excludes a nonpublic parent before checking public row fields',
-      condition: 'The thread lacks the video and parent IDs required for published rows.',
+      condition: 'The thread lacks the thread, video and parent IDs required for published rows.',
       expectedResult: 'Returns a successful null result.',
       patterns: {
         held: { label: 'held for review', condition: 'The moderation status is held for review.' },

@@ -71,6 +71,7 @@ export const exerciseCommentListings = async (
   const first = listCommentThreadsOutputSchema.parse(parents.structuredContent)
   expect(first.threads).toMatchObject([
     {
+      threadId: 'thread-distinct-from-parent',
       parentCommentId: 'parent-question',
       videoId: YTF.VIDEO_ID.DEFAULT,
       totalReplyCount: 2,

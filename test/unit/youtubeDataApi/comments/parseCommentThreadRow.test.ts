@@ -53,6 +53,7 @@ describe('parseCommentThreadRow', () => {
     expect(result).toMatchObject({
       ok: true,
       data: {
+        threadId: 'thread-2',
         parentCommentId: parentId,
         videoId,
         videoChannelId: owner,
@@ -142,7 +143,7 @@ describe('parseCommentThreadRow', () => {
       threadChannel: { snippet: { ...thread, channelId: otherId }, target: channel },
     }),
   )('$name', ({ data: { snippet, target } }) => {
-    const result = parseCommentThreadRow({ snippet }, target, itemIndex)
+    const result = parseCommentThreadRow({ id: 'thread-2', snippet }, target, itemIndex)
     expect(result).toMatchObject({ ok: false, error: { code: 3006 } })
     expect(result).not.toHaveProperty('data')
   })

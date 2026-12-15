@@ -2,6 +2,7 @@ import type { CaseCatalog } from './types.ts'
 import { confirmActiveChannelSuite } from './unit/auth/channelAccess/confirmActiveChannel.ts'
 import { createActiveChannelClientProviderSuite } from './unit/auth/channelAccess/createActiveChannelClientProvider.ts'
 import { readActiveChannelAuthorizationSuite } from './unit/auth/channelAccess/readActiveChannelAuthorization.ts'
+import { readConnectedChannelsSuite } from './unit/auth/channelAccess/readConnectedChannels.ts'
 import { buildChannelChoicesSuite } from './unit/auth/channelSelection/buildChannelChoices.ts'
 import { requireSelectableChannelStateSuite } from './unit/auth/channelSelection/requireSelectableChannelState.ts'
 import { saveActiveChannelSuite } from './unit/auth/channelSelection/saveActiveChannel.ts'
@@ -116,6 +117,9 @@ import { listCommentRepliesOutputSchemaSuite } from './unit/tools/listCommentRep
 import { handleListCommentThreadsSuite } from './unit/tools/listCommentThreads/handleListCommentThreads.ts'
 import { listCommentThreadsInputSchemaSuite } from './unit/tools/listCommentThreads/schema/inputSchema.ts'
 import { listCommentThreadsOutputSchemaSuite } from './unit/tools/listCommentThreads/schema/structuredContentSchema.ts'
+import { handleListConnectedChannelsSuite } from './unit/tools/listConnectedChannels/handleListConnectedChannels.ts'
+import { listConnectedChannelsInputSchemaSuite } from './unit/tools/listConnectedChannels/schema/inputSchema.ts'
+import { listConnectedChannelsOutputSchemaSuite } from './unit/tools/listConnectedChannels/schema/structuredContentSchema.ts'
 import { handleListMyLikedVideosSuite } from './unit/tools/listMyLikedVideos/handleListMyLikedVideos.ts'
 import { handleListMyPlaylistsSuite } from './unit/tools/listMyPlaylists/handleListMyPlaylists.ts'
 import { listMyPlaylistsInputSchemaSuite } from './unit/tools/listMyPlaylists/schema/inputSchema.ts'
@@ -242,6 +246,7 @@ export const unitCases = {
   confirmActiveChannel: confirmActiveChannelSuite,
   createActiveChannelClientProvider: createActiveChannelClientProviderSuite,
   readActiveChannelAuthorization: readActiveChannelAuthorizationSuite,
+  readConnectedChannels: readConnectedChannelsSuite,
   readAuthStoreState: readAuthStoreStateSuite,
   requireSelectableChannelState: requireSelectableChannelStateSuite,
   resolveAuthStore: resolveAuthStoreSuite,
@@ -345,6 +350,9 @@ export const unitCases = {
   handleListCommentThreads: handleListCommentThreadsSuite,
   listCommentThreadsInputSchema: listCommentThreadsInputSchemaSuite,
   listCommentThreadsOutputSchema: listCommentThreadsOutputSchemaSuite,
+  handleListConnectedChannels: handleListConnectedChannelsSuite,
+  listConnectedChannelsInputSchema: listConnectedChannelsInputSchemaSuite,
+  listConnectedChannelsOutputSchema: listConnectedChannelsOutputSchemaSuite,
   handleListMyLikedVideos: handleListMyLikedVideosSuite,
   handleListMyPlaylists: handleListMyPlaylistsSuite,
   listMyPlaylistsInputSchema: listMyPlaylistsInputSchemaSuite,

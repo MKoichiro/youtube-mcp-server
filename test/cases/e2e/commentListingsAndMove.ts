@@ -16,7 +16,7 @@ export const commentListingsAndMoveSuite = {
       condition:
         'An initially unlinked client receives a write-capable grant, reads threads and replies across pages, encounters disabled comments and switches channels during a lookup.',
       expectedResult:
-        'Unlinked calls return the login error. The parent ID identifies the replies and each listing resumes with its own cursor. Published rows retain their text and rating. A moderated-only page can continue, an empty final page ends, and a disabled comment section returns its public error. Switching channels prevents returning the previous viewer’s data. Successful structured results match their JSON text.',
+        'Unlinked calls return the login error. The parent row carries separate thread and parent IDs. The parent ID identifies the replies and each listing resumes with its own cursor. Published rows retain their text and rating. A moderated-only page can continue, an empty final page ends, and a disabled comment section returns its public error. Switching channels prevents returning the previous viewer’s data. Successful structured results match their JSON text.',
       patterns,
     },
     move: {

@@ -468,8 +468,12 @@ ASCII 英数字・`_`・`-` からなる 11 文字の動画 ID または次の H
 ```
 
 結果には `threads` と `nextCursor` が入ります．
-各行の `videoId` は対象動画，`parentCommentId` は返信を読むときに渡す親 ID，`totalReplyCount` は取得時の返信総数です．
-返信総数が不明な場合は `null` が返ります．
+`threads` の各行には，対象動画の `videoId`，親コメントとその返信をまとめたスレッドの `threadId`，親コメント自身の `parentCommentId` が入ります．
+`threadId` と `parentCommentId` は同じ値になることもありますが，返信を読むときは必ず `parentCommentId` を使います．
+以前に取得した行に `threadId` がなければ，親コメント一覧を取得し直してください．
+未知の項目を拒否するクライアントでは，親コメントの出力スキーマに `threadId` を必須の文字列として追加してください．
+
+`totalReplyCount` は取得時の返信総数で，不明な場合は `null` が返ります．
 親・返信ともに，`text` は改行を含むプレーンテキストの全文，`likeCount` は高評価数です．
 `viewerRating` は選択チャンネルによる評価（`like`・`dislike`・未評価の `none`）で，取得できない値は `null` です．
 件数の `0` は，0 件と分かっていることを表します．
@@ -481,7 +485,7 @@ ASCII 英数字・`_`・`-` からなる 11 文字の動画 ID または次の H
 ## list-comment-replies
 
 親コメントの行にある `parentCommentId` を指定すると，その親に付いた公開済みの返信を読めます．
-たとえば行の `parentCommentId` が `parent-1` なら，次の引数を渡します．
+たとえば同じ行の `threadId` が `thread-2`，`parentCommentId` が `parent-1` なら，次の引数を渡します．
 
 ```json
 { "parentCommentId": "parent-1", "pageSize": 20 }

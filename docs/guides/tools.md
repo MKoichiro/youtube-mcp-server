@@ -477,8 +477,13 @@ On the first page of either comment tool, `pageSize` is the maximum number of ro
 { "video": "abcdefghijk", "order": "relevance", "pageSize": 20 }
 ```
 
-The result contains `threads` and `nextCursor`. Each row includes the `videoId`,
-the `parentCommentId` you can pass to the replies tool, and `totalReplyCount` (or `null` when unknown).
+The result contains `threads` and `nextCursor`. Each row identifies the video (`videoId`), the thread
+containing the parent and its replies (`threadId`), and the parent comment itself (`parentCommentId`).
+Always use `parentCommentId` to read replies, even when it has the same value as `threadId`.
+If a saved row lacks `threadId`, fetch the parent comments again. If your client rejects extra fields,
+update its row schema to include `threadId` as a required string.
+
+`totalReplyCount` is the number of replies at retrieval time, or `null` when unknown.
 Read `text` for the full plain-text body with line breaks. On both parent and reply rows, `likeCount`
 is the number of likes, and `viewerRating` is the selected channel's rating (`like`, `dislike`, or
 `none` for no rating). A count of `0` is known. An unavailable value is `null`. When both IDs are present,
@@ -489,7 +494,7 @@ The attachment URL in `imageUrl` is temporary. These keys remain present with `n
 ## list-comment-replies
 
 To read the published replies to a parent comment, pass the `parentCommentId` from its thread row.
-For example, if the row contains `"parentCommentId": "parent-1"`, call the tool with these arguments.
+For example, if the row has `threadId` set to `thread-2` and `parentCommentId` set to `parent-1`, pass these arguments.
 
 ```json
 { "parentCommentId": "parent-1", "pageSize": 20 }

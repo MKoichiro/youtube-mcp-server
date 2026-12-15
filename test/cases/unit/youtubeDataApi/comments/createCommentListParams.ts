@@ -9,7 +9,7 @@ export const createCommentListParamsSuite = {
       title: 'builds the first page of video comments in relevance order',
       condition: 'The request selects a video, relevance order, a page size of 1 and no token.',
       expectedResult:
-        'Uses only the videoId filter, requests published plain text and the fields consumed by the parser, sets maxResults to 1 and omits pageToken.',
+        'Uses only the videoId filter, requests the thread ID, parent ID and published comment fields in plain text, sets maxResults to 1 and omits pageToken.',
     },
     nextVideo: {
       id: 'unit.createCommentThreadsListParams.nextVideo',
@@ -23,7 +23,7 @@ export const createCommentListParamsSuite = {
       title: 'builds the first chronological page of comments for a channel',
       condition: 'The request selects a channel, a page size of 20 and no token.',
       expectedResult:
-        'Uses only the allThreadsRelatedToChannelId filter, requests the published parent and pagination fields, sets maxResults to 20 and omits pageToken.',
+        'Uses only the allThreadsRelatedToChannelId filter, requests the thread ID, parent ID, published comment and pagination fields, sets maxResults to 20 and omits pageToken.',
     },
     nextChannel: {
       id: 'unit.createCommentThreadsListParams.nextChannel',

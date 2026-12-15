@@ -9,6 +9,7 @@ const video = { kind: 'video', videoId: 'abcdefghijk' } as const
 const channel = { kind: 'channel', channelId: 'UC' + 'a'.repeat(22) } as const
 const token = ' +/次=\n'
 const first = {
+  id: 'thread-A',
   snippet: {
     channelId: channel.channelId,
     videoId: video.videoId,
@@ -16,13 +17,14 @@ const first = {
   },
 }
 const second = {
+  id: 'parent-B',
   snippet: {
     ...first.snippet,
     topLevelComment: { id: 'parent-B', snippet: { textDisplay: 'Second' } },
   },
 }
 const held = { snippet: { topLevelComment: { snippet: { moderationStatus: 'heldForReview' } } } }
-const otherVideo = { snippet: { ...second.snippet, videoId: '12345678901' } }
+const otherVideo = { ...second, snippet: { ...second.snippet, videoId: '12345678901' } }
 
 describe('parseCommentThreadsResponse', () => {
   it(caseTitle(cases.order), () => {
@@ -32,9 +34,9 @@ describe('parseCommentThreadsResponse', () => {
       ok: true,
       data: {
         threads: [
-          { parentCommentId: 'parent-B', text: 'Second' },
-          { parentCommentId: 'parent-A', text: 'First' },
-          { parentCommentId: 'parent-B', text: 'Second' },
+          { threadId: 'parent-B', parentCommentId: 'parent-B', text: 'Second' },
+          { threadId: 'thread-A', parentCommentId: 'parent-A', text: 'First' },
+          { threadId: 'parent-B', parentCommentId: 'parent-B', text: 'Second' },
         ],
         nextPageToken: token,
       },
@@ -47,8 +49,12 @@ describe('parseCommentThreadsResponse', () => {
       ok: true,
       data: {
         threads: [
-          { parentCommentId: 'parent-A', videoId: video.videoId },
-          { parentCommentId: 'parent-B', videoId: otherVideo.snippet.videoId },
+          { threadId: 'thread-A', parentCommentId: 'parent-A', videoId: video.videoId },
+          {
+            threadId: 'parent-B',
+            parentCommentId: 'parent-B',
+            videoId: otherVideo.snippet.videoId,
+          },
         ],
         nextPageToken: null,
       },
@@ -77,12 +83,24 @@ describe('parseCommentThreadsResponse', () => {
       invalidItems: { input: { items: {}, nextPageToken: token }, path: '$.items' },
       emptyToken: { input: { items: [first], nextPageToken: '' }, path: '$.nextPageToken' },
       numericToken: { input: { items: [held], nextPageToken: 0 }, path: '$.nextPageToken' },
+      missingThreadId: {
+        input: { items: [held, first, { snippet: second.snippet }], nextPageToken: token },
+        path: '$.items.2.id',
+      },
+      emptyThreadId: {
+        input: { items: [{ ...first, id: '' }] },
+        path: '$.items.0.id',
+      },
+      whitespaceThreadId: {
+        input: { items: [{ ...first, id: 'two IDs' }] },
+        path: '$.items.0.id',
+      },
       missingParentId: {
         input: {
           items: [
             held,
             first,
-            { snippet: { ...second.snippet, topLevelComment: { snippet: {} } } },
+            { ...second, snippet: { ...second.snippet, topLevelComment: { snippet: {} } } },
           ],
           nextPageToken: token,
         },
@@ -112,7 +130,7 @@ describe('parseCommentThreadsResponse', () => {
       video: { target: video, item: otherVideo },
       channel: {
         target: channel,
-        item: { snippet: { ...second.snippet, channelId: 'UC' + 'b'.repeat(22) } },
+        item: { ...second, snippet: { ...second.snippet, channelId: 'UC' + 'b'.repeat(22) } },
       },
     }),
   )('$name', ({ data: { target, item } }) => {

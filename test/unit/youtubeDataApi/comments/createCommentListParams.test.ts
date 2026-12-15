@@ -18,9 +18,9 @@ const commonParams = {
   textFormat: 'plainText',
   moderationStatus: 'published',
   fields:
-    'nextPageToken,items/snippet(videoId,channelId,totalReplyCount,topLevelComment(id,' +
+    'nextPageToken,items(id,snippet(videoId,channelId,totalReplyCount,topLevelComment(id,' +
     'snippet(moderationStatus,textDisplay,textOriginal,imageUrl,publishedAt,updatedAt,' +
-    'likeCount,viewerRating,authorDisplayName,authorChannelId/value,authorChannelUrl,channelId)))',
+    'likeCount,viewerRating,authorDisplayName,authorChannelId/value,authorChannelUrl,channelId))))',
 }
 
 describe('createCommentThreadsListParams', () => {

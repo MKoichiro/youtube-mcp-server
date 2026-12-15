@@ -13,8 +13,9 @@ export type CommentThreadTarget =
   | { readonly kind: 'video'; readonly videoId: string }
   | { readonly kind: 'channel'; readonly channelId: string }
 
-/** Published parent comment, including the ID used to request its replies. */
+/** Published parent comment with its thread ID and the parent ID used to request replies. */
 export interface PublicCommentThread extends PublicCommentAttributes {
+  readonly threadId: string
   readonly parentCommentId: string
   readonly videoId: string
   readonly totalReplyCount: number | null
@@ -33,16 +34,18 @@ const threadCommentSchema = z.object({
 })
 
 /**
- * Reads the parent ID, video, owner and reply count from a published thread.
+ * Reads the thread and parent IDs, video, owner and reply count from a published thread.
  *
  * @example
  * ```ts
  * publishedThreadFieldsSchema.parse({
+ *   id: 'thread-2',
  *   snippet: { topLevelComment: { id: 'parent-1' }, videoId: 'abcdefghijk', totalReplyCount: 0 },
  * })
  * ```
  */
 const publishedThreadFieldsSchema = z.object({
+  id: z.string().regex(/^\S+$/u),
   snippet: z.object({
     topLevelComment: z.object({ id: z.string().regex(/^\S+$/u) }),
     videoId: z.string().regex(VIDEO_ID_REGEX),
@@ -57,8 +60,8 @@ const publishedThreadFieldsSchema = z.object({
  * @param item - Unvalidated thread from the response.
  * @param target - Video or channel used to request the page.
  * @param index - Zero-based index in the response items array, used in validation details.
- * @returns The published parent, null for an excluded row, or error 3006 for a malformed
- * row, conflicting owners, or a mismatch with the request target.
+ * @returns The published parent with both IDs, null for an excluded row, or error 3006 for
+ * a malformed row, conflicting owners, or a mismatch with the request target.
  */
 export const parseCommentThreadRow = (
   item: unknown,
@@ -100,6 +103,7 @@ export const parseCommentThreadRow = (
   }
   return success({
     ...attributes,
+    threadId: fields.data.id,
     parentCommentId: topLevelComment.id,
     videoId,
     videoChannelId,

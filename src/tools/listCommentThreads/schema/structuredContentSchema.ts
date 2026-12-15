@@ -11,6 +11,7 @@ import { VIDEO_ID_REGEX } from '#src/videoId'
  * {
  *   "threads": [
  *     {
+ *       "threadId": "thread-2",
  *       "parentCommentId": "parent-1",
  *       "videoId": "01234567890",
  *       "totalReplyCount": 2,
@@ -41,6 +42,10 @@ export const listCommentThreadsOutputSchema = z.strictObject({
   threads: z
     .array(
       z.strictObject({
+        threadId: z
+          .string()
+          .regex(/^\S+$/u)
+          .describe('ID of the thread containing this parent comment and its replies.'),
         parentCommentId: z
           .string()
           .regex(/^\S+$/u)

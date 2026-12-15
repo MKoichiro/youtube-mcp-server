@@ -15,6 +15,7 @@ const validatePublicOutput = new AjvJsonSchemaValidator().getValidator(
 )
 const nextCursor = 'comment-threads-page-2'
 const parent = {
+  threadId: 'thread-1',
   parentCommentId: 'parent-1',
   videoId: '01234567890',
   totalReplyCount: 2,
@@ -31,6 +32,7 @@ const parent = {
   videoChannelId: 'UC' + 'b'.repeat(22),
 } satisfies PublicCommentThread
 const unavailable = {
+  threadId: 'thread-2',
   parentCommentId: 'parent-2',
   videoId: '01234567890',
   totalReplyCount: null,
@@ -103,6 +105,9 @@ describe('listCommentThreadsOutputSchema', () => {
 
   it.each(
     caseRows(cases.invalidField, {
+      threadNull: { threadId: null },
+      threadEmpty: { threadId: '' },
+      threadSpace: { threadId: 'a b' },
       parentNull: { parentCommentId: null },
       parentEmpty: { parentCommentId: '' },
       parentSpace: { parentCommentId: 'a b' },

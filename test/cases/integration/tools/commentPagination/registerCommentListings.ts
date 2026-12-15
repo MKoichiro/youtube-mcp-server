@@ -9,7 +9,7 @@ export const registerCommentListingsSuite = {
       title: 'publishes both read-only comment tools before Google is connected',
       condition: 'An MCP client lists the tools after registering the parent and reply listings.',
       expectedResult:
-        'The client sees both read-only tools with their input and output schemas. Discovery does not run a tool or request authorization.',
+        'The client sees both read-only tools with their input and output schemas. Parent rows require thread, parent and video IDs. Discovery does not run a tool or request authorization.',
     },
     invalidThreads: {
       id: 'integration.registerCommentListings.invalidThreads',
@@ -39,7 +39,7 @@ export const registerCommentListingsSuite = {
       condition:
         'The client selects a parent from the first page, reads its replies and continues the two listings using their returned cursors.',
       expectedResult:
-        'The replies belong to the selected parent. Each cursor retrieves the next page of its listing, and the structured pages match their JSON text.',
+        'The thread and parent IDs are distinct. The replies request uses the parent ID. Each cursor retrieves the next page of its listing, and the structured pages match their JSON text.',
     },
   },
 } as const satisfies CaseSuite

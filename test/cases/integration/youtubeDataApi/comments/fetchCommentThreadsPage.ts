@@ -10,7 +10,7 @@ export const fetchCommentThreadsPageSuite = {
       condition:
         'YouTube returns a held parent and a token on the first page, then a public parent whose thread ID differs from its comment ID.',
       expectedResult:
-        'One OAuth GET per call requests the target, order, limit, snippet and published plain-text fields. The second GET alone sends the original token. The first page retains that token and the last returns the public parent and a null token.',
+        'One OAuth GET per call requests the target, order, limit, snippet and published plain-text fields. The second GET alone sends the original token. The first page retains that token and the last returns the public parent with both IDs and a null token.',
       patterns: {
         video: {
           label: 'video by relevance',

@@ -37,6 +37,7 @@ const handle = '@日本語'
 const settings = { kind: 'channel', channelId, order: 'time', pageSize: 3 } as const
 const saved = { version: 1, tool: 'list-comment-threads', viewerChannelId } as const
 const row = {
+  threadId: 'thread-1',
   parentCommentId: 'parent-1',
   videoId,
   videoChannelId: channelId,
@@ -65,7 +66,7 @@ beforeEach(() => {
 
 describe('handleListCommentThreads', () => {
   it(caseTitle(cases.video), async () => {
-    const threads = [row, { ...row, parentCommentId: 'parent-2', text: null }]
+    const threads = [row, { ...row, threadId: 'thread-2', parentCommentId: 'parent-2', text: null }]
     fetchPage.mockResolvedValueOnce(success({ threads, nextPageToken: 'more' }))
     const request = { kind: 'video', videoId, order: 'relevance', pageSize: 20 } as const
     const first = await handleListCommentThreads(
