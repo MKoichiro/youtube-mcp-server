@@ -32,8 +32,9 @@ export const registerListCommentThreads = (
       description:
         'List one page of published parent comments as the active YouTube channel. ' +
         'For the first page, pass either video or channel. The default order is time. ' +
-        'Only video supports relevance. Pass a parentCommentId to list-comment-replies ' +
-        'to read its replies. To continue this list, pass only its nextCursor in cursor, ' +
+        'Only video supports relevance. Each row includes the videoId, threadId and ' +
+        'parentCommentId. Pass parentCommentId to list-comment-replies to read the replies. ' +
+        'To continue this list, pass only its nextCursor in cursor, ' +
         'even after an empty page. A null nextCursor marks the last page.',
       inputSchema: listCommentThreadsInputSchema,
       outputSchema: listCommentThreadsOutputSchema,

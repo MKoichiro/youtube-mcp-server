@@ -71,6 +71,12 @@ export const listCommentThreadsOutputSchemaSuite = {
       condition: 'One field in a complete parent row has an invalid value.',
       expectedResult: 'The public schema and Zod both reject the page.',
       patterns: {
+        threadNull: { label: 'null thread ID', condition: 'The thread ID is null.' },
+        threadEmpty: { label: 'empty thread ID', condition: 'The thread ID is empty.' },
+        threadSpace: {
+          label: 'spaces in thread ID',
+          condition: 'The thread ID contains whitespace.',
+        },
         parentNull: { label: 'null parent ID', condition: 'The top-level comment ID is null.' },
         parentEmpty: { label: 'empty parent ID', condition: 'The top-level comment ID is empty.' },
         parentSpace: {
@@ -135,7 +141,7 @@ export const listCommentThreadsOutputSchemaSuite = {
       id: 'unit.listCommentThreadsOutputSchema.missingField',
       title: 'requires every public parent field',
       condition:
-        'Each of the fourteen parent fields is removed in turn from an otherwise complete row.',
+        'Each public field, including the thread ID, is removed in turn from a complete row.',
       expectedResult: 'The public schema and Zod reject each incomplete parent.',
     },
     rowType: {

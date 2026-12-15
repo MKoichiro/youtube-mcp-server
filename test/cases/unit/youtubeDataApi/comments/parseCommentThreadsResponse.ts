@@ -14,9 +14,10 @@ export const parseCommentThreadsResponseSuite = {
     channel: {
       id: 'unit.parseCommentThreadsResponse.channel',
       title: 'accepts parents from different videos of the requested channel',
-      condition: 'A channel page contains two parents with different video IDs and the same owner.',
+      condition:
+        'A channel page contains two parents from different videos by the same owner. Only the second parent shares its ID with its thread.',
       expectedResult:
-        'Returns both parents with their video IDs and a null token on the last page.',
+        'Returns both thread IDs, parent IDs and video IDs with a null token on the last page.',
     },
     empty: {
       id: 'unit.parseCommentThreadsResponse.empty',
@@ -56,6 +57,16 @@ export const parseCommentThreadsResponseSuite = {
         invalidItems: { label: 'invalid items', condition: 'The items property is an object.' },
         emptyToken: { label: 'empty token', condition: 'The next token is an empty string.' },
         numericToken: { label: 'numeric token', condition: 'The next token is a number.' },
+        missingThreadId: {
+          label: 'missing thread ID after earlier rows',
+          condition:
+            'The third row has a parent ID but no thread ID after an excluded row and a published row.',
+        },
+        emptyThreadId: { label: 'empty thread ID', condition: 'The thread ID is an empty string.' },
+        whitespaceThreadId: {
+          label: 'space in thread ID',
+          condition: 'The thread ID contains a space.',
+        },
         missingParentId: {
           label: 'missing parent ID after earlier rows',
           condition: 'The third row lacks a parent ID after an excluded row and a published row.',

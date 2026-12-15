@@ -69,7 +69,8 @@ describe('comment listing registration', () => {
     const { tools } = await client.listTools()
     expect(tools).toHaveLength(2)
     const pageSize = { type: 'integer', minimum: 1, maximum: 100 }
-    expect(tools.find((tool) => tool.name === threads)).toMatchObject({
+    const threadTool = tools.find((tool) => tool.name === threads)
+    expect(threadTool).toMatchObject({
       title: 'List YouTube parent comments',
       annotations: { readOnlyHint: true },
       inputSchema: {
@@ -93,11 +94,17 @@ describe('comment listing registration', () => {
         properties: {
           threads: {
             type: 'array',
-            items: { properties: { parentCommentId: { type: 'string' } } },
+            items: {
+              properties: { threadId: { type: 'string' }, parentCommentId: { type: 'string' } },
+            },
           },
         },
       },
     })
+    expect(threadTool).toHaveProperty(
+      'outputSchema.properties.threads.items.required',
+      expect.arrayContaining(['threadId', 'parentCommentId', 'videoId']),
+    )
     expect(tools.find((tool) => tool.name === replies)).toMatchObject({
       title: 'List YouTube comment replies',
       annotations: { readOnlyHint: true },
@@ -204,7 +211,12 @@ describe('comment listing registration', () => {
     const threadPage = listCommentThreadsOutputSchema.parse(firstThreads.structuredContent)
     const [firstParent] = threadPage.threads
     assert(firstParent && threadPage.nextCursor)
-    expect(firstParent).toMatchObject({ parentCommentId, text: 'A question', videoId })
+    expect(firstParent).toMatchObject({
+      threadId: 'thread-9',
+      parentCommentId,
+      text: 'A question',
+      videoId,
+    })
     const firstReplies = await client.callTool({
       name: replies,
       arguments: { parentCommentId: firstParent.parentCommentId, pageSize: 3 },

@@ -79,7 +79,13 @@ describe('handleListCommentReplies', () => {
   })
 
   it(caseTitle(cases.interleaved), async () => {
-    const parent = { ...attributes, parentCommentId, videoId, totalReplyCount: 2 }
+    const parent = {
+      ...attributes,
+      threadId: 'thread-2',
+      parentCommentId,
+      videoId,
+      totalReplyCount: 2,
+    }
     const threadsRequest = { kind: 'video', videoId, order: 'relevance', pageSize: 2 } as const
     const replies = [reply, { ...reply, commentId: 'reply-1', text: null }]
     fetchThreads.mockResolvedValueOnce(success({ threads: [parent], nextPageToken: 'threads-2' }))

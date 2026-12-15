@@ -21,9 +21,9 @@ const channel = { kind: 'channel', channelId, order: 'time', pageSize: 2 } as co
 const token = ' +/次='
 const endpoint = '/youtube/v3/commentThreads'
 const fields =
-  'nextPageToken,items/snippet(videoId,channelId,totalReplyCount,topLevelComment(id,snippet(' +
+  'nextPageToken,items(id,snippet(videoId,channelId,totalReplyCount,topLevelComment(id,snippet(' +
   'moderationStatus,textDisplay,textOriginal,imageUrl,publishedAt,updatedAt,likeCount,viewerRating,' +
-  'authorDisplayName,authorChannelId/value,authorChannelUrl,channelId)))'
+  'authorDisplayName,authorChannelId/value,authorChannelUrl,channelId))))'
 const published = {
   id: 'thread-7',
   snippet: {
@@ -80,6 +80,7 @@ describe('fetchCommentThreadsPage', () => {
       data: {
         threads: [
           {
+            threadId: 'thread-7',
             parentCommentId: 'parent-5',
             videoId,
             videoChannelId: channelId,
@@ -173,7 +174,10 @@ describe('fetchCommentThreadsPage', () => {
 
   it(caseTitle(cases.wrongVideo), async () => {
     const { client, server } = await startFixture((_incoming, response) => {
-      const wrong = { snippet: { ...published.snippet, videoId: YTF.VIDEO_ID.MISSING } }
+      const wrong = {
+        id: 'thread-8',
+        snippet: { ...published.snippet, videoId: YTF.VIDEO_ID.MISSING },
+      }
       response.end(JSON.stringify({ items: [published, wrong], nextPageToken: token }))
     })
     const result = await fetchCommentThreadsPage(video, client, new AbortController().signal)
