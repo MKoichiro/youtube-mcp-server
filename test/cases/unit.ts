@@ -82,6 +82,7 @@ import { commentCursorCodecSuite } from './unit/tools/commentPagination/commentC
 import { resolveCommentPageRequestSuite } from './unit/tools/commentPagination/resolveCommentPageRequest.ts'
 import { commentWriteInputSchemasSuite } from './unit/tools/commentWrite/inputSchemas.ts'
 import { normalizeCommentWriteSuite } from './unit/tools/commentWrite/normalizeCommentWrite.ts'
+import { commentWriteOutputSchemasSuite } from './unit/tools/commentWrite/outputSchemas.ts'
 import { handleCreatePlaylistSuite } from './unit/tools/createPlaylist/handleCreatePlaylist.ts'
 import { createPlaylistInputSchemaSuite } from './unit/tools/createPlaylist/schema/inputSchema.ts'
 import { createPlaylistOutputSchemaSuite } from './unit/tools/createPlaylist/schema/structuredContentSchema.ts'
@@ -311,6 +312,7 @@ export const unitCases = {
   resolveCommentPageRequest: resolveCommentPageRequestSuite,
   commentWriteInputSchemas: commentWriteInputSchemasSuite,
   normalizeCommentWrite: normalizeCommentWriteSuite,
+  commentWriteOutputSchemas: commentWriteOutputSchemasSuite,
   handleCreatePlaylist: handleCreatePlaylistSuite,
   createPlaylistInputSchema: createPlaylistInputSchemaSuite,
   createPlaylistOutputSchema: createPlaylistOutputSchemaSuite,

@@ -28,6 +28,7 @@ import { createMcpServerSuite } from './integration/server/createMcpServer.ts'
 import { registerAddVideosToPlaylistSuite } from './integration/tools/addVideosToPlaylist/registerAddVideosToPlaylist.ts'
 import { registerAnalyzeVideoSuite } from './integration/tools/analyzeVideo/registerAnalyzeVideo.ts'
 import { registerCommentListingsSuite } from './integration/tools/commentPagination/registerCommentListings.ts'
+import { handleCommentWriteSuite } from './integration/tools/commentWrite/handleCommentWrite.ts'
 import { prepareCommentWriteSuite } from './integration/tools/commentWrite/prepareCommentWrite.ts'
 import { registerCreatePlaylistSuite } from './integration/tools/createPlaylist/registerCreatePlaylist.ts'
 import { handleDeletePlaylistSuite } from './integration/tools/deletePlaylist/handleDeletePlaylist.ts'
@@ -119,6 +120,7 @@ export const integrationCases = {
   handleRemoveVideosFromPlaylist: handleRemoveVideosFromPlaylistSuite,
   handleSearchYoutube: handleSearchYoutubeSuite,
   handleUpdatePlaylist: handleUpdatePlaylistSuite,
+  handleCommentWrite: handleCommentWriteSuite,
   prepareCommentWrite: prepareCommentWriteSuite,
   registerAddVideosToPlaylist: registerAddVideosToPlaylistSuite,
   registerAnalyzeVideo: registerAnalyzeVideoSuite,
