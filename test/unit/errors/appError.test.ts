@@ -295,6 +295,28 @@ describe('AppError', () => {
     expect(Object.hasOwn(error, 'cause')).toBe(false)
   })
 
+  it(caseTitle(cases.commentWriteUnconfirmed), () => {
+    const params = { operation: 'update', reason: 'different original text' } as const
+    const error = new AppError('COMMENT_WRITE_UNCONFIRMED', { params })
+
+    expect(error).toMatchObject({ code: 3606, level: 'warn', params })
+    expect(error.message).toBe(
+      'Could not confirm the "update" request (different original text). It may have taken effect. Check YouTube before trying again.',
+    )
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+  })
+
+  it(caseTitle(cases.commentDeletionRejected), () => {
+    const params = { reason: 'deletionFailed' } as const
+    const error = new AppError('COMMENT_WRITE_REJECTED', { params })
+
+    expect(error).toMatchObject({ code: 3607, level: 'info', params })
+    expect(error.message).toBe(
+      'YouTube could not process the deletion. Check the comment ID and selected channel.',
+    )
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+  })
+
   it.each(
     caseRows(cases.publicChannelUnavailable, {
       notFound: 'Channel not found. Check the channel ID, handle, or URL',

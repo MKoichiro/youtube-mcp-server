@@ -2,6 +2,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 
 import { AppError, type AppErrorArgs } from '#src/errors/index'
 import {
+  type CommentWriteContext,
   mapYoutubeApiError,
   type YoutubeApiRequestContext,
 } from '#src/youtubeDataApi/mapYoutubeApiError'
@@ -36,6 +37,15 @@ const commentRequests = {
   },
   'parent comment': { method: 'comments.list', authMethod: 'oauth', hasPageToken: false },
 } as const satisfies Record<string, YoutubeApiRequestContext>
+
+const writeAccess = { authMethod: 'oauth', hasPageToken: false } as const
+const commentWrites = {
+  post: { ...writeAccess, method: 'commentThreads.insert' },
+  reply: { ...writeAccess, method: 'comments.insert' },
+  editParent: { ...writeAccess, method: 'comments.update', target: 'parent comment' },
+  editReply: { ...writeAccess, method: 'comments.update', target: 'reply' },
+  delete: { ...writeAccess, method: 'comments.delete', target: 'reply' },
+} as const satisfies Record<string, CommentWriteContext>
 
 const publicChannelRequests = [
   { method: 'channels.list', authMethod: 'api-key', hasPageToken: false },
@@ -74,7 +84,7 @@ const expectClassification = (
   httpStatus: number,
   body: unknown,
   classification: Classification,
-  context?: YoutubeApiRequestContext,
+  context?: YoutubeApiRequestContext | CommentWriteContext,
   playlistReason?: 'access-denied' | 'not-found' | 'unsupported',
 ): AppError => {
   const error = mapYoutubeApiError(httpStatus, body, context)
@@ -535,6 +545,95 @@ describe('mapYoutubeApiError', () => {
     type ReplyLookup = Extract<Replies, { target: 'reply' }>
     expectTypeOf<ThreadLookup['hasPageToken']>().toEqualTypeOf<false>()
     expectTypeOf<ReplyLookup['hasPageToken']>().toEqualTypeOf<false>()
+  })
+
+  it.each(
+    caseRows(cases.commentWriteTarget, {
+      video: { write: 'post', reason: 'videoNotFound', target: 'video' },
+      channel: { write: 'post', reason: 'channelNotFound', target: 'channel' },
+      parent: { write: 'reply', reason: 'parentCommentNotFound', target: 'parent comment' },
+      editParent: { write: 'editParent', reason: 'commentNotFound', target: 'parent comment' },
+      editReply: { write: 'editReply', reason: 'commentNotFound', target: 'reply' },
+    } as const),
+  )('$name', ({ data: { write, reason, target } }) => {
+    const body = { error: { errors: [{ reason }] } }
+    const context = commentWrites[write]
+    const error = mapYoutubeApiError(404, body, context)
+    expect(error).toMatchObject({ code: 3014, params: { target } })
+    expect(error.message).toContain(target)
+    expectClassification(403, body, 'permission', context)
+    expectClassification(404, body, 'http', commentWrites.delete)
+  })
+
+  it.each(
+    caseRows(cases.commentWriteRejected, {
+      required: { write: 'post', reason: 'commentTextRequired', guidance: 'nonempty' },
+      long: { write: 'reply', reason: 'commentTextTooLong', guidance: 'Shorten' },
+      video: { write: 'post', reason: 'channelOrVideoIdMissing', guidance: 'video ID' },
+      parent: { write: 'reply', reason: 'parentIdMissing', guidance: 'parentCommentId' },
+      metadata: { write: 'editReply', reason: 'invalidCommentMetadata', guidance: 'new text' },
+      reply: { write: 'reply', reason: 'operationNotSupported', guidance: 'this reply' },
+      edit: { write: 'editParent', reason: 'operationNotSupported', guidance: 'this edit' },
+      process: { write: 'post', reason: 'processingFailure', guidance: 'target and text' },
+      deletion: {
+        write: 'delete',
+        reason: 'processingFailure',
+        guidance: 'ID and selected channel',
+      },
+    } as const),
+  )('$name', ({ data: { write, reason, guidance } }) => {
+    const context = commentWrites[write]
+    for (const fields of [
+      { errors: [{ reason }] },
+      { details: [{ '@type': errorInfoType, domain: 'googleapis.com', reason }] },
+    ]) {
+      const body = { error: { message: 'private text', ...fields } }
+      const error = mapYoutubeApiError(400, body, context)
+      expect(error).toMatchObject({ name: 'COMMENT_WRITE_REJECTED', code: 3607 })
+      expect(error.message).toContain(guidance)
+      expect(error.message).not.toContain('private text')
+      expect(Object.hasOwn(error, 'cause')).toBe(false)
+      expectClassification(403, body, 'permission', context)
+      expectClassification(400, body, 'http', commentRequests.video)
+    }
+  })
+
+  it(caseTitle(cases.commentWriteFallback), () => {
+    for (const context of Object.values(commentWrites)) {
+      const body = { error: { errors: [{ reason: 'private text' }] } }
+      const error = expectClassification(400, body, 'http', context)
+      expect(error.message).not.toContain('private text')
+      expectClassification(400, undefined, 'http', context)
+      expectClassification(401, undefined, 'http', context)
+      expectClassification(403, undefined, 'permission', context)
+      expectClassification(429, undefined, 'rate', context)
+
+      const disabled = { reason: 'commentsDisabled' }
+      expect(mapYoutubeApiError(403, { error: { errors: [disabled] } }, context).code).toBe(3013)
+      expectClassification(
+        403,
+        { error: { errors: [disabled, { reason: 'quotaExceeded' }] } },
+        'quota',
+        context,
+      )
+      expectClassification(
+        403,
+        { error: { errors: [disabled, { reason: 'rateLimitExceeded' }] } },
+        'rate',
+        context,
+      )
+    }
+    const wrongMethod = { error: { errors: [{ reason: 'commentTextRequired' }] } }
+    expectClassification(400, wrongMethod, 'http', commentWrites.delete)
+    expectClassification(400, wrongMethod, 'http', commentWrites.editParent)
+  })
+
+  it(caseTitle(cases.commentWriteContext), () => {
+    expectTypeOf<CommentWriteContext['authMethod']>().toEqualTypeOf<'oauth'>()
+    expectTypeOf<CommentWriteContext['hasPageToken']>().toEqualTypeOf<false>()
+    type MissingTarget = typeof writeAccess & { method: 'comments.update' | 'comments.delete' }
+    expectTypeOf<MissingTarget>().not.toExtend<CommentWriteContext>()
+    expectTypeOf<CommentWriteContext>().not.toExtend<YoutubeApiRequestContext>()
   })
 
   it.each(

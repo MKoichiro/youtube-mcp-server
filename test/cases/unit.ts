@@ -157,6 +157,7 @@ import { fetchDefaultAudioLanguageSuite } from './unit/youtubeDataApi/audioLangu
 import { parseChannelHandleResponseSuite } from './unit/youtubeDataApi/channels/parseChannelHandleResponse.ts'
 import { parseLikedPlaylistIdSuite } from './unit/youtubeDataApi/channels/parseLikedPlaylistId.ts'
 import { parseSingleChannelSuite } from './unit/youtubeDataApi/channels/parseSingleChannel.ts'
+import { classifyCommentWriteResponseSuite } from './unit/youtubeDataApi/comments/classifyCommentWriteResponse.ts'
 import { commentSnippetSchemaSuite } from './unit/youtubeDataApi/comments/commentSnippetSchema.ts'
 import { createCommentListParamsSuite } from './unit/youtubeDataApi/comments/createCommentListParams.ts'
 import { parseCommentRepliesResponseSuite } from './unit/youtubeDataApi/comments/parseCommentRepliesResponse.ts'
@@ -376,6 +377,7 @@ export const unitCases = {
   parseChannelHandleResponse: parseChannelHandleResponseSuite,
   parseLikedPlaylistId: parseLikedPlaylistIdSuite,
   parseSingleChannel: parseSingleChannelSuite,
+  classifyCommentWriteResponse: classifyCommentWriteResponseSuite,
   commentSnippetSchema: commentSnippetSchemaSuite,
   createCommentListParams: createCommentListParamsSuite,
   parseCommentRepliesResponse: parseCommentRepliesResponseSuite,

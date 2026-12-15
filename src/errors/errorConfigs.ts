@@ -234,6 +234,31 @@ export type ErrorParams = {
   COMMENT_AUTHOR_UNKNOWN: undefined
   COMMENT_REPLY_DISABLED: undefined
   COMMENT_ATTACHMENT_EDIT_UNSUPPORTED: undefined
+  COMMENT_WRITE_UNCONFIRMED: {
+    readonly operation: 'post' | 'reply' | 'update' | 'delete'
+    readonly reason:
+      | 'connection lost'
+      | 'deadline exceeded'
+      | 'upstream failure'
+      | 'unexpected response'
+      | 'unreadable response'
+      | 'missing identifier'
+      | 'target mismatch'
+      | 'missing original text'
+      | 'different original text'
+  }
+  COMMENT_WRITE_REJECTED: {
+    readonly reason:
+      | 'commentTextRequired'
+      | 'commentTextTooLong'
+      | 'channelOrVideoIdMissing'
+      | 'parentIdMissing'
+      | 'invalidCommentMetadata'
+      | 'replyNotSupported'
+      | 'updateNotSupported'
+      | 'processingFailure'
+      | 'deletionFailed'
+  }
   UNEXPECTED_ERROR: undefined
   MCP_RUNTIME_ERROR: undefined
   HTTP_SERVER_ERROR: undefined
@@ -954,6 +979,47 @@ export const errorConfigs = {
     code: 3605,
     level: 'info',
     message: 'Comments with an image or GIF cannot be edited with this tool.',
+  },
+  COMMENT_WRITE_UNCONFIRMED: {
+    code: 3606,
+    level: 'warn',
+    message:
+      'Could not confirm the "{operation}" request ({reason}). It may have taken effect. Check YouTube before trying again.',
+  },
+  COMMENT_WRITE_REJECTED: {
+    code: 3607,
+    level: 'info',
+    message: 'YouTube rejected the comment request.',
+    /**
+     * Describe only the reason established by the method and HTTP response.
+     *
+     * @param params - Recognized reason for the comment rejection.
+     * @returns Public guidance for that reason, or undefined for the default rejection message.
+     */
+    selectMessage: (params) => {
+      switch (params.reason) {
+        case 'commentTextRequired':
+          return 'YouTube requires nonempty comment text.'
+        case 'commentTextTooLong':
+          return 'YouTube rejected the comment because it was too long. Shorten the text.'
+        case 'channelOrVideoIdMissing':
+          return 'YouTube requires a video ID to post this comment. Check the target video.'
+        case 'parentIdMissing':
+          return 'YouTube requires a parent comment ID for this reply. Check parentCommentId.'
+        case 'invalidCommentMetadata':
+          return 'YouTube rejected the comment update. Check the comment ID and the new text.'
+        case 'replyNotSupported':
+          return 'YouTube did not allow this reply. Check whether the selected channel can reply to the parent comment.'
+        case 'updateNotSupported':
+          return 'YouTube does not support this edit. Check whether the comment can still be edited.'
+        case 'processingFailure':
+          return 'YouTube could not process the comment request. Check the target and text.'
+        case 'deletionFailed':
+          return 'YouTube could not process the deletion. Check the comment ID and selected channel.'
+        default:
+          return undefined
+      }
+    },
   },
   UNEXPECTED_ERROR: {
     code: 9001,
