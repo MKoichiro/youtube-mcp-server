@@ -1,25 +1,11 @@
-import type {
-  ActiveChannelClient,
-  GetActiveChannelClient,
-} from '#src/auth/channelAccess/createActiveChannelClientProvider'
+import type { GetActiveChannelClient } from '#src/auth/channelAccess/createActiveChannelClientProvider'
+import type { NormalizedCommentWrite, PreparedCommentWrite } from '#src/commentWrite'
 import { failure, type Result, success } from '#src/result/index'
 import { fetchCommentById } from '#src/youtubeDataApi/comments/fetchCommentById'
 import { fetchCommentThreadById } from '#src/youtubeDataApi/comments/fetchCommentThreadById'
 
 import { checkCommentReply, checkCommentThread } from './checkCommentTarget.ts'
-import {
-  type CommentWriteRequest,
-  normalizeCommentWrite,
-  type NormalizedCommentWrite,
-} from './normalizeCommentWrite.ts'
-
-/** Verified request and original authorization to retain through the final selection check. */
-export interface PreparedCommentWrite {
-  readonly write: NormalizedCommentWrite
-  readonly channel: ActiveChannelClient
-  /** Verified parent for a new or existing reply, or null for a top-level comment. */
-  readonly parentCommentId: string | null
-}
+import { type CommentWriteRequest, normalizeCommentWrite } from './normalizeCommentWrite.ts'
 
 /**
  * Verify the selected channel, target membership and applicable restrictions without writing.

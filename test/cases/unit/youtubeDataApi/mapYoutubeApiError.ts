@@ -431,6 +431,68 @@ export const mapYoutubeApiErrorSuite = {
       expectedResult:
         'Both methods require OAuth. Thread requests specify a video, channel or comment thread. Thread and reply lookups by ID require a false page token flag.',
     },
+    commentWriteTarget: {
+      id: 'unit.mapYoutubeApiError.commentWriteTarget',
+      title: 'identifies a missing target after sending a comment request',
+      condition:
+        'The operation receives a method-specific reason on HTTP 404 and 403. A deletion receives the same reason on 404.',
+      expectedResult:
+        'HTTP 404 returns 3014 with the appropriate target. HTTP 403 returns 3009. The deletion uses the generic HTTP error 3003.',
+      patterns: {
+        video: { label: 'video', condition: 'A new parent comment receives videoNotFound.' },
+        channel: { label: 'channel', condition: 'A new parent comment receives channelNotFound.' },
+        parent: {
+          label: 'reply destination',
+          condition: 'A reply receives parentCommentNotFound.',
+        },
+        editParent: {
+          label: 'parent edit',
+          condition: 'An edit to a parent receives commentNotFound.',
+        },
+        editReply: {
+          label: 'reply edit',
+          condition: 'An edit to a reply receives commentNotFound.',
+        },
+      },
+    },
+    commentWriteRejected: {
+      id: 'unit.mapYoutubeApiError.commentWriteRejected',
+      title: 'explains why YouTube rejected a comment request',
+      condition:
+        'A write receives a known reason in either error format with a private message on HTTP 400 and 403. A read receives the same reason on 400.',
+      expectedResult:
+        'Only the HTTP 400 write returns 3607 with guidance specific to the method and reason, without the private message or cause. HTTP 403 returns 3009 and the read returns 3003.',
+      patterns: {
+        required: { label: 'empty text', condition: 'A post receives commentTextRequired.' },
+        long: { label: 'long text', condition: 'A reply receives commentTextTooLong.' },
+        video: { label: 'missing video', condition: 'A post receives channelOrVideoIdMissing.' },
+        parent: { label: 'missing parent', condition: 'A reply receives parentIdMissing.' },
+        metadata: { label: 'metadata', condition: 'A reply edit receives invalidCommentMetadata.' },
+        reply: { label: 'unsupported reply', condition: 'A reply receives operationNotSupported.' },
+        edit: { label: 'unsupported edit', condition: 'An edit receives operationNotSupported.' },
+        process: { label: 'post failure', condition: 'A post receives processingFailure.' },
+        deletion: {
+          label: 'ambiguous deletion',
+          condition: 'A deletion receives processingFailure.',
+        },
+      },
+    },
+    commentWriteFallback: {
+      id: 'unit.mapYoutubeApiError.commentWriteFallback',
+      title: 'keeps common authentication and limit handling on all comment writes',
+      condition:
+        'The four methods receive missing or unknown reasons, disabled comments, conflicting limits and reasons from other methods.',
+      expectedResult:
+        'OAuth 401 and unrelated 400 reasons give 3003. Permission denial gives 3009. Disabled comments give 3013, with quota 3007 and rate limits 3011 taking precedence. Private reasons stay private.',
+    },
+    commentWriteContext: {
+      id: 'unit.mapYoutubeApiError.commentWriteContext',
+      title: 'restricts comment rejections to dispatched writes',
+      condition:
+        'The write context, allowed authentication, page token flag and required edit and deletion targets are checked at compile time.',
+      expectedResult:
+        'Only OAuth with no page token is allowed. Changes to existing comments require a target. Writes cannot be passed as read contexts.',
+    },
     channelLookup: {
       id: 'unit.mapYoutubeApiError.channelLookup',
       title: 'classifies an authenticated channel lookup',

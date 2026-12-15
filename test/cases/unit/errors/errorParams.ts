@@ -36,6 +36,14 @@ export const errorParamsSuite = {
       expectedResult:
         'An unavailable target requires video, channel, parent comment, comment thread, or reply. An invalid cursor and disabled comments accept no params.',
     },
+    commentWriteParameters: {
+      id: 'unit.error-params.commentWriteParameters',
+      title: 'limits public comment write errors to known operations and reasons',
+      condition:
+        'The constructor and failure signatures receive valid or missing parameters, arbitrary strings and reasons from the other error category.',
+      expectedResult:
+        'A rejection requires a recognized rejection reason. An unconfirmed write requires a supported operation and a distinct, safe reason.',
+    },
     playlistManagementTargetParameters: {
       id: 'unit.error-params.playlistManagementTargetParameters',
       title: 'requires a supported reason for an unavailable management target',

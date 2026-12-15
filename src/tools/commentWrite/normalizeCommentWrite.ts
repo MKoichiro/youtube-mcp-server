@@ -1,3 +1,4 @@
+import type { NormalizedCommentWrite } from '#src/commentWrite'
 import { type Result, success } from '#src/result/index'
 import type { DeleteCommentInput } from '#src/tools/deleteComment/schema/inputSchema'
 import type { PostCommentInput } from '#src/tools/postComment/schema/inputSchema'
@@ -11,36 +12,6 @@ export type CommentWriteRequest =
   | { readonly operation: 'reply'; readonly input: ReplyToCommentInput }
   | { readonly operation: 'update'; readonly input: UpdateCommentInput }
   | { readonly operation: 'delete'; readonly input: DeleteCommentInput }
-
-/** Identifiers retained on failure, before the requested channel or target has been verified. */
-export interface VideoTarget {
-  readonly videoId: string
-  readonly expectedActiveChannelId: string
-}
-
-/** Identifiers requested for a new reply to a parent comment. */
-export interface ReplyTarget extends VideoTarget {
-  readonly threadId: string
-  readonly parentCommentId: string
-}
-
-/** Identifiers requested for an edit or deletion of a parent or reply. */
-export interface ExistingCommentTarget extends VideoTarget {
-  readonly threadId: string
-  readonly commentType: 'topLevel' | 'reply'
-  readonly commentId: string
-}
-
-/** Keep the original text outside the identifiers that can be returned to the client. */
-export type NormalizedCommentWrite =
-  | { readonly operation: 'post'; readonly requestedTarget: VideoTarget; readonly text: string }
-  | { readonly operation: 'reply'; readonly requestedTarget: ReplyTarget; readonly text: string }
-  | {
-      readonly operation: 'update'
-      readonly requestedTarget: ExistingCommentTarget
-      readonly text: string
-    }
-  | { readonly operation: 'delete'; readonly requestedTarget: ExistingCommentTarget }
 
 /**
  * Normalize the video and select only the identifiers supplied for the requested operation.

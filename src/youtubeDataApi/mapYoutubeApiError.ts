@@ -65,6 +65,18 @@ export type YoutubeApiRequestContext =
       readonly target: 'reply'
     }
 
+/** A dispatched comment write. Changes to existing comments retain the verified target type. */
+export type CommentWriteContext = {
+  readonly authMethod: 'oauth'
+  readonly hasPageToken: false
+} & (
+  | { readonly method: 'commentThreads.insert' | 'comments.insert' }
+  | {
+      readonly method: 'comments.update' | 'comments.delete'
+      readonly target: 'parent comment' | 'reply'
+    }
+)
+
 /** OAuth insert context used when mapping a rejection received after dispatch. */
 export type PlaylistInsertContext = {
   readonly method: PlaylistInsertRequest['method']
@@ -194,6 +206,75 @@ const collectReasons = (body: unknown): Set<string> => {
   }
 
   return reasons
+}
+
+const COMMENT_INSERT_REJECTIONS = [
+  'commentTextRequired',
+  'commentTextTooLong',
+  'processingFailure',
+] as const
+
+// Only match HTTP 400 reasons documented for the method that was sent.
+const COMMENT_BAD_REQUESTS = {
+  'commentThreads.insert': [...COMMENT_INSERT_REJECTIONS, 'channelOrVideoIdMissing'],
+  'comments.insert': [...COMMENT_INSERT_REJECTIONS, 'parentIdMissing', 'operationNotSupported'],
+  'comments.update': ['invalidCommentMetadata', 'operationNotSupported', 'processingFailure'],
+  'comments.delete': ['processingFailure'],
+} as const
+
+/**
+ * Match a confirmed rejection to the operation that was actually sent.
+ *
+ * @param context - Comment method and, for edits and deletions, the kind of comment.
+ * @param status - HTTP status of the rejected request.
+ * @param reasons - Reasons extracted from the response, without the upstream message.
+ * @returns A comment error, or undefined to apply the common HTTP rules.
+ */
+const mapCommentWriteRejection = (
+  context: CommentWriteContext,
+  status: number,
+  reasons: ReadonlySet<string>,
+): AppError | undefined => {
+  const { method } = context
+  if (status === 403 && reasons.has('commentsDisabled')) {
+    return new AppError(EN.YOUTUBE_COMMENTS_DISABLED)
+  }
+  if (status === 404) {
+    if (method === 'commentThreads.insert') {
+      for (const target of ['video', 'channel'] as const) {
+        if (reasons.has(THREAD_NOT_FOUND_REASONS[target])) {
+          return new AppError(EN.YOUTUBE_COMMENT_TARGET_UNAVAILABLE, { params: { target } })
+        }
+      }
+    }
+    if (method === 'comments.insert' && reasons.has('parentCommentNotFound')) {
+      return new AppError(EN.YOUTUBE_COMMENT_TARGET_UNAVAILABLE, {
+        params: { target: 'parent comment' },
+      })
+    }
+    if (method === 'comments.update' && reasons.has('commentNotFound')) {
+      return new AppError(EN.YOUTUBE_COMMENT_TARGET_UNAVAILABLE, {
+        params: { target: context.target },
+      })
+    }
+  }
+  if (status !== 400) {
+    return undefined
+  }
+
+  const reason = COMMENT_BAD_REQUESTS[method].find((candidate) => reasons.has(candidate))
+  if (!reason) {
+    return undefined
+  }
+  if (reason === 'operationNotSupported') {
+    return new AppError(EN.COMMENT_WRITE_REJECTED, {
+      params: { reason: method === 'comments.insert' ? 'replyNotSupported' : 'updateNotSupported' },
+    })
+  }
+  // Deletion can fail for multiple reasons. Do not infer ownership or a prior deletion.
+  return new AppError(EN.COMMENT_WRITE_REJECTED, {
+    params: { reason: method === 'comments.delete' ? 'deletionFailed' : reason },
+  })
 }
 
 const CREATION_REJECTIONS = [
@@ -354,7 +435,11 @@ const mapManagementRejection = (
 export const mapYoutubeApiError = (
   httpStatus: number,
   body: unknown,
-  context: YoutubeApiRequestContext | PlaylistInsertContext | PlaylistManagementContext = 'api-key',
+  context:
+    | YoutubeApiRequestContext
+    | CommentWriteContext
+    | PlaylistInsertContext
+    | PlaylistManagementContext = 'api-key',
 ): AppError => {
   const options = { params: { httpStatus } }
 
@@ -381,6 +466,17 @@ export const mapYoutubeApiError = (
     isBadRequestOrForbidden && AUTH_REASONS.some((reason) => reasons.has(reason))
 
   if (typeof context === 'object') {
+    if (
+      context.method === 'commentThreads.insert' ||
+      context.method === 'comments.insert' ||
+      context.method === 'comments.update' ||
+      context.method === 'comments.delete'
+    ) {
+      const rejection = mapCommentWriteRejection(context, httpStatus, reasons)
+      if (rejection) {
+        return rejection
+      }
+    }
     if (context.method === 'playlists.insert' || context.method === 'playlistItems.insert') {
       const rejection = mapInsertRejection(context.method, httpStatus, reasons)
       if (rejection) {

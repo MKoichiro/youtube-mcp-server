@@ -1,9 +1,8 @@
+import type { NormalizedCommentWrite } from '#src/commentWrite'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
 import type { CommentById } from '#src/youtubeDataApi/comments/fetchCommentById'
 import type { CommentThreadById } from '#src/youtubeDataApi/comments/fetchCommentThreadById'
-
-import type { NormalizedCommentWrite } from './normalizeCommentWrite.ts'
 
 const REPLY_MISMATCH = 'Check that commentId is a reply to the top-level comment of this thread'
 

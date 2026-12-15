@@ -117,6 +117,29 @@ describe('Application error parameter types', () => {
     expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
   })
 
+  it(caseTitle(cases.commentWriteParameters), () => {
+    type Rejected = 'COMMENT_WRITE_REJECTED'
+    type Unconfirmed = 'COMMENT_WRITE_UNCONFIRMED'
+    type Operation = 'post' | 'reply' | 'update' | 'delete'
+    type ValidArgs =
+      | [Rejected, { params: { reason: 'invalidCommentMetadata' } }]
+      | [Unconfirmed, { params: { operation: Operation; reason: 'connection lost' } }]
+    type InvalidArgs =
+      | [Rejected]
+      | [Rejected, { params: { reason: string } }]
+      | [Rejected, { params: { reason: 'connection lost' } }]
+      | [Unconfirmed]
+      | [Unconfirmed, { params: { reason: 'connection lost' } }]
+      | [Unconfirmed, { params: { operation: string; reason: 'connection lost' } }]
+      | [Unconfirmed, { params: { operation: Operation; reason: string } }]
+      | [Unconfirmed, { params: { operation: Operation; reason: 'invalidCommentMetadata' } }]
+
+    expectTypeOf<ValidArgs>().toExtend<ConstructorArgs>()
+    expectTypeOf<ValidArgs>().toExtend<FailureArgs>()
+    expectTypeOf<Extract<InvalidArgs, ConstructorArgs>>().toBeNever()
+    expectTypeOf<Extract<InvalidArgs, FailureArgs>>().toBeNever()
+  })
+
   it(caseTitle(cases.playlistManagementTargetParameters), () => {
     type Name = 'PLAYLIST_MANAGEMENT_TARGET_UNAVAILABLE'
     type Reason =

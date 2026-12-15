@@ -82,6 +82,7 @@ import { commentCursorCodecSuite } from './unit/tools/commentPagination/commentC
 import { resolveCommentPageRequestSuite } from './unit/tools/commentPagination/resolveCommentPageRequest.ts'
 import { commentWriteInputSchemasSuite } from './unit/tools/commentWrite/inputSchemas.ts'
 import { normalizeCommentWriteSuite } from './unit/tools/commentWrite/normalizeCommentWrite.ts'
+import { commentWriteOutputSchemasSuite } from './unit/tools/commentWrite/outputSchemas.ts'
 import { handleCreatePlaylistSuite } from './unit/tools/createPlaylist/handleCreatePlaylist.ts'
 import { createPlaylistInputSchemaSuite } from './unit/tools/createPlaylist/schema/inputSchema.ts'
 import { createPlaylistOutputSchemaSuite } from './unit/tools/createPlaylist/schema/structuredContentSchema.ts'
@@ -157,6 +158,7 @@ import { fetchDefaultAudioLanguageSuite } from './unit/youtubeDataApi/audioLangu
 import { parseChannelHandleResponseSuite } from './unit/youtubeDataApi/channels/parseChannelHandleResponse.ts'
 import { parseLikedPlaylistIdSuite } from './unit/youtubeDataApi/channels/parseLikedPlaylistId.ts'
 import { parseSingleChannelSuite } from './unit/youtubeDataApi/channels/parseSingleChannel.ts'
+import { classifyCommentWriteResponseSuite } from './unit/youtubeDataApi/comments/classifyCommentWriteResponse.ts'
 import { commentSnippetSchemaSuite } from './unit/youtubeDataApi/comments/commentSnippetSchema.ts'
 import { createCommentListParamsSuite } from './unit/youtubeDataApi/comments/createCommentListParams.ts'
 import { parseCommentRepliesResponseSuite } from './unit/youtubeDataApi/comments/parseCommentRepliesResponse.ts'
@@ -310,6 +312,7 @@ export const unitCases = {
   resolveCommentPageRequest: resolveCommentPageRequestSuite,
   commentWriteInputSchemas: commentWriteInputSchemasSuite,
   normalizeCommentWrite: normalizeCommentWriteSuite,
+  commentWriteOutputSchemas: commentWriteOutputSchemasSuite,
   handleCreatePlaylist: handleCreatePlaylistSuite,
   createPlaylistInputSchema: createPlaylistInputSchemaSuite,
   createPlaylistOutputSchema: createPlaylistOutputSchemaSuite,
@@ -376,6 +379,7 @@ export const unitCases = {
   parseChannelHandleResponse: parseChannelHandleResponseSuite,
   parseLikedPlaylistId: parseLikedPlaylistIdSuite,
   parseSingleChannel: parseSingleChannelSuite,
+  classifyCommentWriteResponse: classifyCommentWriteResponseSuite,
   commentSnippetSchema: commentSnippetSchemaSuite,
   createCommentListParams: createCommentListParamsSuite,
   parseCommentRepliesResponse: parseCommentRepliesResponseSuite,

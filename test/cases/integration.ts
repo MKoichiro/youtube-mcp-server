@@ -28,6 +28,7 @@ import { createMcpServerSuite } from './integration/server/createMcpServer.ts'
 import { registerAddVideosToPlaylistSuite } from './integration/tools/addVideosToPlaylist/registerAddVideosToPlaylist.ts'
 import { registerAnalyzeVideoSuite } from './integration/tools/analyzeVideo/registerAnalyzeVideo.ts'
 import { registerCommentListingsSuite } from './integration/tools/commentPagination/registerCommentListings.ts'
+import { handleCommentWriteSuite } from './integration/tools/commentWrite/handleCommentWrite.ts'
 import { prepareCommentWriteSuite } from './integration/tools/commentWrite/prepareCommentWrite.ts'
 import { registerCreatePlaylistSuite } from './integration/tools/createPlaylist/registerCreatePlaylist.ts'
 import { handleDeletePlaylistSuite } from './integration/tools/deletePlaylist/handleDeletePlaylist.ts'
@@ -65,6 +66,7 @@ import { fetchCommentByIdSuite } from './integration/youtubeDataApi/comments/fet
 import { fetchCommentRepliesPageSuite } from './integration/youtubeDataApi/comments/fetchCommentRepliesPage.ts'
 import { fetchCommentThreadByIdSuite } from './integration/youtubeDataApi/comments/fetchCommentThreadById.ts'
 import { fetchCommentThreadsPageSuite } from './integration/youtubeDataApi/comments/fetchCommentThreadsPage.ts'
+import { commentWriteHttpSuite } from './integration/youtubeDataApi/comments/sendCommentWrite.ts'
 import { classifyPlaylistManagementResponseSuite } from './integration/youtubeDataApi/playlists/classifyPlaylistManagementResponse.ts'
 import { deletePlaylistSuite } from './integration/youtubeDataApi/playlists/deletePlaylist.ts'
 import { fetchChannelPlaylistsPageSuite } from './integration/youtubeDataApi/playlists/fetchChannelPlaylistsPage.ts'
@@ -118,6 +120,7 @@ export const integrationCases = {
   handleRemoveVideosFromPlaylist: handleRemoveVideosFromPlaylistSuite,
   handleSearchYoutube: handleSearchYoutubeSuite,
   handleUpdatePlaylist: handleUpdatePlaylistSuite,
+  handleCommentWrite: handleCommentWriteSuite,
   prepareCommentWrite: prepareCommentWriteSuite,
   registerAddVideosToPlaylist: registerAddVideosToPlaylistSuite,
   registerAnalyzeVideo: registerAnalyzeVideoSuite,
@@ -148,6 +151,7 @@ export const integrationCases = {
   fetchCommentRepliesPage: fetchCommentRepliesPageSuite,
   fetchCommentThreadById: fetchCommentThreadByIdSuite,
   fetchCommentThreadsPage: fetchCommentThreadsPageSuite,
+  commentWriteHttp: commentWriteHttpSuite,
   classifyPlaylistManagementResponse: classifyPlaylistManagementResponseSuite,
   deletePlaylist: deletePlaylistSuite,
   fetchChannelPlaylistsPage: fetchChannelPlaylistsPageSuite,

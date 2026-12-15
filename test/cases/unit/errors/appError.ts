@@ -275,6 +275,20 @@ export const appErrorSuite = {
         reply: { label: 'reply', condition: 'The request targeted a reply by its own ID.' },
       },
     },
+    commentWriteUnconfirmed: {
+      id: 'unit.errors.commentWriteUnconfirmed',
+      title: 'warns that an unconfirmed write might have taken effect',
+      condition: 'The response to an edit contains a different original text.',
+      expectedResult:
+        'Code 3606 and level warn accompany the operation, reason and guidance to check YouTube before trying again.',
+    },
+    commentDeletionRejected: {
+      id: 'unit.errors.commentDeletionRejected',
+      title: 'explains a rejected deletion without assuming the cause',
+      condition: 'YouTube cannot process the deletion, with no further evidence about the target.',
+      expectedResult:
+        'Code 3607 and level info accompany instructions to check the ID and selected channel without claiming the comment was deleted or belongs to someone else.',
+    },
     publicChannelUnavailable: {
       id: 'unit.errors.publicChannelUnavailable',
       title: 'reports why the requested public channel is unavailable',
