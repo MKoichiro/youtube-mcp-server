@@ -93,6 +93,8 @@ import { createToolDependenciesSuite } from './unit/tools/createToolDependencies
 import { handleDeletePlaylistSuite } from './unit/tools/deletePlaylist/handleDeletePlaylist.ts'
 import { deletePlaylistInputSchemaSuite } from './unit/tools/deletePlaylist/schema/inputSchema.ts'
 import { deletePlaylistOutputSchemaSuite } from './unit/tools/deletePlaylist/schema/structuredContentSchema.ts'
+import { handleGetChannelInfoSuite } from './unit/tools/getChannelInfo/handleGetChannelInfo.ts'
+import { handleGetMyChannelInfoSuite } from './unit/tools/getMyChannelInfo/handleGetMyChannelInfo.ts'
 import { getToolRequestSignalSuite } from './unit/tools/getToolRequestSignal.ts'
 import { createVideosRequestSuite } from './unit/tools/getVideoInfo/createVideosRequest.ts'
 import { handleGetVideoInfoSuite } from './unit/tools/getVideoInfo/handleGetVideoInfo.ts'
@@ -344,6 +346,8 @@ export const unitCases = {
   handleUpdatePlaylist: handleUpdatePlaylistSuite,
   updatePlaylistInputSchema: updatePlaylistInputSchemaSuite,
   updatePlaylistOutputSchema: updatePlaylistOutputSchemaSuite,
+  handleGetChannelInfo: handleGetChannelInfoSuite,
+  handleGetMyChannelInfo: handleGetMyChannelInfoSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
   handleGetVideoTranscript: handleGetVideoTranscriptSuite,
   transcriptCursorCodec: transcriptCursorCodecSuite,

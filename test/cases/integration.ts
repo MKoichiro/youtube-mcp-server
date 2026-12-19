@@ -33,6 +33,7 @@ import { prepareCommentWriteSuite } from './integration/tools/commentWrite/prepa
 import { registerCreatePlaylistSuite } from './integration/tools/createPlaylist/registerCreatePlaylist.ts'
 import { handleDeletePlaylistSuite } from './integration/tools/deletePlaylist/handleDeletePlaylist.ts'
 import { registerDeletePlaylistSuite } from './integration/tools/deletePlaylist/registerDeletePlaylist.ts'
+import { handleGetChannelInfoSuite } from './integration/tools/getChannelInfo/handleGetChannelInfo.ts'
 import { getVideoInfoCancellationSuite } from './integration/tools/getVideoInfo/getVideoInfoCancellation.ts'
 import { handleGetVideoInfoSuite } from './integration/tools/getVideoInfo/handleGetVideoInfo.ts'
 import { registerGetVideoInfoSuite } from './integration/tools/getVideoInfo/registerGetVideoInfo.ts'
@@ -112,6 +113,7 @@ export const integrationCases = {
   logging: loggingSuite,
   createMcpServer: createMcpServerSuite,
   runHttpServer: runHttpServerSuite,
+  handleGetChannelInfo: handleGetChannelInfoSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
   handleListChannelPlaylists: handleListChannelPlaylistsSuite,
   handleListMyLikedVideos: handleListMyLikedVideosSuite,
