@@ -26,18 +26,20 @@ Windows でサーバーを起動するなら Windows の Node.js と npm を，W
 `analyze-video` を使う場合は，Gemini API キーを `YOUTUBE_MCP_GEMINI_API_KEY` にも設定します．
 字幕を読む場合は，サーバーが `yt-dlp` を保存・実行できるユーザーキャッシュと，初回ダウンロード時に GitHub Releases へ接続できる環境も必要です．
 
-| 対象                                                                   | Tool                                                                | 必要な Google 連携                                           |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------ |
-| 公開動画・チャンネル・再生リストの検索                                 | `search-youtube`                                                    | 不要．連携済みでもサーバーの `YOUTUBE_API_KEY` を使う        |
-| 公開動画の情報・字幕                                                   | `get-video-info`，`get-video-transcript`                            | 不要                                                         |
-| 指定したチャンネルの公開リスト一覧                                     | `list-channel-playlists`                                            | 不要．連携済みでもサーバーの API キーを使う                  |
-| 公開リスト，URL または ID が分かる限定公開リストの収録項目             | `list-playlist-items`                                               | YouTube が API キーでの読み取りを許可したリストでは不要      |
-| 本人の所有リスト，高評価動画，非公開リストの収録項目                   | `list-my-playlists`，`list-my-liked-videos`，`list-playlist-items`  | 使用中のチャンネルの読み取り権限                             |
-| 本人のリストの作成・動画追加                                           | `create-playlist`，`add-videos-to-playlist`                         | 使用中のチャンネルの読み書き権限                             |
-| 選択中のチャンネルが作成したリストの編集・削除，指定した収録項目の削除 | `update-playlist`，`delete-playlist`，`remove-videos-from-playlist` | 所有チャンネルの読み書き権限                                 |
-| 公開された親コメントと返信の取得                                       | `list-comment-threads`，`list-comment-replies`                      | 公開動画の場合も，閲覧に使うチャンネルの `youtube.force-ssl` |
-| 自分が所有する手動順のリスト内で 1 件の収録項目を移動                  | `move-playlist-item`                                                | 所有チャンネルの `youtube.force-ssl`                         |
-| 公開動画の映像と音声の解析                                             | `analyze-video`                                                     | 不要．Gemini API キーが必要                                  |
+| 対象                                                                   | Tool                                                                   | 必要な Google 連携                                                  |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| 公開動画・チャンネル・再生リストの検索                                 | `search-youtube`                                                       | 不要．連携済みでもサーバーの `YOUTUBE_API_KEY` を使う               |
+| 公開動画の情報・字幕                                                   | `get-video-info`，`get-video-transcript`                               | 不要                                                                |
+| 指定したチャンネルの公開リスト一覧                                     | `list-channel-playlists`                                               | 不要．連携済みでもサーバーの API キーを使う                         |
+| 公開リスト，URL または ID が分かる限定公開リストの収録項目             | `list-playlist-items`                                                  | YouTube が API キーでの読み取りを許可したリストでは不要             |
+| 本人の所有リスト，高評価動画，非公開リストの収録項目                   | `list-my-playlists`，`list-my-liked-videos`，`list-playlist-items`     | 使用中のチャンネルの読み取り権限                                    |
+| 本人のリストの作成・動画追加                                           | `create-playlist`，`add-videos-to-playlist`                            | 使用中のチャンネルの読み書き権限                                    |
+| 選択中のチャンネルが作成したリストの編集・削除，指定した収録項目の削除 | `update-playlist`，`delete-playlist`，`remove-videos-from-playlist`    | 所有チャンネルの読み書き権限                                        |
+| 公開された親コメントと返信の取得                                       | `list-comment-threads`，`list-comment-replies`                         | 公開動画の場合も，閲覧に使うチャンネルの `youtube.force-ssl`        |
+| 連携済みの名義を確認する（開発版）                                     | `list-connected-channels`                                              | 保管庫から ID を読み，公開名には API キーを使う．未連携なら空の一覧 |
+| 投稿・返信・本人の投稿の編集と削除（開発版）                           | `post-comment`，`reply-to-comment`，`update-comment`，`delete-comment` | 投稿名義の `youtube.force-ssl`                                      |
+| 自分が所有する手動順のリスト内で 1 件の収録項目を移動                  | `move-playlist-item`                                                   | 所有チャンネルの `youtube.force-ssl`                                |
+| 公開動画の映像と音声の解析                                             | `analyze-video`                                                        | 不要．Gemini API キーが必要                                         |
 
 `list-playlist-items` にリストの URL または ID を渡すと，最初のページは API キーで取得を試みます．
 YouTube がリストへのアクセス拒否またはリストが見つからないと返したときだけ，同じページを使用中のチャンネルの認可で一度試します．
@@ -59,7 +61,7 @@ stdio は，MCP クライアントがサーバーを子プロセスとして起�
 
 Windows の `/d` はコマンドプロンプトの自動実行設定を無効にし，`/c` は `npx.cmd` を実行して終了します．
 クライアントのサーバー用環境変数に `YOUTUBE_API_KEY` を設定し，接続します．
-Google 連携前でも，stdio と Streamable HTTP のどちらでも 16 本すべての Tool が一覧に表示されます．
+Google 連携前でも，両接続方式の一覧に npm 配布版 v1.6.0 では 16 本，v1.7.0 向けの開発版では 21 本が表示されます．
 HTTP のどちらのセッション方式でも使える Tool は同じです．
 Google 連携の状態に応じて，実行できる操作が決まります．
 
@@ -202,8 +204,24 @@ Windows の PowerShell では `npx.cmd` を使います．
 API キーで読み始めたリストは，チャンネルを切り替えても同じカーソルで続きが読めます．
 Google 連携で読み始めたリストは，元のチャンネルを選択したまま続きを取得します．
 親コメントと返信では，他のチャンネルの投稿を読む場合も，前のページと同じ閲覧チャンネルを使います．
-閲覧チャンネルを切り替えたら，各コメント Tool の初回引数で先頭ページから取得してください．
+閲覧チャンネルを切り替えたら，各コメント一覧 Tool の初回引数で先頭ページから取得してください．
 同じ環境で再連携するときは，クライアント設定が保存されているため `--client-file` を付けずに `auth login` を実行します．
+
+### コメントを書く名義を確認する（開発版）
+
+1. サーバーの環境で [list-connected-channels](./tools.md#list-connected-channels) を呼び，`activeChannelId` と一致する行を確認します．
+   公開名が同じ場合や名前を取得できない場合は ID で区別します．
+   空の一覧なら，投稿に使うチャンネルで Google と連携します．
+2. 名義を変える場合は，同じ環境・OS ユーザーの端末で上の `auth use` を実行します．
+   MCP から名義を切り替えることはできません．
+   切り替えたら一覧を取り直してください．
+3. 投稿先・名義・操作内容について利用者の同意を得て，確認した ID を `expectedActiveChannelId` に指定します．
+   受付時に異なる名義なら `3237`，処理中に切り替わった場合は `3210` で書き込みを中止します．
+   どちらも新しい名義に自動で置き換えず，利用者に確認し直してください．
+
+有効な `youtube.force-ssl` の連携をそのまま使えます．
+権限不足はコメントの取得が `3236`，書き込みが `3233` です．
+Google 連携への同意とは別に，[操作ごとの同意](./tools.md#書き込む前の確認) が必要です．
 
 ## 連携が使えなくなったとき
 

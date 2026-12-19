@@ -6,6 +6,7 @@ import { assert, expect } from 'vitest'
 import type { AuthStoreState } from '#src/auth/store/authStoreState'
 import { listCommentRepliesOutputSchema } from '#src/tools/listCommentReplies/schema/structuredContentSchema'
 import { listCommentThreadsOutputSchema } from '#src/tools/listCommentThreads/schema/structuredContentSchema'
+import { publishedNames } from '#test/fixtures/publishedTools'
 import { YTF } from '#test/fixtures/youtube'
 import { expectMcpErrorContaining, type McpToolResultLike } from '#test/helpers/mcpAssertions'
 
@@ -48,7 +49,7 @@ export const exerciseCommentListings = async (
   requestsPath: string,
 ): Promise<void> => {
   const tools = await client.listTools()
-  expect(tools.tools).toHaveLength(16)
+  expect(tools.tools).toHaveLength(publishedNames.length)
   const threads = 'list-comment-threads'
   const replies = 'list-comment-replies'
   const firstThreads = {

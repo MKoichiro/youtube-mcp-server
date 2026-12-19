@@ -2,13 +2,14 @@
 
 [English](../tools.md)
 
-v1.6.0 では，stdio と Streamable HTTP のどちらでも [search-youtube](#search-youtube) を含む 16 本の Tool を使えます．
+v1.7.0 向けの開発版は，stdio と Streamable HTTP のどちらでも 21 本の Tool を提供します．
+npm 配布版 v1.6.0 で使えるのは，表の最後の 5 本を除く 16 本です．
 サーバーの起動には YouTube Data API の API キー（`YOUTUBE_API_KEY`）が必要です．
 `analyze-video` を使うには，Gemini API キー（`YOUTUBE_MCP_GEMINI_API_KEY`）も必要です．
 Google 連携前でも，すべての Tool が一覧に表示されます．
-選択中のチャンネルで v1.1.0〜v1.4.0 の読み書き権限（`youtube.force-ssl`）が有効なら，同じ連携でコメントを読んだり，自分の再生リストを管理したりできます．
 読み取り専用の連携でも，引き続き再生リストを読めます．
-コメントを読むときや再生リストに書き込むときは，同じチャンネルで読み書き権限を付与してください．
+コメントの取得・書き込みと再生リストの変更には，使用中のチャンネルの読み書き権限（`youtube.force-ssl`）が必要です．
+すでに同じ権限が有効なら，その連携を引き続き使えます．
 [導入手順](../../../README.ja.md)・[Google との連携手順](./connections.md)
 
 | したいこと                                               | Tool                          | 必要な Google 連携の権限                                                   |
@@ -29,6 +30,11 @@ Google 連携前でも，すべての Tool が一覧に表示されます．
 | 自分の手動順リスト内で選んだ収録分を移動する（v1.3.0）   | `move-playlist-item`          | 書き込み                                                                   |
 | 公開動画の映像と音声について Gemini に質問する（v1.4.0） | `analyze-video`               | 不要（Gemini API キーが必要）                                              |
 | 公開動画・チャンネル・再生リストを検索する（v1.6.0）     | `search-youtube`              | 不要                                                                       |
+| 連携済みチャンネルと使用中の投稿名義を確認する（開発版） | `list-connected-channels`     | 未連携なら空の一覧                                                         |
+| 動画に親コメントを投稿する（開発版）                     | `post-comment`                | 投稿名義の `youtube.force-ssl`                                             |
+| 親コメントに返信する（開発版）                           | `reply-to-comment`            | 投稿名義の `youtube.force-ssl`                                             |
+| 自分の親コメントまたは返信の本文を編集する（開発版）     | `update-comment`              | 投稿名義の `youtube.force-ssl`                                             |
+| 自分の親コメントまたは返信を削除する（開発版）           | `delete-comment`              | 投稿名義の `youtube.force-ssl`                                             |
 
 たとえば「自分の『勉強用』リストから，お茶のいれ方を説明した動画とその発言時刻を教えて」という依頼には，次の順で使えます．
 
@@ -515,6 +521,211 @@ ASCII 英数字・`_`・`-` からなる 11 文字の動画 ID または次の H
 閲覧チャンネルを切り替えた場合は，初回の引数から読み直します．
 コメントが無効な対象では `3013`，対象を取得できない場合は `3014` が返ります．
 `3014` の場合は対象の ID と選択チャンネルの閲覧権限を確認します．
+
+## list-connected-channels
+
+開発版で，サーバーに連携したチャンネルと現在の投稿名義を調べます．
+入力は空のオブジェクト `{}` です．
+次の例では「Study」が使用中です．
+
+```json
+{
+  "activeChannelId": "UC0123456789012345678901",
+  "channels": [
+    {
+      "channelId": "UC0123456789012345678901",
+      "channelTitle": "Study"
+    }
+  ]
+}
+```
+
+`channels` は登録順の一覧です．
+`channelTitle` は照会時の公開名で，取得できない場合は `null` です．
+同名の場合も `channelId` で区別し，`activeChannelId` と一致する行を確認します．
+未連携なら `channels` は空配列，`activeChannelId` は `null` です．
+名前の照会に失敗すると，`isError: true` でも一覧と取得済みの名前に加えて `error` が返ることがあります．
+保管庫を読み取れないときや照会中に登録が増えたときは，一覧を返しません．
+
+### 書き込む前の確認
+
+次の 4 本は開発版で 1 件ずつ実行します．
+たとえば「この質問に返信して」と頼まれた場合は，次の順に確認します．
+
+1. 投稿名義を確認します．
+   変更する場合はサーバーを動かす端末の `auth use` で切り替え，[連携一覧](#list-connected-channels) を取り直します．
+2. AI クライアントは，動画タイトル・動画の投稿元・使用する名義と，返信先の親コメントの本文・送信する返信の全文を利用者に示します．
+   新規投稿では投稿する全文，編集では変更前後の全文，削除では削除する本文を示します．
+   操作ごとに利用者の明示的な同意を得た場合だけ呼び出します．
+3. 確認した `activeChannelId` を `expectedActiveChannelId` に指定します．
+   サーバーは受付時と送信直前に名義を照合し，不一致なら送信しません．
+   この入力でチャンネルは切り替わりません．
+
+各入力例のキーはすべて必須で，`null` や余分なキーは使えません．
+`video` は動画 ID または対応する URL，`text` は送信する全文です．
+空文字列や空白だけの本文は使えません．
+改行や前後の空白は保持されます．
+
+## post-comment
+
+動画に親コメントを投稿します．
+
+```json
+{
+  "video": "abcdefghijk",
+  "expectedActiveChannelId": "UC0123456789012345678901",
+  "text": "この橋の名前は何ですか？"
+}
+```
+
+作成に成功すると `status` は `posted` になり，スレッドの `threadId` と親自身の `commentId` が返ります．
+親に宛先はないので `parentCommentId` は `null` です．
+
+```json
+{
+  "status": "posted",
+  "videoId": "abcdefghijk",
+  "threadId": "thread-2",
+  "commentType": "topLevel",
+  "commentId": "parent-1",
+  "parentCommentId": null,
+  "authorChannelId": "UC0123456789012345678901",
+  "moderationStatus": "published",
+  "textMatches": true,
+  "returnedText": null,
+  "error": null
+}
+```
+
+## reply-to-comment
+
+[親一覧](#list-comment-threads) の同じ行から `videoId` を `video` に，`threadId` と `parentCommentId` を同名の引数に渡します．
+上の投稿結果を使う場合は，親の `commentId` が返信先の `parentCommentId` です．
+返信を直接の宛先にはできません．
+
+```json
+{
+  "video": "abcdefghijk",
+  "expectedActiveChannelId": "UC0123456789012345678901",
+  "threadId": "thread-2",
+  "parentCommentId": "parent-1",
+  "text": "渡月橋です．"
+}
+```
+
+次の結果では，返信の作成は成功し，公開は保留中です．
+公開一覧にまだ出ていなくても，返信自身の `commentId` を編集・削除に使えます．
+
+```json
+{
+  "status": "replied",
+  "videoId": "abcdefghijk",
+  "threadId": "thread-2",
+  "commentType": "reply",
+  "commentId": "reply-1",
+  "parentCommentId": "parent-1",
+  "authorChannelId": "UC0123456789012345678901",
+  "moderationStatus": "heldForReview",
+  "textMatches": true,
+  "returnedText": null,
+  "error": null
+}
+```
+
+### 作成結果の読み方
+
+- `moderationStatus` は `published`（公開），`heldForReview`（保留），`likelySpam`（スパムの可能性），`rejected`（公開拒否），`unknown`（不明）です．
+  公開拒否と書き込み要求の失敗は区別します．
+- `authorChannelId` は YouTube が作成結果に含めた投稿者 ID です．
+  取得できない場合は `null` です．
+- `textMatches` は原文が送信値と同じなら `true`，異なるなら `false`，原文を取得できなければ `null` です．
+  `returnedText` は相違が確認できた場合だけ応答の原文で，それ以外は `null` です．
+  本文が異なる場合や保留中でも，重複するため自動で投稿し直さないでください．
+
+投稿直後の一覧に見当たらないときは，まず作成結果を確認してください．
+`posted`・`replied` で `moderationStatus` が `published` でも，一覧への反映が遅れることがあります．
+`heldForReview` なら投稿は受理されており，保留中は本人の投稿も公開一覧に表示されません．
+一方，`failed` は送信した要求が拒否されたことを示します．
+コメントを無効にした動画では，一覧取得が `3013`，投稿が `3009` となった例があります．
+`3009` だけでは拒否の原因を特定できません．
+
+## update-comment
+
+自分の親コメントまたは返信の本文全体を置き換えます．
+親なら `commentType` は `topLevel`，`commentId` は親自身の ID です．
+返信なら `commentType` は `reply`，`commentId` は返信自身の ID です．
+別端末での変更を上書きすることがあります．
+画像または GIF のある投稿は編集できません．
+
+```json
+{
+  "video": "abcdefghijk",
+  "expectedActiveChannelId": "UC0123456789012345678901",
+  "threadId": "thread-2",
+  "commentType": "reply",
+  "commentId": "reply-1",
+  "text": "京都の渡月橋です．"
+}
+```
+
+応答の対象と原文が一致した場合だけ `updated` になります．
+原文が異なる場合は `unconfirmed` となり，対象を確認できたときだけ `returnedText` に異なる原文が入ります．
+
+```json
+{
+  "status": "updated",
+  "videoId": "abcdefghijk",
+  "threadId": "thread-2",
+  "commentType": "reply",
+  "commentId": "reply-1",
+  "parentCommentId": "parent-1",
+  "authorChannelId": "UC0123456789012345678901",
+  "moderationStatus": "heldForReview",
+  "returnedText": null,
+  "error": null
+}
+```
+
+## delete-comment
+
+編集と同じ方法で自分の投稿を指定し，本文を省きます．
+動画の所有者でも他人の投稿は削除できません．
+親を削除すると，他の人の返信も YouTube の画面と API の両方で見えなくなることがあります．
+削除の同意を得る前に，返信への影響も説明してください．
+サーバーは指定した ID だけを削除対象として送り，返信を個別に削除したり，削除後に再取得したりしません．
+返信が見えなくなっても，返信自体が削除されたかどうかは分かりません．
+
+返信を削除した直後は，返信一覧から消えても親の `totalReplyCount` に変更が反映されていないことがあります．
+件数だけで失敗と判断して削除を繰り返さないでください．
+
+```json
+{
+  "video": "abcdefghijk",
+  "expectedActiveChannelId": "UC0123456789012345678901",
+  "threadId": "thread-2",
+  "commentType": "reply",
+  "commentId": "reply-1"
+}
+```
+
+削除に成功すると `deleted` が返り，公開状態と本文に関するキーはありません．
+
+```json
+{
+  "status": "deleted",
+  "videoId": "abcdefghijk",
+  "threadId": "thread-2",
+  "commentType": "reply",
+  "commentId": "reply-1",
+  "parentCommentId": "parent-1",
+  "authorChannelId": "UC0123456789012345678901",
+  "error": null
+}
+```
+
+4 操作とも，送信前の中止は `notExecuted`，YouTube による要求の拒否は `failed`，反映の有無を確認できない場合は `unconfirmed` です．
+`unconfirmed` や通信の中断後は再送せず，まず YouTube 上で対象を確かめてください．
+[エラー番号と対処](./errors.md#コメントへの書き込み) を参照してください．
 
 ## list-my-playlists
 

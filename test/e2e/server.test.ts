@@ -11,6 +11,7 @@ import { SERVER_INFO } from '#src/serverInfo'
 import { serverSuite } from '#test/cases/e2e/server'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { createConcurrentYoutubeHttpServer } from '#test/fixtures/concurrentYoutubeHttpServer'
+import { publishedNames } from '#test/fixtures/publishedTools'
 import { YTF } from '#test/fixtures/youtube'
 import type { YoutubeHttpServer } from '#test/fixtures/youtubeHttpServer'
 import { createYoutubeVideoHttpServer } from '#test/fixtures/youtubeVideoHttpServer'
@@ -452,24 +453,7 @@ describe('MCP server startup', { timeout: 20_000 }, () => {
       })
       expect(client.getServerCapabilities()).toHaveProperty('tools')
       const result = await client.listTools(undefined, requestOptions)
-      expect(result.tools.map((tool) => tool.name).sort()).toEqual([
-        'add-videos-to-playlist',
-        'analyze-video',
-        'create-playlist',
-        'delete-playlist',
-        'get-video-info',
-        'get-video-transcript',
-        'list-channel-playlists',
-        'list-comment-replies',
-        'list-comment-threads',
-        'list-my-liked-videos',
-        'list-my-playlists',
-        'list-playlist-items',
-        'move-playlist-item',
-        'remove-videos-from-playlist',
-        'search-youtube',
-        'update-playlist',
-      ])
+      expect(result.tools.map((tool) => tool.name).sort()).toEqual(publishedNames)
 
       await client.close()
       await expect.poll(() => closed).toBe(true)

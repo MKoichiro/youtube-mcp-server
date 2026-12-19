@@ -9,7 +9,7 @@ import { YTF } from './youtube.ts'
  *
  * @inline
  */
-export type PlaylistTestScenario = 'commentListings' | 'movePlaylistItem'
+export type PlaylistTestScenario = 'commentListings' | 'commentWrites' | 'movePlaylistItem'
 
 const projectRoot = fileURLToPath(new URL('../../', import.meta.url))
 const entrypoint = fileURLToPath(new URL('../../dist/src/index.js', import.meta.url))

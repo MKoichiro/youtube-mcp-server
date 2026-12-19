@@ -136,6 +136,45 @@ Live coverage still excludes a comment known to have been rated by the viewer, u
 held replies, and a playlist with non-manual ordering. Interactive chat display limits also remain unverified.
 The local E2E tests cover the manual-order rejection, a lost write response and the request count after dispatch.
 
+## Comment write tests
+
+Automated tests count preflight reads separately from writes and use no real accounts.
+
+| Test                                                                                                  | What it checks                                                                                                                     |
+| ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| [Connected channels](../../test/unit/tools/listConnectedChannels/handleListConnectedChannels.test.ts) | Empty store, batches of 50, missing names, partial failure and the final store read.                                               |
+| [Preparation](../../test/integration/tools/commentWrite/prepareCommentWrite.test.ts)                  | Selected channel, thread and comment membership, ownership and permissions. A failed check prevents all writes.                    |
+| [Dispatch and response](../../test/integration/youtubeDataApi/comments/sendCommentWrite.test.ts)      | Zero writes after a last-minute switch, one on rejection or lost response, no retries or automatic reads after deletion.           |
+| [Server](../../test/integration/server/createMcpServer.test.ts)                                       | All 21 names in order and annotations before linking, published schemas, actual input validation and cancellation during shutdown. |
+
+The [built-server tests](../../test/e2e/commentWrites.test.ts) run two scenarios over stdio and both versions of
+Streamable HTTP (`2025-11-25` and `2026-07-28`) with
+[synthetic Google responses](../../test/fixtures/commentWriteE2eGoogle.ts).
+
+1. Post with the selected channel and reply using IDs from the parent listing. Verify that the held reply is
+   absent from the public list. Use the creation IDs to edit and delete the reply and the parent.
+2. Simulate a partial title lookup, channel switches before and during a call, another author, rejection,
+   lost response and cancellation. Compare `isError`, structured content and JSON text. After exit, verify
+   request counts and check logs for leaked text, returned originals, credentials and private exception markers.
+
+### Live acceptance procedure
+
+Use only approved identities, videos, text and deletion targets. Record the date, commit and transport.
+Use aliases for channels and videos. Keep credentials and other users' text out of the record.
+
+1. Check the IDs, titles and selection for two channels. Switch in the terminal and send the old ID.
+   Expect `3237` and zero writes.
+2. Post on the other channel's test video and answer a question on your own. Check the author, target, new IDs,
+   original text, visibility and separate counts for preflight requests and writes.
+3. Edit and delete a parent and a reply. Check IDs after edits on another device, whitespace, line breaks and the
+   deletion HTTP status. Even the video owner should receive `3602` for another author's post, which should remain.
+4. Distinguish a refused submission from a created but held comment. Check that held comments stay off public lists.
+5. Create a separate parent with a reply by another test identity. Delete only the parent. Compare the UI and API
+   for both channels before and after deletion. A hidden reply alone does not establish deletion. Follow-up
+   reads belong to the test.
+
+Test posts and replies on members-only videos by channel when available. Record reasons for untested conditions.
+
 ## Video analysis tests
 
 This section maps the tests to the implementation of `analyze-video`, added in v1.4.0.

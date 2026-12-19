@@ -11,7 +11,9 @@ the playlist to look up details and quote existing captions with timestamps.
 
 ## Features
 
-Version 1.6.0 provides 16 tools, including the new [`search-youtube`][public-search].
+The development build for v1.7.0 provides 21 tools, including
+[connected channels and comment actions](./docs/guides/tools.md#list-connected-channels).
+The v1.6.0 npm package used in the setup examples provides 16 tools, including [`search-youtube`][public-search].
 For example, ask the client to find captioned videos about brewing tea, then compare the lengths of two results.
 The client passes the selected video IDs to `get-video-info`.
 Rows with "―" for the tool and version are features that are not built yet (see [Support](#support)).
@@ -24,6 +26,11 @@ Rows with "―" for the tool and version are features that are not built yet (se
 | Ask Gemini about what a public video shows or sounds like                            | `analyze-video`               | No login. Requires a Gemini API key                             | v1.4.0                                                          |
 | Read published top-level comments on a video or channel                              | `list-comment-threads`        | `youtube.force-ssl` for the viewing channel                     | v1.3.0                                                          |
 | Read published replies to a parent comment                                           | `list-comment-replies`        | `youtube.force-ssl` for the viewing channel                     | v1.3.0                                                          |
+| Check linked channels and the active posting identity                                | `list-connected-channels`     | Empty list before linking                                       | v1.7.0 (development)                                            |
+| Post a top-level comment on a video                                                  | `post-comment`                | `youtube.force-ssl` for the posting channel                     | v1.7.0 (development)                                            |
+| Reply to a top-level comment                                                         | `reply-to-comment`            | `youtube.force-ssl` for the posting channel                     | v1.7.0 (development)                                            |
+| Edit your own comment or reply                                                       | `update-comment`              | `youtube.force-ssl` for the posting channel                     | v1.7.0 (development)                                            |
+| Delete your own comment or reply                                                     | `delete-comment`              | `youtube.force-ssl` for the posting channel                     | v1.7.0 (development)                                            |
 | Find a channel's public playlists                                                    | `list-channel-playlists`      | No login                                                        | v1.2.0                                                          |
 | Find playlists your channel owns, including private playlists                        | `list-my-playlists`           | Read                                                            | v1.0.0                                                          |
 | Read playlist entries in order or find every occurrence of a video                   | `list-playlist-items`         | No login with API-key access, read access for private playlists | v1.0.0. Reading without login since v1.1.0, search since v1.2.0 |
@@ -34,7 +41,6 @@ Rows with "―" for the tool and version are features that are not built yet (se
 | Remove selected entries from a playlist you created                                  | `remove-videos-from-playlist` | Write                                                           | v1.2.0                                                          |
 | Edit a playlist's original text, translations, or visibility                         | `update-playlist`             | Write                                                           | v1.2.0                                                          |
 | Delete a playlist you created                                                        | `delete-playlist`             | Write                                                           | v1.2.0                                                          |
-| Post a comment on a video or reply to a comment                                      | ―                             | ―                                                               | ―                                                               |
 | Upload a local video to your YouTube channel                                         | ―                             | ―                                                               | ―                                                               |
 | List public playlists from other creators that you’ve saved to your YouTube library  | ―                             | ―                                                               | ―                                                               |
 | Save other creators’ public playlists to your YouTube library or remove them from it | ―                             | ―                                                               | ―                                                               |
@@ -46,6 +52,10 @@ To read comments (including on public videos) or move a playlist entry, grant Yo
 - **Read a discussion.** Call `list-comment-threads` with a video URL in `video`, or a channel in `channel`.
   Pass a returned `parentCommentId` to `list-comment-replies`. To continue either list, call the same tool with
   only its own `nextCursor` value in `cursor`. A null `nextCursor` marks the last page.
+- **Reply as the intended channel (development build).** Check the active channel with `list-connected-channels`.
+  Get explicit approval for the video, parent comment, posting channel, and exact reply before using `reply-to-comment`.
+  To change channels, run `auth use` in the server terminal and list the channels again.
+  Avoid duplicate posts. Do not automatically retry a held reply or an `unconfirmed` write.
 - **Move one occurrence of a video.** In a manually ordered playlist your channel owns, find the entries for that video
   with `list-playlist-items` using `playlist` and `match`. Pass the chosen row's `playlistItemId`, the same `playlist`,
   and the destination `playlistPosition` (counting from 1) to `move-playlist-item`. If it returns `unconfirmed`,
@@ -100,7 +110,7 @@ On Windows, also replace `command` and `args` with the values in the Windows row
 
 On first use, `npx` downloads and runs the specified package version. The `-y` option skips the download prompt.
 On Windows, `/d` disables Command Prompt's AutoRun commands and `/c` runs `npx.cmd` and exits.
-Save the settings and connect. The client lists all 16 tools, even before you connect a Google account.
+Save the settings and connect. The v1.6.0 server lists all 16 tools before you connect a Google account.
 If you see `1001` at startup, check the client's `YOUTUBE_API_KEY` setting for this server.
 
 ### 3. Look up a public video title

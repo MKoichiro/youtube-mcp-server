@@ -24,6 +24,11 @@ describe('registered tool cancellation', () => {
       listMyLikedVideos: 'list-my-liked-videos',
       listMyPlaylists: 'list-my-playlists',
       listPlaylistItems: 'list-playlist-items',
+      listConnectedChannels: 'list-connected-channels',
+      postComment: 'post-comment',
+      replyToComment: 'reply-to-comment',
+      updateComment: 'update-comment',
+      deleteComment: 'delete-comment',
       searchYoutube: 'search-youtube',
     }),
   )('$name', async ({ data: name }) => {
@@ -63,6 +68,7 @@ describe('registered tool cancellation', () => {
       videoAnalysis: null,
       store: createTranscriptStore(),
       trackCleanup: vi.fn(),
+      readConnectedChannels: vi.fn(),
       getActiveChannelClient: vi.fn(),
     })
 

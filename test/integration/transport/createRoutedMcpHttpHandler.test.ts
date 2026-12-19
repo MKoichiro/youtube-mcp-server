@@ -9,6 +9,7 @@ import { createRoutedMcpHttpHandler } from '#src/transport/createRoutedMcpHttpHa
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { createRoutedMcpHttpHandlerSuite } from '#test/cases/integration/transport/createRoutedMcpHttpHandler'
+import { publishedNames } from '#test/fixtures/publishedTools'
 import { YTF } from '#test/fixtures/youtube'
 
 const cases = createRoutedMcpHttpHandlerSuite.cases
@@ -86,24 +87,7 @@ describe('createRoutedMcpHttpHandler', () => {
       try {
         await client.connect(transport, { timeout: 3000 })
         const { tools } = await client.listTools(undefined, { timeout: 3000 })
-        expect(tools.map((tool) => tool.name).sort()).toEqual([
-          'add-videos-to-playlist',
-          'analyze-video',
-          'create-playlist',
-          'delete-playlist',
-          'get-video-info',
-          'get-video-transcript',
-          'list-channel-playlists',
-          'list-comment-replies',
-          'list-comment-threads',
-          'list-my-liked-videos',
-          'list-my-playlists',
-          'list-playlist-items',
-          'move-playlist-item',
-          'remove-videos-from-playlist',
-          'search-youtube',
-          'update-playlist',
-        ])
+        expect(tools.map((tool) => tool.name).sort()).toEqual(publishedNames)
         expect(transport.protocolVersion).toBe(version)
         if (legacy) {
           const id = transport.sessionId

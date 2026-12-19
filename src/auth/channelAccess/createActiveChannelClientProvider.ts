@@ -48,10 +48,13 @@ export type GetActiveChannelClient = (
  * Create a provider that shares cached authorization across requests in this server process.
  * When a cached grant is insufficient for the operation, refresh it once to check for newly granted access.
  *
+ * @param store - Platform store or resolution failure shared with the channel listing. If omitted,
+ * resolves the store for the current environment when creating the provider.
  * @returns A function that prepares a YouTube client and selection check for each request.
  */
-export const createActiveChannelClientProvider = (): GetActiveChannelClient => {
-  const store = resolveAuthStore()
+export const createActiveChannelClientProvider = (
+  store = resolveAuthStore(),
+): GetActiveChannelClient => {
   let cached: ActiveChannelAccessToken | undefined
   let latestRefresh: symbol | undefined
 

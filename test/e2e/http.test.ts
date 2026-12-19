@@ -13,6 +13,7 @@ import { SERVER_INFO } from '#src/serverInfo'
 import { httpSuite } from '#test/cases/e2e/http'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { parseHttpRecords, startHttpProcess } from '#test/fixtures/httpProcess'
+import { publishedNames, publishedToolAnnotations } from '#test/fixtures/publishedTools'
 import { YTF } from '#test/fixtures/youtube'
 import { createYoutubeVideoHttpServer } from '#test/fixtures/youtubeVideoHttpServer'
 import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
@@ -36,30 +37,10 @@ const expectPlaylistToolContract = async (
   protocol: '2025-11-25' | '2026-07-28',
 ) => {
   const result = await client.listTools(undefined, requestOptions)
-  const read = { readOnlyHint: true }
-  const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: false }
-  const destructive = { readOnlyHint: false, destructiveHint: true }
-  expect(result.tools).toHaveLength(16)
+  expect(result.tools).toHaveLength(publishedNames.length)
   expect(
     Object.fromEntries(result.tools.map(({ name, annotations }) => [name, annotations])),
-  ).toEqual({
-    'search-youtube': read,
-    'get-video-info': read,
-    'get-video-transcript': read,
-    'analyze-video': read,
-    'list-channel-playlists': read,
-    'list-comment-replies': read,
-    'list-comment-threads': read,
-    'list-my-liked-videos': read,
-    'list-my-playlists': read,
-    'list-playlist-items': read,
-    'create-playlist': write,
-    'add-videos-to-playlist': write,
-    'move-playlist-item': destructive,
-    'remove-videos-from-playlist': destructive,
-    'update-playlist': destructive,
-    'delete-playlist': destructive,
-  })
+  ).toEqual(publishedToolAnnotations)
   expect(result.tools.find(({ name }) => name === 'list-playlist-items')).toMatchObject({
     inputSchema: {
       properties: {

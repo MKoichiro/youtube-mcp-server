@@ -27,6 +27,7 @@ import type { VideoAnalyzer } from '#src/videoAnalysis'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { createMcpServerSuite } from '#test/cases/integration/server/createMcpServer'
+import { publishedNames, publishedToolAnnotations } from '#test/fixtures/publishedTools'
 import { YTF } from '#test/fixtures/youtube'
 import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
 
@@ -55,24 +56,6 @@ type StreamList = (
 
 const reportError = vi.fn<ReportError>()
 const getActiveChannelClient = vi.fn<GetActiveChannelClient>()
-const publishedNames = [
-  'add-videos-to-playlist',
-  'analyze-video',
-  'create-playlist',
-  'delete-playlist',
-  'get-video-info',
-  'get-video-transcript',
-  'list-channel-playlists',
-  'list-comment-replies',
-  'list-comment-threads',
-  'list-my-liked-videos',
-  'list-my-playlists',
-  'list-playlist-items',
-  'move-playlist-item',
-  'remove-videos-from-playlist',
-  'search-youtube',
-  'update-playlist',
-]
 const clients: Client[] = []
 const pendingCalls: Promise<unknown>[] = []
 const releaseRequests: (() => void)[] = []
@@ -128,6 +111,7 @@ beforeEach(() => {
     videoAnalysis: null,
     store: createTranscriptStore(),
     trackCleanup: (cleanup) => lifecycle.trackCleanup(cleanup),
+    readConnectedChannels: vi.fn(),
     getActiveChannelClient,
   }
 })
@@ -164,7 +148,11 @@ describe('createMcpServer', () => {
       name: SERVER_INFO.NAME,
       version: SERVER_INFO.VERSION,
     })
-    expect(tools.map((tool) => tool.name).sort()).toEqual(publishedNames)
+    expect(tools.map((tool) => tool.name)).toEqual(Object.keys(publishedToolAnnotations))
+    expect(Object.fromEntries(tools.map(({ name, annotations }) => [name, annotations]))).toEqual(
+      publishedToolAnnotations,
+    )
+    expect(dependencies.readConnectedChannels).not.toHaveBeenCalled()
     const info = tools.find((tool) => tool.name === 'get-video-info')
     const transcript = tools.find((tool) => tool.name === 'get-video-transcript')
     expect(info).toMatchObject({
@@ -516,6 +504,84 @@ describe('createMcpServer', () => {
     expect(getActiveChannelClient).not.toHaveBeenCalled()
   })
 
+  it(caseTitle(cases.commentInputs), async () => {
+    const { client } = await connectServer()
+    const { tools } = await client.listTools()
+    const video = YTF.VIDEO_ID.DEFAULT
+    const expectedActiveChannelId = 'UC0123456789012345678901'
+    const post = { video, expectedActiveChannelId, text: 'A question' }
+    const target = {
+      video,
+      expectedActiveChannelId,
+      threadId: 'thread-A',
+      commentType: 'reply',
+      commentId: 'reply-A',
+    }
+    const requests = [
+      { name: 'list-connected-channels', valid: {}, invalid: { channel: expectedActiveChannelId } },
+      { name: 'post-comment', valid: post, invalid: { video, text: post.text } },
+      {
+        name: 'reply-to-comment',
+        valid: { ...post, threadId: target.threadId, parentCommentId: 'parent-A' },
+        invalid: { ...post, threadId: target.threadId, commentId: 'parent-A' },
+      },
+      {
+        name: 'update-comment',
+        valid: { ...target, text: 'New text' },
+        invalid: { ...target, text: ' ' },
+      },
+      { name: 'delete-comment', valid: target, invalid: { ...target, text: 'Extra field' } },
+    ]
+    const validator = new AjvJsonSchemaValidator()
+    for (const { name, valid, invalid } of requests) {
+      const tool = tools.find((entry) => entry.name === name)
+      assert(tool?.outputSchema)
+      const schema: Record<string, unknown> = tool.inputSchema
+      const validateInput = validator.getValidator(schema)
+      expect(validateInput(valid).valid).toBe(true)
+      expect(validateInput(invalid).valid).toBe(false)
+      expectMcpErrorContaining(
+        await client.callTool({ name, arguments: invalid }),
+        'Input validation error:',
+      )
+    }
+    expect(getActiveChannelClient).not.toHaveBeenCalled()
+    expect(dependencies.readConnectedChannels).not.toHaveBeenCalled()
+
+    vi.mocked(dependencies.readConnectedChannels).mockResolvedValue(
+      success({ channelIds: [], activeChannelId: null }),
+    )
+    getActiveChannelClient.mockResolvedValue(failure(EN.AUTH_EXPECTED_CHANNEL_MISMATCH))
+    for (const { name, valid } of requests) {
+      const result = await client.callTool({ name, arguments: valid })
+      const tool = tools.find((entry) => entry.name === name)
+      assert(tool?.outputSchema)
+      const schema: Record<string, unknown> = tool.outputSchema
+      expect(validator.getValidator(schema)(result.structuredContent).valid).toBe(true)
+      expect(result.content).toStrictEqual([
+        { type: 'text', text: JSON.stringify(result.structuredContent) },
+      ])
+      if (name === 'list-connected-channels') {
+        expect(result.isError).toBe(false)
+        expect(result.structuredContent).toStrictEqual({ activeChannelId: null, channels: [] })
+      } else {
+        expect(result.isError).toBe(true)
+        expect(result.structuredContent).toMatchObject({
+          status: 'notExecuted',
+          requestedTarget: { expectedActiveChannelId, videoId: video },
+          error: { code: 3237 },
+        })
+        expect(getActiveChannelClient).toHaveBeenLastCalledWith(
+          'write',
+          expect.any(AbortSignal),
+          expectedActiveChannelId,
+        )
+      }
+    }
+    expect(dependencies.readConnectedChannels).toHaveBeenCalledOnce()
+    expect(getActiveChannelClient).toHaveBeenCalledTimes(4)
+  })
+
   it(caseTitle(cases.sharedTranscript), async () => {
     const trackCleanup = vi.spyOn(lifecycle, 'trackCleanup')
     const closed = { list: { status: 'closed' }, download: { status: 'closed' } } as const
@@ -601,6 +667,14 @@ describe('createMcpServer', () => {
       playlists: { name: 'list-my-playlists', arguments: {} },
       liked: { name: 'list-my-liked-videos', arguments: {} },
       threads: { name: 'list-comment-threads', arguments: { video: YTF.VIDEO_ID.DEFAULT } },
+      post: {
+        name: 'post-comment',
+        arguments: {
+          video: YTF.VIDEO_ID.DEFAULT,
+          expectedActiveChannelId: 'UC0123456789012345678901',
+          text: 'Question',
+        },
+      },
       replies: { name: 'list-comment-replies', arguments: { parentCommentId: 'parent-A' } },
       move: {
         name: 'move-playlist-item',

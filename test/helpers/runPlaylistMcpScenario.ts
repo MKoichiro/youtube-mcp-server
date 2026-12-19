@@ -90,7 +90,7 @@ export const runPlaylistMcpScenario = async (
   } finally {
     try {
       await client.close()
-      if (scenario === 'movePlaylistItem') {
+      if (scenario === 'movePlaylistItem' || scenario === 'commentWrites') {
         // Let any pending writes finish before the test inspects the final request history.
         server.child.kill('SIGTERM')
         expect(await server.waitForExit()).toEqual({ code: 143, signal: null })

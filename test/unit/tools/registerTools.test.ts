@@ -5,6 +5,7 @@ import { SERVER_INFO } from '#src/serverInfo'
 import { registerAddVideosToPlaylist } from '#src/tools/addVideosToPlaylist/registerAddVideosToPlaylist'
 import { registerAnalyzeVideo } from '#src/tools/analyzeVideo/registerAnalyzeVideo'
 import { registerCreatePlaylist } from '#src/tools/createPlaylist/registerCreatePlaylist'
+import { registerDeleteComment } from '#src/tools/deleteComment/registerDeleteComment'
 import { registerDeletePlaylist } from '#src/tools/deletePlaylist/registerDeletePlaylist'
 import { registerGetVideoInfo } from '#src/tools/getVideoInfo/registerGetVideoInfo'
 import { createTranscriptStore } from '#src/tools/getVideoTranscript/createTranscriptStore'
@@ -12,14 +13,18 @@ import { registerGetVideoTranscript } from '#src/tools/getVideoTranscript/regist
 import { registerListChannelPlaylists } from '#src/tools/listChannelPlaylists/registerListChannelPlaylists'
 import { registerListCommentReplies } from '#src/tools/listCommentReplies/registerListCommentReplies'
 import { registerListCommentThreads } from '#src/tools/listCommentThreads/registerListCommentThreads'
+import { registerListConnectedChannels } from '#src/tools/listConnectedChannels/registerListConnectedChannels'
 import { registerListMyLikedVideos } from '#src/tools/listMyLikedVideos/registerListMyLikedVideos'
 import { registerListMyPlaylists } from '#src/tools/listMyPlaylists/registerListMyPlaylists'
 import { registerListPlaylistItems } from '#src/tools/listPlaylistItems/registerListPlaylistItems'
 import { registerMovePlaylistItem } from '#src/tools/movePlaylistItem/registerMovePlaylistItem'
+import { registerPostComment } from '#src/tools/postComment/registerPostComment'
 import { registerTools } from '#src/tools/registerTools'
 import { registerRemoveVideosFromPlaylist } from '#src/tools/removeVideosFromPlaylist/registerRemoveVideosFromPlaylist'
+import { registerReplyToComment } from '#src/tools/replyToComment/registerReplyToComment'
 import { createToolRunner, type ToolRunner } from '#src/tools/runTool'
 import { registerSearchYoutube } from '#src/tools/searchYoutube/registerSearchYoutube'
+import { registerUpdateComment } from '#src/tools/updateComment/registerUpdateComment'
 import { registerUpdatePlaylist } from '#src/tools/updatePlaylist/registerUpdatePlaylist'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { caseTitle } from '#test/cases/helpers'
@@ -31,6 +36,11 @@ const cases = registerToolsSuite.cases
 // Stub tool registration and runner creation to isolate how registerTools connects them.
 vi.mock('#src/tools/addVideosToPlaylist/registerAddVideosToPlaylist')
 vi.mock('#src/tools/analyzeVideo/registerAnalyzeVideo')
+vi.mock('#src/tools/listConnectedChannels/registerListConnectedChannels')
+vi.mock('#src/tools/postComment/registerPostComment')
+vi.mock('#src/tools/replyToComment/registerReplyToComment')
+vi.mock('#src/tools/updateComment/registerUpdateComment')
+vi.mock('#src/tools/deleteComment/registerDeleteComment')
 vi.mock('#src/tools/createPlaylist/registerCreatePlaylist')
 vi.mock('#src/tools/deletePlaylist/registerDeletePlaylist')
 vi.mock('#src/tools/getVideoInfo/registerGetVideoInfo')
@@ -64,6 +74,7 @@ describe('registerTools', () => {
       videoAnalysis: null,
       store: createTranscriptStore(),
       trackCleanup: vi.fn(),
+      readConnectedChannels: vi.fn(),
       getActiveChannelClient: vi.fn(),
     }
     const waitForTools = registerTools(server, dependencies)
@@ -96,6 +107,10 @@ describe('registerTools', () => {
       registerMovePlaylistItem,
       registerUpdatePlaylist,
       registerDeletePlaylist,
+      registerPostComment,
+      registerReplyToComment,
+      registerUpdateComment,
+      registerDeleteComment,
     ]) {
       expect(register).toHaveBeenCalledExactlyOnceWith(
         server,
@@ -109,6 +124,13 @@ describe('registerTools', () => {
       dependencies.getActiveChannelClient,
       runner.runTool,
     )
+    expect(registerListConnectedChannels).toHaveBeenCalledExactlyOnceWith(
+      server,
+      youtubeClient,
+      dependencies.readConnectedChannels,
+      runner.runTool,
+    )
+    expect(dependencies.readConnectedChannels).not.toHaveBeenCalled()
     expect(dependencies.getActiveChannelClient).not.toHaveBeenCalled()
     expect(waitForTools).toBe(runner.waitForTools)
   })
