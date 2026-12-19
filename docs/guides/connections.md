@@ -2,11 +2,12 @@
 
 [日本語](./ja/connections.md)
 
-The `npx` commands below run the v1.6.0 npm package.
+The `npx` commands below run the v1.7.0 npm package.
 See the [tool reference](./tools.md) for each tool's inputs and results.
-For earlier releases, see the connection guide for [v1.4.0][connections-v14], [v1.3.0][connections-v13],
-[v1.2.0][connections-v12], [v1.1.0][connections-v11], or [v1.0.0][connections-v10].
+For earlier releases, see the connection guide for [v1.6.0][connections-v16], [v1.4.0][connections-v14],
+[v1.3.0][connections-v13], [v1.2.0][connections-v12], [v1.1.0][connections-v11], or [v1.0.0][connections-v10].
 
+[connections-v16]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.6.0/docs/guides/connections.md
 [connections-v14]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.4.0/docs/guides/connections.md
 [connections-v13]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/guides/connections.md
 [connections-v12]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/docs/guides/connections.md
@@ -38,8 +39,8 @@ for the first download.
 | Create a playlist or add videos to one of your playlists                                    | `create-playlist`, `add-videos-to-playlist`                            | Read and write access for the active channel                                    |
 | Edit or delete a playlist created by the active channel, or remove selected entries from it | `update-playlist`, `delete-playlist`, `remove-videos-from-playlist`    | Read and write access for the owning channel                                    |
 | Read published top-level comments or replies                                                | `list-comment-threads`, `list-comment-replies`                         | `youtube.force-ssl` for the active viewing channel, including for public videos |
-| Check linked identities (development)                                                       | `list-connected-channels`                                              | IDs from the local store and public titles via API key. Empty before linking.   |
-| Post, reply, edit or delete your own comments (development)                                 | `post-comment`, `reply-to-comment`, `update-comment`, `delete-comment` | `youtube.force-ssl` for the posting channel                                     |
+| Check linked identities                                                                     | `list-connected-channels`                                              | IDs from the local store and public titles via API key. Empty before linking.   |
+| Post, reply, edit or delete your own comments                                               | `post-comment`, `reply-to-comment`, `update-comment`, `delete-comment` | `youtube.force-ssl` for the posting channel                                     |
 | Move one entry within your manually ordered playlist                                        | `move-playlist-item`                                                   | `youtube.force-ssl` for the owning channel                                      |
 | Analyze the video and audio of a public video                                               | `analyze-video`                                                        | None. Needs a Gemini API key.                                                   |
 
@@ -58,15 +59,15 @@ In the client's local MCP server settings, enter the command for your environmen
 
 | Server environment | Command   | Arguments in order                                                    |
 | ------------------ | --------- | --------------------------------------------------------------------- |
-| Windows            | `cmd.exe` | `/d`, `/c`, `npx.cmd`, `-y`, `@bird-at-nemo/youtube-mcp-server@1.6.0` |
-| WSL2 (Ubuntu)      | `npx`     | `-y`, `@bird-at-nemo/youtube-mcp-server@1.6.0`                        |
+| Windows            | `cmd.exe` | `/d`, `/c`, `npx.cmd`, `-y`, `@bird-at-nemo/youtube-mcp-server@1.7.0` |
+| WSL2 (Ubuntu)      | `npx`     | `-y`, `@bird-at-nemo/youtube-mcp-server@1.7.0`                        |
 
 On Windows, `/d` skips Command Prompt's AutoRun commands and `/c` runs `npx.cmd` and exits.
 Set `YOUTUBE_API_KEY` in the client's environment variables for the server, then connect.
-Before linking Google, both transports list 16 tools for the v1.6.0 npm package or 21 for the v1.7.0 development build.
+Both stdio and Streamable HTTP list all 21 tools before you link a Google account.
 Both HTTP session modes expose the same tools. Login determines which calls the server can complete.
 
-If your client still starts an older version, change the package argument to `@bird-at-nemo/youtube-mcp-server@1.6.0`
+If your client still starts an older version, change the package argument to `@bird-at-nemo/youtube-mcp-server@1.7.0`
 and restart the server from the client. You can use [search-youtube](./tools.md#search-youtube) without running
 `auth login`.
 
@@ -88,14 +89,14 @@ On Windows, run the following in PowerShell.
 
 ```powershell
 $env:YOUTUBE_API_KEY = 'replace_with_your_api_key'
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.6.0' --transport http
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.7.0' --transport http
 ```
 
 In WSL2, run the following in Bash.
 
 ```bash
 export YOUTUBE_API_KEY='replace_with_your_api_key'
-npx -y '@bird-at-nemo/youtube-mcp-server@1.6.0' --transport http
+npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0' --transport http
 ```
 
 The `--transport http` option selects HTTP.
@@ -152,13 +153,13 @@ Google consent authorizes the server to access YouTube on behalf of the selected
 In Windows PowerShell, supply the path to the saved JSON file.
 
 ```powershell
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.6.0' auth login --client-file 'C:\path\to\desktop-client.json'
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.7.0' auth login --client-file 'C:\path\to\desktop-client.json'
 ```
 
 In WSL2 Bash, supply a path readable from WSL2.
 
 ```bash
-npx -y '@bird-at-nemo/youtube-mcp-server@1.6.0' auth login --client-file '/path/to/desktop-client.json'
+npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0' auth login --client-file '/path/to/desktop-client.json'
 ```
 
 Open the URL printed in the terminal in a browser on the same PC.
@@ -170,26 +171,26 @@ From your connected MCP client, call `list-my-playlists` with `{}` to see the pl
 
 ## Use an existing channel registration
 
-With the same OS user and credential store, v1.6.0 can reuse a valid `youtube.force-ssl` grant from v1.1.0–v1.4.0
-to read comments and move playlist entries. If your channel has only the v1.0.0 read-only grant, follow these
-steps to read comments or write to a playlist.
+If you use the same OS account and credential store, v1.7.0 can reuse an existing valid `youtube.force-ssl` grant
+to read and write comments and manage playlists.
+If your channel has only the v1.0.0 read-only grant, follow these steps to read or write comments or change a playlist.
 
 1. Keep the existing channel registration. While its read-only grant is valid, it can still read your playlists,
-   liked videos, and private playlist items. With only that grant, reading comments returns `3236` and a playlist
-   write (including a move) returns `3233`. The server checks the grant before sending either request to YouTube.
-2. Run `npx -y '@bird-at-nemo/youtube-mcp-server@1.6.0' auth login` in the server environment.
+   liked videos, and private playlist items. With only that grant, reading comments returns `3236`.
+   Writing a comment or changing a playlist returns `3233`. The server checks the grant before contacting YouTube.
+2. Run `npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0' auth login` in the server environment.
    In Windows PowerShell, use `npx.cmd` in place of `npx`.
    The command reuses your saved desktop client configuration. Select the **same YouTube channel** in the browser,
    approve read and write access, and check the channel ID printed by the command.
-3. The running server can use the new grant on the next comment read or playlist write.
+3. The running server can use the new grant on the next comment read, comment write, or playlist write.
    The same grant also works after a restart.
    If you interrupt consent or the command cannot verify write access, your previous registration stays in place.
    You can continue reading playlists while the old grant is valid.
 
 ## Add a channel, switch channels, or disconnect all channels
 
-In the server environment, append the arguments for your task to `npx -y '@bird-at-nemo/youtube-mcp-server@1.6.0'`.
-For example, run `npx -y '@bird-at-nemo/youtube-mcp-server@1.6.0' auth use` to switch the active channel.
+In the server environment, append the arguments for your task to `npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0'`.
+For example, run `npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0' auth use` to switch the active channel.
 Use `npx.cmd` in Windows PowerShell.
 
 | Task                                        | Arguments     | What happens                                                                                                                                                               |
@@ -211,7 +212,7 @@ For comment threads and replies, keep the same viewing channel, including when r
 After switching viewers, start each comment listing again with its first-page arguments.
 To reconnect in the same environment, run `auth login` without `--client-file`. The client configuration is still saved.
 
-### Confirm the posting channel (development build)
+### Confirm the posting channel
 
 1. Call [list-connected-channels](./tools.md#list-connected-channels) and find the row matching `activeChannelId`.
    Use IDs to distinguish identical or missing names. If the list is empty, link the channel you want to post as.

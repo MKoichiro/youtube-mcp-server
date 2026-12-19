@@ -9,10 +9,9 @@ AI クライアントから YouTube の公開動画・チャンネル・再生�
 
 ## 機能
 
-開発版（v1.7.0 向け）では，[投稿名義の確認とコメント操作](./docs/guides/ja/tools.md#list-connected-channels) を加え，21 本の Tool を使えます．
-以下の起動例で使う npm 配布版 v1.6.0 は，[`search-youtube`][public-search] を含む 16 本に対応しています．
+v1.7.0 では，[投稿名義の確認とコメント操作][comment-actions] に使う 5 本が加わり，計 21 本の Tool を使えます．
 たとえば「お茶のいれ方を説明した字幕付きの動画を探して，2 本の長さを比べて」と頼めます．
-クライアントは検索結果から選んだ動画の ID を `get-video-info` に渡します．
+クライアントは [`search-youtube`][public-search] の検索結果から選んだ動画の ID を `get-video-info` に渡します．
 使う Tool と追加した版が「―」の行は，まだ実装していない機能です（[開発を支援](#開発を支援)）．
 
 | したいこと                                                                            | 使う Tool                     | Google 連携                                          | 追加した版                                               |
@@ -23,11 +22,11 @@ AI クライアントから YouTube の公開動画・チャンネル・再生�
 | 公開動画の映像と音声について Gemini に質問する                                        | `analyze-video`               | 不要．Gemini API キーが必要                          | v1.4.0                                                   |
 | 動画またはチャンネルの公開済み親コメントを読む                                        | `list-comment-threads`        | 閲覧に使うチャンネルの `youtube.force-ssl`           | v1.3.0                                                   |
 | 親コメントに付いた公開済みの返信を読む                                                | `list-comment-replies`        | 閲覧に使うチャンネルの `youtube.force-ssl`           | v1.3.0                                                   |
-| 連携済みチャンネルと使用中の投稿名義を確認する                                        | `list-connected-channels`     | 未連携なら空の一覧                                   | v1.7.0（開発版）                                         |
-| 動画に親コメントを投稿する                                                            | `post-comment`                | 投稿名義の `youtube.force-ssl`                       | v1.7.0（開発版）                                         |
-| 親コメントに返信する                                                                  | `reply-to-comment`            | 投稿名義の `youtube.force-ssl`                       | v1.7.0（開発版）                                         |
-| 自分の親コメントまたは返信の本文を編集する                                            | `update-comment`              | 投稿名義の `youtube.force-ssl`                       | v1.7.0（開発版）                                         |
-| 自分の親コメントまたは返信を削除する                                                  | `delete-comment`              | 投稿名義の `youtube.force-ssl`                       | v1.7.0（開発版）                                         |
+| 連携済みチャンネルと使用中の投稿名義を確認する                                        | `list-connected-channels`     | 未連携なら空の一覧                                   | v1.7.0                                                   |
+| 動画に親コメントを投稿する                                                            | `post-comment`                | 投稿名義の `youtube.force-ssl`                       | v1.7.0                                                   |
+| 親コメントに返信する                                                                  | `reply-to-comment`            | 投稿名義の `youtube.force-ssl`                       | v1.7.0                                                   |
+| 自分の親コメントまたは返信の本文を編集する                                            | `update-comment`              | 投稿名義の `youtube.force-ssl`                       | v1.7.0                                                   |
+| 自分の親コメントまたは返信を削除する                                                  | `delete-comment`              | 投稿名義の `youtube.force-ssl`                       | v1.7.0                                                   |
 | チャンネルの公開再生リストを探す                                                      | `list-channel-playlists`      | 不要                                                 | v1.2.0                                                   |
 | 自分のチャンネルが所有するリストを非公開分も含めて探す                                | `list-my-playlists`           | 読み取り                                             | v1.0.0                                                   |
 | リストの動画を収録順に読む，特定の動画の収録分をすべて探す                            | `list-playlist-items`         | API キーで読めるリストは不要．非公開リストは読み取り | v1.0.0．連携なしの読み取りは v1.1.0，動画の検索は v1.2.0 |
@@ -43,7 +42,7 @@ AI クライアントから YouTube の公開動画・チャンネル・再生�
 | 他の作成者の公開再生リストを自分の YouTube ライブラリに保存する，または保存を解除する | ―                             | ―                                                    | ―                                                        |
 | Google アカウントとの初回連携の手順を減らす                                           | ―                             | ―                                                    | ―                                                        |
 
-コメントを読むには，公開動画の場合も，閲覧に使うチャンネルで YouTube の読み書き権限（`youtube.force-ssl`）が必要です．
+公開動画でも，コメントの取得と書き込みには，使用するチャンネルで YouTube の読み書き権限（`youtube.force-ssl`）が必要です．
 収録項目を移動するときは，リストを所有するチャンネルで同じ権限を付与してください．
 
 - **コメントと返信を読む**．
@@ -52,8 +51,9 @@ AI クライアントから YouTube の公開動画・チャンネル・再生�
   続きを読むには，同じ Tool に `cursor` だけを渡します．
   値には，その一覧が返した `nextCursor` を使います．
   `nextCursor` が `null` なら最終ページです．
-- **確認した名義で返信する（開発版）**．
-  `list-connected-channels` で使用中の名義を調べ，動画・宛先・名義・返信本文を利用者が確認して同意したら，`reply-to-comment` に渡します．
+- **確認した名義で返信する**．
+  `list-connected-channels` で使用中の名義を調べ，親コメント一覧の同じ行から `videoId`，`threadId`，`parentCommentId` を取得します．
+  動画・宛先・名義・返信本文を利用者が確認して同意したら，`reply-to-comment` で返信します．
   名義を変えるときは，サーバーを動かす端末の `auth use` で切り替え，一覧を取り直します．
   公開保留中の返信や結果が `unconfirmed` の操作は，自動で再送しないでください．
 - **同じ動画の収録分を 1 件だけ移動する**．
@@ -64,10 +64,11 @@ AI クライアントから YouTube の公開動画・チャンネル・再生�
 [親コメント][parent-comments]・[返信][comment-replies]・[収録項目の移動][playlist-item-moves] のガイドで，それぞれの入出力例を確認できます．
 権限の設定は [Google 連携][release-connections-ja]，呼び出しに失敗した場合は [エラー番号と対処][release-errors-ja] を参照してください．
 
-[public-search]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.6.0/docs/guides/ja/tools.md#search-youtube
-[parent-comments]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.6.0/docs/guides/ja/tools.md#list-comment-threads
-[comment-replies]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.6.0/docs/guides/ja/tools.md#list-comment-replies
-[playlist-item-moves]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.6.0/docs/guides/ja/tools.md#move-playlist-item
+[comment-actions]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.7.0/docs/guides/ja/tools.md#list-connected-channels
+[public-search]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.7.0/docs/guides/ja/tools.md#search-youtube
+[parent-comments]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.7.0/docs/guides/ja/tools.md#list-comment-threads
+[comment-replies]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.7.0/docs/guides/ja/tools.md#list-comment-replies
+[playlist-item-moves]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.7.0/docs/guides/ja/tools.md#move-playlist-item
 
 ### 開発を支援
 
@@ -93,8 +94,8 @@ Google Cloud でプロジェクトを選び，YouTube Data API v3 を有効に�
 
 | 環境           | コマンド  | 引数（左から 1 項目ずつ）                                             |
 | -------------- | --------- | --------------------------------------------------------------------- |
-| Windows        | `cmd.exe` | `/d`，`/c`，`npx.cmd`，`-y`，`@bird-at-nemo/youtube-mcp-server@1.6.0` |
-| WSL2（Ubuntu） | `npx`     | `-y`，`@bird-at-nemo/youtube-mcp-server@1.6.0`                        |
+| Windows        | `cmd.exe` | `/d`，`/c`，`npx.cmd`，`-y`，`@bird-at-nemo/youtube-mcp-server@1.7.0` |
+| WSL2（Ubuntu） | `npx`     | `-y`，`@bird-at-nemo/youtube-mcp-server@1.7.0`                        |
 
 どちらもサーバー用の環境変数 `YOUTUBE_API_KEY` に，先ほど作成したキーを設定します．
 `mcpServers` 形式の設定ファイルを使う場合は，次の WSL2 用の例の `replace_with_your_api_key` を置き換えてください．
@@ -105,7 +106,7 @@ Windows では，同じ例の `command` と `args` を表の Windows の値に�
   "mcpServers": {
     "youtube": {
       "command": "npx",
-      "args": ["-y", "@bird-at-nemo/youtube-mcp-server@1.6.0"],
+      "args": ["-y", "@bird-at-nemo/youtube-mcp-server@1.7.0"],
       "env": { "YOUTUBE_API_KEY": "replace_with_your_api_key" }
     }
   }
@@ -114,7 +115,7 @@ Windows では，同じ例の `command` と `args` を表の Windows の値に�
 
 `npx` は指定版のパッケージを初回に取得して起動し，`-y` は取得時の確認を省きます．
 Windows の `/d` はコマンドプロンプトの自動実行設定を無効にし，`/c` は後続のコマンドを実行して終了します．
-設定を保存して接続すると，Google 連携前でも npm 配布版 v1.6.0 の 16 本の Tool が表示されます．
+設定を保存して接続すると，Google 連携前でも npm 配布版 v1.7.0 の 21 本の Tool が表示されます．
 起動時に `1001` が出たら，クライアントのサーバー用環境変数に API キーが設定されているかを確認してください．
 
 ### 3. 公開動画のタイトルを取得する
@@ -151,13 +152,13 @@ Windows と WSL2 の両方から使う場合は，それぞれの環境で登録
 Windows（PowerShell）で初回連携する例です．
 
 ```text
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.6.0' auth login --client-file 'C:\path\to\desktop-client.json'
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.7.0' auth login --client-file 'C:\path\to\desktop-client.json'
 ```
 
 WSL2（Bash）で初回連携する例です．
 
 ```bash
-npx -y '@bird-at-nemo/youtube-mcp-server@1.6.0' auth login --client-file '/path/to/desktop-client.json'
+npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0' auth login --client-file '/path/to/desktop-client.json'
 ```
 
 端末に表示された URL を同じ PC のブラウザーで開き，対象のチャンネルを選び，YouTube の読み書き権限に同意します．
@@ -200,14 +201,14 @@ npx -y '@bird-at-nemo/youtube-mcp-server@1.6.0' auth login --client-file '/path/
 
 ## 利用者向けガイド
 
-以下のリンクから，v1.6.0 公開版のガイドを読めます．
+以下のリンクから，v1.7.0 公開版のガイドを読めます．
 
-- [Tool リファレンス][release-tools-ja] — 全 16 本の使い方，公開検索の例，親コメントと返信の続きを読む方法，選んだ収録項目を移動する例．
+- [Tool リファレンス][release-tools-ja] — 全 21 本の使い方，公開検索，コメントの取得・投稿・返信・編集・削除，収録項目の移動の例．
 - [エラー番号と対処][release-errors-ja] — 途中まで処理した結果の読み方と，再試行前に変更内容を確かめる方法．
 - [Windows・WSL2 での接続と Google 連携][release-connections-ja] — クライアントの接続と，読み取り・書き込みに必要なチャンネル連携．
 
-過去のガイドは [v1.4.0 版][guides-v1-4]，[v1.3.0 版][guides-v1-3]，[v1.2.0 版][guides-v1-2]，
-[v1.1.0 版][guides-v1-1]，[v1.0.0 版][guides-v1-0] を参照してください．
+過去のガイドは [v1.6.0 版][guides-v1-6]，[v1.4.0 版][guides-v1-4]，[v1.3.0 版][guides-v1-3]，
+[v1.2.0 版][guides-v1-2]，[v1.1.0 版][guides-v1-1]，[v1.0.0 版][guides-v1-0] を参照してください．
 [GitHub Pages の文書][pages] は `main` ブランチに対応します．
 
 日英両方の README と，各言語のガイド 3 本を npm パッケージにも同梱しています．
@@ -215,8 +216,8 @@ npx -y '@bird-at-nemo/youtube-mcp-server@1.6.0' auth login --client-file '/path/
 Windows の PowerShell では，先頭の `npm` を `npm.cmd` に置き換えます．
 
 ```bash
-npm pack '@bird-at-nemo/youtube-mcp-server@1.6.0'
-tar -xf bird-at-nemo-youtube-mcp-server-1.6.0.tgz
+npm pack '@bird-at-nemo/youtube-mcp-server@1.7.0'
+tar -xf bird-at-nemo-youtube-mcp-server-1.7.0.tgz
 ```
 
 `npm pack` は指定版の配布ファイルをダウンロードします．
@@ -232,7 +233,7 @@ HTTP で使う場合は，`YOUTUBE_API_KEY` を設定した端末で次のコマ
 Windows の PowerShell では，先頭の `npx` を `npx.cmd` に置き換えます．
 
 ```bash
-npx -y '@bird-at-nemo/youtube-mcp-server@1.6.0' --transport http
+npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0' --transport http
 ```
 
 `--transport http` が Streamable HTTP を選ぶ指定です．
@@ -244,9 +245,10 @@ HTTP 要求本文の上限は 4 MiB，ヘッダーの上限は 16 KiB です．
 
 [guides-v1-0]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs/guides/ja
 [guides-v1-1]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.1.0/docs/guides/ja
-[release-tools-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.6.0/docs/guides/ja/tools.md
-[release-errors-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.6.0/docs/guides/ja/errors.md
-[release-connections-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.6.0/docs/guides/ja/connections.md
+[release-tools-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.7.0/docs/guides/ja/tools.md
+[release-errors-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.7.0/docs/guides/ja/errors.md
+[release-connections-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.7.0/docs/guides/ja/connections.md
+[guides-v1-6]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.6.0/docs/guides/ja
 [guides-v1-4]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.4.0/docs/guides/ja
 [guides-v1-3]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.3.0/docs/guides/ja
 [guides-v1-2]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.2.0/docs/guides/ja
@@ -257,10 +259,10 @@ HTTP 要求本文の上限は 4 MiB，ヘッダーの上限は 16 KiB です．
 
 ## 再生リストの Tool を使う
 
-v1.6.0 で `auth login` を実行すると，YouTube の読み書き権限（`youtube.force-ssl`）を求めます．
+v1.7.0 で `auth login` を実行すると，YouTube の読み書き権限（`youtube.force-ssl`）を求めます．
 v1.0.0 の読み取り専用の連携が有効な間は，再生リストとその収録項目を引き続き取得できます．
-v1.1.0〜v1.4.0 で付与した書き込み権限が有効なら，同じ連携でコメントの取得と収録項目の移動もできます．
-書き込み権限を追加するには，`npx -y '@bird-at-nemo/youtube-mcp-server@1.6.0' auth login` を実行し，同じチャンネルを選んで同意します．
+以前に付与した `youtube.force-ssl` が有効なら，同じ連携でコメントの取得・書き込みや収録項目の移動もできます．
+書き込み権限を追加するには，`npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0' auth login` を実行し，同じチャンネルを選んで同意します．
 Windows の PowerShell では `npx.cmd` を使います．
 
 公開再生リストを読むには，`list-playlist-items` の `playlist` にリストの ID または URL を渡します．
@@ -328,7 +330,7 @@ v1.2.0 以降，`list-playlist-items` の各行には `playlistItemId` と `play
 入口は `docs/api/index.html` です．
 
 開発資料は，リポジトリと生成した HTML のどちらでも日本語と英語で読めます．
-GitHub では，[v1.6.0 の日本語版][github-dev-docs] と [v1.0.0 時点の開発資料][github-dev-docs-v1] を参照できます．
+GitHub では，[v1.7.0 の日本語版][github-dev-docs] と [v1.0.0 時点の開発資料][github-dev-docs-v1] を参照できます．
 
 | 文書                                                      | 内容                                                 |
 | --------------------------------------------------------- | ---------------------------------------------------- |
@@ -338,7 +340,7 @@ GitHub では，[v1.6.0 の日本語版][github-dev-docs] と [v1.0.0 時点の�
 | [依存パッケージ一覧](docs/development/ja/dependencies.md) | 直接依存の用途と更新時の確認事項                     |
 | [ログの仕様](docs/development/ja/logging.md)              | イベント，出力項目，伏字，終了時の扱い               |
 
-[github-dev-docs]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.6.0/docs/development/ja
+[github-dev-docs]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.7.0/docs/development/ja
 [github-dev-docs-v1]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs
 
 ## ライセンス

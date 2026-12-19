@@ -2,8 +2,7 @@
 
 [日本語](./ja/tools.md) · [Setup](../../README.md)
 
-The development build for v1.7.0 provides 21 tools over both stdio and Streamable HTTP.
-The v1.6.0 npm package provides the first 16 tools in the table.
+Version 1.7.0 provides 21 tools over both stdio and Streamable HTTP.
 The server needs a YouTube Data API key (`YOUTUBE_API_KEY`).
 `analyze-video` also needs a Gemini API key (`YOUTUBE_MCP_GEMINI_API_KEY`).
 Clients can list every tool before connecting a Google account.
@@ -29,11 +28,11 @@ See [Google connection instructions](./connections.md).
 | Move an entry within your manually ordered playlist (v1.3.0)         | `move-playlist-item`          | Write                                                                                                   |
 | Ask Gemini about what a public video shows or sounds like (v1.4.0)   | `analyze-video`               | None (needs a Gemini API key)                                                                           |
 | Search public videos, channels, and playlists (v1.6.0)               | `search-youtube`              | None                                                                                                    |
-| Check linked channels and the active posting identity (development)  | `list-connected-channels`     | Empty list before linking                                                                               |
-| Post a top-level comment on a video (development)                    | `post-comment`                | `youtube.force-ssl` for the posting channel                                                             |
-| Reply to a top-level comment (development)                           | `reply-to-comment`            | `youtube.force-ssl` for the posting channel                                                             |
-| Edit your own comment or reply (development)                         | `update-comment`              | `youtube.force-ssl` for the posting channel                                                             |
-| Delete your own comment or reply (development)                       | `delete-comment`              | `youtube.force-ssl` for the posting channel                                                             |
+| Check linked channels and the active posting identity (v1.7.0)       | `list-connected-channels`     | Empty list before linking                                                                               |
+| Post a top-level comment on a video (v1.7.0)                         | `post-comment`                | `youtube.force-ssl` for the posting channel                                                             |
+| Reply to a top-level comment (v1.7.0)                                | `reply-to-comment`            | `youtube.force-ssl` for the posting channel                                                             |
+| Edit your own comment or reply (v1.7.0)                              | `update-comment`              | `youtube.force-ssl` for the posting channel                                                             |
+| Delete your own comment or reply (v1.7.0)                            | `delete-comment`              | `youtube.force-ssl` for the posting channel                                                             |
 
 For example, a user might ask which video in their study playlist explains how to brew tea, and when.
 The client can answer in these steps.
@@ -467,14 +466,14 @@ A start time or `list` parameter on a video URL still identifies a single video 
 ## list-comment-threads
 
 Read published top-level comments on one video or across a channel.
-Both comment tools use the selected channel's Google connection with the `youtube.force-ssl` scope.
+Both comment listing tools use the selected channel's Google connection with the `youtube.force-ssl` scope.
 If the server reports `3201`, connect a channel. For `3236`, reconnect the same channel and grant the
 requested scope. See [Google connection instructions](./connections.md).
 
 For one video, pass its ID or supported URL in `video`. The default `order` is `time`. Use `relevance`
 to read in YouTube's relevance order. To read across videos, pass a channel ID, channel URL, or
 `@handle` in `channel` instead of `video`. Channel listings support only `time`.
-On the first page of either comment tool, `pageSize` is the maximum number of rows to request
+On the first page of either comment listing tool, `pageSize` is the maximum number of rows to request
 (1–100, default 20).
 
 ```json
@@ -530,7 +529,7 @@ and the selected channel’s access.
 
 ## list-connected-channels
 
-In the development build, pass an empty object `{}` to list the channels linked in the server environment.
+Pass an empty object `{}` to list the channels linked in the server environment.
 In this example the active channel is Study.
 
 ```json
@@ -553,7 +552,7 @@ An unreadable credential store or a new registration during the lookup prevents 
 
 ### Before writing a comment
 
-Each of the following four tools performs one action in the development build.
+Each of the following four tools performs one action per call.
 For example, when asked to answer a question on a video, follow these steps.
 
 1. Check the posting channel. To switch, run `auth use` in the server terminal and

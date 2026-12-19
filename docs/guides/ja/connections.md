@@ -2,11 +2,12 @@
 
 [English](../connections.md)
 
-以下の `npx` コマンドで，npm 配布版の v1.6.0 を起動できます．
+以下の `npx` コマンドで，npm 配布版の v1.7.0 を起動できます．
 各 Tool の引数と出力は [Tool リファレンス](./tools.md) を参照してください．
-以前の版を使う場合は，該当する版の接続ガイド（[v1.4.0][connections-v14]，[v1.3.0][connections-v13]，
+以前の版を使う場合は，該当する版の接続ガイド（[v1.6.0][connections-v16]，[v1.4.0][connections-v14]，[v1.3.0][connections-v13]，
 [v1.2.0][connections-v12]，[v1.1.0][connections-v11]，[v1.0.0][connections-v10]）を参照してください．
 
+[connections-v16]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.6.0/docs/guides/ja/connections.md
 [connections-v14]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.4.0/docs/guides/ja/connections.md
 [connections-v13]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/guides/ja/connections.md
 [connections-v12]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.2.0/docs/guides/ja/connections.md
@@ -36,8 +37,8 @@ Windows でサーバーを起動するなら Windows の Node.js と npm を，W
 | 本人のリストの作成・動画追加                                           | `create-playlist`，`add-videos-to-playlist`                            | 使用中のチャンネルの読み書き権限                                    |
 | 選択中のチャンネルが作成したリストの編集・削除，指定した収録項目の削除 | `update-playlist`，`delete-playlist`，`remove-videos-from-playlist`    | 所有チャンネルの読み書き権限                                        |
 | 公開された親コメントと返信の取得                                       | `list-comment-threads`，`list-comment-replies`                         | 公開動画の場合も，閲覧に使うチャンネルの `youtube.force-ssl`        |
-| 連携済みの名義を確認する（開発版）                                     | `list-connected-channels`                                              | 保管庫から ID を読み，公開名には API キーを使う．未連携なら空の一覧 |
-| 投稿・返信・本人の投稿の編集と削除（開発版）                           | `post-comment`，`reply-to-comment`，`update-comment`，`delete-comment` | 投稿名義の `youtube.force-ssl`                                      |
+| 連携済みの名義を確認する                                               | `list-connected-channels`                                              | 保管庫から ID を読み，公開名には API キーを使う．未連携なら空の一覧 |
+| 投稿・返信・本人の投稿の編集と削除                                     | `post-comment`，`reply-to-comment`，`update-comment`，`delete-comment` | 投稿名義の `youtube.force-ssl`                                      |
 | 自分が所有する手動順のリスト内で 1 件の収録項目を移動                  | `move-playlist-item`                                                   | 所有チャンネルの `youtube.force-ssl`                                |
 | 公開動画の映像と音声の解析                                             | `analyze-video`                                                        | 不要．Gemini API キーが必要                                         |
 
@@ -56,16 +57,16 @@ stdio は，MCP クライアントがサーバーを子プロセスとして起�
 
 | サーバーを起動する環境 | コマンド  | 引数（左から順に指定）                                                |
 | ---------------------- | --------- | --------------------------------------------------------------------- |
-| Windows                | `cmd.exe` | `/d`，`/c`，`npx.cmd`，`-y`，`@bird-at-nemo/youtube-mcp-server@1.6.0` |
-| WSL2（Ubuntu）         | `npx`     | `-y`，`@bird-at-nemo/youtube-mcp-server@1.6.0`                        |
+| Windows                | `cmd.exe` | `/d`，`/c`，`npx.cmd`，`-y`，`@bird-at-nemo/youtube-mcp-server@1.7.0` |
+| WSL2（Ubuntu）         | `npx`     | `-y`，`@bird-at-nemo/youtube-mcp-server@1.7.0`                        |
 
 Windows の `/d` はコマンドプロンプトの自動実行設定を無効にし，`/c` は `npx.cmd` を実行して終了します．
 クライアントのサーバー用環境変数に `YOUTUBE_API_KEY` を設定し，接続します．
-Google 連携前でも，両接続方式の一覧に npm 配布版 v1.6.0 では 16 本，v1.7.0 向けの開発版では 21 本が表示されます．
+Google 連携前でも，stdio と Streamable HTTP のどちらでも 21 本の Tool が一覧に表示されます．
 HTTP のどちらのセッション方式でも使える Tool は同じです．
 Google 連携の状態に応じて，実行できる操作が決まります．
 
-旧版から更新するには，起動引数のパッケージ指定を `@bird-at-nemo/youtube-mcp-server@1.6.0` に変更します．
+旧版から更新するには，起動引数のパッケージ指定を `@bird-at-nemo/youtube-mcp-server@1.7.0` に変更します．
 設定を保存して，クライアントからサーバーを再起動してください．
 [search-youtube](./tools.md#search-youtube) を使うために `auth login` を実行する必要はありません．
 
@@ -86,14 +87,14 @@ Windows の PowerShell で起動する場合は，次を実行します．
 
 ```powershell
 $env:YOUTUBE_API_KEY = 'replace_with_your_api_key'
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.6.0' --transport http
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.7.0' --transport http
 ```
 
 WSL2 の Bash で起動する場合は，次を実行します．
 
 ```bash
 export YOUTUBE_API_KEY='replace_with_your_api_key'
-npx -y '@bird-at-nemo/youtube-mcp-server@1.6.0' --transport http
+npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0' --transport http
 ```
 
 `--transport http` が HTTP を選ぶ指定です．
@@ -151,13 +152,13 @@ Google での同意は，選んだチャンネルの権限でサーバーが You
 Windows の PowerShell では，保存した設定 JSON のパスを次のように指定します．
 
 ```powershell
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.6.0' auth login --client-file 'C:\path\to\desktop-client.json'
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.7.0' auth login --client-file 'C:\path\to\desktop-client.json'
 ```
 
 WSL2 の Bash では，WSL2 から読めるパスを指定します．
 
 ```bash
-npx -y '@bird-at-nemo/youtube-mcp-server@1.6.0' auth login --client-file '/path/to/desktop-client.json'
+npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0' auth login --client-file '/path/to/desktop-client.json'
 ```
 
 端末に表示された URL を同じ PC のブラウザーで開き，登録したいチャンネルを選んで YouTube の読み書き権限（`youtube.force-ssl`）に同意します．
@@ -168,26 +169,27 @@ WSL2 から始めた場合も Windows のブラウザーを使えます．
 
 ## 既存のチャンネル登録を使う
 
-v1.1.0〜v1.4.0 で付与した `youtube.force-ssl` が有効なら，同じ OS ユーザーと保管庫でその連携を引き続き使えます．
-v1.6.0 では，その権限でコメントを取得し，自分の再生リストの収録項目を移動できます．
-v1.0.0 の読み取り専用連携を使っていて，コメント取得やリストへの書き込みが必要な場合は，次の手順で再連携します．
+以前に付与した `youtube.force-ssl` が有効なら，同じ OS ユーザーと保管庫でその連携を引き続き使えます．
+v1.7.0 では，その権限でコメントの取得・投稿・返信，自分の投稿の編集・削除，自分の再生リストの変更ができます．
+v1.0.0 の読み取り専用連携を使っていて，コメントの取得・書き込みや再生リストの変更が必要な場合は，次の手順で再連携します．
 
 1. 既存のチャンネル登録はそのまま使います．
    読み取り専用の認可が有効な間は，所有リスト，高評価動画，非公開リストの収録項目を読めます．
-   その認可でコメントを取得すると `3236`，移動を含むリストへの書き込みでは `3233` が，YouTube への要求を送る前に返ります．
-2. サーバーと同じ環境で `npx -y '@bird-at-nemo/youtube-mcp-server@1.6.0' auth login` を実行します．
+   その認可でコメントを取得すると `3236`，コメントや再生リストに書き込むと `3233` が返ります．
+   どちらも YouTube へ要求を送る前に権限を確認します．
+2. サーバーと同じ環境で `npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0' auth login` を実行します．
    Windows の PowerShell では `npx` を `npx.cmd` に置き換えます．
    保存済みのクライアント設定を使って同意画面が開きます．
    ブラウザーで **以前と同じ YouTube チャンネル** を選び，読み書きに同意し，端末に表示されたチャンネル ID を確認します．
-3. 起動中のサーバーは次のコメント取得またはリストへの書き込みから新しい権限を使えます．
+3. 起動中のサーバーは次のコメントの取得・書き込みや再生リストの変更から新しい権限を使えます．
    再起動後も同じ認可を使えます．
    同意を中断した場合や書き込み権限を確認できなかった場合は，従来の登録が残ります．
    元の認可が有効な間はリストの読み取りを続けられます．
 
 ## チャンネルを追加する・切り替える・一括解除する
 
-サーバーと同じ環境の端末で，`npx -y '@bird-at-nemo/youtube-mcp-server@1.6.0'` の後ろに目的に合う引数を付けます．
-たとえば，使用中のチャンネルを切り替えるには `npx -y '@bird-at-nemo/youtube-mcp-server@1.6.0' auth use` を実行します．
+サーバーと同じ環境の端末で，`npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0'` の後ろに目的に合う引数を付けます．
+たとえば，使用中のチャンネルを切り替えるには `npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0' auth use` を実行します．
 Windows の PowerShell では `npx.cmd` を使います．
 
 | やりたいこと                 | 引数          | 操作後の状態                                                                                                                          |
@@ -207,7 +209,7 @@ Google 連携で読み始めたリストは，元のチャンネルを選択し�
 閲覧チャンネルを切り替えたら，各コメント一覧 Tool の初回引数で先頭ページから取得してください．
 同じ環境で再連携するときは，クライアント設定が保存されているため `--client-file` を付けずに `auth login` を実行します．
 
-### コメントを書く名義を確認する（開発版）
+### コメントを書く名義を確認する
 
 1. サーバーの環境で [list-connected-channels](./tools.md#list-connected-channels) を呼び，`activeChannelId` と一致する行を確認します．
    公開名が同じ場合や名前を取得できない場合は ID で区別します．
