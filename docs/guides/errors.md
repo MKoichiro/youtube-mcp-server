@@ -2,7 +2,8 @@
 
 [日本語](./ja/errors.md)
 
-Use this guide to look up an error code returned by YouTube MCP Server v1.6.0 and find out how to recover.
+Use this guide to look up a YouTube MCP Server error and find out how to recover.
+The v1.7.0 development build adds `3237` and `3601`–`3607`.
 For [search-youtube](#search-youtube), check the search criteria for `2014` and the search cursor for `2015`.
 Version 1.4.0 introduced `2011` and `3401`–`3411` for `analyze-video` and restored `3005`.
 For tool arguments and output examples, see the [tool reference](./tools.md).
@@ -78,7 +79,7 @@ Changes can take time to appear. Recheck if the results disagree.
 ## Inputs and cursors (2001–2011)
 
 Codes `2001`–`2005` apply to one video in `get-video-info` or `add-videos-to-playlist`, and to the entire call in
-`get-video-transcript`, `analyze-video`, and `list-comment-threads` with a `video` argument.
+`get-video-transcript`, `analyze-video`, `list-comment-threads` with a `video` argument, and comment writes.
 A `list-playlist-items` search reports invalid `match` references in `inputErrors`.
 A cursor is the `nextCursor` string returned on the previous page.
 
@@ -113,7 +114,7 @@ the whole page fails with `3006`. For quota or rate limits, see `3007` and `3011
 
 ## YouTube Data API (3001–3014)
 
-The server calls YouTube to fetch video information, read comments, and read or write playlists.
+The server calls YouTube to fetch video information, read or write comments and playlists.
 It can also call YouTube to select a subtitle language or identify the channel during login.
 For the same HTTP status, the code depends on the operation and the reason YouTube returned.
 For a write, check the statuses before retrying. An uncertain outcome after sending a write uses `3304`.
@@ -122,7 +123,7 @@ For a write, check the statuses before retrying. An uncertain outcome after send
 | ---- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 3001 | The API request timed out during communication or while reading a successful response body.                           | Check the connection, wait, and retry the same operation.                                                                                                                                                         |
 | 3002 | The server could not complete the network request to the API.                                                         | Check the network connection from the server and retry.                                                                                                                                                           |
-| 3003 | The API returned an HTTP error that has no more specific code.                                                        | Check the HTTP status in the message and the operation that failed. A playlist read with channel authorization uses this code for HTTP 401. An API-key read uses `3008`.                                          |
+| 3003 | The API returned an HTTP error that has no more specific code.                                                        | Check the HTTP status in the message and the operation that failed. HTTP 401 on a channel-authorized read or write uses this code. An API-key read uses `3008`.                                                   |
 | 3004 | The server could not read a successful HTTP response body or parse it as JSON.                                        | Retry. If the error persists, report the operation and code.                                                                                                                                                      |
 | 3005 | For `analyze-video`, YouTube returned no information for the requested video. Nothing was sent to Gemini.             | Check the video ID or URL. The reason, such as a private or deleted video, cannot be determined. `get-video-info` does not return this code; the corresponding entry has both `result` and `error` set to `null`. |
 | 3006 | The API response has an invalid structure or inconsistent values.                                                     | If the code appears in the `error` for one video, you can use the results for the other inputs. If the entire call failed, retry and report the issue if it persists.                                             |
@@ -133,7 +134,7 @@ For a write, check the statuses before retrying. An uncertain outcome after send
 | 3011 | YouTube rate-limited the requests.                                                                                    | Reduce the request rate and wait before retrying.                                                                                                                                                                 |
 | 3012 | YouTube rejected the requested language code.                                                                         | For `get-video-info`, omit `globalOptions.language` or use a different supported language.                                                                                                                        |
 | 3013 | YouTube reported that comments are disabled for the requested target.                                                 | Choose a target with comments enabled. A successful reply page with no visible replies returns `replies: []`. Follow `nextCursor` if present.                                                                     |
-| 3014 | YouTube could not find the video, channel, or parent comment requested by a comment tool.                             | Check the target ID and its visibility to the selected channel. For replies, obtain the `parentCommentId` again from `list-comment-threads`.                                                                      |
+| 3014 | YouTube could not find the video, channel, thread, parent comment or reply requested by a comment tool.               | Check the target ID and its visibility to the selected channel. Check thread and parent IDs in the parent listing and the reply ID in the reply listing.                                                          |
 
 A YouTube HTTP 403 that identifies an exhausted quota maps to `3007`. A 403 that identifies a rate limit maps to `3011`.
 If YouTube denied access to a particular playlist, the code can be `3206`.
@@ -168,10 +169,11 @@ With `3109`, the server checked the list and found no eligible subtitles.
 | 3117 | The server no longer holds the transcript referenced by the cursor.                               | Start again with the original `video`. The result may have expired or been removed after a restart or to free up space. |
 | 3118 | The transcript request reached its 50-second deadline, including any first-time executable setup. | Check the connection and the stage the request had reached, then retry.                                                 |
 
-## Google connections, playlists, and comments (3201–3236)
+## Google connections, playlists, and comments (3201–3237)
 
 The connection and credential-store errors below apply when a tool uses the selected Google channel.
-Both comment tools use that channel's `youtube.force-ssl` grant, including for published comments on public videos.
+Both comment listings and all four comment writes use that channel's `youtube.force-ssl` grant,
+including for published comments on public videos.
 `list-playlist-items` first reads with the API key. Public and unlisted playlists readable with the key need no login.
 Only when YouTube reports `403 / playlistItemsNotAccessible` or `404 / playlistNotFound` on the first page does the
 server try that page once with the selected channel. Later pages use the original authentication method.
@@ -230,6 +232,7 @@ Use `auth use` to select the active channel and `auth logout` to disconnect all 
 | 3234 | YouTube identified the channel but supplied no Liked videos playlist ID to `list-my-liked-videos`. | Check Liked videos on YouTube for that channel. The number of liked videos is unknown.                                                    |
 | 3235 | YouTube could not find the public channel or reported that it was closed or suspended.             | Read the reason. For a missing channel, confirm its ID, @handle or URL. For a closed or suspended channel the public list is unavailable. |
 | 3236 | The selected channel has no verified `youtube.force-ssl` grant for reading comments.               | Run `auth login` as the server's OS user, select the same channel, and grant the requested access.                                        |
+| 3237 | The selected channel differs from `expectedActiveChannelId` on receipt.                            | No write was sent. Check `list-connected-channels`, switch with `auth use` if necessary and obtain fresh approval.                        |
 
 A successful `list-channel-playlists` call can return an empty `playlists` array and a `nextCursor`.
 Follow the cursor until it is null. If no public playlists appeared on any page, the public count is zero.
@@ -278,6 +281,32 @@ For specifying the range and continuing, see the [tool reference](./tools.md#ana
 
 YouTube can report a video 1 second longer than the player shows.
 Gemini rejects a range that starts in that last second, so the call returns `3406`.
+
+## Comment writes
+
+For [posts](./tools.md#post-comment), replies, edits and deletions in the development build, check for
+`structuredContent` even when `isError` is true. If the video reference cannot be normalized, the error is
+text-only. When a result body exists, `requestedTarget` lists requested IDs. It does not prove creation.
+Use `status` together with `error.code`.
+
+| Status        | What happened and what to do                                                                                                            |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `notExecuted` | No write was sent. Check the channel, target and permissions. `3237` means a mismatch on receipt, `3210` a change during the operation. |
+| `failed`      | YouTube refused the request. Comments are disabled for `3013`. For `3607` check the message and revise the text or operation.           |
+| `unconfirmed` | The action may have taken effect. Read the `3606` message and check YouTube. Do not retry automatically.                                |
+
+| Code | Cause                                                                          | What to do                                                                                              |
+| ---- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| 3601 | The video, thread, parent, reply or type does not match.                       | Take IDs from the same parent row. Use the reply's own ID to edit or delete it.                         |
+| 3602 | Another channel authored the comment.                                          | Check your posting identity. Even video owners cannot change another author's comment with these tools. |
+| 3603 | The author ID could not be verified.                                           | Check the author on YouTube. A display name alone is insufficient.                                      |
+| 3604 | The channel cannot reply to this parent.                                       | Check the target and whether replies are allowed.                                                       |
+| 3605 | The comment has an image or GIF.                                               | This tool cannot edit it. Check the options on YouTube.                                                 |
+| 3606 | Lost connection, missing ID, mismatched edited text or other uncertain result. | Verify the effect first. For an edit, review `returnedText` with the user if it is a string.            |
+| 3607 | YouTube rejected the text or operation.                                        | Check the text, target and action in light of the message. Get approval for any changes.                |
+
+A cancelled call without a response may also have reached YouTube.
+A held post is absent from public listings, so a missing row alone cannot establish that a write failed.
 
 ## Server, MCP, and HTTP failures (9001–9003)
 

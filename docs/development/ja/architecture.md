@@ -141,6 +141,44 @@ MCP SDK が入力の型やキーを検査します．
 
 [親の取得](../../../src/tools/listCommentThreads/handleListCommentThreads.ts)・[返信の取得](../../../src/tools/listCommentReplies/handleListCommentReplies.ts)・[公開状態の検証](../../../src/youtubeDataApi/comments/commentSnippetSchema.ts)
 
+## 連携済みチャンネルとコメントの書き込み
+
+`registerTools` は既存の 16 本と連携一覧・コメント操作の 5 本を同じ `runTool` に接続します．
+読み取りは 11 本，繰り返すと重複し得る追加は 4 本，既存の内容を変更する操作は 6 本です．
+`tools/list` は Google 連携前でも利用でき，保管庫の読み取りや外部通信は行いません．
+
+[createToolDependencies](../../../src/tools/createToolDependencies.ts) は起動時に実行環境の保管庫を一度選びます．
+連携一覧の読み取り関数と `createActiveChannelClientProvider` は選択結果を共有し，登録内容は実行時に読み直します．
+`list-connected-channels` の実行時に，次の順に処理します．
+[handleListConnectedChannels](../../../src/tools/listConnectedChannels/handleListConnectedChannels.ts) は，
+`readConnectedChannels` で登録 ID と使用中のチャンネルを読みます．
+未連携なら空の一覧を返します．
+登録があれば API キーで 50 件ずつ公開名を照会し，保管庫を再読して，最後の選択と登録順で返します．
+照会に失敗すると取得済みの名前と ID をエラーに添えますが，登録が増えた場合は `3210` を優先し，一覧を破棄します．
+
+たとえば親コメントに返信する場合，クライアントは連携一覧の `activeChannelId` と親一覧の同じ行の 3 つの ID を使います．
+確認した名義は `expectedActiveChannelId`，動画 ID は `video` に指定し，`threadId` と `parentCommentId` を添えます．
+利用者に宛先・名義・本文を示して同意を得るのはクライアントの役割です．
+
+1. 登録した処理は，入力検証後に `getToolRequestSignal` で中断を受け取り，`runTool` から `handleReplyToComment` を呼びます．
+   投稿・返信・編集・削除は操作別のハンドラーで種類と出力スキーマを固定し，
+   [handleCommentWrite](../../../src/tools/commentWrite/handleCommentWrite.ts) に渡します．
+2. [prepareCommentWrite](../../../src/tools/commentWrite/prepareCommentWrite.ts) は動画 ID を正規化し，
+   `getActiveChannelClient` でトークン更新前に名義を比較します．
+   不一致なら `3237` で中止します．
+   新規投稿の事前照会は 0 回，返信の作成と親の編集・削除ではスレッドの照会が 1 回です．
+   返信の編集・削除では，返信自身の ID でも照会し，合計 2 回で所属と投稿者を確認します．
+3. [sendCommentWrite](../../../src/youtubeDataApi/comments/sendCommentWrite.ts) は `confirmStillActive` で名義を再確認します．
+   変更時は `3210` で中止し，一致した場合だけ当初の認可で 1 回送ります．
+   `classifyCommentWriteResponse` が成否を判定し，`handleCommentWrite` が公開結果を検証します．
+4. `runTool` は結果本体を `structuredContent` と JSON テキストで返します．
+   未実行・拒否・結果未確認では `isError` が真になり，`requestedTarget` は依頼した ID だけを示します．
+   動画の正規化に失敗した場合はテキストだけを返します．
+   外部から中断された場合は中断を伝え，書き込みは再送しません．
+
+ログには本文，返された原文，認証情報，生の応答，中断理由を残しません．
+[送信回数と実機での確認](./testing.md#コメント書き込みのテスト) も参照してください．
+
 ## 再生リストの管理
 
 収録項目は，動画を再生リストに収録した 1 回分を表します．

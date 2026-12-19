@@ -2,14 +2,13 @@
 
 [日本語](./ja/tools.md) · [Setup](../../README.md)
 
-YouTube MCP Server v1.6.0 provides 16 tools over both stdio and Streamable HTTP, including
-[search-youtube](#search-youtube).
+The development build for v1.7.0 provides 21 tools over both stdio and Streamable HTTP.
+The v1.6.0 npm package provides the first 16 tools in the table.
 The server needs a YouTube Data API key (`YOUTUBE_API_KEY`).
 `analyze-video` also needs a Gemini API key (`YOUTUBE_MCP_GEMINI_API_KEY`).
-Clients can list all 16 tools before connecting a Google account.
-If the selected channel still has a valid `youtube.force-ssl` grant from v1.1.0–v1.4.0, you can use it to read
-comments and manage the channel's playlists. A read-only grant still lets you read playlists. To read comments or
-write to playlists, grant read and write access for that same channel.
+Clients can list every tool before connecting a Google account.
+A read-only grant still lets you read playlists. To read or write comments or change playlists,
+the active channel needs read and write access (`youtube.force-ssl`). An existing valid grant works.
 See [Google connection instructions](./connections.md).
 
 | Task                                                                 | Tool                          | Google access                                                                                           |
@@ -30,6 +29,11 @@ See [Google connection instructions](./connections.md).
 | Move an entry within your manually ordered playlist (v1.3.0)         | `move-playlist-item`          | Write                                                                                                   |
 | Ask Gemini about what a public video shows or sounds like (v1.4.0)   | `analyze-video`               | None (needs a Gemini API key)                                                                           |
 | Search public videos, channels, and playlists (v1.6.0)               | `search-youtube`              | None                                                                                                    |
+| Check linked channels and the active posting identity (development)  | `list-connected-channels`     | Empty list before linking                                                                               |
+| Post a top-level comment on a video (development)                    | `post-comment`                | `youtube.force-ssl` for the posting channel                                                             |
+| Reply to a top-level comment (development)                           | `reply-to-comment`            | `youtube.force-ssl` for the posting channel                                                             |
+| Edit your own comment or reply (development)                         | `update-comment`              | `youtube.force-ssl` for the posting channel                                                             |
+| Delete your own comment or reply (development)                       | `delete-comment`              | `youtube.force-ssl` for the posting channel                                                             |
 
 For example, a user might ask which video in their study playlist explains how to brew tea, and when.
 The client can answer in these steps.
@@ -523,6 +527,202 @@ A cursor for another tool or viewing channel returns `2010`. If the channel chan
 `3210` asks you to try again. Start with the first-page arguments for the selected channel.
 Disabled comments return `3013`. If YouTube cannot retrieve the requested target (`3014`), check its ID
 and the selected channel’s access.
+
+## list-connected-channels
+
+In the development build, pass an empty object `{}` to list the channels linked in the server environment.
+In this example the active channel is Study.
+
+```json
+{
+  "activeChannelId": "UC0123456789012345678901",
+  "channels": [
+    {
+      "channelId": "UC0123456789012345678901",
+      "channelTitle": "Study"
+    }
+  ]
+}
+```
+
+`channels` follows registration order. Each `channelTitle` is the current public title, or `null` if unavailable.
+Use `channelId` to distinguish identical names. Check which ID matches `activeChannelId`.
+With no linked channels, `channels` is empty and `activeChannelId` is `null`.
+A failed title lookup can return `isError: true` with the list, available titles and an `error`.
+An unreadable credential store or a new registration during the lookup prevents returning a list.
+
+### Before writing a comment
+
+Each of the following four tools performs one action in the development build.
+For example, when asked to answer a question on a video, follow these steps.
+
+1. Check the posting channel. To switch, run `auth use` in the server terminal and
+   [list the channels](#list-connected-channels) again.
+2. The AI client shows the user the video title, uploader, posting channel, parent comment and exact proposed reply.
+   For a new post, show the full text. For an edit, show the old and new text. For deletion, show the text to delete.
+   Obtain explicit approval for each action before calling the tool.
+3. Pass the confirmed `activeChannelId` as `expectedActiveChannelId`. The server checks the selection when it
+   receives the request and again before sending it. A mismatch stops the write. This input cannot switch channels.
+
+All keys in each input example are required. Null values and extra keys are invalid.
+`video` accepts a video ID or a supported URL. `text` is the complete text to send.
+It must contain a non-whitespace character. Line breaks and surrounding spaces are preserved.
+
+## post-comment
+
+Post a top-level comment on a video.
+
+```json
+{
+  "video": "abcdefghijk",
+  "expectedActiveChannelId": "UC0123456789012345678901",
+  "text": "What is the name of this bridge?"
+}
+```
+
+On success, `status` is `posted`. The result identifies the thread by `threadId` and the parent by `commentId`.
+The parent has no parent of its own, so `parentCommentId` is `null`.
+
+```json
+{
+  "status": "posted",
+  "videoId": "abcdefghijk",
+  "threadId": "thread-2",
+  "commentType": "topLevel",
+  "commentId": "parent-1",
+  "parentCommentId": null,
+  "authorChannelId": "UC0123456789012345678901",
+  "moderationStatus": "published",
+  "textMatches": true,
+  "returnedText": null,
+  "error": null
+}
+```
+
+## reply-to-comment
+
+Take `videoId` as `video`, plus `threadId` and `parentCommentId` from the same [parent row](#list-comment-threads).
+When using the post result above, pass its `commentId` as `parentCommentId`. You cannot address a reply directly.
+
+```json
+{
+  "video": "abcdefghijk",
+  "expectedActiveChannelId": "UC0123456789012345678901",
+  "threadId": "thread-2",
+  "parentCommentId": "parent-1",
+  "text": "It is Togetsukyo Bridge."
+}
+```
+
+This reply was created and is awaiting review. You can use the reply's own `commentId` to edit or delete it
+even while it is absent from the public list.
+
+```json
+{
+  "status": "replied",
+  "videoId": "abcdefghijk",
+  "threadId": "thread-2",
+  "commentType": "reply",
+  "commentId": "reply-1",
+  "parentCommentId": "parent-1",
+  "authorChannelId": "UC0123456789012345678901",
+  "moderationStatus": "heldForReview",
+  "textMatches": true,
+  "returnedText": null,
+  "error": null
+}
+```
+
+### Reading a creation result
+
+- `moderationStatus` is `published`, `heldForReview`, `likelySpam`, `rejected`, or `unknown`.
+  A rejection for publication is distinct from a rejected write request.
+- `authorChannelId` is the author ID in the creation response, or `null` if unavailable.
+- `textMatches` is `true` for an exact match, `false` for different text, or `null` if the original is unavailable.
+  Only a confirmed difference returns the original in `returnedText`. Otherwise it is `null`.
+  Sending a held comment or a comment with different text again can create a duplicate.
+
+If a new comment is missing from the list, check the creation result first.
+A `posted` or `replied` result with `moderationStatus` set to `published` can precede the list update.
+With `heldForReview`, YouTube accepted the comment. The public lists omit it even for its author while it is held.
+A `failed` result means YouTube rejected the request.
+In a test with comments disabled, listing returned `3013` and posting returned `3009`.
+Code `3009` alone does not identify the cause.
+
+## update-comment
+
+Replace the complete text of your own comment or reply. For `commentType` set to `topLevel`, use the parent's ID
+in `commentId`. For `reply`, use the reply's own ID. An edit can overwrite changes made on another device.
+Comments with an attached image or GIF cannot be edited.
+
+```json
+{
+  "video": "abcdefghijk",
+  "expectedActiveChannelId": "UC0123456789012345678901",
+  "threadId": "thread-2",
+  "commentType": "reply",
+  "commentId": "reply-1",
+  "text": "It is Togetsukyo Bridge in Kyoto."
+}
+```
+
+Only a matching target and exact original text confirm an edit as `updated`. A mismatch in the text gives
+`unconfirmed`. If the target was verified, `returnedText` contains the different original text.
+
+```json
+{
+  "status": "updated",
+  "videoId": "abcdefghijk",
+  "threadId": "thread-2",
+  "commentType": "reply",
+  "commentId": "reply-1",
+  "parentCommentId": "parent-1",
+  "authorChannelId": "UC0123456789012345678901",
+  "moderationStatus": "heldForReview",
+  "returnedText": null,
+  "error": null
+}
+```
+
+## delete-comment
+
+Identify your own comment as for an edit and omit the text. Even a video owner cannot delete another author's
+comment with this tool. Before asking for approval, explain that deleting a parent can make replies by other
+people disappear from both YouTube and API results. The server sends one deletion for the specified ID.
+It does not delete individual replies or fetch the thread again. A missing reply does not establish whether
+YouTube deleted the reply itself.
+
+After you delete a reply, it may disappear from the reply list before the parent's `totalReplyCount` changes.
+Do not repeat the deletion based on the count alone.
+
+```json
+{
+  "video": "abcdefghijk",
+  "expectedActiveChannelId": "UC0123456789012345678901",
+  "threadId": "thread-2",
+  "commentType": "reply",
+  "commentId": "reply-1"
+}
+```
+
+A confirmed deletion returns `deleted` and omits visibility and text fields.
+
+```json
+{
+  "status": "deleted",
+  "videoId": "abcdefghijk",
+  "threadId": "thread-2",
+  "commentType": "reply",
+  "commentId": "reply-1",
+  "parentCommentId": "parent-1",
+  "authorChannelId": "UC0123456789012345678901",
+  "error": null
+}
+```
+
+For all four operations, `notExecuted` means the write stopped before dispatch, `failed` means YouTube refused
+the request, and `unconfirmed` means its effect is unknown. After `unconfirmed` or an interruption, check YouTube
+before considering another request. See [error recovery](./errors.md#comment-writes).
 
 ## list-my-playlists
 

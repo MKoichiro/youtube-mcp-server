@@ -9,7 +9,8 @@ AI クライアントから YouTube の公開動画・チャンネル・再生�
 
 ## 機能
 
-v1.6.0 では，新たに加わった [`search-youtube`][public-search] を含む 16 本の Tool を使えます．
+開発版（v1.7.0 向け）では，[投稿名義の確認とコメント操作](./docs/guides/ja/tools.md#list-connected-channels) を加え，21 本の Tool を使えます．
+以下の起動例で使う npm 配布版 v1.6.0 は，[`search-youtube`][public-search] を含む 16 本に対応しています．
 たとえば「お茶のいれ方を説明した字幕付きの動画を探して，2 本の長さを比べて」と頼めます．
 クライアントは検索結果から選んだ動画の ID を `get-video-info` に渡します．
 使う Tool と追加した版が「―」の行は，まだ実装していない機能です（[開発を支援](#開発を支援)）．
@@ -22,6 +23,11 @@ v1.6.0 では，新たに加わった [`search-youtube`][public-search] を含�
 | 公開動画の映像と音声について Gemini に質問する                                        | `analyze-video`               | 不要．Gemini API キーが必要                          | v1.4.0                                                   |
 | 動画またはチャンネルの公開済み親コメントを読む                                        | `list-comment-threads`        | 閲覧に使うチャンネルの `youtube.force-ssl`           | v1.3.0                                                   |
 | 親コメントに付いた公開済みの返信を読む                                                | `list-comment-replies`        | 閲覧に使うチャンネルの `youtube.force-ssl`           | v1.3.0                                                   |
+| 連携済みチャンネルと使用中の投稿名義を確認する                                        | `list-connected-channels`     | 未連携なら空の一覧                                   | v1.7.0（開発版）                                         |
+| 動画に親コメントを投稿する                                                            | `post-comment`                | 投稿名義の `youtube.force-ssl`                       | v1.7.0（開発版）                                         |
+| 親コメントに返信する                                                                  | `reply-to-comment`            | 投稿名義の `youtube.force-ssl`                       | v1.7.0（開発版）                                         |
+| 自分の親コメントまたは返信の本文を編集する                                            | `update-comment`              | 投稿名義の `youtube.force-ssl`                       | v1.7.0（開発版）                                         |
+| 自分の親コメントまたは返信を削除する                                                  | `delete-comment`              | 投稿名義の `youtube.force-ssl`                       | v1.7.0（開発版）                                         |
 | チャンネルの公開再生リストを探す                                                      | `list-channel-playlists`      | 不要                                                 | v1.2.0                                                   |
 | 自分のチャンネルが所有するリストを非公開分も含めて探す                                | `list-my-playlists`           | 読み取り                                             | v1.0.0                                                   |
 | リストの動画を収録順に読む，特定の動画の収録分をすべて探す                            | `list-playlist-items`         | API キーで読めるリストは不要．非公開リストは読み取り | v1.0.0．連携なしの読み取りは v1.1.0，動画の検索は v1.2.0 |
@@ -32,7 +38,6 @@ v1.6.0 では，新たに加わった [`search-youtube`][public-search] を含�
 | 自分が作成したリストから選んだ収録分を外す                                            | `remove-videos-from-playlist` | 書き込み                                             | v1.2.0                                                   |
 | 自分が作成したリストの原文・訳・公開範囲を編集する                                    | `update-playlist`             | 書き込み                                             | v1.2.0                                                   |
 | 自分が作成したリストを削除する                                                        | `delete-playlist`             | 書き込み                                             | v1.2.0                                                   |
-| 動画にコメントを投稿する，またはコメントに返信する                                    | ―                             | ―                                                    | ―                                                        |
 | 手元の動画を自分の YouTube チャンネルにアップロードする                               | ―                             | ―                                                    | ―                                                        |
 | 自分の YouTube ライブラリに保存した，他の作成者の公開再生リストを一覧する             | ―                             | ―                                                    | ―                                                        |
 | 他の作成者の公開再生リストを自分の YouTube ライブラリに保存する，または保存を解除する | ―                             | ―                                                    | ―                                                        |
@@ -47,6 +52,10 @@ v1.6.0 では，新たに加わった [`search-youtube`][public-search] を含�
   続きを読むには，同じ Tool に `cursor` だけを渡します．
   値には，その一覧が返した `nextCursor` を使います．
   `nextCursor` が `null` なら最終ページです．
+- **確認した名義で返信する（開発版）**．
+  `list-connected-channels` で使用中の名義を調べ，動画・宛先・名義・返信本文を利用者が確認して同意したら，`reply-to-comment` に渡します．
+  名義を変えるときは，サーバーを動かす端末の `auth use` で切り替え，一覧を取り直します．
+  公開保留中の返信や結果が `unconfirmed` の操作は，自動で再送しないでください．
 - **同じ動画の収録分を 1 件だけ移動する**．
   自分が所有する手動順の再生リストを `list-playlist-items` の `playlist` と `match` で検索します．
   選んだ行の `playlistItemId`，同じ `playlist`，1 始まりの移動先 `playlistPosition` を `move-playlist-item` に渡します．
@@ -105,7 +114,7 @@ Windows では，同じ例の `command` と `args` を表の Windows の値に�
 
 `npx` は指定版のパッケージを初回に取得して起動し，`-y` は取得時の確認を省きます．
 Windows の `/d` はコマンドプロンプトの自動実行設定を無効にし，`/c` は後続のコマンドを実行して終了します．
-設定を保存し，クライアントから接続すると，Google 連携前でも 16 本の Tool が表示されます．
+設定を保存して接続すると，Google 連携前でも npm 配布版 v1.6.0 の 16 本の Tool が表示されます．
 起動時に `1001` が出たら，クライアントのサーバー用環境変数に API キーが設定されているかを確認してください．
 
 ### 3. 公開動画のタイトルを取得する

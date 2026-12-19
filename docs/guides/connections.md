@@ -28,18 +28,20 @@ To use `analyze-video`, also set a Gemini API key in `YOUTUBE_MCP_GEMINI_API_KEY
 For transcripts, the server also needs a user cache where it can save and run `yt-dlp`, and access to GitHub Releases
 for the first download.
 
-| What you want to access                                                                     | Tools                                                               | Google access required                                                          |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Search for public videos, channels, and playlists                                           | `search-youtube`                                                    | None. The server uses `YOUTUBE_API_KEY` even when a channel is connected.       |
-| Public video information and transcripts                                                    | `get-video-info`, `get-video-transcript`                            | None                                                                            |
-| Public playlists belonging to a channel                                                     | `list-channel-playlists`                                            | None. The server uses the API key, even when a channel is connected.            |
-| Items in a public or unlisted playlist with a known URL or ID                               | `list-playlist-items`                                               | None if YouTube allows the API key to read the playlist.                        |
-| Your own playlists, liked videos, or private playlist items                                 | `list-my-playlists`, `list-my-liked-videos`, `list-playlist-items`  | Read access for the active channel                                              |
-| Create a playlist or add videos to one of your playlists                                    | `create-playlist`, `add-videos-to-playlist`                         | Read and write access for the active channel                                    |
-| Edit or delete a playlist created by the active channel, or remove selected entries from it | `update-playlist`, `delete-playlist`, `remove-videos-from-playlist` | Read and write access for the owning channel                                    |
-| Read published top-level comments or replies                                                | `list-comment-threads`, `list-comment-replies`                      | `youtube.force-ssl` for the active viewing channel, including for public videos |
-| Move one entry within your manually ordered playlist                                        | `move-playlist-item`                                                | `youtube.force-ssl` for the owning channel                                      |
-| Analyze the video and audio of a public video                                               | `analyze-video`                                                     | None. Needs a Gemini API key.                                                   |
+| What you want to access                                                                     | Tools                                                                  | Google access required                                                          |
+| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Search for public videos, channels, and playlists                                           | `search-youtube`                                                       | None. The server uses `YOUTUBE_API_KEY` even when a channel is connected.       |
+| Public video information and transcripts                                                    | `get-video-info`, `get-video-transcript`                               | None                                                                            |
+| Public playlists belonging to a channel                                                     | `list-channel-playlists`                                               | None. The server uses the API key, even when a channel is connected.            |
+| Items in a public or unlisted playlist with a known URL or ID                               | `list-playlist-items`                                                  | None if YouTube allows the API key to read the playlist.                        |
+| Your own playlists, liked videos, or private playlist items                                 | `list-my-playlists`, `list-my-liked-videos`, `list-playlist-items`     | Read access for the active channel                                              |
+| Create a playlist or add videos to one of your playlists                                    | `create-playlist`, `add-videos-to-playlist`                            | Read and write access for the active channel                                    |
+| Edit or delete a playlist created by the active channel, or remove selected entries from it | `update-playlist`, `delete-playlist`, `remove-videos-from-playlist`    | Read and write access for the owning channel                                    |
+| Read published top-level comments or replies                                                | `list-comment-threads`, `list-comment-replies`                         | `youtube.force-ssl` for the active viewing channel, including for public videos |
+| Check linked identities (development)                                                       | `list-connected-channels`                                              | IDs from the local store and public titles via API key. Empty before linking.   |
+| Post, reply, edit or delete your own comments (development)                                 | `post-comment`, `reply-to-comment`, `update-comment`, `delete-comment` | `youtube.force-ssl` for the posting channel                                     |
+| Move one entry within your manually ordered playlist                                        | `move-playlist-item`                                                   | `youtube.force-ssl` for the owning channel                                      |
+| Analyze the video and audio of a public video                                               | `analyze-video`                                                        | None. Needs a Gemini API key.                                                   |
 
 When you give `list-playlist-items` a playlist URL or ID, it tries the first page with the API key. If YouTube reports
 that the items are inaccessible or that the playlist was not found, the server tries the same page once using the
@@ -61,7 +63,7 @@ In the client's local MCP server settings, enter the command for your environmen
 
 On Windows, `/d` skips Command Prompt's AutoRun commands and `/c` runs `npx.cmd` and exits.
 Set `YOUTUBE_API_KEY` in the client's environment variables for the server, then connect.
-Clients can list all 16 tools over stdio or Streamable HTTP before connecting a Google account.
+Before linking Google, both transports list 16 tools for the v1.6.0 npm package or 21 for the v1.7.0 development build.
 Both HTTP session modes expose the same tools. Login determines which calls the server can complete.
 
 If your client still starts an older version, change the package argument to `@bird-at-nemo/youtube-mcp-server@1.6.0`
@@ -206,8 +208,21 @@ playlists that YouTube makes available to the key.
 A playlist you started reading with the API key can continue with the same cursor
 after a channel switch. For a playlist you started with Google authorization, keep the same channel selected.
 For comment threads and replies, keep the same viewing channel, including when reading another channel's comments.
-After switching viewers, start each comment tool again with its first-page arguments.
+After switching viewers, start each comment listing again with its first-page arguments.
 To reconnect in the same environment, run `auth login` without `--client-file`. The client configuration is still saved.
+
+### Confirm the posting channel (development build)
+
+1. Call [list-connected-channels](./tools.md#list-connected-channels) and find the row matching `activeChannelId`.
+   Use IDs to distinguish identical or missing names. If the list is empty, link the channel you want to post as.
+2. To switch, run `auth use` as the server's OS user in the same environment, then list the channels again.
+   The MCP tools cannot switch the selection.
+3. Get the user's approval for the destination, channel and exact action. Pass the confirmed ID in
+   `expectedActiveChannelId`. A mismatch on receipt (`3237`) or a switch during the operation (`3210`) stops
+   the write. Confirm the channel again with the user before sending another request.
+
+An existing valid `youtube.force-ssl` grant works. Insufficient access returns `3236` for comment reads and
+`3233` for writes. Google consent and [approval of each action](./tools.md#before-writing-a-comment) are separate.
 
 ## Restore access to playlists and comments
 
@@ -215,7 +230,7 @@ To reconnect in the same environment, run `auth login` without `--client-file`. 
 | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `3203` after restarting WSL2                                                         | Unlock the credential store for the OS user that runs the server and retry the list request on the same MCP connection.                                    |
 | `3201` indicating that Google authorization is required                              | Check which OS and user started the server, then run the login command shown in the error message in that environment.                                     |
-| `3236` for comments or `3233` for a playlist write                                   | Run `auth login` as the server's OS user, select the same YouTube channel, and grant `youtube.force-ssl`.                                                  |
+| `3236` for comment reads or `3233` for a comment or playlist write                   | Run `auth login` as the server's OS user, select the same YouTube channel, and grant `youtube.force-ssl`.                                                  |
 | `2008` for a playlist cursor or `2010` for a comment cursor after switching channels | For a list read, check the active channel and start at its first page. Do the same if the channel changes during a list read and you receive `3210`.       |
 | You interrupted logout or could not confirm revocation                               | Run `auth logout` again in the same environment to finish disconnecting the remaining channels.                                                            |
 | `3202` after disconnecting in another environment                                    | Revocation can also affect other environments using the same Google account and Cloud project. Run `auth login` in the environment you want to keep using. |

@@ -136,6 +136,42 @@ See the [thread handler](../../src/tools/listCommentThreads/handleListCommentThr
 [reply handler](../../src/tools/listCommentReplies/handleListCommentReplies.ts) and
 [comment parsing rules](../../src/youtubeDataApi/comments/commentSnippetSchema.ts).
 
+## Connected channels and comment writes
+
+`registerTools` connects all 21 tools to one `runTool`. Eleven are read-only, four add resources and can create
+duplicates, and six modify or remove existing data. Listing tools before Google authorization requires no
+credential reads or external requests.
+
+At startup [createToolDependencies](../../src/tools/createToolDependencies.ts) selects the platform store and
+shares that choice between the listing reader and `createActiveChannelClientProvider`. Both read current
+registrations at call time. On a `list-connected-channels` call,
+[handleListConnectedChannels](../../src/tools/listConnectedChannels/handleListConnectedChannels.ts) uses
+`readConnectedChannels` to obtain the registered IDs and selection. An empty registration list needs no lookup.
+Otherwise it fetches public titles in batches of 50 with the API key, then reads the store again for the final
+order and selection. A lookup failure preserves IDs and available titles. A new registration takes precedence
+and discards the list with error `3210`.
+
+For example, to reply, the client passes the confirmed `activeChannelId` as `expectedActiveChannelId`.
+It takes `videoId` as `video`, plus `threadId` and `parentCommentId` from one parent row.
+The client obtains the user's approval for the target, posting channel and text.
+
+1. After input validation, the registered callback passes the cancellation signal from `getToolRequestSignal` to
+   `runTool`. It invokes `handleReplyToComment`. Each operation's handler fixes the operation and output schema
+   for [handleCommentWrite](../../src/tools/commentWrite/handleCommentWrite.ts).
+2. [prepareCommentWrite](../../src/tools/commentWrite/prepareCommentWrite.ts) normalizes the video ID.
+   `getActiveChannelClient` checks the channel before refreshing a token. A mismatch stops the call with `3237`.
+   Posting needs no target lookup. Replying or changing a parent needs one thread lookup. Changing a reply
+   also requires a lookup by the reply's ID to check its parent and author, for two lookups in total.
+3. [sendCommentWrite](../../src/youtubeDataApi/comments/sendCommentWrite.ts) calls `confirmStillActive`.
+   A switch stops the operation with `3210`. Otherwise it sends one request with the original authorization.
+   `classifyCommentWriteResponse` determines the outcome and `handleCommentWrite` validates the public result.
+4. `runTool` returns the body as `structuredContent` and JSON text. Stopped, refused and unconfirmed writes set
+   `isError` to true and report only requested IDs in `requestedTarget`. An invalid video produces a text-only
+   error. External cancellation propagates without resubmitting the write.
+
+Logs exclude submitted and returned text, credentials, raw responses and cancellation reasons.
+See [request counts and live acceptance](./testing.md#comment-write-tests).
+
 ## Playlist management
 
 A playlist entry identifies one occurrence of a video. For example, if a video appears twice in one playlist, both
