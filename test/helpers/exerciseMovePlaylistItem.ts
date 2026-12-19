@@ -5,6 +5,7 @@ import type { Client } from '@modelcontextprotocol/client'
 import { assert, expect } from 'vitest'
 
 import type { AuthStoreState } from '#src/auth/store/authStoreState'
+import { publishedNames } from '#test/fixtures/publishedTools'
 import { YTF } from '#test/fixtures/youtube'
 
 const name = 'move-playlist-item'
@@ -62,7 +63,7 @@ export const exerciseMovePlaylistItem = async (
   requestsPath: string,
 ): Promise<void> => {
   const { tools } = await client.listTools(undefined, requestOptions)
-  expect(tools).toHaveLength(16)
+  expect(tools).toHaveLength(publishedNames.length)
   expect(tools.find((tool) => tool.name === name)?.annotations).toMatchObject({
     readOnlyHint: false,
     destructiveHint: true,

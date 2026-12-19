@@ -9,9 +9,16 @@ export const createToolDependenciesSuite = {
       title:
         'preserves the API client, video analysis, and cleanup function and defers authorization reads',
       condition:
-        'A caller creates the dependencies with a video analysis while the credential store is locked, then requests an active channel client.',
+        'A caller creates the dependencies with a video analysis while the credential store is locked, then requests an active channel client and lists the connected channels.',
       expectedResult:
-        'The returned API client, video analysis, and cleanup function are the original references. Construction does not call the analyzer, register cleanup, or read or lock the store. Requesting the active client reads once and returns the original store failure.',
+        'The returned API client, video analysis, and cleanup function are the original references. Construction selects one shared store without calling the analyzer, registering cleanup, or reading or locking the store. Each operation reads once and returns the original store failure.',
+    },
+    unavailable: {
+      id: 'unit.createToolDependencies.unavailable',
+      title: 'defers a platform store failure until the channel list is requested',
+      condition: 'The platform cannot provide a credential store.',
+      expectedResult:
+        'Creating dependencies succeeds. Listing channels and requesting a write client both return the same store failure without a read.',
     },
     independent: {
       id: 'unit.createToolDependencies.independent',

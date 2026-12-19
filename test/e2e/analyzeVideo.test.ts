@@ -11,6 +11,7 @@ import { analyzeVideoSuite } from '#test/cases/e2e/analyzeVideo'
 import { caseRows } from '#test/cases/helpers'
 import { type GeminiHttpHandler, respondJson } from '#test/fixtures/geminiHttpServer'
 import { parseHttpRecords } from '#test/fixtures/httpProcess'
+import { publishedNames } from '#test/fixtures/publishedTools'
 import { YTF } from '#test/fixtures/youtube'
 import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
 import {
@@ -194,7 +195,7 @@ describe('analyze-video over MCP', () => {
         { respond: unexpectedRequest, geminiConfigured: false },
         async ({ client, gemini, youtube }) => {
           const { tools } = await client.listTools(undefined, requestOptions)
-          expect(tools).toHaveLength(16)
+          expect(tools).toHaveLength(publishedNames.length)
           expect(tools.map((tool) => tool.name)).toContain(name)
 
           expectMcpErrorContaining(await analyze(client, { video, question }), '[3401]')

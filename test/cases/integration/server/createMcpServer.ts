@@ -7,11 +7,11 @@ export const createMcpServerSuite = {
     publishedTools: {
       id: 'integration.createMcpServer.publishedTools',
       title:
-        'publishes server information and all sixteen registered tools without reading authorization, requesting YouTube or calling Gemini',
+        'publishes server information and all 21 registered tools without reading authorization, requesting YouTube or calling Gemini',
       condition:
         'A factory-created server with a stub video analyzer connects to a real MCP client through an in-memory transport, and the client lists tools.',
       expectedResult:
-        'The client sees the configured server information, ten read-only and six write tools, including four destructive tools. Their input and output schemas cover public search, video analysis, public channel playlists, regular and filtered playlist items, parent comments and replies, and status-specific playlist management results including moves. Listing tools starts no authorization, metadata or subtitle retrieval, or video analysis.',
+        'The client sees the configured server information, 11 read-only and 10 write tools, including six destructive tools. Their input and output schemas cover public search, video analysis, public channel playlists, regular and filtered playlist items, connected channels, parent comments and replies, comment writes and status-specific playlist management results including moves. Listing tools starts no authorization, metadata or subtitle retrieval, or video analysis.',
     },
     publishedInput: {
       id: 'integration.createMcpServer.publishedInput',
@@ -77,6 +77,14 @@ export const createMcpServerSuite = {
         },
       },
     },
+    commentInputs: {
+      id: 'integration.createMcpServer.commentInputs',
+      title: 'validates connected channel and comment write calls before accessing the store',
+      condition:
+        'A client checks valid and invalid arguments for all five tools. The channel list is empty and write authorization reports a channel mismatch.',
+      expectedResult:
+        'Invalid requests fail before any store access. The empty list succeeds. All four write calls check the expected ID and return notExecuted with 3237. Responses match the advertised schemas and JSON text.',
+    },
     sharedTranscript: {
       id: 'integration.createMcpServer.sharedTranscript',
       title: 'continues a transcript on a new server and waits for its cleanup on shutdown',
@@ -93,6 +101,10 @@ export const createMcpServerSuite = {
       expectedResult:
         'The client request rejects and the provider receives the cancellation signal. Shutdown completes only after the provider finishes, without reporting a runtime error.',
       patterns: {
+        post: {
+          label: 'parent comment write',
+          condition: 'The post-comment request is waiting for write access.',
+        },
         playlists: {
           label: 'owned playlists',
           condition: 'The pending tool is list-my-playlists.',
@@ -154,7 +166,7 @@ export const createMcpServerSuite = {
       condition:
         'Two factory-created servers share a lifecycle and YouTube client; one has a pending tool call while the other closes, and SDK rejection is held until explicitly released after lifecycle shutdown.',
       expectedResult:
-        'Closing the idle server leaves the active request and all sixteen tools accessible on the remaining connection. Lifecycle shutdown aborts the request and waits for tool cleanup without a runtime error.',
+        'Closing the idle server leaves the active request and all 21 tools accessible on the remaining connection. Lifecycle shutdown aborts the request and waits for tool cleanup without a runtime error.',
     },
   },
 } as const satisfies CaseSuite

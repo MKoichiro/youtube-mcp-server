@@ -32,6 +32,7 @@ describe('createToolDependencies', () => {
     const videoAnalysis = { analyzer: { analyze }, model: 'test-model' }
     const dependencies = createToolDependencies({ youtubeClient, videoAnalysis }, trackCleanup)
 
+    expect(resolveAuthStore).toHaveBeenCalledExactlyOnceWith()
     expect(dependencies.youtubeClient).toBe(youtubeClient)
     expect(dependencies.videoAnalysis).toBe(videoAnalysis)
     expect(dependencies.trackCleanup).toBe(trackCleanup)
@@ -44,7 +45,21 @@ describe('createToolDependencies', () => {
       problem,
     )
     expect(readRecord).toHaveBeenCalledExactlyOnceWith()
+    expect(await dependencies.readConnectedChannels()).toBe(problem)
+    expect(readRecord).toHaveBeenCalledTimes(2)
     expect(withWriteLock).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.unavailable), async () => {
+    const unavailable = failure(EN.AUTH_STORE_UNAVAILABLE)
+    vi.mocked(resolveAuthStore).mockReturnValue(unavailable)
+    const dependencies = createToolDependencies({ youtubeClient, videoAnalysis: null }, vi.fn())
+    expect(resolveAuthStore).toHaveBeenCalledExactlyOnceWith()
+    expect(await dependencies.readConnectedChannels()).toBe(unavailable)
+    expect(await dependencies.getActiveChannelClient('write', new AbortController().signal)).toBe(
+      unavailable,
+    )
+    expect(readRecord).not.toHaveBeenCalled()
   })
 
   it(caseTitle(cases.independent), () => {

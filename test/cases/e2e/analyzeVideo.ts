@@ -25,7 +25,7 @@ export const analyzeVideoSuite = {
       condition:
         'The server starts without a Gemini API key but with the Gemini fixture URL. The client lists the tools, calls analyze-video, then calls get-video-info.',
       expectedResult:
-        'tools/list returns 16 tools including analyze-video. analyze-video returns error 3401 without a YouTube or Gemini request, and get-video-info still returns the video after one YouTube request.',
+        'tools/list returns 21 tools including analyze-video. analyze-video returns error 3401 without a YouTube or Gemini request, and get-video-info still returns the video after one YouTube request.',
       patterns,
     },
     continuation: {

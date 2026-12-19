@@ -4,26 +4,31 @@ import { registerAddVideosToPlaylist } from './addVideosToPlaylist/registerAddVi
 import { registerAnalyzeVideo } from './analyzeVideo/registerAnalyzeVideo.ts'
 import { registerCreatePlaylist } from './createPlaylist/registerCreatePlaylist.ts'
 import type { ToolDependencies } from './createToolDependencies.ts'
+import { registerDeleteComment } from './deleteComment/registerDeleteComment.ts'
 import { registerDeletePlaylist } from './deletePlaylist/registerDeletePlaylist.ts'
 import { registerGetVideoInfo } from './getVideoInfo/registerGetVideoInfo.ts'
 import { registerGetVideoTranscript } from './getVideoTranscript/registerGetVideoTranscript.ts'
 import { registerListChannelPlaylists } from './listChannelPlaylists/registerListChannelPlaylists.ts'
 import { registerListCommentReplies } from './listCommentReplies/registerListCommentReplies.ts'
 import { registerListCommentThreads } from './listCommentThreads/registerListCommentThreads.ts'
+import { registerListConnectedChannels } from './listConnectedChannels/registerListConnectedChannels.ts'
 import { registerListMyLikedVideos } from './listMyLikedVideos/registerListMyLikedVideos.ts'
 import { registerListMyPlaylists } from './listMyPlaylists/registerListMyPlaylists.ts'
 import { registerListPlaylistItems } from './listPlaylistItems/registerListPlaylistItems.ts'
 import { registerMovePlaylistItem } from './movePlaylistItem/registerMovePlaylistItem.ts'
+import { registerPostComment } from './postComment/registerPostComment.ts'
 import { registerRemoveVideosFromPlaylist } from './removeVideosFromPlaylist/registerRemoveVideosFromPlaylist.ts'
+import { registerReplyToComment } from './replyToComment/registerReplyToComment.ts'
 import { createToolRunner } from './runTool.ts'
 import { registerSearchYoutube } from './searchYoutube/registerSearchYoutube.ts'
+import { registerUpdateComment } from './updateComment/registerUpdateComment.ts'
 import { registerUpdatePlaylist } from './updatePlaylist/registerUpdatePlaylist.ts'
 
 /**
  * Registers every public tool on one MCP instance, using a shared {@link createToolRunner} to track all executions.
  *
  * @param server - MCP instance on which to register the tools.
- * @param dependencies - Shared search, video, subtitle and video analysis dependencies and the active-channel
+ * @param dependencies - Shared search, video, subtitle and video analysis dependencies, channel reader and active-channel
  * authorization provider for playlist and comment tools.
  * @returns A function to call after closing the connection. Its promise settles when all tool calls
  * pending at invocation have finished.
@@ -39,6 +44,12 @@ export const registerTools = (
   registerGetVideoInfo(server, dependencies.youtubeClient, runTool)
   registerGetVideoTranscript(server, dependencies, runTool)
   registerAnalyzeVideo(server, dependencies, runTool)
+  registerListConnectedChannels(
+    server,
+    dependencies.youtubeClient,
+    dependencies.readConnectedChannels,
+    runTool,
+  )
   registerListMyPlaylists(server, dependencies.getActiveChannelClient, runTool)
   registerListPlaylistItems(
     server,
@@ -56,6 +67,10 @@ export const registerTools = (
   registerMovePlaylistItem(server, dependencies.getActiveChannelClient, runTool)
   registerUpdatePlaylist(server, dependencies.getActiveChannelClient, runTool)
   registerDeletePlaylist(server, dependencies.getActiveChannelClient, runTool)
+  registerPostComment(server, dependencies.getActiveChannelClient, runTool)
+  registerReplyToComment(server, dependencies.getActiveChannelClient, runTool)
+  registerUpdateComment(server, dependencies.getActiveChannelClient, runTool)
+  registerDeleteComment(server, dependencies.getActiveChannelClient, runTool)
 
   return waitForTools
 }

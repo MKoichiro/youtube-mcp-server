@@ -29,6 +29,7 @@ import { createToolDependencies } from '#src/tools/createToolDependencies'
 import { type HttpServerHandle, startHttpServer } from '#src/transport/http'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { httpTransportSuite } from '#test/cases/integration/transport/http'
+import { publishedNames } from '#test/fixtures/publishedTools'
 import { YTF } from '#test/fixtures/youtube'
 import { createYoutubeHttpServer, type YoutubeHttpServer } from '#test/fixtures/youtubeHttpServer'
 import { respondWithYoutubeVideo } from '#test/fixtures/youtubeVideoHttpServer'
@@ -36,24 +37,6 @@ import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
 
 const cases = httpTransportSuite.cases
 const protocols = { legacy: 'legacy', modern: 'modern' } as const
-const publishedNames = [
-  'add-videos-to-playlist',
-  'analyze-video',
-  'create-playlist',
-  'delete-playlist',
-  'get-video-info',
-  'get-video-transcript',
-  'list-channel-playlists',
-  'list-comment-replies',
-  'list-comment-threads',
-  'list-my-liked-videos',
-  'list-my-playlists',
-  'list-playlist-items',
-  'move-playlist-item',
-  'remove-videos-from-playlist',
-  'search-youtube',
-  'update-playlist',
-]
 const requestOptions = { timeout: 3_000 }
 const config = {
   port: 0,
@@ -198,6 +181,9 @@ afterEach(async () => {
 describe('HTTP transport', () => {
   // Specify the protocol explicitly and verify the factory's public contract and expected failures on both paths.
   it.each(caseRows(cases.toolContract, protocols))('$name', async ({ data: protocol }) => {
+    const readConnectedChannels = vi
+      .spyOn(dependencies, 'readConnectedChannels')
+      .mockResolvedValue(failure(EN.AUTH_STORE_LOCKED))
     const getActiveChannelClient = vi
       .spyOn(dependencies, 'getActiveChannelClient')
       .mockResolvedValue(
@@ -369,7 +355,13 @@ describe('HTTP transport', () => {
         ],
       },
     })
+    expect(readConnectedChannels).not.toHaveBeenCalled()
     expect(getActiveChannelClient).not.toHaveBeenCalled()
+    expectMcpErrorContaining(
+      await client.callTool({ name: 'list-connected-channels', arguments: {} }, requestOptions),
+      '[3203]',
+    )
+    expect(readConnectedChannels).toHaveBeenCalledExactlyOnceWith()
     expect(youtubeServer.requests).toHaveLength(0)
 
     const creation = await client.callTool(

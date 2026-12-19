@@ -10,6 +10,7 @@ import { playlistManagementSuite } from '#test/cases/e2e/playlistManagement'
 import { caseRows } from '#test/cases/helpers'
 import { legacyPlaylistContinuations } from '#test/fixtures/legacyPlaylistCursors'
 import { languageScenarios } from '#test/fixtures/playlistLanguageUpdates'
+import { publishedNames } from '#test/fixtures/publishedTools'
 import { YTF } from '#test/fixtures/youtube'
 import { expectMcpErrorContaining, type McpToolResultLike } from '#test/helpers/mcpAssertions'
 import { expectPlaylistManagementCancellation } from '#test/helpers/playlistManagementCancellation'
@@ -162,7 +163,7 @@ const exercisePlaylistManagement = async (
   requestsPath: string,
 ) => {
   const tools = await client.listTools(undefined, requestOptions)
-  expect(tools.tools).toHaveLength(16)
+  expect(tools.tools).toHaveLength(publishedNames.length)
   expect(tools.tools.find(({ name }) => name === 'update-playlist')?.inputSchema).toMatchObject({
     type: 'object',
     additionalProperties: false,

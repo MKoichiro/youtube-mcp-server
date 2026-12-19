@@ -7,6 +7,7 @@ import { gaxios } from 'google-auth-library'
 import type { AuthStore } from '#src/auth/store/authStore'
 import { success } from '#src/result/index'
 import { commentListingResponse } from '#test/fixtures/commentListingE2eGoogle'
+import { commentWriteResponse } from '#test/fixtures/commentWriteE2eGoogle'
 import { movePlaylistItemResponse } from '#test/fixtures/movePlaylistItemE2eGoogle'
 import { pendingChannelPlaylistPage } from '#test/fixtures/pendingChannelPlaylistPage'
 import {
@@ -25,9 +26,11 @@ const scenario = process.env.PLAYLIST_TEST_SCENARIO
 const scenarioResponse =
   scenario === 'commentListings'
     ? commentListingResponse
-    : scenario === 'movePlaylistItem'
-      ? movePlaylistItemResponse
-      : undefined
+    : scenario === 'commentWrites'
+      ? commentWriteResponse
+      : scenario === 'movePlaylistItem'
+        ? movePlaylistItemResponse
+        : undefined
 const realStore = import.meta.resolve('#src/auth/store/resolveAuthStore')
 registerHooks({
   /**

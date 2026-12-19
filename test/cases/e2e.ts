@@ -1,6 +1,7 @@
 import { analyzeVideoSuite } from './e2e/analyzeVideo.ts'
 import { authCliSuite } from './e2e/authCli.ts'
 import { commentListingsAndMoveSuite } from './e2e/commentListingsAndMove.ts'
+import { commentWritesSuite } from './e2e/commentWrites.ts'
 import { httpSuite } from './e2e/http.ts'
 import { httpShutdownSuite } from './e2e/httpShutdown.ts'
 import { playlistManagementSuite } from './e2e/playlistManagement.ts'
@@ -14,6 +15,7 @@ export const e2eCases = {
   analyzeVideo: analyzeVideoSuite,
   authCli: authCliSuite,
   commentListingsAndMove: commentListingsAndMoveSuite,
+  commentWrites: commentWritesSuite,
   http: httpSuite,
   httpShutdown: httpShutdownSuite,
   playlistManagement: playlistManagementSuite,
