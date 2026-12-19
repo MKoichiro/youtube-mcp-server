@@ -37,6 +37,10 @@ export type ErrorParams = {
     readonly reason: string
   }
   INPUT_INVALID_SEARCH_CURSOR: undefined
+  INPUT_TOO_MANY_CHANNEL_HANDLES: {
+    readonly count: number
+    readonly limit: number
+  }
   YOUTUBE_TIMEOUT: {
     readonly timeoutMs: number
   }
@@ -377,6 +381,12 @@ export const errorConfigs = {
     level: 'info',
     message:
       'Invalid search cursor. Use the nextCursor from the previous page or restart the search with the original conditions.',
+  },
+  INPUT_TOO_MANY_CHANNEL_HANDLES: {
+    code: 2016,
+    level: 'info',
+    message:
+      'Received {count} distinct channel handles. Split the request into groups of at most {limit} distinct handles each.',
   },
   YOUTUBE_TIMEOUT: {
     code: 3001,

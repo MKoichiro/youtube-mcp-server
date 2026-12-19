@@ -33,6 +33,7 @@ import { prepareCommentWriteSuite } from './integration/tools/commentWrite/prepa
 import { registerCreatePlaylistSuite } from './integration/tools/createPlaylist/registerCreatePlaylist.ts'
 import { handleDeletePlaylistSuite } from './integration/tools/deletePlaylist/handleDeletePlaylist.ts'
 import { registerDeletePlaylistSuite } from './integration/tools/deletePlaylist/registerDeletePlaylist.ts'
+import { handleGetChannelInfoSuite } from './integration/tools/getChannelInfo/handleGetChannelInfo.ts'
 import { getVideoInfoCancellationSuite } from './integration/tools/getVideoInfo/getVideoInfoCancellation.ts'
 import { handleGetVideoInfoSuite } from './integration/tools/getVideoInfo/handleGetVideoInfo.ts'
 import { registerGetVideoInfoSuite } from './integration/tools/getVideoInfo/registerGetVideoInfo.ts'
@@ -59,6 +60,7 @@ import { connectLegacyHttpSessionSuite } from './integration/transport/connectLe
 import { createRoutedMcpHttpHandlerSuite } from './integration/transport/createRoutedMcpHttpHandler.ts'
 import { httpTransportSuite } from './integration/transport/http.ts'
 import { trackLegacyHttpResponseSuite } from './integration/transport/trackLegacyHttpResponse.ts'
+import { fetchChannelDetailsSuite } from './integration/youtubeDataApi/channels/fetchChannelDetails.ts'
 import { fetchChannelIdForHandleSuite } from './integration/youtubeDataApi/channels/fetchChannelIdForHandle.ts'
 import { fetchChannelTitlesSuite } from './integration/youtubeDataApi/channels/fetchChannelTitles.ts'
 import { fetchLikedPlaylistIdSuite } from './integration/youtubeDataApi/channels/fetchLikedPlaylistId.ts'
@@ -111,6 +113,7 @@ export const integrationCases = {
   logging: loggingSuite,
   createMcpServer: createMcpServerSuite,
   runHttpServer: runHttpServerSuite,
+  handleGetChannelInfo: handleGetChannelInfoSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
   handleListChannelPlaylists: handleListChannelPlaylistsSuite,
   handleListMyLikedVideos: handleListMyLikedVideosSuite,
@@ -144,6 +147,7 @@ export const integrationCases = {
   createRoutedMcpHttpHandler: createRoutedMcpHttpHandlerSuite,
   httpTransport: httpTransportSuite,
   trackLegacyHttpResponse: trackLegacyHttpResponseSuite,
+  fetchChannelDetails: fetchChannelDetailsSuite,
   fetchChannelIdForHandle: fetchChannelIdForHandleSuite,
   fetchChannelTitles: fetchChannelTitlesSuite,
   fetchLikedPlaylistId: fetchLikedPlaylistIdSuite,

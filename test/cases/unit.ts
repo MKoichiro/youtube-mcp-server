@@ -78,6 +78,8 @@ import { handleAnalyzeVideoSuite } from './unit/tools/analyzeVideo/handleAnalyze
 import { resolveAnalysisRangeSuite } from './unit/tools/analyzeVideo/resolveAnalysisRange.ts'
 import { analyzeVideoInputSchemaSuite } from './unit/tools/analyzeVideo/schema/inputSchema.ts'
 import { analyzeVideoOutputSchemaSuite } from './unit/tools/analyzeVideo/schema/structuredContentSchema.ts'
+import { prepareChannelInputsSuite } from './unit/tools/channelBatch/prepareChannelInputs.ts'
+import { projectChannelInfoSuite } from './unit/tools/channelInfo/projectChannelInfo.ts'
 import { commentCursorCodecSuite } from './unit/tools/commentPagination/commentCursorCodec.ts'
 import { resolveCommentPageRequestSuite } from './unit/tools/commentPagination/resolveCommentPageRequest.ts'
 import { commentWriteInputSchemasSuite } from './unit/tools/commentWrite/inputSchemas.ts'
@@ -91,6 +93,8 @@ import { createToolDependenciesSuite } from './unit/tools/createToolDependencies
 import { handleDeletePlaylistSuite } from './unit/tools/deletePlaylist/handleDeletePlaylist.ts'
 import { deletePlaylistInputSchemaSuite } from './unit/tools/deletePlaylist/schema/inputSchema.ts'
 import { deletePlaylistOutputSchemaSuite } from './unit/tools/deletePlaylist/schema/structuredContentSchema.ts'
+import { handleGetChannelInfoSuite } from './unit/tools/getChannelInfo/handleGetChannelInfo.ts'
+import { handleGetMyChannelInfoSuite } from './unit/tools/getMyChannelInfo/handleGetMyChannelInfo.ts'
 import { getToolRequestSignalSuite } from './unit/tools/getToolRequestSignal.ts'
 import { createVideosRequestSuite } from './unit/tools/getVideoInfo/createVideosRequest.ts'
 import { handleGetVideoInfoSuite } from './unit/tools/getVideoInfo/handleGetVideoInfo.ts'
@@ -155,6 +159,7 @@ import { updatePlaylistOutputSchemaSuite } from './unit/tools/updatePlaylist/sch
 import { createLegacyHttpSessionRegistrySuite } from './unit/transport/createLegacyHttpSessionRegistry.ts'
 import { trackLegacyHttpResponseSuite } from './unit/transport/trackLegacyHttpResponse.ts'
 import { fetchDefaultAudioLanguageSuite } from './unit/youtubeDataApi/audioLanguage/fetchDefaultAudioLanguage.ts'
+import { parseChannelDetailsSuite } from './unit/youtubeDataApi/channels/parseChannelDetails.ts'
 import { parseChannelHandleResponseSuite } from './unit/youtubeDataApi/channels/parseChannelHandleResponse.ts'
 import { parseLikedPlaylistIdSuite } from './unit/youtubeDataApi/channels/parseLikedPlaylistId.ts'
 import { parseSingleChannelSuite } from './unit/youtubeDataApi/channels/parseSingleChannel.ts'
@@ -308,6 +313,8 @@ export const unitCases = {
   resolveAnalysisRange: resolveAnalysisRangeSuite,
   analyzeVideoInputSchema: analyzeVideoInputSchemaSuite,
   analyzeVideoOutputSchema: analyzeVideoOutputSchemaSuite,
+  prepareChannelInputs: prepareChannelInputsSuite,
+  projectChannelInfo: projectChannelInfoSuite,
   commentCursorCodec: commentCursorCodecSuite,
   resolveCommentPageRequest: resolveCommentPageRequestSuite,
   commentWriteInputSchemas: commentWriteInputSchemasSuite,
@@ -339,6 +346,8 @@ export const unitCases = {
   handleUpdatePlaylist: handleUpdatePlaylistSuite,
   updatePlaylistInputSchema: updatePlaylistInputSchemaSuite,
   updatePlaylistOutputSchema: updatePlaylistOutputSchemaSuite,
+  handleGetChannelInfo: handleGetChannelInfoSuite,
+  handleGetMyChannelInfo: handleGetMyChannelInfoSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
   handleGetVideoTranscript: handleGetVideoTranscriptSuite,
   transcriptCursorCodec: transcriptCursorCodecSuite,
@@ -376,6 +385,7 @@ export const unitCases = {
   getVideoTranscriptOutputSchema: getVideoTranscriptOutputSchemaSuite,
   sliceTranscriptText: sliceTranscriptTextSuite,
   durationSchema: durationSchemaSuite,
+  parseChannelDetails: parseChannelDetailsSuite,
   parseChannelHandleResponse: parseChannelHandleResponseSuite,
   parseLikedPlaylistId: parseLikedPlaylistIdSuite,
   parseSingleChannel: parseSingleChannelSuite,
