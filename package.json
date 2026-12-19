@@ -80,7 +80,7 @@
     "@google/genai": "3.8.0",
     "@googleapis/youtube": "40.1.0",
     "@modelcontextprotocol/node": "2.1.2",
-    "@modelcontextprotocol/server": "2.4.0",
+    "@modelcontextprotocol/server": "2.5.0",
     "entities": "9.0.0",
     "google-auth-library": "11.3.4",
     "pino": "10.4.0",
