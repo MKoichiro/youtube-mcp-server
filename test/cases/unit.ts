@@ -157,6 +157,7 @@ import { updatePlaylistOutputSchemaSuite } from './unit/tools/updatePlaylist/sch
 import { createLegacyHttpSessionRegistrySuite } from './unit/transport/createLegacyHttpSessionRegistry.ts'
 import { trackLegacyHttpResponseSuite } from './unit/transport/trackLegacyHttpResponse.ts'
 import { fetchDefaultAudioLanguageSuite } from './unit/youtubeDataApi/audioLanguage/fetchDefaultAudioLanguage.ts'
+import { parseChannelDetailsSuite } from './unit/youtubeDataApi/channels/parseChannelDetails.ts'
 import { parseChannelHandleResponseSuite } from './unit/youtubeDataApi/channels/parseChannelHandleResponse.ts'
 import { parseLikedPlaylistIdSuite } from './unit/youtubeDataApi/channels/parseLikedPlaylistId.ts'
 import { parseSingleChannelSuite } from './unit/youtubeDataApi/channels/parseSingleChannel.ts'
@@ -380,6 +381,7 @@ export const unitCases = {
   getVideoTranscriptOutputSchema: getVideoTranscriptOutputSchemaSuite,
   sliceTranscriptText: sliceTranscriptTextSuite,
   durationSchema: durationSchemaSuite,
+  parseChannelDetails: parseChannelDetailsSuite,
   parseChannelHandleResponse: parseChannelHandleResponseSuite,
   parseLikedPlaylistId: parseLikedPlaylistIdSuite,
   parseSingleChannel: parseSingleChannelSuite,

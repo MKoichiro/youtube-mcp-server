@@ -59,6 +59,7 @@ import { connectLegacyHttpSessionSuite } from './integration/transport/connectLe
 import { createRoutedMcpHttpHandlerSuite } from './integration/transport/createRoutedMcpHttpHandler.ts'
 import { httpTransportSuite } from './integration/transport/http.ts'
 import { trackLegacyHttpResponseSuite } from './integration/transport/trackLegacyHttpResponse.ts'
+import { fetchChannelDetailsSuite } from './integration/youtubeDataApi/channels/fetchChannelDetails.ts'
 import { fetchChannelIdForHandleSuite } from './integration/youtubeDataApi/channels/fetchChannelIdForHandle.ts'
 import { fetchChannelTitlesSuite } from './integration/youtubeDataApi/channels/fetchChannelTitles.ts'
 import { fetchLikedPlaylistIdSuite } from './integration/youtubeDataApi/channels/fetchLikedPlaylistId.ts'
@@ -144,6 +145,7 @@ export const integrationCases = {
   createRoutedMcpHttpHandler: createRoutedMcpHttpHandlerSuite,
   httpTransport: httpTransportSuite,
   trackLegacyHttpResponse: trackLegacyHttpResponseSuite,
+  fetchChannelDetails: fetchChannelDetailsSuite,
   fetchChannelIdForHandle: fetchChannelIdForHandleSuite,
   fetchChannelTitles: fetchChannelTitlesSuite,
   fetchLikedPlaylistId: fetchLikedPlaylistIdSuite,
