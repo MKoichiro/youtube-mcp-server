@@ -78,6 +78,8 @@ import { handleAnalyzeVideoSuite } from './unit/tools/analyzeVideo/handleAnalyze
 import { resolveAnalysisRangeSuite } from './unit/tools/analyzeVideo/resolveAnalysisRange.ts'
 import { analyzeVideoInputSchemaSuite } from './unit/tools/analyzeVideo/schema/inputSchema.ts'
 import { analyzeVideoOutputSchemaSuite } from './unit/tools/analyzeVideo/schema/structuredContentSchema.ts'
+import { prepareChannelInputsSuite } from './unit/tools/channelBatch/prepareChannelInputs.ts'
+import { projectChannelInfoSuite } from './unit/tools/channelInfo/projectChannelInfo.ts'
 import { commentCursorCodecSuite } from './unit/tools/commentPagination/commentCursorCodec.ts'
 import { resolveCommentPageRequestSuite } from './unit/tools/commentPagination/resolveCommentPageRequest.ts'
 import { commentWriteInputSchemasSuite } from './unit/tools/commentWrite/inputSchemas.ts'
@@ -308,6 +310,8 @@ export const unitCases = {
   resolveAnalysisRange: resolveAnalysisRangeSuite,
   analyzeVideoInputSchema: analyzeVideoInputSchemaSuite,
   analyzeVideoOutputSchema: analyzeVideoOutputSchemaSuite,
+  prepareChannelInputs: prepareChannelInputsSuite,
+  projectChannelInfo: projectChannelInfoSuite,
   commentCursorCodec: commentCursorCodecSuite,
   resolveCommentPageRequest: resolveCommentPageRequestSuite,
   commentWriteInputSchemas: commentWriteInputSchemasSuite,
