@@ -3,7 +3,7 @@
 [日本語](./ja/errors.md)
 
 Use this guide to look up a YouTube MCP Server error and find out how to recover.
-The v1.7.0 development build adds `3237` and `3601`–`3607`.
+Version 1.7.0 adds `3237` and `3601`–`3607` for comment writes.
 For [search-youtube](#search-youtube), check the search criteria for `2014` and the search cursor for `2015`.
 Version 1.4.0 introduced `2011` and `3401`–`3411` for `analyze-video` and restored `3005`.
 For tool arguments and output examples, see the [tool reference](./tools.md).
@@ -284,7 +284,7 @@ Gemini rejects a range that starts in that last second, so the call returns `340
 
 ## Comment writes
 
-For [posts](./tools.md#post-comment), replies, edits and deletions in the development build, check for
+For [posts](./tools.md#post-comment), replies, edits and deletions, check for
 `structuredContent` even when `isError` is true. If the video reference cannot be normalized, the error is
 text-only. When a result body exists, `requestedTarget` lists requested IDs. It does not prove creation.
 Use `status` together with `error.code`.

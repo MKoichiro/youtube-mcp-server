@@ -2,8 +2,7 @@
 
 [English](../tools.md)
 
-v1.7.0 向けの開発版は，stdio と Streamable HTTP のどちらでも 21 本の Tool を提供します．
-npm 配布版 v1.6.0 で使えるのは，表の最後の 5 本を除く 16 本です．
+v1.7.0 は，stdio と Streamable HTTP のどちらでも 21 本の Tool を提供します．
 サーバーの起動には YouTube Data API の API キー（`YOUTUBE_API_KEY`）が必要です．
 `analyze-video` を使うには，Gemini API キー（`YOUTUBE_MCP_GEMINI_API_KEY`）も必要です．
 Google 連携前でも，すべての Tool が一覧に表示されます．
@@ -30,11 +29,11 @@ Google 連携前でも，すべての Tool が一覧に表示されます．
 | 自分の手動順リスト内で選んだ収録分を移動する（v1.3.0）   | `move-playlist-item`          | 書き込み                                                                   |
 | 公開動画の映像と音声について Gemini に質問する（v1.4.0） | `analyze-video`               | 不要（Gemini API キーが必要）                                              |
 | 公開動画・チャンネル・再生リストを検索する（v1.6.0）     | `search-youtube`              | 不要                                                                       |
-| 連携済みチャンネルと使用中の投稿名義を確認する（開発版） | `list-connected-channels`     | 未連携なら空の一覧                                                         |
-| 動画に親コメントを投稿する（開発版）                     | `post-comment`                | 投稿名義の `youtube.force-ssl`                                             |
-| 親コメントに返信する（開発版）                           | `reply-to-comment`            | 投稿名義の `youtube.force-ssl`                                             |
-| 自分の親コメントまたは返信の本文を編集する（開発版）     | `update-comment`              | 投稿名義の `youtube.force-ssl`                                             |
-| 自分の親コメントまたは返信を削除する（開発版）           | `delete-comment`              | 投稿名義の `youtube.force-ssl`                                             |
+| 連携済みチャンネルと使用中の投稿名義を確認する（v1.7.0） | `list-connected-channels`     | 未連携なら空の一覧                                                         |
+| 動画に親コメントを投稿する（v1.7.0）                     | `post-comment`                | 投稿名義の `youtube.force-ssl`                                             |
+| 親コメントに返信する（v1.7.0）                           | `reply-to-comment`            | 投稿名義の `youtube.force-ssl`                                             |
+| 自分の親コメントまたは返信の本文を編集する（v1.7.0）     | `update-comment`              | 投稿名義の `youtube.force-ssl`                                             |
+| 自分の親コメントまたは返信を削除する（v1.7.0）           | `delete-comment`              | 投稿名義の `youtube.force-ssl`                                             |
 
 たとえば「自分の『勉強用』リストから，お茶のいれ方を説明した動画とその発言時刻を教えて」という依頼には，次の順で使えます．
 
@@ -524,7 +523,7 @@ ASCII 英数字・`_`・`-` からなる 11 文字の動画 ID または次の H
 
 ## list-connected-channels
 
-開発版で，サーバーに連携したチャンネルと現在の投稿名義を調べます．
+サーバーに連携したチャンネルと現在の投稿名義を調べます．
 入力は空のオブジェクト `{}` です．
 次の例では「Study」が使用中です．
 
@@ -549,7 +548,7 @@ ASCII 英数字・`_`・`-` からなる 11 文字の動画 ID または次の H
 
 ### 書き込む前の確認
 
-次の 4 本は開発版で 1 件ずつ実行します．
+次の 4 本の Tool では，1 回の呼び出しで 1 件のコメントを操作します．
 たとえば「この質問に返信して」と頼まれた場合は，次の順に確認します．
 
 1. 投稿名義を確認します．
