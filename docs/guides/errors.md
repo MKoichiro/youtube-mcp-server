@@ -3,7 +3,9 @@
 [日本語](./ja/errors.md)
 
 Use this guide to look up a YouTube MCP Server error and find out how to recover.
-Version 1.7.0 adds `3237` and `3601`–`3607` for comment writes.
+Version 1.8.0 adds `2016` for too many distinct handles and `2017` for an invalid subscription list cursor.
+See [channel details and subscriptions](#channel-details-and-subscriptions) for recovery steps.
+Version 1.7.0 added `3237` and `3601`–`3607` for comment writes.
 For [search-youtube](#search-youtube), check the search criteria for `2014` and the search cursor for `2015`.
 Version 1.4.0 introduced `2011` and `3401`–`3411` for `analyze-video` and restored `3005`.
 For tool arguments and output examples, see the [tool reference](./tools.md).
@@ -112,7 +114,7 @@ If `channel` is invalid (`2009`) or the handle cannot be resolved (`3235`), chec
 A successful page can have an empty `items` array. If even one result lacks a usable type or matching ID,
 the whole page fails with `3006`. For quota or rate limits, see `3007` and `3011` below.
 
-## Channel details and subscriptions in the development build
+## Channel details and subscriptions
 
 [get-channel-info](./tools.md#get-channel-info) and [check-my-subscriptions](./tools.md#check-my-subscriptions)
 preserve successful entries in `results`. Invalid references (`2009`) and normal misses (`3235`) alone leave
