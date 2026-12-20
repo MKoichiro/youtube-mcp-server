@@ -80,6 +80,7 @@ import { analyzeVideoInputSchemaSuite } from './unit/tools/analyzeVideo/schema/i
 import { analyzeVideoOutputSchemaSuite } from './unit/tools/analyzeVideo/schema/structuredContentSchema.ts'
 import { prepareChannelInputsSuite } from './unit/tools/channelBatch/prepareChannelInputs.ts'
 import { projectChannelInfoSuite } from './unit/tools/channelInfo/projectChannelInfo.ts'
+import { lookupSubscriptionsSuite } from './unit/tools/checkMySubscriptions/lookupSubscriptions.ts'
 import { commentCursorCodecSuite } from './unit/tools/commentPagination/commentCursorCodec.ts'
 import { resolveCommentPageRequestSuite } from './unit/tools/commentPagination/resolveCommentPageRequest.ts'
 import { commentWriteInputSchemasSuite } from './unit/tools/commentWrite/inputSchemas.ts'
@@ -351,6 +352,7 @@ export const unitCases = {
   handleUpdatePlaylist: handleUpdatePlaylistSuite,
   updatePlaylistInputSchema: updatePlaylistInputSchemaSuite,
   updatePlaylistOutputSchema: updatePlaylistOutputSchemaSuite,
+  lookupSubscriptions: lookupSubscriptionsSuite,
   handleGetChannelInfo: handleGetChannelInfoSuite,
   handleGetMyChannelInfo: handleGetMyChannelInfoSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,

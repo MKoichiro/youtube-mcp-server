@@ -64,6 +64,7 @@ import { trackLegacyHttpResponseSuite } from './integration/transport/trackLegac
 import { fetchChannelDetailsSuite } from './integration/youtubeDataApi/channels/fetchChannelDetails.ts'
 import { fetchChannelIdForHandleSuite } from './integration/youtubeDataApi/channels/fetchChannelIdForHandle.ts'
 import { fetchChannelTitlesSuite } from './integration/youtubeDataApi/channels/fetchChannelTitles.ts'
+import { fetchExistingChannelIdsSuite } from './integration/youtubeDataApi/channels/fetchExistingChannelIds.ts'
 import { fetchLikedPlaylistIdSuite } from './integration/youtubeDataApi/channels/fetchLikedPlaylistId.ts'
 import { fetchCommentByIdSuite } from './integration/youtubeDataApi/comments/fetchCommentById.ts'
 import { fetchCommentRepliesPageSuite } from './integration/youtubeDataApi/comments/fetchCommentRepliesPage.ts'
@@ -153,6 +154,7 @@ export const integrationCases = {
   fetchChannelDetails: fetchChannelDetailsSuite,
   fetchChannelIdForHandle: fetchChannelIdForHandleSuite,
   fetchChannelTitles: fetchChannelTitlesSuite,
+  fetchExistingChannelIds: fetchExistingChannelIdsSuite,
   fetchLikedPlaylistId: fetchLikedPlaylistIdSuite,
   fetchCommentById: fetchCommentByIdSuite,
   fetchCommentRepliesPage: fetchCommentRepliesPageSuite,
