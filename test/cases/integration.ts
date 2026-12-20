@@ -80,6 +80,7 @@ import { removePlaylistItemSuite } from './integration/youtubeDataApi/playlists/
 import { playlistInsertHttpSuite } from './integration/youtubeDataApi/playlists/sendPlaylistInsert.ts'
 import { updatePlaylistSuite } from './integration/youtubeDataApi/playlists/updatePlaylist.ts'
 import { fetchSearchPageSuite } from './integration/youtubeDataApi/search/fetchSearchPage.ts'
+import { fetchSubscriptionsPageSuite } from './integration/youtubeDataApi/subscriptions/fetchSubscriptionsPage.ts'
 import { youtubeClientSuite } from './integration/youtubeDataApi/youtubeClient.ts'
 import type { CaseCatalog } from './types.ts'
 
@@ -167,5 +168,6 @@ export const integrationCases = {
   playlistInsertHttp: playlistInsertHttpSuite,
   updatePlaylist: updatePlaylistSuite,
   fetchSearchPage: fetchSearchPageSuite,
+  fetchSubscriptionsPage: fetchSubscriptionsPageSuite,
   youtubeClient: youtubeClientSuite,
 } as const satisfies CaseCatalog

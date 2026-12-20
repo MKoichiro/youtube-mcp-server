@@ -423,6 +423,40 @@ describe('mapYoutubeApiError', () => {
     }
   })
 
+  it(caseTitle(cases.subscriptionCursor), () => {
+    type SubscriptionContext = Extract<YoutubeApiRequestContext, { method: 'subscriptions.list' }>
+    expectTypeOf<SubscriptionContext['authMethod']>().toEqualTypeOf<'oauth'>()
+    const body = {
+      error: {
+        message: 'private subscription token',
+        details: [{ '@type': errorInfoType, domain: 'googleapis.com', reason: 'invalidPageToken' }],
+      },
+    }
+    const listing = {
+      method: 'subscriptions.list',
+      authMethod: 'oauth',
+      purpose: 'list',
+      hasPageToken: true,
+    } as const
+    const error = mapYoutubeApiError(400, body, listing)
+    expect(error).toMatchObject({
+      name: 'INPUT_INVALID_SUBSCRIPTION_CURSOR',
+      code: 2017,
+      level: 'info',
+    })
+    expect(error.params).toStrictEqual({})
+    expect(error.message).toContain('selected channel')
+    expect(error.message).toContain('restart list-my-subscriptions')
+    expect(error.message).not.toContain(body.error.message)
+    expect(Object.hasOwn(error, 'cause')).toBe(false)
+    expectClassification(400, body, 'http', { ...listing, hasPageToken: false })
+    expectClassification(400, undefined, 'http', listing)
+    expectClassification(403, body, 'permission', listing)
+    for (const hasPageToken of [false, true]) {
+      expectClassification(400, body, 'http', { ...listing, purpose: 'check', hasPageToken })
+    }
+  })
+
   it(caseTitle(cases.searchFallback), () => {
     const body = {
       error: { message: 'badRequest invalidPageToken', errors: [{ reason: 'unknownReason' }] },

@@ -153,6 +153,7 @@ import { resolveSearchPageRequestSuite } from './unit/tools/searchYoutube/resolv
 import { searchYoutubeInputSchemaSuite } from './unit/tools/searchYoutube/schema/inputSchema.ts'
 import { searchYoutubeOutputSchemaSuite } from './unit/tools/searchYoutube/schema/structuredContentSchema.ts'
 import { searchCursorCodecSuite } from './unit/tools/searchYoutube/searchCursorCodec.ts'
+import { projectSubscriptionSuite } from './unit/tools/subscriptions/projectSubscription.ts'
 import { handleUpdatePlaylistSuite } from './unit/tools/updatePlaylist/handleUpdatePlaylist.ts'
 import { updatePlaylistInputSchemaSuite } from './unit/tools/updatePlaylist/schema/inputSchema.ts'
 import { updatePlaylistOutputSchemaSuite } from './unit/tools/updatePlaylist/schema/structuredContentSchema.ts'
@@ -205,6 +206,7 @@ import { requestYoutubeApiCancellationSuite } from './unit/youtubeDataApi/reques
 import { createSearchListParamsSuite } from './unit/youtubeDataApi/search/createSearchListParams.ts'
 import { parseSearchResponseSuite } from './unit/youtubeDataApi/search/parseSearchResponse.ts'
 import { sendYoutubeApiRequestSuite } from './unit/youtubeDataApi/sendYoutubeApiRequest.ts'
+import { parseSubscriptionsPageSuite } from './unit/youtubeDataApi/subscriptions/parseSubscriptionsPage.ts'
 import { captionSchemaSuite } from './unit/youtubeDataApi/videoInfo/captionSchema.ts'
 import { createVideosListParamsSuite } from './unit/youtubeDataApi/videoInfo/createVideosListParams.ts'
 import { durationSchemaSuite } from './unit/youtubeDataApi/videoInfo/durationSchema.ts'
@@ -343,6 +345,7 @@ export const unitCases = {
   searchYoutubeOutputSchema: searchYoutubeOutputSchemaSuite,
   resolveSearchPageRequest: resolveSearchPageRequestSuite,
   searchCursorCodec: searchCursorCodecSuite,
+  projectSubscription: projectSubscriptionSuite,
   handleUpdatePlaylist: handleUpdatePlaylistSuite,
   updatePlaylistInputSchema: updatePlaylistInputSchemaSuite,
   updatePlaylistOutputSchema: updatePlaylistOutputSchemaSuite,
@@ -425,6 +428,7 @@ export const unitCases = {
   updatePlaylist: updatePlaylistSuite,
   createSearchListParams: createSearchListParamsSuite,
   parseSearchResponse: parseSearchResponseSuite,
+  parseSubscriptionsPage: parseSubscriptionsPageSuite,
   createVideosListParams: createVideosListParamsSuite,
   createLegacyHttpSessionRegistry: createLegacyHttpSessionRegistrySuite,
   trackLegacyHttpResponse: trackLegacyHttpResponseSuite,

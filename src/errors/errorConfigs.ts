@@ -41,6 +41,7 @@ export type ErrorParams = {
     readonly count: number
     readonly limit: number
   }
+  INPUT_INVALID_SUBSCRIPTION_CURSOR: undefined
   YOUTUBE_TIMEOUT: {
     readonly timeoutMs: number
   }
@@ -387,6 +388,12 @@ export const errorConfigs = {
     level: 'info',
     message:
       'Received {count} distinct channel handles. Split the request into groups of at most {limit} distinct handles each.',
+  },
+  INPUT_INVALID_SUBSCRIPTION_CURSOR: {
+    code: 2017,
+    level: 'info',
+    message:
+      'Invalid subscription cursor. Check the selected channel and restart list-my-subscriptions with its first-page arguments.',
   },
   YOUTUBE_TIMEOUT: {
     code: 3001,
