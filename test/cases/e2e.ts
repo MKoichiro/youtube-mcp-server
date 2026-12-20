@@ -1,5 +1,6 @@
 import { analyzeVideoSuite } from './e2e/analyzeVideo.ts'
 import { authCliSuite } from './e2e/authCli.ts'
+import { channelSubscriptionsSuite } from './e2e/channelSubscriptions.ts'
 import { commentListingsAndMoveSuite } from './e2e/commentListingsAndMove.ts'
 import { commentWritesSuite } from './e2e/commentWrites.ts'
 import { httpSuite } from './e2e/http.ts'
@@ -14,6 +15,7 @@ import type { CaseCatalog } from './types.ts'
 export const e2eCases = {
   analyzeVideo: analyzeVideoSuite,
   authCli: authCliSuite,
+  channelSubscriptions: channelSubscriptionsSuite,
   commentListingsAndMove: commentListingsAndMoveSuite,
   commentWrites: commentWritesSuite,
   http: httpSuite,

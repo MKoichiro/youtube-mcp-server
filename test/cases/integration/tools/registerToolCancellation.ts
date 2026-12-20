@@ -32,6 +32,19 @@ export const registerToolCancellationSuite = {
           label: 'connected channels',
           condition: 'The tool is list-connected-channels.',
         },
+        getChannelInfo: { label: 'get-channel-info', condition: 'The tool is get-channel-info.' },
+        getMyChannelInfo: {
+          label: 'get-my-channel-info',
+          condition: 'The tool is get-my-channel-info.',
+        },
+        listMySubscriptions: {
+          label: 'list-my-subscriptions',
+          condition: 'The tool is list-my-subscriptions.',
+        },
+        checkMySubscriptions: {
+          label: 'check-my-subscriptions',
+          condition: 'The tool is check-my-subscriptions.',
+        },
         postComment: { label: 'post comment', condition: 'The tool is post-comment.' },
         replyToComment: { label: 'reply to comment', condition: 'The tool is reply-to-comment.' },
         updateComment: { label: 'update comment', condition: 'The tool is update-comment.' },

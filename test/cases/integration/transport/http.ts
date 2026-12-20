@@ -7,11 +7,11 @@ export const httpTransportSuite = {
     toolContract: {
       id: 'integration.httpTransport.toolContract',
       title:
-        'publishes 21 tools and serves playlist creation and video metadata through the real HTTP SDK',
+        'publishes 25 tools and serves playlist creation and video metadata through the real HTTP SDK',
       condition:
         'A client without a connected channel lists tools over loopback HTTP, attempts to read connected channels with a locked store, requests a playlist creation and looks up video metadata against a local YouTube fixture.',
       expectedResult:
-        'Eleven read-only tools, four non-idempotent writes and six destructive tools expose their schemas without authorization or a YouTube request. Playlist updates advertise both language fields and require a title, description, visibility or original language edit. Public search and the comment listings advertise their first-page and cursor inputs and page outputs. The move tool lists four outcomes. The playlist items tool advertises the match input, regular page and search result. The connected channel list returns text error 3203 without a YouTube request. Creation reports notExecuted with matching JSON text and sends no request to YouTube. Metadata is returned with matching JSON text, and all 21 tools remain available after an API failure.',
+        'Fifteen read-only tools, four non-idempotent writes and six destructive tools expose their schemas without authorization or a YouTube request. Playlist updates advertise both language fields and require a title, description, visibility or original language edit. Public and owner channel details, subscription pages and checks expose their inputs and outputs. Public search and the comment listings advertise their first-page and cursor inputs and page outputs. The move tool lists four outcomes. The playlist items tool advertises the match input, regular page and search result. The connected channel list returns text error 3203 without a YouTube request. Creation reports notExecuted with matching JSON text and sends no request to YouTube. Metadata is returned with matching JSON text, and all 25 tools remain available after an API failure.',
       patterns: {
         legacy: {
           label: 'legacy',
@@ -74,7 +74,7 @@ export const httpTransportSuite = {
       condition:
         'Two clients have separate tool requests waiting for local YouTube response headers; the first client closes its HTTP transport.',
       expectedResult:
-        'Only the first upstream connection closes before fixture cleanup, the second tool succeeds after its response is released, and the second client still lists all 21 tools.',
+        'Only the first upstream connection closes before fixture cleanup, the second tool succeeds after its response is released, and the second client still lists all 25 tools.',
       patterns: {
         legacy: { label: 'legacy', condition: 'Both clients use the legacy handshake.' },
         modern: { label: 'modern', condition: 'Both clients pin protocol 2026-07-28.' },

@@ -27,20 +27,23 @@ Windows でサーバーを起動するなら Windows の Node.js と npm を，W
 `analyze-video` を使う場合は，Gemini API キーを `YOUTUBE_MCP_GEMINI_API_KEY` にも設定します．
 字幕を読む場合は，サーバーが `yt-dlp` を保存・実行できるユーザーキャッシュと，初回ダウンロード時に GitHub Releases へ接続できる環境も必要です．
 
-| 対象                                                                   | Tool                                                                   | 必要な Google 連携                                                  |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| 公開動画・チャンネル・再生リストの検索                                 | `search-youtube`                                                       | 不要．連携済みでもサーバーの `YOUTUBE_API_KEY` を使う               |
-| 公開動画の情報・字幕                                                   | `get-video-info`，`get-video-transcript`                               | 不要                                                                |
-| 指定したチャンネルの公開リスト一覧                                     | `list-channel-playlists`                                               | 不要．連携済みでもサーバーの API キーを使う                         |
-| 公開リスト，URL または ID が分かる限定公開リストの収録項目             | `list-playlist-items`                                                  | YouTube が API キーでの読み取りを許可したリストでは不要             |
-| 本人の所有リスト，高評価動画，非公開リストの収録項目                   | `list-my-playlists`，`list-my-liked-videos`，`list-playlist-items`     | 使用中のチャンネルの読み取り権限                                    |
-| 本人のリストの作成・動画追加                                           | `create-playlist`，`add-videos-to-playlist`                            | 使用中のチャンネルの読み書き権限                                    |
-| 選択中のチャンネルが作成したリストの編集・削除，指定した収録項目の削除 | `update-playlist`，`delete-playlist`，`remove-videos-from-playlist`    | 所有チャンネルの読み書き権限                                        |
-| 公開された親コメントと返信の取得                                       | `list-comment-threads`，`list-comment-replies`                         | 公開動画の場合も，閲覧に使うチャンネルの `youtube.force-ssl`        |
-| 連携済みの名義を確認する                                               | `list-connected-channels`                                              | 保管庫から ID を読み，公開名には API キーを使う．未連携なら空の一覧 |
-| 投稿・返信・本人の投稿の編集と削除                                     | `post-comment`，`reply-to-comment`，`update-comment`，`delete-comment` | 投稿名義の `youtube.force-ssl`                                      |
-| 自分が所有する手動順のリスト内で 1 件の収録項目を移動                  | `move-playlist-item`                                                   | 所有チャンネルの `youtube.force-ssl`                                |
-| 公開動画の映像と音声の解析                                             | `analyze-video`                                                        | 不要．Gemini API キーが必要                                         |
+| 対象                                                                   | Tool                                                                   | 必要な Google 連携                                                                  |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| 公開動画・チャンネル・再生リストの検索                                 | `search-youtube`                                                       | 不要．連携済みでもサーバーの `YOUTUBE_API_KEY` を使う                               |
+| 公開動画の情報・字幕                                                   | `get-video-info`，`get-video-transcript`                               | 不要                                                                                |
+| 指定したチャンネルの公開リスト一覧                                     | `list-channel-playlists`                                               | 不要．連携済みでもサーバーの API キーを使う                                         |
+| 公開リスト，URL または ID が分かる限定公開リストの収録項目             | `list-playlist-items`                                                  | YouTube が API キーでの読み取りを許可したリストでは不要                             |
+| 本人の所有リスト，高評価動画，非公開リストの収録項目                   | `list-my-playlists`，`list-my-liked-videos`，`list-playlist-items`     | 使用中のチャンネルの読み取り権限                                                    |
+| 本人のリストの作成・動画追加                                           | `create-playlist`，`add-videos-to-playlist`                            | 使用中のチャンネルの読み書き権限                                                    |
+| 選択中のチャンネルが作成したリストの編集・削除，指定した収録項目の削除 | `update-playlist`，`delete-playlist`，`remove-videos-from-playlist`    | 所有チャンネルの読み書き権限                                                        |
+| 公開された親コメントと返信の取得                                       | `list-comment-threads`，`list-comment-replies`                         | 公開動画の場合も，閲覧に使うチャンネルの `youtube.force-ssl`                        |
+| チャンネルの公開詳細（開発版）                                         | `get-channel-info`                                                     | 不要．サーバーの API キーを使う                                                     |
+| 使用中のチャンネルの詳細と登録先一覧（開発版）                         | `get-my-channel-info`，`list-my-subscriptions`                         | 使用中のチャンネルの読み取り権限                                                    |
+| 相手を指定した登録確認（開発版）                                       | `check-my-subscriptions`                                               | 使用中のチャンネルの読み取り権限．ハンドルの解決と相手の存在確認には API キーも使う |
+| 連携済みの名義を確認する                                               | `list-connected-channels`                                              | 保管庫から ID を読み，公開名には API キーを使う．未連携なら空の一覧                 |
+| 投稿・返信・本人の投稿の編集と削除                                     | `post-comment`，`reply-to-comment`，`update-comment`，`delete-comment` | 投稿名義の `youtube.force-ssl`                                                      |
+| 自分が所有する手動順のリスト内で 1 件の収録項目を移動                  | `move-playlist-item`                                                   | 所有チャンネルの `youtube.force-ssl`                                                |
+| 公開動画の映像と音声の解析                                             | `analyze-video`                                                        | 不要．Gemini API キーが必要                                                         |
 
 `list-playlist-items` にリストの URL または ID を渡すと，最初のページは API キーで取得を試みます．
 YouTube がリストへのアクセス拒否またはリストが見つからないと返したときだけ，同じページを使用中のチャンネルの認可で一度試します．
@@ -49,6 +52,20 @@ API キー自体のエラーや割り当て上限に達した場合は，その�
 Google 連携には，デスクトップアプリ用の OAuth クライアント設定 JSON，同意に使うブラウザー，サーバーを起動する OS ユーザーの保管庫が必要です．
 Windows と WSL2 の保管庫は別です．
 両方で Google 連携が必要な操作を使う場合は，それぞれの環境で連携します．
+
+### 開発版で自分の登録先を調べる
+
+[開発版のビルド手順](../../../README.ja.md#開発) に従い，ビルドしたサーバーを接続先に指定します．
+下の `npx` の例は配布版を起動するため，開発版の 4 本は表示されません．
+既存の読み取り権限で利用でき，専用の環境変数は不要です．
+
+1. [list-connected-channels](./tools.md#list-connected-channels) で連携済みの自分の名義と `activeChannelId` を確認します．
+2. 必要ならサーバーと同じ環境で `auth use` を実行し，登録した側のチャンネルを選びます．
+3. [list-my-subscriptions](./tools.md#list-my-subscriptions) でその名義の登録先を取得します．
+   名義を切り替えたら，前の名義の `cursor` を使わず先頭から取得します．
+
+未連携時は自分の詳細・登録先一覧・登録確認が `3201` で失敗します．
+連携後に登録先が 0 件のときは，登録先一覧が成功し，`subscriptions` が空配列になります．
 
 ## クライアントから起動する（stdio）
 
@@ -62,7 +79,7 @@ stdio は，MCP クライアントがサーバーを子プロセスとして起�
 
 Windows の `/d` はコマンドプロンプトの自動実行設定を無効にし，`/c` は `npx.cmd` を実行して終了します．
 クライアントのサーバー用環境変数に `YOUTUBE_API_KEY` を設定し，接続します．
-Google 連携前でも，stdio と Streamable HTTP のどちらでも 21 本の Tool が一覧に表示されます．
+Google 連携前でも，stdio と Streamable HTTP のどちらでも npm 配布版 v1.7.0 では 21 本，開発版では 25 本が表示されます．
 HTTP のどちらのセッション方式でも使える Tool は同じです．
 Google 連携の状態に応じて，実行できる操作が決まります．
 

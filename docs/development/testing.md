@@ -145,7 +145,7 @@ Automated tests count preflight reads separately from writes and use no real acc
 | [Connected channels](../../test/unit/tools/listConnectedChannels/handleListConnectedChannels.test.ts) | Empty store, batches of 50, missing names, partial failure and the final store read.                                               |
 | [Preparation](../../test/integration/tools/commentWrite/prepareCommentWrite.test.ts)                  | Selected channel, thread and comment membership, ownership and permissions. A failed check prevents all writes.                    |
 | [Dispatch and response](../../test/integration/youtubeDataApi/comments/sendCommentWrite.test.ts)      | Zero writes after a last-minute switch, one on rejection or lost response, no retries or automatic reads after deletion.           |
-| [Server](../../test/integration/server/createMcpServer.test.ts)                                       | All 21 names in order and annotations before linking, published schemas, actual input validation and cancellation during shutdown. |
+| [Server](../../test/integration/server/createMcpServer.test.ts)                                       | All 25 names in order and annotations before linking, published schemas, actual input validation and cancellation during shutdown. |
 
 The [built-server tests](../../test/e2e/commentWrites.test.ts) run two scenarios over stdio and both versions of
 Streamable HTTP (`2025-11-25` and `2026-07-28`) with
@@ -265,6 +265,34 @@ The server used only its YouTube API key, without Google account authorization.
 
 The outgoing HTTP requests included five calls to `search.list`, one to `channels.list` and one to `videos.list`.
 Automated tests covered mixed pages including playlists, missing response fields, quota errors and search over HTTP.
+
+## Channel detail and subscription tests
+
+[Individual registration tests](../../test/integration/tools/registerChannelSubscriptions.test.ts) register one
+tool at a time and verify that SDK input rejection precedes authorization and network access.
+Valid calls exercise API-key and read access, the final selection check and agreement between structured data and JSON text.
+
+The [built-server tests](../../test/e2e/channelSubscriptions.test.ts) use MCP `2025-11-25` and `2026-07-28`
+over both stdio and Streamable HTTP. The [Google fixture](../../test/fixtures/channelSubscriptionsGoogle.ts) gives
+personal and work channels different subscriptions. The client follows search results to channel details,
+switches subscribers, continues a listing, checks subscriptions and tries a cursor from the previous selection.
+Failure cases distinguish normal misses, partial results and errors without a body.
+Canceling a handle lookup and the second page of a targeted check must stop further requests.
+The tests also check that inputs and credentials stay out of logs.
+
+### Live subscription checks
+
+Select two linked channels with known differences without changing their subscriptions. Follow a small page in
+each of the three orders. Compare both destination and subscription IDs from individual and batch checks.
+On December 20, 2026, the Windows check found 25 subscribed and 25 unsubscribed destinations in a batch of 50.
+Selection changes were confined to memory.
+
+With more than 1,000 subscriptions, verify the reported total, the last available page and a targeted lookup for
+a known subscription outside the listing. We had no such live channel, so these behaviors remain unverified on YouTube.
+The [listing test](../../test/integration/tools/listMySubscriptions/handleListMySubscriptions.test.ts)
+simulates a total of 1,500 with a last page ending at 1,000.
+The [check test](../../test/integration/tools/checkMySubscriptions/handleCheckMySubscriptions.test.ts)
+verifies a subscription outside the visible list by querying the destination directly.
 
 ## Defining test cases
 

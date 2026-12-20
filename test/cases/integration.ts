@@ -51,6 +51,7 @@ import { registerListPlaylistItemsSuite } from './integration/tools/listPlaylist
 import { handleMovePlaylistItemSuite } from './integration/tools/movePlaylistItem/handleMovePlaylistItem.ts'
 import { registerMovePlaylistItemSuite } from './integration/tools/movePlaylistItem/registerMovePlaylistItem.ts'
 import { playlistPaginationSuite } from './integration/tools/playlistPagination/playlistPagination.ts'
+import { registerChannelSubscriptionsSuite } from './integration/tools/registerChannelSubscriptions.ts'
 import { registerToolCancellationSuite } from './integration/tools/registerToolCancellation.ts'
 import { handleRemoveVideosFromPlaylistSuite } from './integration/tools/removeVideosFromPlaylist/handleRemoveVideosFromPlaylist.ts'
 import { registerRemoveVideosFromPlaylistSuite } from './integration/tools/removeVideosFromPlaylist/registerRemoveVideosFromPlaylist.ts'
@@ -145,6 +146,7 @@ export const integrationCases = {
   registerMovePlaylistItem: registerMovePlaylistItemSuite,
   registerRemoveVideosFromPlaylist: registerRemoveVideosFromPlaylistSuite,
   registerSearchYoutube: registerSearchYoutubeSuite,
+  registerChannelSubscriptions: registerChannelSubscriptionsSuite,
   registerToolCancellation: registerToolCancellationSuite,
   registerUpdatePlaylist: registerUpdatePlaylistSuite,
   transcriptPagination: transcriptPaginationSuite,

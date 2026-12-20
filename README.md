@@ -11,6 +11,12 @@ the playlist to look up details and quote existing captions with timestamps.
 
 ## Features
 
+The [development build](#development) adds four read-only tools for a total of 25.
+Compare channels from a search with [get-channel-info](docs/guides/tools.md#get-channel-info) before linking Google.
+Once linked, use `get-my-channel-info` for your active channel and `list-my-subscriptions` to browse its subscriptions.
+Use `check-my-subscriptions` to check a specific channel even if it did not appear in the list.
+The table and `npx` examples below cover the npm release.
+
 Version 1.7.0 provides 21 tools, including five new tools for
 [checking your posting channel and managing comments][comment-actions].
 For example, ask the client to find captioned videos about brewing tea, then compare the lengths of two results.

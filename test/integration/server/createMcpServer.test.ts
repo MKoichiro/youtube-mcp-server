@@ -29,6 +29,7 @@ import { caseRows, caseTitle } from '#test/cases/helpers'
 import { createMcpServerSuite } from '#test/cases/integration/server/createMcpServer'
 import { publishedNames, publishedToolAnnotations } from '#test/fixtures/publishedTools'
 import { YTF } from '#test/fixtures/youtube'
+import { expectChannelTools } from '#test/helpers/expectChannelTools'
 import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
 
 const cases = createMcpServerSuite.cases
@@ -196,6 +197,7 @@ describe('createMcpServer', () => {
         required: ['videoId', 'language', 'subtitleType', 'segments', 'nextCursor'],
       },
     })
+    expectChannelTools(tools)
     expect(tools.find((tool) => tool.name === 'search-youtube')).toMatchObject({
       annotations: { readOnlyHint: true },
       inputSchema: {

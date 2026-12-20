@@ -139,7 +139,7 @@ YouTube の応答を返すローカルの試験環境で要求を記録し，ど
 | [連携一覧](../../../test/unit/tools/listConnectedChannels/handleListConnectedChannels.test.ts) | 未連携，50 件の境界，名前の欠損，部分失敗，保管庫の再読                                     |
 | [送信準備](../../../test/integration/tools/commentWrite/prepareCommentWrite.test.ts)           | 受付時の名義，動画・スレッド・親・返信の対応，投稿者，操作可否．中止したときは書き込み 0 回 |
 | [送信と応答](../../../test/integration/youtubeDataApi/comments/sendCommentWrite.test.ts)       | 送信直前の切り替えでは送信 0 回，送信後の拒否・通信断では 1 回．再送・削除後の再取得は 0 回 |
-| [サーバー](../../../test/integration/server/createMcpServer.test.ts)                           | 未連携で 21 本の登録順・注釈を確認し，公開スキーマと実際の受理・拒否，終了時の中断を照合    |
+| [サーバー](../../../test/integration/server/createMcpServer.test.ts)                           | 未連携で 25 本の登録順・注釈を確認し，公開スキーマと実際の受理・拒否，終了時の中断を照合    |
 
 [ビルド済みサーバーのテスト](../../../test/e2e/commentWrites.test.ts) は，
 stdio と Streamable HTTP（`2025-11-25`・`2026-07-28`）で同じ 2 場面を実行します．
@@ -255,6 +255,33 @@ Google 連携を使わず，サーバーの YouTube API キーだけで次の結
 
 送信した HTTP 要求をメソッド別に数えると，`search.list` は 5 回，`channels.list` と `videos.list` は各 1 回でした．
 再生リストを含む混在ページ，応答の欠損，利用枠超過，HTTP 接続での検索は自動テストで確認しました．
+
+## チャンネル詳細と登録先のテスト
+
+[個別の登録テスト](../../../test/integration/tools/registerChannelSubscriptions.test.ts) は，
+Tool を 1 本ずつ登録し，SDK が不正な入力を認可取得や通信の前に拒否することを確認します．
+正常な入力では，API キーと読み取り認可の使い分け，本人の再照合，構造化結果と JSON テキストの一致を検査します．
+
+[ビルド済みサーバーのテスト](../../../test/e2e/channelSubscriptions.test.ts) では，stdio と Streamable HTTP で，
+それぞれ MCP `2025-11-25` と `2026-07-28` を使います．
+[模擬 Google 応答](../../../test/fixtures/channelSubscriptionsGoogle.ts) は個人用と仕事用で登録先を変えます．
+公開検索から詳細取得，使用先の変更，一覧の続き，登録確認までをつなぎ，変更前のカーソルを拒否することを確かめます．
+失敗時には，正常な該当なし，部分結果，本体なしのエラーを区別します．
+ハンドルの取得中と登録照会の 2 ページ目で中止し，後続の要求とログへの入力・認証情報の露出がないことも確認します．
+
+### 実際の登録先で確認する範囲
+
+登録・解除は行わず，開発版で使用先が異なる 2 件を選び，既知の登録状況と比較します．
+3 種類の並び順を小さいページで確認し，同じ相手への個別照会と一括照会で登録先 ID と登録 ID が一致することを確かめます．
+2026-12-20 の Windows での確認では，50 件中 25 件が登録済みで，残り 25 件は未登録でした．
+使用先の選択はメモリ内で切り替えました．
+
+登録先が 1,000 件を超える環境では，報告総数，最終ページ，一覧外の登録先の指定照会を別途確認します．
+今回は該当する実機環境がなく，この範囲は未検証です．
+[一覧の結合テスト](../../../test/integration/tools/listMySubscriptions/handleListMySubscriptions.test.ts) で
+総数 1,500 件のうち 1,000 件で一覧が終わる応答を再現します．
+[登録確認の結合テスト](../../../test/integration/tools/checkMySubscriptions/handleCheckMySubscriptions.test.ts) では，
+一覧に出なかった登録先を直接照会し，登録済みと判定できることを検査します．
 
 ## ケースの説明定義
 

@@ -4,9 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SERVER_INFO } from '#src/serverInfo'
 import { registerAddVideosToPlaylist } from '#src/tools/addVideosToPlaylist/registerAddVideosToPlaylist'
 import { registerAnalyzeVideo } from '#src/tools/analyzeVideo/registerAnalyzeVideo'
+import { registerCheckMySubscriptions } from '#src/tools/checkMySubscriptions/registerCheckMySubscriptions'
 import { registerCreatePlaylist } from '#src/tools/createPlaylist/registerCreatePlaylist'
 import { registerDeleteComment } from '#src/tools/deleteComment/registerDeleteComment'
 import { registerDeletePlaylist } from '#src/tools/deletePlaylist/registerDeletePlaylist'
+import { registerGetChannelInfo } from '#src/tools/getChannelInfo/registerGetChannelInfo'
+import { registerGetMyChannelInfo } from '#src/tools/getMyChannelInfo/registerGetMyChannelInfo'
 import { registerGetVideoInfo } from '#src/tools/getVideoInfo/registerGetVideoInfo'
 import { createTranscriptStore } from '#src/tools/getVideoTranscript/createTranscriptStore'
 import { registerGetVideoTranscript } from '#src/tools/getVideoTranscript/registerGetVideoTranscript'
@@ -16,6 +19,7 @@ import { registerListCommentThreads } from '#src/tools/listCommentThreads/regist
 import { registerListConnectedChannels } from '#src/tools/listConnectedChannels/registerListConnectedChannels'
 import { registerListMyLikedVideos } from '#src/tools/listMyLikedVideos/registerListMyLikedVideos'
 import { registerListMyPlaylists } from '#src/tools/listMyPlaylists/registerListMyPlaylists'
+import { registerListMySubscriptions } from '#src/tools/listMySubscriptions/registerListMySubscriptions'
 import { registerListPlaylistItems } from '#src/tools/listPlaylistItems/registerListPlaylistItems'
 import { registerMovePlaylistItem } from '#src/tools/movePlaylistItem/registerMovePlaylistItem'
 import { registerPostComment } from '#src/tools/postComment/registerPostComment'
@@ -41,6 +45,10 @@ vi.mock('#src/tools/postComment/registerPostComment')
 vi.mock('#src/tools/replyToComment/registerReplyToComment')
 vi.mock('#src/tools/updateComment/registerUpdateComment')
 vi.mock('#src/tools/deleteComment/registerDeleteComment')
+vi.mock('#src/tools/getChannelInfo/registerGetChannelInfo')
+vi.mock('#src/tools/getMyChannelInfo/registerGetMyChannelInfo')
+vi.mock('#src/tools/listMySubscriptions/registerListMySubscriptions')
+vi.mock('#src/tools/checkMySubscriptions/registerCheckMySubscriptions')
 vi.mock('#src/tools/createPlaylist/registerCreatePlaylist')
 vi.mock('#src/tools/deletePlaylist/registerDeletePlaylist')
 vi.mock('#src/tools/getVideoInfo/registerGetVideoInfo')
@@ -82,6 +90,7 @@ describe('registerTools', () => {
     expect(createToolRunner).toHaveBeenCalledExactlyOnceWith()
     for (const register of [
       registerSearchYoutube,
+      registerGetChannelInfo,
       registerGetVideoInfo,
       registerListChannelPlaylists,
     ]) {
@@ -97,6 +106,8 @@ describe('registerTools', () => {
       vi.mocked(registerGetVideoTranscript).mock.invocationCallOrder.map((order) => order + 1),
     )
     for (const register of [
+      registerGetMyChannelInfo,
+      registerListMySubscriptions,
       registerListMyPlaylists,
       registerListMyLikedVideos,
       registerListCommentThreads,
@@ -118,6 +129,12 @@ describe('registerTools', () => {
         runner.runTool,
       )
     }
+    expect(registerCheckMySubscriptions).toHaveBeenCalledExactlyOnceWith(
+      server,
+      youtubeClient,
+      dependencies.getActiveChannelClient,
+      runner.runTool,
+    )
     expect(registerListPlaylistItems).toHaveBeenCalledExactlyOnceWith(
       server,
       youtubeClient,

@@ -2,7 +2,8 @@
 
 [English](../tools.md)
 
-v1.7.0 は，stdio と Streamable HTTP のどちらでも 21 本の Tool を提供します．
+開発版は stdio と Streamable HTTP のどちらでも 25 本の Tool を提供します．
+npm 配布版 v1.7.0 は，表の「開発版」を除く 21 本です．
 サーバーの起動には YouTube Data API の API キー（`YOUTUBE_API_KEY`）が必要です．
 `analyze-video` を使うには，Gemini API キー（`YOUTUBE_MCP_GEMINI_API_KEY`）も必要です．
 Google 連携前でも，すべての Tool が一覧に表示されます．
@@ -30,6 +31,10 @@ Google 連携前でも，すべての Tool が一覧に表示されます．
 | 公開動画の映像と音声について Gemini に質問する（v1.4.0） | `analyze-video`               | 不要（Gemini API キーが必要）                                              |
 | 公開動画・チャンネル・再生リストを検索する（v1.6.0）     | `search-youtube`              | 不要                                                                       |
 | 連携済みチャンネルと使用中の投稿名義を確認する（v1.7.0） | `list-connected-channels`     | 未連携なら空の一覧                                                         |
+| 指定したチャンネルの公開詳細を調べる（開発版）           | `get-channel-info`            | 不要                                                                       |
+| 使用中のチャンネルの詳細を調べる（開発版）               | `get-my-channel-info`         | 読み取り                                                                   |
+| 使用中のチャンネルの登録先を一覧する（開発版）           | `list-my-subscriptions`       | 読み取り                                                                   |
+| 指定した相手への登録状況を確認する（開発版）             | `check-my-subscriptions`      | 読み取り                                                                   |
 | 動画に親コメントを投稿する（v1.7.0）                     | `post-comment`                | 投稿名義の `youtube.force-ssl`                                             |
 | 親コメントに返信する（v1.7.0）                           | `reply-to-comment`            | 投稿名義の `youtube.force-ssl`                                             |
 | 自分の親コメントまたは返信の本文を編集する（v1.7.0）     | `update-comment`              | 投稿名義の `youtube.force-ssl`                                             |
@@ -130,11 +135,12 @@ Google 連携なしで公開動画・チャンネル・再生リストを検索�
 `channelId` は投稿元の ID です．
 たとえば 1 件目の動画の長さを調べるには，`id` の `abcdefghijk` を次の節の `get-video-info` に渡します．
 
-| `type`     | 次にしたいこと       | `id` の渡し先                                                        |
-| ---------- | -------------------- | -------------------------------------------------------------------- |
-| `video`    | 動画の詳細を調べる   | [get-video-info](#get-video-info) の `videos` 配列の各要素の `video` |
-| `channel`  | 公開再生リストを探す | [list-channel-playlists](#list-channel-playlists) の `channel`       |
-| `playlist` | 収録動画を読む       | [list-playlist-items](#list-playlist-items) の `playlist`            |
+| `type`     | 次にしたいこと               | `id` の渡し先                                                        |
+| ---------- | ---------------------------- | -------------------------------------------------------------------- |
+| `video`    | 動画の詳細を調べる           | [get-video-info](#get-video-info) の `videos` 配列の各要素の `video` |
+| `channel`  | 公開詳細を取得する（開発版） | [get-channel-info](#get-channel-info) の `channels` 配列の要素       |
+| `channel`  | 公開再生リストを探す         | [list-channel-playlists](#list-channel-playlists) の `channel`       |
+| `playlist` | 収録動画を読む               | [list-playlist-items](#list-playlist-items) の `playlist`            |
 
 タイトル・説明文・投稿元の ID と名前・公開日時・配信状態が不明な場合は，該当するキーに `null` が入ります．
 空の説明文は `""` のままです．
@@ -520,6 +526,224 @@ ASCII 英数字・`_`・`-` からなる 11 文字の動画 ID または次の H
 閲覧チャンネルを切り替えた場合は，初回の引数から読み直します．
 コメントが無効な対象では `3013`，対象を取得できない場合は `3014` が返ります．
 `3014` の場合は対象の ID と選択チャンネルの閲覧権限を確認します．
+
+## get-channel-info
+
+開発版でチャンネルの公開情報を調べます．
+たとえば [search-youtube](#search-youtube) のチャンネル候補の `id` か，動画の投稿元の `channelId` を `channels` に渡します．
+Google 連携は不要です．
+次の例では原文と翻訳のタイトルを取得し，説明文を省きます．
+
+```json
+{
+  "channels": ["@walk"],
+  "includeLocalizations": true,
+  "descriptionMaxChars": 0
+}
+```
+
+```json
+{
+  "results": [
+    {
+      "input": "@walk",
+      "result": {
+        "channelId": "UCabcdefghijklmnopqrstuv",
+        "channelUrl": "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv",
+        "title": "Walks",
+        "publishedAt": "2012-01-01T00:00:00Z",
+        "country": "JP",
+        "defaultLanguage": "en",
+        "localizations": {
+          "ja": {
+            "title": "散歩"
+          }
+        },
+        "thumbnails": {},
+        "bannerExternalUrl": null,
+        "unsubscribedTrailer": "abcdefghijk",
+        "topicCategories": [],
+        "keywords": null,
+        "statistics": {
+          "subscriberCount": "1200",
+          "hiddenSubscriberCount": false,
+          "videoCount": "8",
+          "viewCount": null
+        },
+        "relatedPlaylists": {
+          "uploads": null
+        },
+        "status": {
+          "privacyStatus": "public",
+          "madeForKids": null
+        }
+      },
+      "error": null
+    }
+  ]
+}
+```
+
+`channels` は 1 件でも配列です．
+チャンネル ID，`@handle`，対応する URL を合わせて 1〜50 件，異なるハンドルは 10 件まで指定できます．
+URL は `https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv` や `https://www.youtube.com/@walk/videos` などです．
+`results` は入力順で，重複も残ります．
+取得できた入力には `result` と `error: null`，失敗した入力には `result: null` とエラー番号・説明を返します．
+
+- `publishedAt` は開設日時，`unsubscribedTrailer` は未登録者向けの紹介動画 ID です．
+  動画の詳細はこの ID で [get-video-info](#get-video-info) に問い合わせます．
+- `statistics` の件数は数字の文字列です．
+  `videoCount` は公開動画数で，非公開の登録者数や取得できない件数は `null` です．
+- `includeLocalizations` を省くと原文だけを取得します．
+  `true` の場合は原文を残し，言語コードごとの訳を `localizations` に追加します．
+  訳がなければ空のオブジェクトになります．
+- 開発版の 4 本とも，`descriptionMaxChars` の既定は説明文ごとに 500 文字です．
+  原文，訳，登録した側，登録先にそれぞれ適用し，短縮した場合だけ `descriptionTruncated` が `true` になります．
+  `-1` は全文，`0` は `description` と `descriptionTruncated` の両方を省きます．
+  `0` 以外で説明文が不明なら，順に `null` と `false` です．
+
+## get-my-channel-info
+
+開発版で，Google 連携から選択した自分のチャンネル 1 件を調べます．
+[list-connected-channels](#list-connected-channels) の `activeChannelId` が対象です．
+入力は `{}` で始められ，`includeLocalizations` と `descriptionMaxChars` は公開詳細と同じ指定です．
+
+結果本体にはチャンネル詳細が直接入り，所有者限定の `ownerOnly` が加わります．
+次は `ownerOnly` の値だけを抜粋した例です．
+
+```json
+{
+  "longUploadsStatus": "allowed",
+  "selfDeclaredMadeForKids": false,
+  "likedVideosPlaylistId": "LL0123456789012345678901"
+}
+```
+
+各項目は長い動画のアップロード可否，所有者が指定した子ども向け設定，高評価動画のリスト ID を表し，不明な値は `null` です．
+同じ ID を公開詳細に渡しても `ownerOnly` は含まれません．
+
+## list-my-subscriptions
+
+開発版で使用中のチャンネルの登録先を 1 ページ取得します．
+初回は `{}` でも呼び出せます．
+`pageSize` は 1〜50 件（既定 50 件）で，`order` は `relevance`（関連度順，既定），
+`alphabetical`（アルファベット順），`activity`（登録先のアクティビティ順）から選びます．
+
+```json
+{
+  "order": "activity",
+  "pageSize": 1,
+  "descriptionMaxChars": 0
+}
+```
+
+```json
+{
+  "activeChannelId": "UC0123456789012345678901",
+  "subscriber": null,
+  "subscriptions": [
+    {
+      "subscriptionId": "subscription-1",
+      "channelId": "UCabcdefghijklmnopqrstuv",
+      "channelUrl": "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv",
+      "channelTitle": "Walks",
+      "thumbnails": {},
+      "subscribedAt": "2023-05-01T00:00:00Z",
+      "totalItemCount": 12,
+      "hasNewContent": true,
+      "activityType": "uploads"
+    }
+  ],
+  "pageInfo": {
+    "totalResults": 2,
+    "resultsPerPage": 1
+  },
+  "exceedsListingLimit": false,
+  "nextCursor": "next-subscription-page"
+}
+```
+
+`activeChannelId` は登録した側，`subscriber` はその表示情報です．
+表示情報がなければ `subscriber` は `null` です．
+各登録の `subscriptionId` は登録そのものを識別します．
+登録先の詳細を調べるときは，`subscriptions` の要素の `channelId` を [get-channel-info](#get-channel-info) に渡します．
+この例での登録日時（`subscribedAt`）は 2023 年，開設は 2012 年です．
+コンテンツ件数の概算（`totalItemCount`）は 12 件，公開動画は 8 本です．
+
+`hasNewContent` は新着ありなら `true`，なしなら `false`，不明なら `null` です．
+`activityType` はすべての公開活動（`all`），アップロードのみ（`uploads`），不明（`null`）を表します．
+`activity` の並び順から，未視聴の動画数や登録日時の前後は分かりません．
+
+続きは `{"cursor":"next-subscription-page"}` のように，直前の `nextCursor` だけを `cursor` に渡します．
+`nextCursor` が `null` ならその順で読める一覧は終わりです．
+同じ順序では最大 1,000 件までで，`exceedsListingLimit` は報告総数（`pageInfo.totalResults`）が 1,000 件を超えたときに `true`，
+上限以内なら `false`，総数不明なら `null` です．
+一覧に見当たらない相手も，次の Tool で直接確認できます．
+
+## check-my-subscriptions
+
+開発版で使用中のチャンネルから指定した相手への登録状況を確認します．
+`channels` の形式と件数上限は [get-channel-info](#get-channel-info) と同じで，一覧の取得やカーソルは不要です．
+
+```json
+{
+  "channels": ["UCabcdefghijklmnopqrstuv", "@travel", "@unknown"],
+  "descriptionMaxChars": 0
+}
+```
+
+```json
+{
+  "activeChannelId": "UC0123456789012345678901",
+  "subscriber": null,
+  "results": [
+    {
+      "input": "UCabcdefghijklmnopqrstuv",
+      "channelId": "UCabcdefghijklmnopqrstuv",
+      "status": "subscribed",
+      "subscription": {
+        "subscriptionId": "subscription-1",
+        "channelId": "UCabcdefghijklmnopqrstuv",
+        "channelUrl": "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv",
+        "channelTitle": "Walks",
+        "thumbnails": {},
+        "subscribedAt": "2023-05-01T00:00:00Z",
+        "totalItemCount": 12,
+        "hasNewContent": true,
+        "activityType": "uploads"
+      },
+      "error": null
+    },
+    {
+      "input": "@travel",
+      "channelId": "UC0123456789012345678902",
+      "status": "notSubscribed",
+      "subscription": null,
+      "error": null
+    },
+    {
+      "input": "@unknown",
+      "channelId": null,
+      "status": "unknown",
+      "subscription": null,
+      "error": {
+        "code": 3235,
+        "message": "Channel not found. Check the channel ID, handle, or URL."
+      }
+    }
+  ]
+}
+```
+
+| `status`        | 判定と読み方                                                                     |
+| --------------- | -------------------------------------------------------------------------------- |
+| `subscribed`    | 登録済み．`subscription` に一覧と同じ形式の登録情報が入る                        |
+| `notSubscribed` | 相手の存在を確認でき，指定照会が正常に完了しても該当する登録がなかった           |
+| `unknown`       | 確認不能．`error` を確認する．相手の ID を特定できなければ `channelId` も `null` |
+
+この例のように正常な照会で相手が見つからなかった場合，`isError` は `false` です．
+通信失敗などで `isError` が `true` でも，一括取得の結果本体があれば，確認済みの入力は利用できます．
+[エラーの読み方と再試行](./errors.md#開発版のチャンネル詳細と登録先) を参照してください．
 
 ## list-connected-channels
 

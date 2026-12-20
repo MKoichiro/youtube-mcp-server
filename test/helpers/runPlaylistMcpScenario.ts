@@ -19,16 +19,23 @@ export const playlistProtocols = {
 } as const
 
 /**
+ * MCP revisions available for an explicit stdio or HTTP connection.
+ *
+ * @inline
+ */
+type ProtocolVersion = typeof playlistProtocols.legacy | typeof playlistProtocols.modern
+
+/**
  * Run a client scenario against the built server and its process-local Google fixture.
  *
- * @param protocol - Stdio or the HTTP protocol version to negotiate.
+ * @param protocol - Stdio with default or explicit version negotiation, or the HTTP protocol version.
  * @param directory - Private temporary directory for credentials and request history.
  * @param exercise - Calls and assertions to run while the client is connected.
  * @param scenario - Additional Google responses needed for the selected tools.
  * @returns The child process diagnostics after disconnecting and stopping the server.
  */
 export const runPlaylistMcpScenario = async (
-  protocol: (typeof playlistProtocols)[keyof typeof playlistProtocols],
+  protocol: 'stdio' | { readonly stdio: ProtocolVersion } | ProtocolVersion,
   directory: string,
   exercise: (client: Client, recordPath: string, requestsPath: string) => Promise<void>,
   scenario?: PlaylistTestScenario,
@@ -36,8 +43,16 @@ export const runPlaylistMcpScenario = async (
   const recordPath = join(directory, 'record.json')
   const requestsPath = join(directory, 'requests.jsonl')
   const identity = { name: 'management-client', version: '1.0.0' }
-  if (protocol === 'stdio') {
-    const client = new Client(identity)
+  if (protocol === 'stdio' || typeof protocol === 'object') {
+    const version = protocol === 'stdio' ? undefined : protocol.stdio
+    const client = new Client(
+      identity,
+      version === undefined
+        ? {}
+        : {
+            versionNegotiation: { mode: version === '2025-11-25' ? 'legacy' : { pin: version } },
+          },
+    )
     const transport = new StdioClientTransport({
       command: process.execPath,
       args: [
@@ -61,6 +76,9 @@ export const runPlaylistMcpScenario = async (
     })
     try {
       await client.connect(transport, requestOptions)
+      if (version !== undefined) {
+        expect(client.getNegotiatedProtocolVersion()).toBe(version)
+      }
       await exercise(client, recordPath, requestsPath)
     } finally {
       try {
@@ -82,6 +100,7 @@ export const runPlaylistMcpScenario = async (
   })
   try {
     await client.connect(new StreamableHTTPClientTransport(await server.endpoint()), requestOptions)
+    expect(client.getNegotiatedProtocolVersion()).toBe(protocol)
     // Inspect all POSTs after negotiation, including tools/list and tools/call.
     await writeFile(requestsPath + '.protocol', '')
     await exercise(client, recordPath, requestsPath)
@@ -90,8 +109,12 @@ export const runPlaylistMcpScenario = async (
   } finally {
     try {
       await client.close()
-      if (scenario === 'movePlaylistItem' || scenario === 'commentWrites') {
-        // Let any pending writes finish before the test inspects the final request history.
+      if (
+        scenario === 'movePlaylistItem' ||
+        scenario === 'commentWrites' ||
+        scenario === 'channelSubscriptions'
+      ) {
+        // Wait for running tools and their cleanup before inspecting the final request history.
         server.child.kill('SIGTERM')
         expect(await server.waitForExit()).toEqual({ code: 143, signal: null })
       }

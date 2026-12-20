@@ -112,6 +112,22 @@ If `channel` is invalid (`2009`) or the handle cannot be resolved (`3235`), chec
 A successful page can have an empty `items` array. If even one result lacks a usable type or matching ID,
 the whole page fails with `3006`. For quota or rate limits, see `3007` and `3011` below.
 
+## Channel details and subscriptions in the development build
+
+[get-channel-info](./tools.md#get-channel-info) and [check-my-subscriptions](./tools.md#check-my-subscriptions)
+preserve successful entries in `results`. Invalid references (`2009`) and normal misses (`3235`) alone leave
+`isError` false. A failed request or API rejection sets it to true, even when a rejection maps to `3235`.
+When a result body is present, check each entry's `error` and correct or retry only the failed inputs.
+A subscription status of `unknown` leaves the relationship unresolved.
+
+| Code | Cause                                                                                 | Recovery                                                                          |
+| ---- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 2016 | More than ten distinct handles after normalization                                    | Split the input into calls with at most 50 entries and ten distinct handles each. |
+| 2017 | Invalid subscription cursor, different active channel, or rejected continuation token | Check the active channel and start over with the first-page settings.             |
+
+Both codes return no result body. The SDK rejects a cursor mixed with other settings before the tool can return `2017`.
+A change during the call (`3210`) or a mismatch with the authorized channel (`3211`) also withholds the private result.
+
 ## YouTube Data API (3001–3014)
 
 The server calls YouTube to fetch video information, read or write comments and playlists.
