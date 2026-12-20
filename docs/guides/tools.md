@@ -2,12 +2,12 @@
 
 [日本語](./ja/tools.md) · [Setup](../../README.md)
 
-The development build provides 25 tools over both stdio and Streamable HTTP.
-The v1.7.0 npm release provides 21 tools and excludes the four marked “development”.
+Version 1.8.0 provides 25 tools over both stdio and Streamable HTTP.
 The server needs a YouTube Data API key (`YOUTUBE_API_KEY`).
 `analyze-video` also needs a Gemini API key (`YOUTUBE_MCP_GEMINI_API_KEY`).
 Clients can list every tool before connecting a Google account.
-A read-only grant still lets you read playlists. To read or write comments or change playlists,
+A read-only grant lets you read your active channel’s details, subscriptions, and playlists.
+To read or write comments or change playlists,
 the active channel needs read and write access (`youtube.force-ssl`). An existing valid grant works.
 See [Google connection instructions](./connections.md).
 
@@ -30,10 +30,10 @@ See [Google connection instructions](./connections.md).
 | Ask Gemini about what a public video shows or sounds like (v1.4.0)   | `analyze-video`               | None (needs a Gemini API key)                                                                           |
 | Search public videos, channels, and playlists (v1.6.0)               | `search-youtube`              | None                                                                                                    |
 | Check linked channels and the active posting identity (v1.7.0)       | `list-connected-channels`     | Empty list before linking                                                                               |
-| Compare public channel details (development)                         | `get-channel-info`            | No login                                                                                                |
-| Inspect the active channel (development)                             | `get-my-channel-info`         | Read                                                                                                    |
-| List subscriptions (development)                                     | `list-my-subscriptions`       | Read                                                                                                    |
-| Check subscriptions to specific channels (development)               | `check-my-subscriptions`      | Read                                                                                                    |
+| Compare public channel details (v1.8.0)                              | `get-channel-info`            | No login                                                                                                |
+| Inspect the active channel (v1.8.0)                                  | `get-my-channel-info`         | Read                                                                                                    |
+| List subscriptions (v1.8.0)                                          | `list-my-subscriptions`       | Read                                                                                                    |
+| Check subscriptions to specific channels (v1.8.0)                    | `check-my-subscriptions`      | Read                                                                                                    |
 | Post a top-level comment on a video (v1.7.0)                         | `post-comment`                | `youtube.force-ssl` for the posting channel                                                             |
 | Reply to a top-level comment (v1.7.0)                                | `reply-to-comment`            | `youtube.force-ssl` for the posting channel                                                             |
 | Edit your own comment or reply (v1.7.0)                              | `update-comment`              | `youtube.force-ssl` for the posting channel                                                             |
@@ -132,12 +132,12 @@ Each result has a resource type (`type`), its own ID (`id`), and a link to open 
 The `channelId` identifies the publisher. For example, to check the duration of the first video, pass its `id`,
 `abcdefghijk`, to `get-video-info` as shown in the next section.
 
-| `type`     | Task                            | Where to pass `id`                                                              |
-| ---------- | ------------------------------- | ------------------------------------------------------------------------------- |
-| `video`    | Look up video details           | `video` in an entry of the `videos` array for [get-video-info](#get-video-info) |
-| `channel`  | Inspect a channel (development) | An entry in `channels` for [get-channel-info](#get-channel-info)                |
-| `channel`  | Find public playlists           | `channel` for [list-channel-playlists](#list-channel-playlists)                 |
-| `playlist` | Read playlist entries           | `playlist` for [list-playlist-items](#list-playlist-items)                      |
+| `type`     | Task                  | Where to pass `id`                                                              |
+| ---------- | --------------------- | ------------------------------------------------------------------------------- |
+| `video`    | Look up video details | `video` in an entry of the `videos` array for [get-video-info](#get-video-info) |
+| `channel`  | Inspect a channel     | An entry in `channels` for [get-channel-info](#get-channel-info)                |
+| `channel`  | Find public playlists | `channel` for [list-channel-playlists](#list-channel-playlists)                 |
+| `playlist` | Read playlist entries | `playlist` for [list-playlist-items](#list-playlist-items)                      |
 
 The title, description, publisher ID and name, publication time, and broadcast status are `null` when unknown.
 An empty description stays `""`. Each size in `thumbnails` has an image URL, width, and height.
@@ -535,7 +535,7 @@ and the selected channel’s access.
 
 ## get-channel-info
 
-In the development build, compare public channels without linking a Google account.
+Compare public channels without linking a Google account.
 Pass a channel result's `id` from [search-youtube](#search-youtube) or a video's publisher `channelId` in `channels`.
 This example requests original and translated titles and omits descriptions.
 
@@ -600,14 +600,15 @@ The `results` array preserves input order and duplicates. Each entry contains th
   public subscriber count are `null`.
 - Omit `includeLocalizations` for original text only. Set it to `true` to keep the original and add
   `localizations` keyed by language. This object is empty when no translations are available.
-- All four development tools use `descriptionMaxChars` (default 500) separately for each original, translation,
-  subscriber and destination description. `descriptionTruncated` is true only when text was shortened.
+- The four channel and subscription tools apply `descriptionMaxChars` (default 500) to each description
+  separately, including translations, the subscriber’s description, and the destination channel’s description.
+  `descriptionTruncated` is true only when text was shortened.
   Use `-1` for full text or `0` to omit both `description` and `descriptionTruncated`.
   With a nonzero limit, missing text yields `null` and `false`, respectively.
 
 ## get-my-channel-info
 
-In the development build, inspect the one linked channel selected in this environment.
+Inspect the one linked channel selected in this environment.
 Check `activeChannelId` in [list-connected-channels](#list-connected-channels) first.
 Start with `{}` or use the same `includeLocalizations` and `descriptionMaxChars` settings as for public details.
 
@@ -626,7 +627,7 @@ Unknown values are `null`. Public details for the same channel omit `ownerOnly`.
 
 ## list-my-subscriptions
 
-In the development build, read one page of the active channel's subscriptions.
+Read one page of the active channel's subscriptions.
 The first call can use `{}`. Set `pageSize` to 1–50 (default 50) and choose an `order` of `relevance` (default),
 `alphabetical` or `activity` (activity on the subscribed channels).
 
@@ -681,7 +682,7 @@ and `null` for an unknown total. You can check a channel directly even if it nev
 
 ## check-my-subscriptions
 
-In the development build, check whether the active channel subscribes to specific channels.
+Check whether the active channel subscribes to specific channels.
 The `channels` format and limits match [get-channel-info](#get-channel-info). No prior listing or cursor is required.
 
 ```json
@@ -742,7 +743,7 @@ The `channels` format and limits match [get-channel-info](#get-channel-info). No
 
 A completed lookup with no matching channel, as in this example, leaves `isError` false.
 A request failure can set `isError` to true and still preserve verified entries in a batch.
-See [error handling and retries](./errors.md#channel-details-and-subscriptions-in-the-development-build).
+See [error handling and retries](./errors.md#channel-details-and-subscriptions).
 
 ## list-connected-channels
 

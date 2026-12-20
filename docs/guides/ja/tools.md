@@ -2,12 +2,11 @@
 
 [English](../tools.md)
 
-開発版は stdio と Streamable HTTP のどちらでも 25 本の Tool を提供します．
-npm 配布版 v1.7.0 は，表の「開発版」を除く 21 本です．
+v1.8.0 では，stdio と Streamable HTTP のどちらでも 25 本の Tool を利用できます．
 サーバーの起動には YouTube Data API の API キー（`YOUTUBE_API_KEY`）が必要です．
 `analyze-video` を使うには，Gemini API キー（`YOUTUBE_MCP_GEMINI_API_KEY`）も必要です．
 Google 連携前でも，すべての Tool が一覧に表示されます．
-読み取り専用の連携でも，引き続き再生リストを読めます．
+読み取り専用の連携でも，使用中のチャンネルの詳細や登録先，再生リストを取得できます．
 コメントの取得・書き込みと再生リストの変更には，使用中のチャンネルの読み書き権限（`youtube.force-ssl`）が必要です．
 すでに同じ権限が有効なら，その連携を引き続き使えます．
 [導入手順](../../../README.ja.md)・[Google との連携手順](./connections.md)
@@ -31,10 +30,10 @@ Google 連携前でも，すべての Tool が一覧に表示されます．
 | 公開動画の映像と音声について Gemini に質問する（v1.4.0） | `analyze-video`               | 不要（Gemini API キーが必要）                                              |
 | 公開動画・チャンネル・再生リストを検索する（v1.6.0）     | `search-youtube`              | 不要                                                                       |
 | 連携済みチャンネルと使用中の投稿名義を確認する（v1.7.0） | `list-connected-channels`     | 未連携なら空の一覧                                                         |
-| 指定したチャンネルの公開詳細を調べる（開発版）           | `get-channel-info`            | 不要                                                                       |
-| 使用中のチャンネルの詳細を調べる（開発版）               | `get-my-channel-info`         | 読み取り                                                                   |
-| 使用中のチャンネルの登録先を一覧する（開発版）           | `list-my-subscriptions`       | 読み取り                                                                   |
-| 指定した相手への登録状況を確認する（開発版）             | `check-my-subscriptions`      | 読み取り                                                                   |
+| 指定したチャンネルの公開詳細を調べる（v1.8.0）           | `get-channel-info`            | 不要                                                                       |
+| 使用中のチャンネルの詳細を調べる（v1.8.0）               | `get-my-channel-info`         | 読み取り                                                                   |
+| 使用中のチャンネルの登録先を一覧する（v1.8.0）           | `list-my-subscriptions`       | 読み取り                                                                   |
+| 指定した相手への登録状況を確認する（v1.8.0）             | `check-my-subscriptions`      | 読み取り                                                                   |
 | 動画に親コメントを投稿する（v1.7.0）                     | `post-comment`                | 投稿名義の `youtube.force-ssl`                                             |
 | 親コメントに返信する（v1.7.0）                           | `reply-to-comment`            | 投稿名義の `youtube.force-ssl`                                             |
 | 自分の親コメントまたは返信の本文を編集する（v1.7.0）     | `update-comment`              | 投稿名義の `youtube.force-ssl`                                             |
@@ -135,12 +134,12 @@ Google 連携なしで公開動画・チャンネル・再生リストを検索�
 `channelId` は投稿元の ID です．
 たとえば 1 件目の動画の長さを調べるには，`id` の `abcdefghijk` を次の節の `get-video-info` に渡します．
 
-| `type`     | 次にしたいこと               | `id` の渡し先                                                        |
-| ---------- | ---------------------------- | -------------------------------------------------------------------- |
-| `video`    | 動画の詳細を調べる           | [get-video-info](#get-video-info) の `videos` 配列の各要素の `video` |
-| `channel`  | 公開詳細を取得する（開発版） | [get-channel-info](#get-channel-info) の `channels` 配列の要素       |
-| `channel`  | 公開再生リストを探す         | [list-channel-playlists](#list-channel-playlists) の `channel`       |
-| `playlist` | 収録動画を読む               | [list-playlist-items](#list-playlist-items) の `playlist`            |
+| `type`     | 次にしたいこと       | `id` の渡し先                                                        |
+| ---------- | -------------------- | -------------------------------------------------------------------- |
+| `video`    | 動画の詳細を調べる   | [get-video-info](#get-video-info) の `videos` 配列の各要素の `video` |
+| `channel`  | 公開詳細を取得する   | [get-channel-info](#get-channel-info) の `channels` 配列の要素       |
+| `channel`  | 公開再生リストを探す | [list-channel-playlists](#list-channel-playlists) の `channel`       |
+| `playlist` | 収録動画を読む       | [list-playlist-items](#list-playlist-items) の `playlist`            |
 
 タイトル・説明文・投稿元の ID と名前・公開日時・配信状態が不明な場合は，該当するキーに `null` が入ります．
 空の説明文は `""` のままです．
@@ -529,7 +528,7 @@ ASCII 英数字・`_`・`-` からなる 11 文字の動画 ID または次の H
 
 ## get-channel-info
 
-開発版でチャンネルの公開情報を調べます．
+指定したチャンネルの公開情報を調べます．
 たとえば [search-youtube](#search-youtube) のチャンネル候補の `id` か，動画の投稿元の `channelId` を `channels` に渡します．
 Google 連携は不要です．
 次の例では原文と翻訳のタイトルを取得し，説明文を省きます．
@@ -597,14 +596,14 @@ URL は `https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv` や `https://
 - `includeLocalizations` を省くと原文だけを取得します．
   `true` の場合は原文を残し，言語コードごとの訳を `localizations` に追加します．
   訳がなければ空のオブジェクトになります．
-- 開発版の 4 本とも，`descriptionMaxChars` の既定は説明文ごとに 500 文字です．
+- チャンネル詳細と登録先を調べる 4 本の Tool では，`descriptionMaxChars` の既定は説明文ごとに 500 文字です．
   原文，訳，登録した側，登録先にそれぞれ適用し，短縮した場合だけ `descriptionTruncated` が `true` になります．
   `-1` は全文，`0` は `description` と `descriptionTruncated` の両方を省きます．
   `0` 以外で説明文が不明なら，順に `null` と `false` です．
 
 ## get-my-channel-info
 
-開発版で，Google 連携から選択した自分のチャンネル 1 件を調べます．
+Google 連携で選択した自分のチャンネル 1 件を調べます．
 [list-connected-channels](#list-connected-channels) の `activeChannelId` が対象です．
 入力は `{}` で始められ，`includeLocalizations` と `descriptionMaxChars` は公開詳細と同じ指定です．
 
@@ -624,7 +623,7 @@ URL は `https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv` や `https://
 
 ## list-my-subscriptions
 
-開発版で使用中のチャンネルの登録先を 1 ページ取得します．
+使用中のチャンネルの登録先を 1 ページ取得します．
 初回は `{}` でも呼び出せます．
 `pageSize` は 1〜50 件（既定 50 件）で，`order` は `relevance`（関連度順，既定），
 `alphabetical`（アルファベット順），`activity`（登録先のアクティビティ順）から選びます．
@@ -682,7 +681,7 @@ URL は `https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv` や `https://
 
 ## check-my-subscriptions
 
-開発版で使用中のチャンネルから指定した相手への登録状況を確認します．
+使用中のチャンネルから指定した相手への登録状況を確認します．
 `channels` の形式と件数上限は [get-channel-info](#get-channel-info) と同じで，一覧の取得やカーソルは不要です．
 
 ```json
@@ -743,7 +742,7 @@ URL は `https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv` や `https://
 
 この例のように正常な照会で相手が見つからなかった場合，`isError` は `false` です．
 通信失敗などで `isError` が `true` でも，一括取得の結果本体があれば，確認済みの入力は利用できます．
-[エラーの読み方と再試行](./errors.md#開発版のチャンネル詳細と登録先) を参照してください．
+[エラーの読み方と再試行](./errors.md#チャンネル詳細と登録先) を参照してください．
 
 ## list-connected-channels
 

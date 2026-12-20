@@ -2,11 +2,13 @@
 
 [English](../connections.md)
 
-以下の `npx` コマンドで，npm 配布版の v1.7.0 を起動できます．
+以下の `npx` コマンドで，npm 配布版の v1.8.0 を起動できます．
 各 Tool の引数と出力は [Tool リファレンス](./tools.md) を参照してください．
-以前の版を使う場合は，該当する版の接続ガイド（[v1.6.0][connections-v16]，[v1.4.0][connections-v14]，[v1.3.0][connections-v13]，
-[v1.2.0][connections-v12]，[v1.1.0][connections-v11]，[v1.0.0][connections-v10]）を参照してください．
+以前の版を使う場合は，該当する版の接続ガイド（[v1.7.0][connections-v17]，[v1.6.0][connections-v16]，
+[v1.4.0][connections-v14]，[v1.3.0][connections-v13]，[v1.2.0][connections-v12]，
+[v1.1.0][connections-v11]，[v1.0.0][connections-v10]）を参照してください．
 
+[connections-v17]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.7.0/docs/guides/ja/connections.md
 [connections-v16]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.6.0/docs/guides/ja/connections.md
 [connections-v14]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.4.0/docs/guides/ja/connections.md
 [connections-v13]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/guides/ja/connections.md
@@ -37,9 +39,9 @@ Windows でサーバーを起動するなら Windows の Node.js と npm を，W
 | 本人のリストの作成・動画追加                                           | `create-playlist`，`add-videos-to-playlist`                            | 使用中のチャンネルの読み書き権限                                                    |
 | 選択中のチャンネルが作成したリストの編集・削除，指定した収録項目の削除 | `update-playlist`，`delete-playlist`，`remove-videos-from-playlist`    | 所有チャンネルの読み書き権限                                                        |
 | 公開された親コメントと返信の取得                                       | `list-comment-threads`，`list-comment-replies`                         | 公開動画の場合も，閲覧に使うチャンネルの `youtube.force-ssl`                        |
-| チャンネルの公開詳細（開発版）                                         | `get-channel-info`                                                     | 不要．サーバーの API キーを使う                                                     |
-| 使用中のチャンネルの詳細と登録先一覧（開発版）                         | `get-my-channel-info`，`list-my-subscriptions`                         | 使用中のチャンネルの読み取り権限                                                    |
-| 相手を指定した登録確認（開発版）                                       | `check-my-subscriptions`                                               | 使用中のチャンネルの読み取り権限．ハンドルの解決と相手の存在確認には API キーも使う |
+| チャンネルの公開詳細                                                   | `get-channel-info`                                                     | 不要．サーバーの API キーを使う                                                     |
+| 使用中のチャンネルの詳細と登録先一覧                                   | `get-my-channel-info`，`list-my-subscriptions`                         | 使用中のチャンネルの読み取り権限                                                    |
+| 相手を指定した登録確認                                                 | `check-my-subscriptions`                                               | 使用中のチャンネルの読み取り権限．ハンドルの解決と相手の存在確認には API キーも使う |
 | 連携済みの名義を確認する                                               | `list-connected-channels`                                              | 保管庫から ID を読み，公開名には API キーを使う．未連携なら空の一覧                 |
 | 投稿・返信・本人の投稿の編集と削除                                     | `post-comment`，`reply-to-comment`，`update-comment`，`delete-comment` | 投稿名義の `youtube.force-ssl`                                                      |
 | 自分が所有する手動順のリスト内で 1 件の収録項目を移動                  | `move-playlist-item`                                                   | 所有チャンネルの `youtube.force-ssl`                                                |
@@ -53,17 +55,17 @@ Google 連携には，デスクトップアプリ用の OAuth クライアント
 Windows と WSL2 の保管庫は別です．
 両方で Google 連携が必要な操作を使う場合は，それぞれの環境で連携します．
 
-### 開発版で自分の登録先を調べる
+### 自分の登録先を調べる
 
-[開発版のビルド手順](../../../README.ja.md#開発) に従い，ビルドしたサーバーを接続先に指定します．
-下の `npx` の例は配布版を起動するため，開発版の 4 本は表示されません．
-既存の読み取り権限で利用でき，専用の環境変数は不要です．
+使用中のチャンネルに有効な読み取り権限があれば，詳細の取得，登録先の一覧，登録状況の確認にそのまま使えます．
+追加の環境変数は不要です．
 
 1. [list-connected-channels](./tools.md#list-connected-channels) で連携済みの自分の名義と `activeChannelId` を確認します．
 2. 必要ならサーバーと同じ環境で `auth use` を実行し，登録した側のチャンネルを選びます．
 3. [list-my-subscriptions](./tools.md#list-my-subscriptions) でその名義の登録先を取得します．
    名義を切り替えたら，前の名義の `cursor` を使わず先頭から取得します．
 
+特定の相手への登録状況だけを調べる場合は，手順 3 の代わりに [check-my-subscriptions](./tools.md#check-my-subscriptions) を使います．
 未連携時は自分の詳細・登録先一覧・登録確認が `3201` で失敗します．
 連携後に登録先が 0 件のときは，登録先一覧が成功し，`subscriptions` が空配列になります．
 
@@ -74,18 +76,18 @@ stdio は，MCP クライアントがサーバーを子プロセスとして起�
 
 | サーバーを起動する環境 | コマンド  | 引数（左から順に指定）                                                |
 | ---------------------- | --------- | --------------------------------------------------------------------- |
-| Windows                | `cmd.exe` | `/d`，`/c`，`npx.cmd`，`-y`，`@bird-at-nemo/youtube-mcp-server@1.7.0` |
-| WSL2（Ubuntu）         | `npx`     | `-y`，`@bird-at-nemo/youtube-mcp-server@1.7.0`                        |
+| Windows                | `cmd.exe` | `/d`，`/c`，`npx.cmd`，`-y`，`@bird-at-nemo/youtube-mcp-server@1.8.0` |
+| WSL2（Ubuntu）         | `npx`     | `-y`，`@bird-at-nemo/youtube-mcp-server@1.8.0`                        |
 
 Windows の `/d` はコマンドプロンプトの自動実行設定を無効にし，`/c` は `npx.cmd` を実行して終了します．
 クライアントのサーバー用環境変数に `YOUTUBE_API_KEY` を設定し，接続します．
-Google 連携前でも，stdio と Streamable HTTP のどちらでも npm 配布版 v1.7.0 では 21 本，開発版では 25 本が表示されます．
+v1.8.0 では，Google 連携前でも stdio と Streamable HTTP の両方で 25 本の Tool が表示されます．
 HTTP のどちらのセッション方式でも使える Tool は同じです．
 Google 連携の状態に応じて，実行できる操作が決まります．
 
-旧版から更新するには，起動引数のパッケージ指定を `@bird-at-nemo/youtube-mcp-server@1.7.0` に変更します．
+旧版から更新するには，起動引数のパッケージ指定を `@bird-at-nemo/youtube-mcp-server@1.8.0` に変更します．
 設定を保存して，クライアントからサーバーを再起動してください．
-[search-youtube](./tools.md#search-youtube) を使うために `auth login` を実行する必要はありません．
+[search-youtube](./tools.md#search-youtube) と [get-channel-info](./tools.md#get-channel-info) は Google 連携前でも使えます．
 
 まず `get-video-info` に次の引数を渡します．
 公開動画の `result.title` が返れば，サーバーの起動に加えて YouTube API への接続も確認できます．
@@ -104,14 +106,14 @@ Windows の PowerShell で起動する場合は，次を実行します．
 
 ```powershell
 $env:YOUTUBE_API_KEY = 'replace_with_your_api_key'
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.7.0' --transport http
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.8.0' --transport http
 ```
 
 WSL2 の Bash で起動する場合は，次を実行します．
 
 ```bash
 export YOUTUBE_API_KEY='replace_with_your_api_key'
-npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0' --transport http
+npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0' --transport http
 ```
 
 `--transport http` が HTTP を選ぶ指定です．
@@ -169,13 +171,13 @@ Google での同意は，選んだチャンネルの権限でサーバーが You
 Windows の PowerShell では，保存した設定 JSON のパスを次のように指定します．
 
 ```powershell
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.7.0' auth login --client-file 'C:\path\to\desktop-client.json'
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.8.0' auth login --client-file 'C:\path\to\desktop-client.json'
 ```
 
 WSL2 の Bash では，WSL2 から読めるパスを指定します．
 
 ```bash
-npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0' auth login --client-file '/path/to/desktop-client.json'
+npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0' auth login --client-file '/path/to/desktop-client.json'
 ```
 
 端末に表示された URL を同じ PC のブラウザーで開き，登録したいチャンネルを選んで YouTube の読み書き権限（`youtube.force-ssl`）に同意します．
@@ -187,14 +189,14 @@ WSL2 から始めた場合も Windows のブラウザーを使えます．
 ## 既存のチャンネル登録を使う
 
 以前に付与した `youtube.force-ssl` が有効なら，同じ OS ユーザーと保管庫でその連携を引き続き使えます．
-v1.7.0 では，その権限でコメントの取得・投稿・返信，自分の投稿の編集・削除，自分の再生リストの変更ができます．
+v1.8.0 では，その権限でコメントの取得・投稿・返信，自分の投稿の編集・削除，自分の再生リストの変更ができます．
 v1.0.0 の読み取り専用連携を使っていて，コメントの取得・書き込みや再生リストの変更が必要な場合は，次の手順で再連携します．
 
 1. 既存のチャンネル登録はそのまま使います．
-   読み取り専用の認可が有効な間は，所有リスト，高評価動画，非公開リストの収録項目を読めます．
+   読み取り専用の認可が有効な間は，使用中のチャンネルの詳細や登録先，所有リスト，高評価動画，非公開リストの収録項目を読めます．
    その認可でコメントを取得すると `3236`，コメントや再生リストに書き込むと `3233` が返ります．
    どちらも YouTube へ要求を送る前に権限を確認します．
-2. サーバーと同じ環境で `npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0' auth login` を実行します．
+2. サーバーと同じ環境で `npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0' auth login` を実行します．
    Windows の PowerShell では `npx` を `npx.cmd` に置き換えます．
    保存済みのクライアント設定を使って同意画面が開きます．
    ブラウザーで **以前と同じ YouTube チャンネル** を選び，読み書きに同意し，端末に表示されたチャンネル ID を確認します．
@@ -205,8 +207,8 @@ v1.0.0 の読み取り専用連携を使っていて，コメントの取得・�
 
 ## チャンネルを追加する・切り替える・一括解除する
 
-サーバーと同じ環境の端末で，`npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0'` の後ろに目的に合う引数を付けます．
-たとえば，使用中のチャンネルを切り替えるには `npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0' auth use` を実行します．
+サーバーと同じ環境の端末で，`npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0'` の後ろに目的に合う引数を付けます．
+たとえば，使用中のチャンネルを切り替えるには `npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0' auth use` を実行します．
 Windows の PowerShell では `npx.cmd` を使います．
 
 | やりたいこと                 | 引数          | 操作後の状態                                                                                                                          |

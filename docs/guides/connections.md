@@ -2,11 +2,13 @@
 
 [日本語](./ja/connections.md)
 
-The `npx` commands below run the v1.7.0 npm package.
+The `npx` commands below run the v1.8.0 npm package.
 See the [tool reference](./tools.md) for each tool's inputs and results.
-For earlier releases, see the connection guide for [v1.6.0][connections-v16], [v1.4.0][connections-v14],
-[v1.3.0][connections-v13], [v1.2.0][connections-v12], [v1.1.0][connections-v11], or [v1.0.0][connections-v10].
+For earlier releases, see the connection guide for [v1.7.0][connections-v17], [v1.6.0][connections-v16],
+[v1.4.0][connections-v14], [v1.3.0][connections-v13], [v1.2.0][connections-v12], [v1.1.0][connections-v11],
+or [v1.0.0][connections-v10].
 
+[connections-v17]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.7.0/docs/guides/connections.md
 [connections-v16]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.6.0/docs/guides/connections.md
 [connections-v14]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.4.0/docs/guides/connections.md
 [connections-v13]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.3.0/docs/guides/connections.md
@@ -39,9 +41,9 @@ for the first download.
 | Create a playlist or add videos to one of your playlists                                    | `create-playlist`, `add-videos-to-playlist`                            | Read and write access for the active channel                                           |
 | Edit or delete a playlist created by the active channel, or remove selected entries from it | `update-playlist`, `delete-playlist`, `remove-videos-from-playlist`    | Read and write access for the owning channel                                           |
 | Read published top-level comments or replies                                                | `list-comment-threads`, `list-comment-replies`                         | `youtube.force-ssl` for the active viewing channel, including for public videos        |
-| Public channel details (development)                                                        | `get-channel-info`                                                     | No login. Uses the server API key.                                                     |
-| Active channel details and subscriptions (development)                                      | `get-my-channel-info`, `list-my-subscriptions`                         | Read access for the active channel                                                     |
-| Targeted subscription checks (development)                                                  | `check-my-subscriptions`                                               | Read access for the active channel. Handle and existence lookups also use the API key. |
+| Public channel details                                                                      | `get-channel-info`                                                     | No login. Uses the server API key.                                                     |
+| Active channel details and subscriptions                                                    | `get-my-channel-info`, `list-my-subscriptions`                         | Read access for the active channel                                                     |
+| Targeted subscription checks                                                                | `check-my-subscriptions`                                               | Read access for the active channel. Handle and existence lookups also use the API key. |
 | Check linked identities                                                                     | `list-connected-channels`                                              | IDs from the local store and public titles via API key. Empty before linking.          |
 | Post, reply, edit or delete your own comments                                               | `post-comment`, `reply-to-comment`, `update-comment`, `delete-comment` | `youtube.force-ssl` for the posting channel                                            |
 | Move one entry within your manually ordered playlist                                        | `move-playlist-item`                                                   | `youtube.force-ssl` for the owning channel                                             |
@@ -55,17 +57,17 @@ Google login needs a desktop OAuth client configuration JSON file, a browser for
 for the OS user that runs the server. Windows and WSL2 have separate credential stores.
 If you use channel-authorized tools in both environments, run Google login in each.
 
-### Read subscriptions in the development build
+### Check your subscriptions
 
-Follow the [build instructions](../../README.md#development) and connect your client to the built server.
-The `npx` examples below start the released package, which lacks the four development tools.
-An existing read grant is sufficient. No additional environment variable is required.
+An existing read grant for the active channel lets you inspect its details, list its subscriptions,
+and check individual subscriptions. No additional environment variable is required.
 
 1. Use [list-connected-channels](./tools.md#list-connected-channels) to find your linked identities and `activeChannelId`.
 2. To change the subscriber, run `auth use` in the server environment and select the intended channel.
 3. Call [list-my-subscriptions](./tools.md#list-my-subscriptions) to read its subscriptions.
    After switching, start at the first page and discard the previous channel's cursor.
 
+To check specific channels, use [check-my-subscriptions](./tools.md#check-my-subscriptions) in place of step 3.
 Before linking Google, the three tools that read your channel return `3201`.
 A linked channel with no subscriptions returns a successful page with an empty `subscriptions` array.
 
@@ -76,17 +78,17 @@ In the client's local MCP server settings, enter the command for your environmen
 
 | Server environment | Command   | Arguments in order                                                    |
 | ------------------ | --------- | --------------------------------------------------------------------- |
-| Windows            | `cmd.exe` | `/d`, `/c`, `npx.cmd`, `-y`, `@bird-at-nemo/youtube-mcp-server@1.7.0` |
-| WSL2 (Ubuntu)      | `npx`     | `-y`, `@bird-at-nemo/youtube-mcp-server@1.7.0`                        |
+| Windows            | `cmd.exe` | `/d`, `/c`, `npx.cmd`, `-y`, `@bird-at-nemo/youtube-mcp-server@1.8.0` |
+| WSL2 (Ubuntu)      | `npx`     | `-y`, `@bird-at-nemo/youtube-mcp-server@1.8.0`                        |
 
 On Windows, `/d` skips Command Prompt's AutoRun commands and `/c` runs `npx.cmd` and exits.
 Set `YOUTUBE_API_KEY` in the client's environment variables for the server, then connect.
-Before Google login, both stdio and Streamable HTTP list 21 tools in the v1.7.0 npm release and 25 in the development build.
+In v1.8.0, both stdio and Streamable HTTP list all 25 tools before you link a Google account.
 Both HTTP session modes expose the same tools. Login determines which calls the server can complete.
 
-If your client still starts an older version, change the package argument to `@bird-at-nemo/youtube-mcp-server@1.7.0`
-and restart the server from the client. You can use [search-youtube](./tools.md#search-youtube) without running
-`auth login`.
+If your client still starts an older version, change the package argument to `@bird-at-nemo/youtube-mcp-server@1.8.0`
+and restart the server from the client. You can use [search-youtube](./tools.md#search-youtube)
+and [get-channel-info](./tools.md#get-channel-info) without running `auth login`.
 
 Call `get-video-info` with the following input.
 If the returned array contains the public video's title in the first item's `result.title`,
@@ -106,14 +108,14 @@ On Windows, run the following in PowerShell.
 
 ```powershell
 $env:YOUTUBE_API_KEY = 'replace_with_your_api_key'
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.7.0' --transport http
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.8.0' --transport http
 ```
 
 In WSL2, run the following in Bash.
 
 ```bash
 export YOUTUBE_API_KEY='replace_with_your_api_key'
-npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0' --transport http
+npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0' --transport http
 ```
 
 The `--transport http` option selects HTTP.
@@ -170,13 +172,13 @@ Google consent authorizes the server to access YouTube on behalf of the selected
 In Windows PowerShell, supply the path to the saved JSON file.
 
 ```powershell
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.7.0' auth login --client-file 'C:\path\to\desktop-client.json'
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.8.0' auth login --client-file 'C:\path\to\desktop-client.json'
 ```
 
 In WSL2 Bash, supply a path readable from WSL2.
 
 ```bash
-npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0' auth login --client-file '/path/to/desktop-client.json'
+npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0' auth login --client-file '/path/to/desktop-client.json'
 ```
 
 Open the URL printed in the terminal in a browser on the same PC.
@@ -188,14 +190,15 @@ From your connected MCP client, call `list-my-playlists` with `{}` to see the pl
 
 ## Use an existing channel registration
 
-If you use the same OS account and credential store, v1.7.0 can reuse an existing valid `youtube.force-ssl` grant
+If you use the same OS account and credential store, v1.8.0 can reuse an existing valid `youtube.force-ssl` grant
 to read and write comments and manage playlists.
 If your channel has only the v1.0.0 read-only grant, follow these steps to read or write comments or change a playlist.
 
-1. Keep the existing channel registration. While its read-only grant is valid, it can still read your playlists,
-   liked videos, and private playlist items. With only that grant, reading comments returns `3236`.
+1. Keep the existing channel registration. While its read-only grant is valid, you can still read your active
+   channel’s details, subscriptions, playlists, liked videos, and private playlist items.
+   With only that grant, reading comments returns `3236`.
    Writing a comment or changing a playlist returns `3233`. The server checks the grant before contacting YouTube.
-2. Run `npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0' auth login` in the server environment.
+2. Run `npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0' auth login` in the server environment.
    In Windows PowerShell, use `npx.cmd` in place of `npx`.
    The command reuses your saved desktop client configuration. Select the **same YouTube channel** in the browser,
    approve read and write access, and check the channel ID printed by the command.
@@ -206,8 +209,8 @@ If your channel has only the v1.0.0 read-only grant, follow these steps to read 
 
 ## Add a channel, switch channels, or disconnect all channels
 
-In the server environment, append the arguments for your task to `npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0'`.
-For example, run `npx -y '@bird-at-nemo/youtube-mcp-server@1.7.0' auth use` to switch the active channel.
+In the server environment, append the arguments for your task to `npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0'`.
+For example, run `npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0' auth use` to switch the active channel.
 Use `npx.cmd` in Windows PowerShell.
 
 | Task                                        | Arguments     | What happens                                                                                                                                                               |
