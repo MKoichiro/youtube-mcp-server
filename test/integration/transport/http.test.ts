@@ -33,6 +33,7 @@ import { publishedNames } from '#test/fixtures/publishedTools'
 import { YTF } from '#test/fixtures/youtube'
 import { createYoutubeHttpServer, type YoutubeHttpServer } from '#test/fixtures/youtubeHttpServer'
 import { respondWithYoutubeVideo } from '#test/fixtures/youtubeVideoHttpServer'
+import { expectChannelTools } from '#test/helpers/expectChannelTools'
 import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
 
 const cases = httpTransportSuite.cases
@@ -224,6 +225,7 @@ describe('HTTP transport', () => {
         required: ['videoId', 'language', 'subtitleType', 'segments', 'nextCursor'],
       },
     })
+    expectChannelTools(tools)
     expect(tools.find((tool) => tool.name === 'search-youtube')).toMatchObject({
       annotations: { readOnlyHint: true },
       inputSchema: {

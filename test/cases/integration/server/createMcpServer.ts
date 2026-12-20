@@ -7,11 +7,11 @@ export const createMcpServerSuite = {
     publishedTools: {
       id: 'integration.createMcpServer.publishedTools',
       title:
-        'publishes server information and all 21 registered tools without reading authorization, requesting YouTube or calling Gemini',
+        'publishes server information and all 25 registered tools without reading authorization, requesting YouTube or calling Gemini',
       condition:
         'A factory-created server with a stub video analyzer connects to a real MCP client through an in-memory transport, and the client lists tools.',
       expectedResult:
-        'The client sees the configured server information, 11 read-only and 10 write tools, including six destructive tools. Their input and output schemas cover public search, video analysis, public channel playlists, regular and filtered playlist items, connected channels, parent comments and replies, comment writes and status-specific playlist management results including moves. Listing tools starts no authorization, metadata or subtitle retrieval, or video analysis.',
+        'The client sees the configured server information, 15 read-only and 10 write tools, including six destructive tools. Their input and output schemas cover public search, video analysis, public channel playlists, regular and filtered playlist items, connected channels, public and owner channel details, subscription pages and checks, parent comments and replies, comment writes and status-specific playlist management results including moves. Listing tools starts no authorization, metadata or subtitle retrieval, or video analysis.',
     },
     publishedInput: {
       id: 'integration.createMcpServer.publishedInput',
@@ -166,7 +166,7 @@ export const createMcpServerSuite = {
       condition:
         'Two factory-created servers share a lifecycle and YouTube client; one has a pending tool call while the other closes, and SDK rejection is held until explicitly released after lifecycle shutdown.',
       expectedResult:
-        'Closing the idle server leaves the active request and all 21 tools accessible on the remaining connection. Lifecycle shutdown aborts the request and waits for tool cleanup without a runtime error.',
+        'Closing the idle server leaves the active request and all 25 tools accessible on the remaining connection. Lifecycle shutdown aborts the request and waits for tool cleanup without a runtime error.',
     },
   },
 } as const satisfies CaseSuite

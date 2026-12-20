@@ -36,7 +36,7 @@ export const registerSearchYoutube = (
         'Use channel for a publishing channel ID, URL or @handle. ' +
         'To continue, pass only the previous nextCursor in cursor, even after an empty page. ' +
         'Stop when nextCursor is null. Use each item’s type and id to request details with ' +
-        'get-video-info, list-channel-playlists or list-playlist-items.',
+        'get-video-info, get-channel-info, list-channel-playlists or list-playlist-items.',
       inputSchema: searchYoutubeInputSchema,
       outputSchema: searchYoutubeOutputSchema,
       annotations: { readOnlyHint: true },

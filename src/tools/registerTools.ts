@@ -2,10 +2,13 @@ import type { McpServer } from '@modelcontextprotocol/server'
 
 import { registerAddVideosToPlaylist } from './addVideosToPlaylist/registerAddVideosToPlaylist.ts'
 import { registerAnalyzeVideo } from './analyzeVideo/registerAnalyzeVideo.ts'
+import { registerCheckMySubscriptions } from './checkMySubscriptions/registerCheckMySubscriptions.ts'
 import { registerCreatePlaylist } from './createPlaylist/registerCreatePlaylist.ts'
 import type { ToolDependencies } from './createToolDependencies.ts'
 import { registerDeleteComment } from './deleteComment/registerDeleteComment.ts'
 import { registerDeletePlaylist } from './deletePlaylist/registerDeletePlaylist.ts'
+import { registerGetChannelInfo } from './getChannelInfo/registerGetChannelInfo.ts'
+import { registerGetMyChannelInfo } from './getMyChannelInfo/registerGetMyChannelInfo.ts'
 import { registerGetVideoInfo } from './getVideoInfo/registerGetVideoInfo.ts'
 import { registerGetVideoTranscript } from './getVideoTranscript/registerGetVideoTranscript.ts'
 import { registerListChannelPlaylists } from './listChannelPlaylists/registerListChannelPlaylists.ts'
@@ -14,6 +17,7 @@ import { registerListCommentThreads } from './listCommentThreads/registerListCom
 import { registerListConnectedChannels } from './listConnectedChannels/registerListConnectedChannels.ts'
 import { registerListMyLikedVideos } from './listMyLikedVideos/registerListMyLikedVideos.ts'
 import { registerListMyPlaylists } from './listMyPlaylists/registerListMyPlaylists.ts'
+import { registerListMySubscriptions } from './listMySubscriptions/registerListMySubscriptions.ts'
 import { registerListPlaylistItems } from './listPlaylistItems/registerListPlaylistItems.ts'
 import { registerMovePlaylistItem } from './movePlaylistItem/registerMovePlaylistItem.ts'
 import { registerPostComment } from './postComment/registerPostComment.ts'
@@ -29,7 +33,7 @@ import { registerUpdatePlaylist } from './updatePlaylist/registerUpdatePlaylist.
  *
  * @param server - MCP instance on which to register the tools.
  * @param dependencies - Shared search, video, subtitle and video analysis dependencies, channel reader and active-channel
- * authorization provider for playlist and comment tools.
+ * authorization provider for channel, subscription, playlist and comment tools.
  * @returns A function to call after closing the connection. Its promise settles when all tool calls
  * pending at invocation have finished.
  * @throws The SDK throws if a tool name is already registered.
@@ -48,6 +52,15 @@ export const registerTools = (
     server,
     dependencies.youtubeClient,
     dependencies.readConnectedChannels,
+    runTool,
+  )
+  registerGetChannelInfo(server, dependencies.youtubeClient, runTool)
+  registerGetMyChannelInfo(server, dependencies.getActiveChannelClient, runTool)
+  registerListMySubscriptions(server, dependencies.getActiveChannelClient, runTool)
+  registerCheckMySubscriptions(
+    server,
+    dependencies.youtubeClient,
+    dependencies.getActiveChannelClient,
     runTool,
   )
   registerListMyPlaylists(server, dependencies.getActiveChannelClient, runTool)

@@ -17,7 +17,7 @@ export type ToolDependencies = GetVideoTranscriptDependencies &
   AnalyzeVideoDependencies & {
     /** Reads registered channel IDs and the selection without obtaining OAuth tokens. */
     readonly readConnectedChannels: ReadConnectedChannels
-    /** Resolves authorization for playlist and comment requests using the selected channel. */
+    /** Resolves authorization for requests using the selected channel. */
     readonly getActiveChannelClient: GetActiveChannelClient
   }
 
