@@ -131,6 +131,8 @@ import { handleListMyLikedVideosSuite } from './unit/tools/listMyLikedVideos/han
 import { handleListMyPlaylistsSuite } from './unit/tools/listMyPlaylists/handleListMyPlaylists.ts'
 import { listMyPlaylistsInputSchemaSuite } from './unit/tools/listMyPlaylists/schema/inputSchema.ts'
 import { listMyPlaylistsOutputSchemaSuite } from './unit/tools/listMyPlaylists/schema/structuredContentSchema.ts'
+import { handleListMySubscriptionsSuite } from './unit/tools/listMySubscriptions/handleListMySubscriptions.ts'
+import { resolveSubscriptionPageRequestSuite } from './unit/tools/listMySubscriptions/resolveSubscriptionPageRequest.ts'
 import { canRetryPlaylistReadWithOAuthSuite } from './unit/tools/listPlaylistItems/canRetryPlaylistReadWithOAuth.ts'
 import { handleListPlaylistItemsSuite } from './unit/tools/listPlaylistItems/handleListPlaylistItems.ts'
 import { listMatchingPlaylistItemsSuite } from './unit/tools/listPlaylistItems/listMatchingPlaylistItems.ts'
@@ -153,6 +155,7 @@ import { resolveSearchPageRequestSuite } from './unit/tools/searchYoutube/resolv
 import { searchYoutubeInputSchemaSuite } from './unit/tools/searchYoutube/schema/inputSchema.ts'
 import { searchYoutubeOutputSchemaSuite } from './unit/tools/searchYoutube/schema/structuredContentSchema.ts'
 import { searchCursorCodecSuite } from './unit/tools/searchYoutube/searchCursorCodec.ts'
+import { projectSubscriptionSuite } from './unit/tools/subscriptions/projectSubscription.ts'
 import { handleUpdatePlaylistSuite } from './unit/tools/updatePlaylist/handleUpdatePlaylist.ts'
 import { updatePlaylistInputSchemaSuite } from './unit/tools/updatePlaylist/schema/inputSchema.ts'
 import { updatePlaylistOutputSchemaSuite } from './unit/tools/updatePlaylist/schema/structuredContentSchema.ts'
@@ -205,6 +208,7 @@ import { requestYoutubeApiCancellationSuite } from './unit/youtubeDataApi/reques
 import { createSearchListParamsSuite } from './unit/youtubeDataApi/search/createSearchListParams.ts'
 import { parseSearchResponseSuite } from './unit/youtubeDataApi/search/parseSearchResponse.ts'
 import { sendYoutubeApiRequestSuite } from './unit/youtubeDataApi/sendYoutubeApiRequest.ts'
+import { parseSubscriptionsPageSuite } from './unit/youtubeDataApi/subscriptions/parseSubscriptionsPage.ts'
 import { captionSchemaSuite } from './unit/youtubeDataApi/videoInfo/captionSchema.ts'
 import { createVideosListParamsSuite } from './unit/youtubeDataApi/videoInfo/createVideosListParams.ts'
 import { durationSchemaSuite } from './unit/youtubeDataApi/videoInfo/durationSchema.ts'
@@ -343,6 +347,7 @@ export const unitCases = {
   searchYoutubeOutputSchema: searchYoutubeOutputSchemaSuite,
   resolveSearchPageRequest: resolveSearchPageRequestSuite,
   searchCursorCodec: searchCursorCodecSuite,
+  projectSubscription: projectSubscriptionSuite,
   handleUpdatePlaylist: handleUpdatePlaylistSuite,
   updatePlaylistInputSchema: updatePlaylistInputSchemaSuite,
   updatePlaylistOutputSchema: updatePlaylistOutputSchemaSuite,
@@ -373,6 +378,8 @@ export const unitCases = {
   handleListMyPlaylists: handleListMyPlaylistsSuite,
   listMyPlaylistsInputSchema: listMyPlaylistsInputSchemaSuite,
   listMyPlaylistsOutputSchema: listMyPlaylistsOutputSchemaSuite,
+  handleListMySubscriptions: handleListMySubscriptionsSuite,
+  resolveSubscriptionPageRequest: resolveSubscriptionPageRequestSuite,
   canRetryPlaylistReadWithOAuth: canRetryPlaylistReadWithOAuthSuite,
   handleListPlaylistItems: handleListPlaylistItemsSuite,
   listMatchingPlaylistItems: listMatchingPlaylistItemsSuite,
@@ -425,6 +432,7 @@ export const unitCases = {
   updatePlaylist: updatePlaylistSuite,
   createSearchListParams: createSearchListParamsSuite,
   parseSearchResponse: parseSearchResponseSuite,
+  parseSubscriptionsPage: parseSubscriptionsPageSuite,
   createVideosListParams: createVideosListParamsSuite,
   createLegacyHttpSessionRegistry: createLegacyHttpSessionRegistrySuite,
   trackLegacyHttpResponse: trackLegacyHttpResponseSuite,

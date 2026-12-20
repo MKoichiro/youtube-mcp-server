@@ -44,6 +44,7 @@ import { registerListChannelPlaylistsSuite } from './integration/tools/listChann
 import { handleListMyLikedVideosSuite } from './integration/tools/listMyLikedVideos/handleListMyLikedVideos.ts'
 import { registerListMyLikedVideosSuite } from './integration/tools/listMyLikedVideos/registerListMyLikedVideos.ts'
 import { registerListMyPlaylistsSuite } from './integration/tools/listMyPlaylists/registerListMyPlaylists.ts'
+import { handleListMySubscriptionsSuite } from './integration/tools/listMySubscriptions/handleListMySubscriptions.ts'
 import { listMatchingPlaylistItemsSuite } from './integration/tools/listPlaylistItems/listMatchingPlaylistItems.ts'
 import { registerListPlaylistItemsSuite } from './integration/tools/listPlaylistItems/registerListPlaylistItems.ts'
 import { handleMovePlaylistItemSuite } from './integration/tools/movePlaylistItem/handleMovePlaylistItem.ts'
@@ -80,6 +81,7 @@ import { removePlaylistItemSuite } from './integration/youtubeDataApi/playlists/
 import { playlistInsertHttpSuite } from './integration/youtubeDataApi/playlists/sendPlaylistInsert.ts'
 import { updatePlaylistSuite } from './integration/youtubeDataApi/playlists/updatePlaylist.ts'
 import { fetchSearchPageSuite } from './integration/youtubeDataApi/search/fetchSearchPage.ts'
+import { fetchSubscriptionsPageSuite } from './integration/youtubeDataApi/subscriptions/fetchSubscriptionsPage.ts'
 import { youtubeClientSuite } from './integration/youtubeDataApi/youtubeClient.ts'
 import type { CaseCatalog } from './types.ts'
 
@@ -117,6 +119,7 @@ export const integrationCases = {
   handleGetVideoInfo: handleGetVideoInfoSuite,
   handleListChannelPlaylists: handleListChannelPlaylistsSuite,
   handleListMyLikedVideos: handleListMyLikedVideosSuite,
+  handleListMySubscriptions: handleListMySubscriptionsSuite,
   listMatchingPlaylistItems: listMatchingPlaylistItemsSuite,
   handleDeletePlaylist: handleDeletePlaylistSuite,
   handleMovePlaylistItem: handleMovePlaylistItemSuite,
@@ -167,5 +170,6 @@ export const integrationCases = {
   playlistInsertHttp: playlistInsertHttpSuite,
   updatePlaylist: updatePlaylistSuite,
   fetchSearchPage: fetchSearchPageSuite,
+  fetchSubscriptionsPage: fetchSubscriptionsPageSuite,
   youtubeClient: youtubeClientSuite,
 } as const satisfies CaseCatalog

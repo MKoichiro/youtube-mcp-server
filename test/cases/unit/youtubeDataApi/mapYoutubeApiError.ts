@@ -308,6 +308,14 @@ export const mapYoutubeApiErrorSuite = {
       expectedResult:
         'Only the continued HTTP 400 returns 2015 with empty params and no private message or cause. The first page returns 3003 and HTTP 403 returns 3009.',
     },
+    subscriptionCursor: {
+      id: 'unit.mapYoutubeApiError.subscriptionCursor',
+      title: 'distinguishes a subscription cursor from internal pagination',
+      condition:
+        'OAuth listings and targeted checks receive invalidPageToken on initial and continued requests.',
+      expectedResult:
+        'Only a continued listing with HTTP 400 returns 2017 and restart guidance without request data. Checks retain HTTP errors. API keys are excluded by the context type.',
+    },
     searchFallback: {
       id: 'unit.mapYoutubeApiError.searchFallback',
       title: 'keeps an unclassified search failure as an HTTP error',

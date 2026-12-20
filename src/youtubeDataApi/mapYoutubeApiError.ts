@@ -31,6 +31,12 @@ export type YoutubeApiRequestContext =
       readonly hasPageToken: boolean
     }
   | {
+      readonly method: 'subscriptions.list'
+      readonly authMethod: 'oauth'
+      readonly purpose: 'list' | 'check'
+      readonly hasPageToken: boolean
+    }
+  | {
       readonly method: 'playlists.list'
       readonly authMethod: 'api-key' | 'oauth'
       readonly hasPageToken: boolean
@@ -517,6 +523,12 @@ export const mapYoutubeApiError = (
       switch (context.method) {
         case 'search.list':
           return new AppError(EN.INPUT_INVALID_SEARCH_CURSOR)
+        case 'subscriptions.list':
+          // A targeted lookup follows its own tokens without a caller-supplied cursor.
+          if (context.purpose === 'list') {
+            return new AppError(EN.INPUT_INVALID_SUBSCRIPTION_CURSOR)
+          }
+          break
         case 'commentThreads.list':
         case 'comments.list':
           return new AppError(EN.INPUT_INVALID_COMMENT_CURSOR)
