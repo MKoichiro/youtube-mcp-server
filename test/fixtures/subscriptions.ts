@@ -13,7 +13,7 @@ export const subscriberId = 'UC0123456789012345678901'
  * Creates a real OAuth SDK client backed by a loopback endpoint and a dummy token.
  *
  * @param handler - Supplies a response for each recorded SDK request.
- * @returns A promise resolving to the client, observed requests and authorization headers.
+ * @returns A promise resolving to the client, local root URL, observed requests and authorization headers.
  * @throws Rejects when the loopback endpoint cannot start.
  */
 export const startSubscriptionServer = async (handler: RequestListener) => {
@@ -33,5 +33,5 @@ export const startSubscriptionServer = async (handler: RequestListener) => {
     auth,
     universeDomain: DEFAULT_UNIVERSE,
   })
-  return { youtubeClient, requests: server.requests, headers }
+  return { youtubeClient, rootUrl: server.rootUrl, requests: server.requests, headers }
 }
