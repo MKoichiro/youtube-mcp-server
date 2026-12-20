@@ -44,6 +44,7 @@ import { registerListChannelPlaylistsSuite } from './integration/tools/listChann
 import { handleListMyLikedVideosSuite } from './integration/tools/listMyLikedVideos/handleListMyLikedVideos.ts'
 import { registerListMyLikedVideosSuite } from './integration/tools/listMyLikedVideos/registerListMyLikedVideos.ts'
 import { registerListMyPlaylistsSuite } from './integration/tools/listMyPlaylists/registerListMyPlaylists.ts'
+import { handleListMySubscriptionsSuite } from './integration/tools/listMySubscriptions/handleListMySubscriptions.ts'
 import { listMatchingPlaylistItemsSuite } from './integration/tools/listPlaylistItems/listMatchingPlaylistItems.ts'
 import { registerListPlaylistItemsSuite } from './integration/tools/listPlaylistItems/registerListPlaylistItems.ts'
 import { handleMovePlaylistItemSuite } from './integration/tools/movePlaylistItem/handleMovePlaylistItem.ts'
@@ -118,6 +119,7 @@ export const integrationCases = {
   handleGetVideoInfo: handleGetVideoInfoSuite,
   handleListChannelPlaylists: handleListChannelPlaylistsSuite,
   handleListMyLikedVideos: handleListMyLikedVideosSuite,
+  handleListMySubscriptions: handleListMySubscriptionsSuite,
   listMatchingPlaylistItems: listMatchingPlaylistItemsSuite,
   handleDeletePlaylist: handleDeletePlaylistSuite,
   handleMovePlaylistItem: handleMovePlaylistItemSuite,

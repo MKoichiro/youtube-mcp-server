@@ -131,6 +131,8 @@ import { handleListMyLikedVideosSuite } from './unit/tools/listMyLikedVideos/han
 import { handleListMyPlaylistsSuite } from './unit/tools/listMyPlaylists/handleListMyPlaylists.ts'
 import { listMyPlaylistsInputSchemaSuite } from './unit/tools/listMyPlaylists/schema/inputSchema.ts'
 import { listMyPlaylistsOutputSchemaSuite } from './unit/tools/listMyPlaylists/schema/structuredContentSchema.ts'
+import { handleListMySubscriptionsSuite } from './unit/tools/listMySubscriptions/handleListMySubscriptions.ts'
+import { resolveSubscriptionPageRequestSuite } from './unit/tools/listMySubscriptions/resolveSubscriptionPageRequest.ts'
 import { canRetryPlaylistReadWithOAuthSuite } from './unit/tools/listPlaylistItems/canRetryPlaylistReadWithOAuth.ts'
 import { handleListPlaylistItemsSuite } from './unit/tools/listPlaylistItems/handleListPlaylistItems.ts'
 import { listMatchingPlaylistItemsSuite } from './unit/tools/listPlaylistItems/listMatchingPlaylistItems.ts'
@@ -376,6 +378,8 @@ export const unitCases = {
   handleListMyPlaylists: handleListMyPlaylistsSuite,
   listMyPlaylistsInputSchema: listMyPlaylistsInputSchemaSuite,
   listMyPlaylistsOutputSchema: listMyPlaylistsOutputSchemaSuite,
+  handleListMySubscriptions: handleListMySubscriptionsSuite,
+  resolveSubscriptionPageRequest: resolveSubscriptionPageRequestSuite,
   canRetryPlaylistReadWithOAuth: canRetryPlaylistReadWithOAuthSuite,
   handleListPlaylistItems: handleListPlaylistItemsSuite,
   listMatchingPlaylistItems: listMatchingPlaylistItemsSuite,
