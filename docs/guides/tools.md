@@ -2,7 +2,8 @@
 
 [日本語](./ja/tools.md) · [Setup](../../README.md)
 
-Version 1.7.0 provides 21 tools over both stdio and Streamable HTTP.
+The development build provides 25 tools over both stdio and Streamable HTTP.
+The v1.7.0 npm release provides 21 tools and excludes the four marked “development”.
 The server needs a YouTube Data API key (`YOUTUBE_API_KEY`).
 `analyze-video` also needs a Gemini API key (`YOUTUBE_MCP_GEMINI_API_KEY`).
 Clients can list every tool before connecting a Google account.
@@ -29,6 +30,10 @@ See [Google connection instructions](./connections.md).
 | Ask Gemini about what a public video shows or sounds like (v1.4.0)   | `analyze-video`               | None (needs a Gemini API key)                                                                           |
 | Search public videos, channels, and playlists (v1.6.0)               | `search-youtube`              | None                                                                                                    |
 | Check linked channels and the active posting identity (v1.7.0)       | `list-connected-channels`     | Empty list before linking                                                                               |
+| Compare public channel details (development)                         | `get-channel-info`            | No login                                                                                                |
+| Inspect the active channel (development)                             | `get-my-channel-info`         | Read                                                                                                    |
+| List subscriptions (development)                                     | `list-my-subscriptions`       | Read                                                                                                    |
+| Check subscriptions to specific channels (development)               | `check-my-subscriptions`      | Read                                                                                                    |
 | Post a top-level comment on a video (v1.7.0)                         | `post-comment`                | `youtube.force-ssl` for the posting channel                                                             |
 | Reply to a top-level comment (v1.7.0)                                | `reply-to-comment`            | `youtube.force-ssl` for the posting channel                                                             |
 | Edit your own comment or reply (v1.7.0)                              | `update-comment`              | `youtube.force-ssl` for the posting channel                                                             |
@@ -127,11 +132,12 @@ Each result has a resource type (`type`), its own ID (`id`), and a link to open 
 The `channelId` identifies the publisher. For example, to check the duration of the first video, pass its `id`,
 `abcdefghijk`, to `get-video-info` as shown in the next section.
 
-| `type`     | Task                  | Where to pass `id`                                                              |
-| ---------- | --------------------- | ------------------------------------------------------------------------------- |
-| `video`    | Look up video details | `video` in an entry of the `videos` array for [get-video-info](#get-video-info) |
-| `channel`  | Find public playlists | `channel` for [list-channel-playlists](#list-channel-playlists)                 |
-| `playlist` | Read playlist entries | `playlist` for [list-playlist-items](#list-playlist-items)                      |
+| `type`     | Task                            | Where to pass `id`                                                              |
+| ---------- | ------------------------------- | ------------------------------------------------------------------------------- |
+| `video`    | Look up video details           | `video` in an entry of the `videos` array for [get-video-info](#get-video-info) |
+| `channel`  | Inspect a channel (development) | An entry in `channels` for [get-channel-info](#get-channel-info)                |
+| `channel`  | Find public playlists           | `channel` for [list-channel-playlists](#list-channel-playlists)                 |
+| `playlist` | Read playlist entries           | `playlist` for [list-playlist-items](#list-playlist-items)                      |
 
 The title, description, publisher ID and name, publication time, and broadcast status are `null` when unknown.
 An empty description stays `""`. Each size in `thumbnails` has an image URL, width, and height.
@@ -526,6 +532,217 @@ A cursor for another tool or viewing channel returns `2010`. If the channel chan
 `3210` asks you to try again. Start with the first-page arguments for the selected channel.
 Disabled comments return `3013`. If YouTube cannot retrieve the requested target (`3014`), check its ID
 and the selected channel’s access.
+
+## get-channel-info
+
+In the development build, compare public channels without linking a Google account.
+Pass a channel result's `id` from [search-youtube](#search-youtube) or a video's publisher `channelId` in `channels`.
+This example requests original and translated titles and omits descriptions.
+
+```json
+{
+  "channels": ["@walk"],
+  "includeLocalizations": true,
+  "descriptionMaxChars": 0
+}
+```
+
+```json
+{
+  "results": [
+    {
+      "input": "@walk",
+      "result": {
+        "channelId": "UCabcdefghijklmnopqrstuv",
+        "channelUrl": "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv",
+        "title": "Walks",
+        "publishedAt": "2012-01-01T00:00:00Z",
+        "country": "JP",
+        "defaultLanguage": "en",
+        "localizations": {
+          "ja": {
+            "title": "散歩"
+          }
+        },
+        "thumbnails": {},
+        "bannerExternalUrl": null,
+        "unsubscribedTrailer": "abcdefghijk",
+        "topicCategories": [],
+        "keywords": null,
+        "statistics": {
+          "subscriberCount": "1200",
+          "hiddenSubscriberCount": false,
+          "videoCount": "8",
+          "viewCount": null
+        },
+        "relatedPlaylists": {
+          "uploads": null
+        },
+        "status": {
+          "privacyStatus": "public",
+          "madeForKids": null
+        }
+      },
+      "error": null
+    }
+  ]
+}
+```
+
+Use an array even for one channel. Pass 1 to 50 IDs, `@handles` or supported URLs with at most ten distinct handles.
+Examples include `https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv` and `https://www.youtube.com/@walk/videos`.
+The `results` array preserves input order and duplicates. Each entry contains the original input, either details in
+`result` or a code and message in `error`, and `null` in the other field.
+
+- `publishedAt` is the channel creation time. Pass `unsubscribedTrailer`, the trailer video ID for non-subscribers,
+  to [get-video-info](#get-video-info) when present.
+- Counts in `statistics` are decimal strings. `videoCount` counts public videos. Unavailable counts and a hidden
+  public subscriber count are `null`.
+- Omit `includeLocalizations` for original text only. Set it to `true` to keep the original and add
+  `localizations` keyed by language. This object is empty when no translations are available.
+- All four development tools use `descriptionMaxChars` (default 500) separately for each original, translation,
+  subscriber and destination description. `descriptionTruncated` is true only when text was shortened.
+  Use `-1` for full text or `0` to omit both `description` and `descriptionTruncated`.
+  With a nonzero limit, missing text yields `null` and `false`, respectively.
+
+## get-my-channel-info
+
+In the development build, inspect the one linked channel selected in this environment.
+Check `activeChannelId` in [list-connected-channels](#list-connected-channels) first.
+Start with `{}` or use the same `includeLocalizations` and `descriptionMaxChars` settings as for public details.
+
+The result contains the channel fields directly and adds `ownerOnly`. This excerpt shows the value of `ownerOnly`.
+
+```json
+{
+  "longUploadsStatus": "allowed",
+  "selfDeclaredMadeForKids": false,
+  "likedVideosPlaylistId": "LL0123456789012345678901"
+}
+```
+
+These fields describe eligibility for long uploads, the owner's audience setting and the Liked videos playlist ID.
+Unknown values are `null`. Public details for the same channel omit `ownerOnly`.
+
+## list-my-subscriptions
+
+In the development build, read one page of the active channel's subscriptions.
+The first call can use `{}`. Set `pageSize` to 1–50 (default 50) and choose an `order` of `relevance` (default),
+`alphabetical` or `activity` (activity on the subscribed channels).
+
+```json
+{
+  "order": "activity",
+  "pageSize": 1,
+  "descriptionMaxChars": 0
+}
+```
+
+```json
+{
+  "activeChannelId": "UC0123456789012345678901",
+  "subscriber": null,
+  "subscriptions": [
+    {
+      "subscriptionId": "subscription-1",
+      "channelId": "UCabcdefghijklmnopqrstuv",
+      "channelUrl": "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv",
+      "channelTitle": "Walks",
+      "thumbnails": {},
+      "subscribedAt": "2023-05-01T00:00:00Z",
+      "totalItemCount": 12,
+      "hasNewContent": true,
+      "activityType": "uploads"
+    }
+  ],
+  "pageInfo": {
+    "totalResults": 2,
+    "resultsPerPage": 1
+  },
+  "exceedsListingLimit": false,
+  "nextCursor": "next-subscription-page"
+}
+```
+
+`activeChannelId` identifies the subscriber. `subscriber` holds its display information or `null` if unavailable.
+Each `subscriptionId` identifies the subscription itself. Pass the entry's `channelId` to
+[get-channel-info](#get-channel-info) for details about the destination. In this example, the subscription began
+in 2023 (`subscribedAt`) and the channel opened in 2012. The approximate content count (`totalItemCount`) is 12
+and the channel has 8 public videos.
+
+`hasNewContent` is `true` for new content, `false` for none and `null` when unknown.
+`activityType` covers all public activity (`all`), uploads only (`uploads`) or an unknown scope (`null`).
+The `activity` order does not indicate how many videos are unwatched or when the subscription began.
+
+To continue, pass only the previous `nextCursor` as `cursor`, for example `{"cursor":"next-subscription-page"}`.
+A null `nextCursor` ends the available pages in that order. Each order exposes at most 1,000 entries.
+`exceedsListingLimit` is true if the reported `pageInfo.totalResults` exceeds 1,000, false at or below the limit,
+and `null` for an unknown total. You can check a channel directly even if it never appeared in the list.
+
+## check-my-subscriptions
+
+In the development build, check whether the active channel subscribes to specific channels.
+The `channels` format and limits match [get-channel-info](#get-channel-info). No prior listing or cursor is required.
+
+```json
+{
+  "channels": ["UCabcdefghijklmnopqrstuv", "@travel", "@unknown"],
+  "descriptionMaxChars": 0
+}
+```
+
+```json
+{
+  "activeChannelId": "UC0123456789012345678901",
+  "subscriber": null,
+  "results": [
+    {
+      "input": "UCabcdefghijklmnopqrstuv",
+      "channelId": "UCabcdefghijklmnopqrstuv",
+      "status": "subscribed",
+      "subscription": {
+        "subscriptionId": "subscription-1",
+        "channelId": "UCabcdefghijklmnopqrstuv",
+        "channelUrl": "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv",
+        "channelTitle": "Walks",
+        "thumbnails": {},
+        "subscribedAt": "2023-05-01T00:00:00Z",
+        "totalItemCount": 12,
+        "hasNewContent": true,
+        "activityType": "uploads"
+      },
+      "error": null
+    },
+    {
+      "input": "@travel",
+      "channelId": "UC0123456789012345678902",
+      "status": "notSubscribed",
+      "subscription": null,
+      "error": null
+    },
+    {
+      "input": "@unknown",
+      "channelId": null,
+      "status": "unknown",
+      "subscription": null,
+      "error": {
+        "code": 3235,
+        "message": "Channel not found. Check the channel ID, handle, or URL."
+      }
+    }
+  ]
+}
+```
+
+| `status`        | Meaning                                                                                  |
+| --------------- | ---------------------------------------------------------------------------------------- |
+| `subscribed`    | The subscription is verified. `subscription` has the same shape as a listing entry.      |
+| `notSubscribed` | The channel exists and a complete targeted lookup found no subscription.                 |
+| `unknown`       | The check was inconclusive. Read `error`. An unresolved ID also leaves `channelId` null. |
+
+A completed lookup with no matching channel, as in this example, leaves `isError` false.
+A request failure can set `isError` to true and still preserve verified entries in a batch.
+See [error handling and retries](./errors.md#channel-details-and-subscriptions-in-the-development-build).
 
 ## list-connected-channels
 

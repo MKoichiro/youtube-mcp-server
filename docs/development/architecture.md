@@ -114,6 +114,43 @@ the call through `runTool` to [handleSearchYoutube](../../src/tools/searchYoutub
 The lookup and search share a cancellation signal. Cancellation stops further requests and discards any late result.
 Keep cursors out of logs because they can contain the query and location.
 
+## Channel details and subscriptions
+
+Pass a channel result's `id` from [public search](#public-search) in `channels` to inspect the channel with
+`get-channel-info` or check the active channel's subscription with `check-my-subscriptions`.
+[registerTools](../../src/tools/registerTools.ts) marks all four tools as read-only. After SDK input validation,
+the registered callback takes the cancellation signal from `getToolRequestSignal` and calls the handler via `runTool`.
+
+| Handler                                                                                          | Authorization and responsibility                                                                                         |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| [handleGetChannelInfo](../../src/tools/getChannelInfo/handleGetChannelInfo.ts)                   | Calls `fetchChannelDetails` with the API key, selects public fields and returns details or an error per input.           |
+| [handleGetMyChannelInfo](../../src/tools/getMyChannelInfo/handleGetMyChannelInfo.ts)             | Verifies the single owner from `channels.list` with the active grant and adds `ownerOnly`.                               |
+| [handleListMySubscriptions](../../src/tools/listMySubscriptions/handleListMySubscriptions.ts)    | Uses the active grant to return one subscription page with separate continuation and listing limit fields.               |
+| [handleCheckMySubscriptions](../../src/tools/checkMySubscriptions/handleCheckMySubscriptions.ts) | Looks up subscriptions with the active grant. Uses the API key for handle resolution and any necessary existence checks. |
+
+### Verify the subscriber and the destination
+
+The three tools that read private data call `getActiveChannelClient` with `read` at execution time.
+They call `confirmStillActive` before returning a body. A selection change during the call (`3210`) or
+an identity mismatch (`3211`) discards the collected data.
+
+Listing and targeted checks share [fetchSubscriptionsPage](../../src/youtubeDataApi/subscriptions/fetchSubscriptionsPage.ts).
+`parseSubscriptionsPage` verifies the subscriber ID and distinguishes the destination ID from the subscription ID.
+`projectSubscription` produces the same shape for a `subscriptions` entry and a positive check's `subscription`.
+
+- For a listing, `resolveSubscriptionPageRequest` resolves first-page settings or restores the subscriber, order,
+  page size, description limit and position from the cursor. A different subscriber fails with `2017` before fetching.
+  Even with a null `nextCursor`, `exceedsListingLimit` is true for a reported total over 1,000 and null for an unknown total.
+- For checks, [lookupSubscriptions](../../src/tools/checkMySubscriptions/lookupSubscriptions.ts) sends up to 50
+  distinct IDs via `forChannelId` and follows each batch to completion. For completed lookups with no match,
+  `fetchExistingChannelIds` checks only destinations whose existence is still uncertain.
+  Only a verified destination can receive `notSubscribed`. Inconclusive checks return `unknown`.
+
+Both batch tools use `prepareChannelInputs` to preserve positions and duplicates. More than ten distinct handles
+return `2016` before any request. `lookupChannelHandles` runs up to five lookups concurrently and starts none
+after cancellation. Normal misses alone leave `isError` false. For failed requests, `runTool` returns
+`isError: true` with the verified results and errors for affected inputs.
+
 ## Reading comments
 
 A parent comment starts a thread. To read its replies, pass the returned `parentCommentId` to `list-comment-replies`.
@@ -138,7 +175,7 @@ See the [thread handler](../../src/tools/listCommentThreads/handleListCommentThr
 
 ## Connected channels and comment writes
 
-`registerTools` connects all 21 tools to one `runTool`. Eleven are read-only, four add resources and can create
+`registerTools` connects all 25 tools to one `runTool`. Fifteen are read-only, four add resources and can create
 duplicates, and six modify or remove existing data. Listing tools before Google authorization requires no
 credential reads or external requests.
 

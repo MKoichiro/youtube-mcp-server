@@ -116,6 +116,42 @@ MCP SDK が入力の型やキーを検査します．
 中止後は次の要求を開始せず，結果も返しません．
 カーソルには検索語や位置が含まれ得るため，ログに残しません．
 
+## チャンネル詳細と登録先
+
+たとえば [公開検索](#公開検索) のチャンネル候補の `id` を `channels` 配列に入れると，
+`get-channel-info` で相手の公開情報を，`check-my-subscriptions` で使用中のチャンネルからの登録状況を確認できます．
+[registerTools](../../../src/tools/registerTools.ts) は 4 本を読み取り専用で登録します．
+MCP SDK が入力を検査した後，登録した処理が `getToolRequestSignal` から中止信号を受け取り，`runTool` 経由でハンドラーを呼びます．
+
+| ハンドラー                                                                                          | 認証と担当                                                                                |
+| --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| [handleGetChannelInfo](../../../src/tools/getChannelInfo/handleGetChannelInfo.ts)                   | API キーで `fetchChannelDetails` を呼ぶ．公開項目を選び，入力ごとの詳細またはエラーを返す |
+| [handleGetMyChannelInfo](../../../src/tools/getMyChannelInfo/handleGetMyChannelInfo.ts)             | 使用中の認可で `channels.list` の本人 1 件を照合し，所有者限定の `ownerOnly` を加える     |
+| [handleListMySubscriptions](../../../src/tools/listMySubscriptions/handleListMySubscriptions.ts)    | 使用中の認可で登録先を 1 ページ取得し，続きの位置と一覧の上限超過を別々に返す             |
+| [handleCheckMySubscriptions](../../../src/tools/checkMySubscriptions/handleCheckMySubscriptions.ts) | 使用中の認可で登録を照会し，API キーでハンドルの解決と必要な存在確認を行う                |
+
+### 登録先と登録状況の照合
+
+自分の情報を読む 3 本は，実行時に `getActiveChannelClient` に `read` を指定し，結果本体を返す前に `confirmStillActive` を呼びます．
+取得中に選択が変わった場合（`3210`）や取得した本人の ID が異なる場合（`3211`）は，取得済みの本体を破棄します．
+
+一覧と指定照会は [fetchSubscriptionsPage](../../../src/youtubeDataApi/subscriptions/fetchSubscriptionsPage.ts) を共用します．
+`parseSubscriptionsPage` は登録した側の ID を照合し，登録先の ID と登録そのものの ID を区別します．
+`projectSubscription` が返す 1 件は，一覧の `subscriptions` の要素と，登録済みの `subscription` で同じ形です．
+
+- 一覧では `resolveSubscriptionPageRequest` が初回条件か，カーソル内の使用先，並び順，件数，説明文の上限，ページ位置を復元します．
+  別の使用先のカーソルは取得前に `2017` で拒否します．
+  `nextCursor` が `null` でも，報告総数が 1,000 件を超えれば `exceedsListingLimit` は `true`，総数不明なら `null` です．
+- 指定照会では [lookupSubscriptions](../../../src/tools/checkMySubscriptions/lookupSubscriptions.ts) が
+  異なる登録先 ID を最大 50 件ずつ `forChannelId` に指定し，各組の続きも取得します．
+  照会が完了して登録のない相手のうち，存在が未確認の ID だけを `fetchExistingChannelIds` に渡します．
+  存在を確認できた場合だけ `notSubscribed`，判定できなければ `unknown` を返します．
+
+公開詳細と指定照会は `prepareChannelInputs` で入力位置と重複を保持し，異なるハンドルが 10 件を超える場合は通信前に `2016` を返します．
+`lookupChannelHandles` は同時に最大 5 件を照会し，中止後は次の要求を開始しません．
+正常な該当なしだけなら `isError` は `false` です．
+一括取得の通信に失敗した場合は，`runTool` が確認済みの結果と入力別のエラーを含む本体を `isError: true` で返します．
+
 ## コメントの取得
 
 親コメントはスレッドの起点です．
@@ -143,8 +179,8 @@ MCP SDK が入力の型やキーを検査します．
 
 ## 連携済みチャンネルとコメントの書き込み
 
-`registerTools` は既存の 16 本と連携一覧・コメント操作の 5 本を同じ `runTool` に接続します．
-読み取りは 11 本，繰り返すと重複し得る追加は 4 本，既存の内容を変更する操作は 6 本です．
+`registerTools` は 25 本すべてを同じ `runTool` に接続します．
+読み取りは 15 本，繰り返すと重複し得る追加は 4 本，既存の内容を変更する操作は 6 本です．
 `tools/list` は Google 連携前でも利用でき，保管庫の読み取りや外部通信は行いません．
 
 [createToolDependencies](../../../src/tools/createToolDependencies.ts) は起動時に実行環境の保管庫を一度選びます．

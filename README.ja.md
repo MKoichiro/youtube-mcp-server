@@ -9,6 +9,12 @@ AI クライアントから YouTube の公開動画・チャンネル・再生�
 
 ## 機能
 
+[手元でビルドする開発版](#開発) は，次の読み取り専用 Tool 4 本を加えた計 25 本です．
+Google 連携前でも [get-channel-info](docs/guides/ja/tools.md#get-channel-info) で検索結果のチャンネルを比較できます．
+連携後は `get-my-channel-info` で使用中のチャンネルの詳細を，`list-my-subscriptions` で登録先を調べられます．
+一覧に見当たらない相手には `check-my-subscriptions` で登録状況を確認できます．
+以下の表と `npx` の例は npm 配布版を対象としています．
+
 v1.7.0 では，[投稿名義の確認とコメント操作][comment-actions] に使う 5 本が加わり，計 21 本の Tool を使えます．
 たとえば「お茶のいれ方を説明した字幕付きの動画を探して，2 本の長さを比べて」と頼めます．
 クライアントは [`search-youtube`][public-search] の検索結果から選んだ動画の ID を `get-video-info` に渡します．

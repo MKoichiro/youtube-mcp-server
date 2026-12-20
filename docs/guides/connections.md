@@ -29,20 +29,23 @@ To use `analyze-video`, also set a Gemini API key in `YOUTUBE_MCP_GEMINI_API_KEY
 For transcripts, the server also needs a user cache where it can save and run `yt-dlp`, and access to GitHub Releases
 for the first download.
 
-| What you want to access                                                                     | Tools                                                                  | Google access required                                                          |
-| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Search for public videos, channels, and playlists                                           | `search-youtube`                                                       | None. The server uses `YOUTUBE_API_KEY` even when a channel is connected.       |
-| Public video information and transcripts                                                    | `get-video-info`, `get-video-transcript`                               | None                                                                            |
-| Public playlists belonging to a channel                                                     | `list-channel-playlists`                                               | None. The server uses the API key, even when a channel is connected.            |
-| Items in a public or unlisted playlist with a known URL or ID                               | `list-playlist-items`                                                  | None if YouTube allows the API key to read the playlist.                        |
-| Your own playlists, liked videos, or private playlist items                                 | `list-my-playlists`, `list-my-liked-videos`, `list-playlist-items`     | Read access for the active channel                                              |
-| Create a playlist or add videos to one of your playlists                                    | `create-playlist`, `add-videos-to-playlist`                            | Read and write access for the active channel                                    |
-| Edit or delete a playlist created by the active channel, or remove selected entries from it | `update-playlist`, `delete-playlist`, `remove-videos-from-playlist`    | Read and write access for the owning channel                                    |
-| Read published top-level comments or replies                                                | `list-comment-threads`, `list-comment-replies`                         | `youtube.force-ssl` for the active viewing channel, including for public videos |
-| Check linked identities                                                                     | `list-connected-channels`                                              | IDs from the local store and public titles via API key. Empty before linking.   |
-| Post, reply, edit or delete your own comments                                               | `post-comment`, `reply-to-comment`, `update-comment`, `delete-comment` | `youtube.force-ssl` for the posting channel                                     |
-| Move one entry within your manually ordered playlist                                        | `move-playlist-item`                                                   | `youtube.force-ssl` for the owning channel                                      |
-| Analyze the video and audio of a public video                                               | `analyze-video`                                                        | None. Needs a Gemini API key.                                                   |
+| What you want to access                                                                     | Tools                                                                  | Google access required                                                                 |
+| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Search for public videos, channels, and playlists                                           | `search-youtube`                                                       | None. The server uses `YOUTUBE_API_KEY` even when a channel is connected.              |
+| Public video information and transcripts                                                    | `get-video-info`, `get-video-transcript`                               | None                                                                                   |
+| Public playlists belonging to a channel                                                     | `list-channel-playlists`                                               | None. The server uses the API key, even when a channel is connected.                   |
+| Items in a public or unlisted playlist with a known URL or ID                               | `list-playlist-items`                                                  | None if YouTube allows the API key to read the playlist.                               |
+| Your own playlists, liked videos, or private playlist items                                 | `list-my-playlists`, `list-my-liked-videos`, `list-playlist-items`     | Read access for the active channel                                                     |
+| Create a playlist or add videos to one of your playlists                                    | `create-playlist`, `add-videos-to-playlist`                            | Read and write access for the active channel                                           |
+| Edit or delete a playlist created by the active channel, or remove selected entries from it | `update-playlist`, `delete-playlist`, `remove-videos-from-playlist`    | Read and write access for the owning channel                                           |
+| Read published top-level comments or replies                                                | `list-comment-threads`, `list-comment-replies`                         | `youtube.force-ssl` for the active viewing channel, including for public videos        |
+| Public channel details (development)                                                        | `get-channel-info`                                                     | No login. Uses the server API key.                                                     |
+| Active channel details and subscriptions (development)                                      | `get-my-channel-info`, `list-my-subscriptions`                         | Read access for the active channel                                                     |
+| Targeted subscription checks (development)                                                  | `check-my-subscriptions`                                               | Read access for the active channel. Handle and existence lookups also use the API key. |
+| Check linked identities                                                                     | `list-connected-channels`                                              | IDs from the local store and public titles via API key. Empty before linking.          |
+| Post, reply, edit or delete your own comments                                               | `post-comment`, `reply-to-comment`, `update-comment`, `delete-comment` | `youtube.force-ssl` for the posting channel                                            |
+| Move one entry within your manually ordered playlist                                        | `move-playlist-item`                                                   | `youtube.force-ssl` for the owning channel                                             |
+| Analyze the video and audio of a public video                                               | `analyze-video`                                                        | None. Needs a Gemini API key.                                                          |
 
 When you give `list-playlist-items` a playlist URL or ID, it tries the first page with the API key. If YouTube reports
 that the items are inaccessible or that the playlist was not found, the server tries the same page once using the
@@ -51,6 +54,20 @@ active channel's authorization. API key errors and quota limits return directly.
 Google login needs a desktop OAuth client configuration JSON file, a browser for consent, and a credential store
 for the OS user that runs the server. Windows and WSL2 have separate credential stores.
 If you use channel-authorized tools in both environments, run Google login in each.
+
+### Read subscriptions in the development build
+
+Follow the [build instructions](../../README.md#development) and connect your client to the built server.
+The `npx` examples below start the released package, which lacks the four development tools.
+An existing read grant is sufficient. No additional environment variable is required.
+
+1. Use [list-connected-channels](./tools.md#list-connected-channels) to find your linked identities and `activeChannelId`.
+2. To change the subscriber, run `auth use` in the server environment and select the intended channel.
+3. Call [list-my-subscriptions](./tools.md#list-my-subscriptions) to read its subscriptions.
+   After switching, start at the first page and discard the previous channel's cursor.
+
+Before linking Google, the three tools that read your channel return `3201`.
+A linked channel with no subscriptions returns a successful page with an empty `subscriptions` array.
 
 ## Start the server from the client (stdio)
 
@@ -64,7 +81,7 @@ In the client's local MCP server settings, enter the command for your environmen
 
 On Windows, `/d` skips Command Prompt's AutoRun commands and `/c` runs `npx.cmd` and exits.
 Set `YOUTUBE_API_KEY` in the client's environment variables for the server, then connect.
-Both stdio and Streamable HTTP list all 21 tools before you link a Google account.
+Before Google login, both stdio and Streamable HTTP list 21 tools in the v1.7.0 npm release and 25 in the development build.
 Both HTTP session modes expose the same tools. Login determines which calls the server can complete.
 
 If your client still starts an older version, change the package argument to `@bird-at-nemo/youtube-mcp-server@1.7.0`
