@@ -27,6 +27,7 @@ import { runHttpServerSuite } from './integration/runtime/runHttpServer.ts'
 import { createMcpServerSuite } from './integration/server/createMcpServer.ts'
 import { registerAddVideosToPlaylistSuite } from './integration/tools/addVideosToPlaylist/registerAddVideosToPlaylist.ts'
 import { registerAnalyzeVideoSuite } from './integration/tools/analyzeVideo/registerAnalyzeVideo.ts'
+import { handleCheckMySubscriptionsSuite } from './integration/tools/checkMySubscriptions/handleCheckMySubscriptions.ts'
 import { registerCommentListingsSuite } from './integration/tools/commentPagination/registerCommentListings.ts'
 import { handleCommentWriteSuite } from './integration/tools/commentWrite/handleCommentWrite.ts'
 import { prepareCommentWriteSuite } from './integration/tools/commentWrite/prepareCommentWrite.ts'
@@ -64,6 +65,7 @@ import { trackLegacyHttpResponseSuite } from './integration/transport/trackLegac
 import { fetchChannelDetailsSuite } from './integration/youtubeDataApi/channels/fetchChannelDetails.ts'
 import { fetchChannelIdForHandleSuite } from './integration/youtubeDataApi/channels/fetchChannelIdForHandle.ts'
 import { fetchChannelTitlesSuite } from './integration/youtubeDataApi/channels/fetchChannelTitles.ts'
+import { fetchExistingChannelIdsSuite } from './integration/youtubeDataApi/channels/fetchExistingChannelIds.ts'
 import { fetchLikedPlaylistIdSuite } from './integration/youtubeDataApi/channels/fetchLikedPlaylistId.ts'
 import { fetchCommentByIdSuite } from './integration/youtubeDataApi/comments/fetchCommentById.ts'
 import { fetchCommentRepliesPageSuite } from './integration/youtubeDataApi/comments/fetchCommentRepliesPage.ts'
@@ -115,6 +117,7 @@ export const integrationCases = {
   logging: loggingSuite,
   createMcpServer: createMcpServerSuite,
   runHttpServer: runHttpServerSuite,
+  handleCheckMySubscriptions: handleCheckMySubscriptionsSuite,
   handleGetChannelInfo: handleGetChannelInfoSuite,
   handleGetVideoInfo: handleGetVideoInfoSuite,
   handleListChannelPlaylists: handleListChannelPlaylistsSuite,
@@ -153,6 +156,7 @@ export const integrationCases = {
   fetchChannelDetails: fetchChannelDetailsSuite,
   fetchChannelIdForHandle: fetchChannelIdForHandleSuite,
   fetchChannelTitles: fetchChannelTitlesSuite,
+  fetchExistingChannelIds: fetchExistingChannelIdsSuite,
   fetchLikedPlaylistId: fetchLikedPlaylistIdSuite,
   fetchCommentById: fetchCommentByIdSuite,
   fetchCommentRepliesPage: fetchCommentRepliesPageSuite,
