@@ -4,9 +4,9 @@ import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
-import { runWithTranscriptDeadline } from '#src/tools/getVideoTranscript/runWithTranscriptDeadline'
+import { runWithTranscriptDeadline } from '#src/tools/videoSubtitles/runWithTranscriptDeadline'
 import { caseRows, caseTitle } from '#test/cases/helpers'
-import { runWithTranscriptDeadlineSuite } from '#test/cases/unit/tools/getVideoTranscript/runWithTranscriptDeadline'
+import { runWithTranscriptDeadlineSuite } from '#test/cases/unit/tools/videoSubtitles/runWithTranscriptDeadline'
 
 const cases = runWithTranscriptDeadlineSuite.cases
 const timeoutMs = 50_000

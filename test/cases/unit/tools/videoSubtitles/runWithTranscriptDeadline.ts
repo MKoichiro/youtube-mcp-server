@@ -2,7 +2,7 @@ import type { CaseSuite } from '#test/cases/types'
 
 /** Check transcript request deadlines, cancellation, results and cleanup. */
 export const runWithTranscriptDeadlineSuite = {
-  testFile: 'test/unit/tools/getVideoTranscript/runWithTranscriptDeadline.test.ts',
+  testFile: 'test/unit/tools/videoSubtitles/runWithTranscriptDeadline.test.ts',
   cases: {
     beforeDeadline: {
       id: 'unit.runWithTranscriptDeadline.beforeDeadline',

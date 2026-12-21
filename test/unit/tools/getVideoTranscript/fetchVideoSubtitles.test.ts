@@ -4,13 +4,16 @@ import { AppError } from '#src/errors/index'
 import { logger } from '#src/logging/index'
 import { failure, success } from '#src/result/index'
 import { fetchVideoSubtitles } from '#src/tools/getVideoTranscript/fetchVideoSubtitles'
+import { runWithTranscriptDeadline } from '#src/tools/videoSubtitles/runWithTranscriptDeadline'
 import { fetchDefaultAudioLanguage } from '#src/youtubeDataApi/audioLanguage/fetchDefaultAudioLanguage'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { prepareBinary } from '#src/ytDlp/binary/prepareBinary'
 import { YtDlpOutputLimitError } from '#src/ytDlp/process/observeYtDlpProcess'
-import type { SubtitleInfo } from '#src/ytDlp/subtitles/collectSubtitleCandidates'
+import * as subtitleCandidates from '#src/ytDlp/subtitles/collectSubtitleCandidates'
+import type { SubtitleGaps } from '#src/ytDlp/subtitles/detectSubtitleGaps'
 import { fetchSelectedWebVtt } from '#src/ytDlp/subtitles/fetchSelectedWebVtt'
 import { fetchSubtitleInfo } from '#src/ytDlp/subtitles/fetchSubtitleInfo'
+import type { SubtitleInfo } from '#src/ytDlp/subtitles/parseSubtitleInfo'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { fetchVideoSubtitlesSuite } from '#test/cases/unit/tools/getVideoTranscript/fetchVideoSubtitles'
 import { YTF } from '#test/fixtures/youtube'
@@ -58,11 +61,12 @@ const lookup = vi.mocked(fetchDefaultAudioLanguage)
  * Sets up a successful subtitle list command.
  *
  * @param data - Subtitle information returned by the command.
+ * @param gaps - Lists affected by the final warning, defaulting to none.
  * @returns The configured list mock, with completed cleanup.
  */
-const provideList = (data: SubtitleInfo) =>
+const provideList = (data: SubtitleInfo, gaps: SubtitleGaps = 'none') =>
   list.mockReturnValue({
-    result: Promise.resolve(success(data)),
+    result: Promise.resolve(success({ info: data, gaps })),
     cleanup: Promise.resolve(closed),
   })
 /**
@@ -75,7 +79,7 @@ const provideList = (data: SubtitleInfo) =>
  * @throws Throws for an already aborted signal. Later cancellation rejects the result.
  */
 const start = (signal = new AbortController().signal, knownAudioLanguage?: string | null) =>
-  fetchVideoSubtitles(id, client, signal, knownAudioLanguage)
+  fetchVideoSubtitles(id, client, signal, () => signal.throwIfAborted(), knownAudioLanguage)
 
 /**
  * Checks the exact sequence of stage debug events.
@@ -214,6 +218,8 @@ describe('fetchVideoSubtitles', () => {
         subtitleType: 'manual',
         tag: data.tag,
         language: data.language,
+        vttFormatCount: 1,
+        download: { status: 'candidate', unavailableReason: null },
         vttFormats: data.formats,
       },
       signal,
@@ -255,6 +261,66 @@ describe('fetchVideoSubtitles', () => {
     expect(download.mock.calls[0]?.[2].tag).toBe(data.tag)
   })
 
+  it(caseTitle(cases.classificationDeadline), async () => {
+    using clock = vi.spyOn(performance, 'now').mockReturnValue(0)
+    const lateFormat = vi.fn(() => format('ja').url)
+    provideList({
+      ...info,
+      subtitles: {
+        jp: [
+          {
+            ext: 'vtt',
+            get url() {
+              clock.mockReturnValue(50_000)
+              return format('ja').url
+            },
+          },
+          {
+            ext: 'vtt',
+            get url() {
+              return lateFormat()
+            },
+          },
+        ],
+        us: english,
+      },
+    })
+    let cleanup: ReturnType<typeof fetchVideoSubtitles>['cleanup'] | undefined
+    const result = await runWithTranscriptDeadline(
+      new AbortController().signal,
+      (signal, checkDeadline) => {
+        const request = fetchVideoSubtitles(id, client, signal, checkDeadline)
+        cleanup = request.cleanup
+        return request.result
+      },
+    )
+    expect(expectFailureResult(result).code).toBe(3118)
+    expect(lateFormat).not.toHaveBeenCalled()
+    expect(list).toHaveBeenCalledOnce()
+    expect(lookup).not.toHaveBeenCalled()
+    expect(download).not.toHaveBeenCalled()
+    await expect(cleanup).resolves.toStrictEqual({ list: closed, download: undefined })
+  })
+
+  it(caseTitle(cases.legacyPriority), async () => {
+    using classify = vi.spyOn(subtitleCandidates, 'collectSubtitleCandidates')
+    provideList(
+      { ...info, subtitles: { pending: [], jp: japanese }, automatic_captions: { other: [] } },
+      'manual',
+    )
+    const request = start()
+    await expect(request.result).resolves.toMatchObject({
+      ok: true,
+      data: { subtitleType: 'manual', language: 'ja' },
+    })
+    expect(list).toHaveBeenCalledOnce()
+    expect(classify).toHaveBeenCalledOnce()
+    expect(lookup).not.toHaveBeenCalled()
+    expect(download).toHaveBeenCalledOnce()
+    expect(download.mock.calls[0]?.[2].tag).toBe('jp')
+    await expect(request.cleanup).resolves.toStrictEqual({ list: closed, download: closed })
+  })
+
   it(caseTitle(cases.automatic), async () => {
     const british = [format('en-GB', 'automatic')]
     const automaticInfo = {
@@ -283,6 +349,8 @@ describe('fetchVideoSubtitles', () => {
         subtitleType: 'automatic',
         tag: 'us',
         language: 'en-US',
+        vttFormatCount: 1,
+        download: { status: 'candidate', unavailableReason: null },
         vttFormats: automaticEnglish,
       },
       signal,
@@ -636,7 +704,10 @@ describe('fetchVideoSubtitles', () => {
     const downloadResult = deferred<string>()
     const firstWarning = deferred<void>()
     vi.mocked(logger.warn).mockImplementationOnce(() => firstWarning.resolve())
-    list.mockReturnValue({ result: Promise.resolve(success(info)), cleanup: listCleanup.promise })
+    list.mockReturnValue({
+      result: Promise.resolve(success({ info, gaps: 'none' as const })),
+      cleanup: listCleanup.promise,
+    })
     download.mockReturnValue({
       result: downloadResult.promise.then((text) => success(text)),
       cleanup: Promise.resolve(downloadState),
@@ -715,7 +786,7 @@ describe('fetchVideoSubtitles', () => {
         break
       case 'list':
         list.mockImplementation(() => ({
-          result: abort(success(info)),
+          result: abort(success({ info, gaps: 'none' as const })),
           cleanup: Promise.resolve(closed),
         }))
         break

@@ -110,8 +110,6 @@ import { createTranscriptStoreSuite } from './unit/tools/getVideoTranscript/crea
 import { fetchVideoSubtitlesSuite } from './unit/tools/getVideoTranscript/fetchVideoSubtitles.ts'
 import { handleGetVideoTranscriptSuite } from './unit/tools/getVideoTranscript/handleGetVideoTranscript.ts'
 import { readNextTranscriptPageSuite } from './unit/tools/getVideoTranscript/readNextTranscriptPage.ts'
-import { runTranscriptStageSuite } from './unit/tools/getVideoTranscript/runTranscriptStage.ts'
-import { runWithTranscriptDeadlineSuite } from './unit/tools/getVideoTranscript/runWithTranscriptDeadline.ts'
 import { getVideoTranscriptInputSchemaSuite } from './unit/tools/getVideoTranscript/schema/inputSchema.ts'
 import { getVideoTranscriptOutputSchemaSuite } from './unit/tools/getVideoTranscript/schema/structuredContentSchema.ts'
 import { sliceTranscriptTextSuite } from './unit/tools/getVideoTranscript/sliceTranscriptText.ts'
@@ -161,6 +159,11 @@ import { projectSubscriptionSuite } from './unit/tools/subscriptions/projectSubs
 import { handleUpdatePlaylistSuite } from './unit/tools/updatePlaylist/handleUpdatePlaylist.ts'
 import { updatePlaylistInputSchemaSuite } from './unit/tools/updatePlaylist/schema/inputSchema.ts'
 import { updatePlaylistOutputSchemaSuite } from './unit/tools/updatePlaylist/schema/structuredContentSchema.ts'
+import { buildSubtitleListSuite } from './unit/tools/videoSubtitles/buildSubtitleList.ts'
+import { fetchSubtitleInventorySuite } from './unit/tools/videoSubtitles/fetchSubtitleInventory.ts'
+import { runTranscriptStageSuite } from './unit/tools/videoSubtitles/runTranscriptStage.ts'
+import { runWithTranscriptDeadlineSuite } from './unit/tools/videoSubtitles/runWithTranscriptDeadline.ts'
+import { subtitleRowSchemaSuite } from './unit/tools/videoSubtitles/subtitleRowSchema.ts'
 import { createLegacyHttpSessionRegistrySuite } from './unit/transport/createLegacyHttpSessionRegistry.ts'
 import { trackLegacyHttpResponseSuite } from './unit/transport/trackLegacyHttpResponse.ts'
 import { fetchDefaultAudioLanguageSuite } from './unit/youtubeDataApi/audioLanguage/fetchDefaultAudioLanguage.ts'
@@ -232,8 +235,10 @@ import { startYtDlpProcessSuite } from './unit/ytDlp/process/startYtDlpProcess.t
 import { terminateWindowsYtDlpTreeSuite } from './unit/ytDlp/process/terminateWindowsYtDlpTree.ts'
 import { assessSubtitleAvailabilitySuite } from './unit/ytDlp/subtitles/assessSubtitleAvailability.ts'
 import { checkSubtitleCommandExitSuite } from './unit/ytDlp/subtitles/checkSubtitleCommandExit.ts'
+import { checkSubtitleStreamSuite } from './unit/ytDlp/subtitles/checkSubtitleStream.ts'
 import { classifyAutomaticCaptionUrlSuite } from './unit/ytDlp/subtitles/classifyAutomaticCaptionUrl.ts'
 import { collectSubtitleCandidatesSuite } from './unit/ytDlp/subtitles/collectSubtitleCandidates.ts'
+import { detectSubtitleGapsSuite } from './unit/ytDlp/subtitles/detectSubtitleGaps.ts'
 import { fetchSelectedWebVttSuite } from './unit/ytDlp/subtitles/fetchSelectedWebVtt.ts'
 import { fetchSubtitleInfoSuite } from './unit/ytDlp/subtitles/fetchSubtitleInfo.ts'
 import { parseSubtitleInfoSuite } from './unit/ytDlp/subtitles/parseSubtitleInfo.ts'
@@ -473,13 +478,18 @@ export const unitCases = {
   runYtDlp: runYtDlpSuite,
   parseSubtitleInfo: parseSubtitleInfoSuite,
   checkSubtitleCommandExit: checkSubtitleCommandExitSuite,
+  detectSubtitleGaps: detectSubtitleGapsSuite,
   fetchSubtitleInfo: fetchSubtitleInfoSuite,
   classifyAutomaticCaptionUrl: classifyAutomaticCaptionUrlSuite,
   collectSubtitleCandidates: collectSubtitleCandidatesSuite,
+  buildSubtitleList: buildSubtitleListSuite,
+  subtitleRowSchema: subtitleRowSchemaSuite,
+  checkSubtitleStream: checkSubtitleStreamSuite,
   assessSubtitleAvailability: assessSubtitleAvailabilitySuite,
   selectSubtitleCandidate: selectSubtitleCandidateSuite,
   subtitleLanguage: subtitleLanguageSuite,
   fetchSelectedWebVtt: fetchSelectedWebVttSuite,
+  fetchSubtitleInventory: fetchSubtitleInventorySuite,
   fetchVideoSubtitles: fetchVideoSubtitlesSuite,
   runTranscriptStage: runTranscriptStageSuite,
   runWithTranscriptDeadline: runWithTranscriptDeadlineSuite,

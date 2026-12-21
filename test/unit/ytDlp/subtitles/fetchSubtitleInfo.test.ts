@@ -59,7 +59,7 @@ describe('fetchSubtitleInfo', () => {
     const request = fetchSubtitleInfo(binaryPath, videoId, signal)
     await expect(request.result).resolves.toStrictEqual({
       ok: true,
-      data: { id: videoId, subtitles: {}, automatic_captions: {} },
+      data: { info: { id: videoId, subtitles: {}, automatic_captions: {} }, gaps: 'none' },
     })
     expect(request.cleanup).toBe(closed)
     expect(runYtDlp).toHaveBeenCalledExactlyOnceWith(
@@ -74,6 +74,25 @@ describe('fetchSubtitleInfo', () => {
       { stdoutBytes: 16 * 1024 * 1024, stderrBytes: 1024 * 1024 },
       signal,
     )
+  })
+
+  it(caseTitle(cases.gaps), async () => {
+    const info = { id: videoId, subtitles: { en: [{ ext: 'vtt' }] }, automatic_captions: {} }
+    vi.mocked(runYtDlp).mockReturnValue({
+      result: Promise.resolve({
+        ...success,
+        stdout: JSON.stringify(info),
+        stderr:
+          'WARNING: [youtube] There are missing subtitles languages because a PO token was not provided. Subtitles for these languages are missing: ja.\nprivate diagnostics',
+      }),
+      cleanup: closed,
+    })
+    const request = fetchSubtitleInfo(binaryPath, videoId, new AbortController().signal)
+    await expect(request.result).resolves.toStrictEqual({
+      ok: true,
+      data: { info, gaps: 'manual' },
+    })
+    expect(request.cleanup).toBe(closed)
   })
 
   it.each(

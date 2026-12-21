@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest'
 
 import { assessSubtitleAvailability } from '#src/ytDlp/subtitles/assessSubtitleAvailability'
-import type { SubtitleCandidate } from '#src/ytDlp/subtitles/collectSubtitleCandidates'
+import {
+  collectSubtitleCandidates,
+  type SubtitleCandidate,
+} from '#src/ytDlp/subtitles/collectSubtitleCandidates'
 import { selectSubtitleCandidate } from '#src/ytDlp/subtitles/selectSubtitleCandidate'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { selectSubtitleCandidateSuite } from '#test/cases/unit/ytDlp/subtitles/selectSubtitleCandidate'
 
 const cases = selectSubtitleCandidateSuite.cases
+const downloadable = {
+  vttFormatCount: 1,
+  download: { status: 'candidate', unavailableReason: null },
+} as const
 /**
  * Create a manual subtitle candidate for language ranking.
  *
@@ -18,7 +25,9 @@ const candidate = (language: string | null, tag: string): SubtitleCandidate => (
   subtitleType: 'manual',
   language,
   tag,
+  vttFormatCount: 0,
   vttFormats: [],
+  download: { status: 'unavailable', unavailableReason: 'noSupportedFormat' },
 })
 
 describe('selectSubtitleCandidate', () => {
@@ -56,10 +65,12 @@ describe('selectSubtitleCandidate', () => {
   it(caseTitle(cases.sourceOrder), () => {
     const first = {
       ...candidate('en-US', 'en'),
+      ...downloadable,
       vttFormats: [{ ext: 'vtt', url: 'https://example.com/first.vtt' }],
     }
     const second = {
       ...candidate('en-us', 'en'),
+      ...downloadable,
       vttFormats: [{ ext: 'vtt', url: 'https://example.com/second.vtt' }],
     }
     expect(selectSubtitleCandidate([first, second], null)).toBe(first)
@@ -70,6 +81,7 @@ describe('selectSubtitleCandidate', () => {
     const exact = candidate('en', 'en')
     const other = {
       ...candidate('ja', 'ja'),
+      ...downloadable,
       vttFormats: [{ ext: 'vtt', url: 'https://example.com/ja.vtt' }],
     }
     expect(selectSubtitleCandidate([other, exact], 'en')).toBe(exact)
@@ -77,12 +89,16 @@ describe('selectSubtitleCandidate', () => {
 
   it(caseTitle(cases.preferredGroup), () => {
     const endpoint = 'https://www.youtube.com/api/timedtext?'
-    const availability = assessSubtitleAvailability({
+    const info = {
       id: '12345678901',
       live_status: 'not_live',
       subtitles: { en: [{ ext: 'vtt', url: endpoint + 'lang=en' }] },
       automatic_captions: { ja: [{ ext: 'vtt', url: endpoint + 'kind=asr&lang=ja' }] },
-    })
+    }
+    const availability = assessSubtitleAvailability(
+      collectSubtitleCandidates(info),
+      info.live_status,
+    )
     expect(availability.status).toBe('candidates')
     if (availability.status === 'candidates') {
       expect(selectSubtitleCandidate(availability.candidates, 'ja')).toMatchObject({

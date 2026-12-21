@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { logger } from '#src/logging/index'
 import { failure, success } from '#src/result/index'
-import { runTranscriptStage } from '#src/tools/getVideoTranscript/runTranscriptStage'
+import { runTranscriptStage } from '#src/tools/videoSubtitles/runTranscriptStage'
 import { caseRows, caseTitle } from '#test/cases/helpers'
-import { runTranscriptStageSuite } from '#test/cases/unit/tools/getVideoTranscript/runTranscriptStage'
+import { runTranscriptStageSuite } from '#test/cases/unit/tools/videoSubtitles/runTranscriptStage'
 
 const cases = runTranscriptStageSuite.cases
 
