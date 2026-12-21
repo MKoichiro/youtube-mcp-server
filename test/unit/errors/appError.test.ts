@@ -498,6 +498,18 @@ describe('AppError', () => {
         level: 'warn',
         message: 'The transcript request timed out after 4500 ms.',
       },
+      noMatchingSubtitles: {
+        args: ['TRANSCRIPT_NO_MATCHING_SUBTITLES'],
+        code: 3119,
+        level: 'info',
+        message: 'No downloadable subtitles match the requested criteria.',
+      },
+      incompleteList: {
+        args: ['TRANSCRIPT_LIST_INCOMPLETE'],
+        code: 3120,
+        level: 'warn',
+        message: 'The subtitle list is incomplete. Some languages could not be retrieved.',
+      },
     } satisfies Record<
       string,
       { args: AppErrorArgs; code: number; level: 'info' | 'warn' | 'error'; message: string }

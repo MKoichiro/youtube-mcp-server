@@ -476,6 +476,16 @@ export const appErrorSuite = {
           expectedResult:
             'The error has code 3118, level warn, and the public message for this condition.',
         },
+        noMatchingSubtitles: {
+          label: 'no matching subtitles',
+          condition: 'No downloadable track satisfies the requested criteria.',
+          expectedResult: 'The error has code 3119, level info, and a fixed public message.',
+        },
+        incompleteList: {
+          label: 'incomplete list',
+          condition: 'A final warning reports missing subtitle languages.',
+          expectedResult: 'The error has code 3120, level warn, and no private warning details.',
+        },
       },
     },
     connectionRequired: {

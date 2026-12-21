@@ -1,6 +1,6 @@
 import { ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result } from '#src/result/index'
-import { runWithDeadline } from '#src/tools/runWithDeadline'
+import { type DeadlineOperation, runWithDeadline } from '#src/tools/runWithDeadline'
 
 const TRANSCRIPT_TIMEOUT_MS = 50_000
 
@@ -14,18 +14,43 @@ const TRANSCRIPT_TIMEOUT_MS = 50_000
  * The deadline rules are shared with other tools through runWithDeadline. This function supplies
  * the 50-second transcript limit and error 3118.
  *
+ * @typeParam T - Value returned on success.
  * @param requestSignal - Cancellation signal supplied by the MCP client.
  * @param run - Operation that lists subtitles, retrieves an initial page or builds a continuation.
- * @returns A promise resolving to the operation's result or a failure when the request deadline
- * expires.
+ * @returns A promise resolving to the operation's result with its original data, or a
+ * timeout failure without data when the request deadline expires.
  * @throws Rejects with the client's cancellation reason or an unexpected exception from the
  * operation.
  */
-export const runWithTranscriptDeadline = <T>(
+export function runWithTranscriptDeadline<T>(
   requestSignal: AbortSignal,
-  run: (signal: AbortSignal, checkDeadline: () => void) => Result<T> | Promise<Result<T>>,
-): Promise<Result<T>> =>
-  runWithDeadline(
+  run: DeadlineOperation<T>,
+): Promise<Result<T>>
+/**
+ * Preserves failure data such as a subtitle list within the transcript deadline.
+ *
+ * @param requestSignal - Client cancellation signal.
+ * @param run - Transcript operation whose failure may include data.
+ * @returns A promise resolving to the original result or error 3118 without data.
+ * @throws Rejects on cancellation or an unexpected exception.
+ */
+export function runWithTranscriptDeadline<T, FailureData>(
+  requestSignal: AbortSignal,
+  run: DeadlineOperation<T, FailureData>,
+): Promise<Result<T, FailureData>>
+/**
+ * Applies the same transcript limit to both forms of operation.
+ *
+ * @param requestSignal - Client cancellation signal.
+ * @param run - Operation sharing the transcript deadline.
+ * @returns A promise resolving to the operation result or error 3118.
+ * @throws Rejects on cancellation or an unexpected exception.
+ */
+export function runWithTranscriptDeadline<T, FailureData = never>(
+  requestSignal: AbortSignal,
+  run: DeadlineOperation<T, FailureData>,
+): Promise<Result<T, FailureData>> {
+  return runWithDeadline(
     requestSignal,
     {
       timeoutMs: TRANSCRIPT_TIMEOUT_MS,
@@ -34,3 +59,4 @@ export const runWithTranscriptDeadline = <T>(
     },
     run,
   )
+}

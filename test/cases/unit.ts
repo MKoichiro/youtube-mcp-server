@@ -113,6 +113,7 @@ import { handleGetVideoTranscriptSuite } from './unit/tools/getVideoTranscript/h
 import { matchSubtitleLanguageSuite } from './unit/tools/getVideoTranscript/matchSubtitleLanguage.ts'
 import { readNextTranscriptPageSuite } from './unit/tools/getVideoTranscript/readNextTranscriptPage.ts'
 import { getVideoTranscriptInputSchemaSuite } from './unit/tools/getVideoTranscript/schema/inputSchema.ts'
+import { noMatchingSubtitlesSchemaSuite } from './unit/tools/getVideoTranscript/schema/noMatchingSubtitlesSchema.ts'
 import { getVideoTranscriptOutputSchemaSuite } from './unit/tools/getVideoTranscript/schema/structuredContentSchema.ts'
 import { subtitlePreferencesSchemaSuite } from './unit/tools/getVideoTranscript/schema/subtitlePreferencesSchema.ts'
 import { sliceTranscriptTextSuite } from './unit/tools/getVideoTranscript/sliceTranscriptText.ts'
@@ -142,6 +143,9 @@ import { listMatchingPlaylistItemsSuite } from './unit/tools/listPlaylistItems/l
 import { resolvePlaylistMatchRequestSuite } from './unit/tools/listPlaylistItems/resolvePlaylistMatchRequest.ts'
 import { listPlaylistItemsInputSchemaSuite } from './unit/tools/listPlaylistItems/schema/inputSchema.ts'
 import { listPlaylistItemsOutputSchemaSuite } from './unit/tools/listPlaylistItems/schema/structuredContentSchema.ts'
+import { handleListVideoSubtitlesSuite } from './unit/tools/listVideoSubtitles/handleListVideoSubtitles.ts'
+import { listVideoSubtitlesInputSchemaSuite } from './unit/tools/listVideoSubtitles/schema/inputSchema.ts'
+import { listVideoSubtitlesOutputSchemaSuite } from './unit/tools/listVideoSubtitles/schema/structuredContentSchema.ts'
 import { handleMovePlaylistItemSuite } from './unit/tools/movePlaylistItem/handleMovePlaylistItem.ts'
 import { movePlaylistItemInputSchemaSuite } from './unit/tools/movePlaylistItem/schema/inputSchema.ts'
 import { movePlaylistItemOutputSchemaSuite } from './unit/tools/movePlaylistItem/schema/structuredContentSchema.ts'
@@ -378,6 +382,7 @@ export const unitCases = {
   subtitlePreferencesSchema: subtitlePreferencesSchemaSuite,
   matchSubtitleLanguage: matchSubtitleLanguageSuite,
   decideSubtitleSelection: decideSubtitleSelectionSuite,
+  noMatchingSubtitlesSchema: noMatchingSubtitlesSchemaSuite,
   handleListChannelPlaylists: handleListChannelPlaylistsSuite,
   listChannelPlaylistsInputSchema: listChannelPlaylistsInputSchemaSuite,
   listChannelPlaylistsOutputSchema: listChannelPlaylistsOutputSchemaSuite,
@@ -402,6 +407,9 @@ export const unitCases = {
   resolvePlaylistMatchRequest: resolvePlaylistMatchRequestSuite,
   listPlaylistItemsInputSchema: listPlaylistItemsInputSchemaSuite,
   listPlaylistItemsOutputSchema: listPlaylistItemsOutputSchemaSuite,
+  handleListVideoSubtitles: handleListVideoSubtitlesSuite,
+  listVideoSubtitlesInputSchema: listVideoSubtitlesInputSchemaSuite,
+  listVideoSubtitlesOutputSchema: listVideoSubtitlesOutputSchemaSuite,
   buildPlaylistPages: buildPlaylistPagesSuite,
   playlistCursorCodec: playlistCursorCodecSuite,
   resolvePlaylistPageRequest: resolvePlaylistPageRequestSuite,

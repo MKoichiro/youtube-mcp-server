@@ -18,6 +18,13 @@ export const runWithDeadlineSuite = {
       condition: 'The operation resolves with a YouTube API timeout result.',
       expectedResult: 'Returns that same failure object without creating the timeout failure.',
     },
+    failureData: {
+      id: 'unit.runWithDeadline.failureData',
+      title: 'preserves typed failure data without changing the default result',
+      condition: 'One operation returns a failure with data and another returns a plain result.',
+      expectedResult:
+        'Keeps the original failure and its data type. Plain operations require no failure data type.',
+    },
     exception: {
       id: 'unit.runWithDeadline.exception',
       title: 'propagates an unrelated timeout exception',

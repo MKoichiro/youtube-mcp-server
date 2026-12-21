@@ -1,8 +1,18 @@
 import { getEventListeners } from 'node:events'
 
-import { afterEach, assert, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  expectTypeOf,
+  it,
+  type Mock,
+  vi,
+} from 'vitest'
 
-import { ERROR_NAMES as EN } from '#src/errors/index'
+import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
 import { type DeadlineOptions, runWithDeadline } from '#src/tools/runWithDeadline'
 import { caseRows, caseTitle } from '#test/cases/helpers'
@@ -93,6 +103,22 @@ describe('runWithDeadline', () => {
     await expect(
       runWithDeadline(new AbortController().signal, options, () => Promise.resolve(error)),
     ).resolves.toBe(error)
+    expect(createTimeoutFailure).not.toHaveBeenCalled()
+  })
+
+  it(caseTitle(cases.failureData), async () => {
+    const { signal } = new AbortController()
+    const original = failure(new AppError(EN.YOUTUBE_NETWORK_ERROR), { count: 2 })
+    const result = await runWithDeadline(
+      signal,
+      options,
+      (): Result<string, { count: number }> => original,
+    )
+    expectTypeOf(result).toEqualTypeOf<Result<string, { count: number }>>()
+    expect(result).toBe(original)
+    const plain = await runWithDeadline(signal, options, () => page)
+    expectTypeOf(plain).toEqualTypeOf<Result<string>>()
+    expect(plain).toBe(page)
     expect(createTimeoutFailure).not.toHaveBeenCalled()
   })
 
