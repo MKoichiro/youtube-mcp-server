@@ -98,11 +98,14 @@ const classifyFormat = (
  *
  * @param list - Formats by source tag, or undefined for an omitted list.
  * @param subtitleType - The source list's track kind.
+ * @param checkDeadline - Optional synchronous check for cancellation or deadline expiry.
  * @returns Candidates and unresolved tags in source order, or undefined for an omitted list.
+ * @throws Propagates a deadline or cancellation exception from checkDeadline.
  */
 const collectGroup = (
   list: SubtitleList | undefined,
   subtitleType: SubtitleCandidate['subtitleType'],
+  checkDeadline?: () => void,
 ): SubtitleGroup | undefined => {
   if (list === undefined) {
     return undefined
@@ -111,6 +114,7 @@ const collectGroup = (
   const candidates: SubtitleCandidate[] = []
   const unresolvedTags: string[] = []
   for (const [tag, formats] of Object.entries(list)) {
+    checkDeadline?.()
     if (tag === 'live_chat') {
       continue
     }
@@ -121,6 +125,7 @@ const collectGroup = (
     let hasEligibleFormat = false
     let hasUnknown = formats.length === 0
     for (const format of formats) {
+      checkDeadline?.()
       const source = classifyFormat(format, subtitleType)
       if (source.kind === 'unknown') {
         hasUnknown = true
@@ -162,10 +167,19 @@ const collectGroup = (
  * Collects candidates by tag in source order from uploader and automatic caption lists.
  *
  * @param info - Subtitle metadata validated by parseSubtitleInfo for one video.
+ * @param checkDeadline - Optional synchronous check for cancellation or deadline expiry.
  * @returns Candidates and indeterminate tags for the manual and automatic lists. An absent list yields undefined.
  * The download status distinguishes missing WebVTT formats from WebVTT formats with no URL.
+ * @throws Propagates a deadline or cancellation exception from checkDeadline.
  */
-export const collectSubtitleCandidates = (info: SubtitleInfo) => ({
-  manual: collectGroup(info.subtitles, 'manual'),
-  automatic: collectGroup(info.automatic_captions, 'automatic'),
+export const collectSubtitleCandidates = (info: SubtitleInfo, checkDeadline?: () => void) => ({
+  manual: collectGroup(info.subtitles, 'manual', checkDeadline),
+  automatic: collectGroup(info.automatic_captions, 'automatic', checkDeadline),
 })
+
+/**
+ * Both source groups, with undefined for each omitted dictionary.
+ *
+ * @useDeclaredType
+ */
+export type SubtitleGroups = ReturnType<typeof collectSubtitleCandidates>

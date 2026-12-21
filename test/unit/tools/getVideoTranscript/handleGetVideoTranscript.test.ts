@@ -104,7 +104,12 @@ describe('handleGetVideoTranscript', () => {
     const { result, cleanup } = pendingAcquisition()
     const longText = 'a'.repeat(50_010)
     const firstPage = run({ video: `https://youtu.be/${video}?t=3` })
-    expect(fetched).toHaveBeenCalledExactlyOnceWith(video, youtubeClient, expect.any(AbortSignal))
+    expect(fetched).toHaveBeenCalledExactlyOnceWith(
+      video,
+      youtubeClient,
+      expect.any(AbortSignal),
+      expect.any(Function),
+    )
     expect(trackCleanup).toHaveBeenCalledExactlyOnceWith(cleanup.promise)
     result.resolve(
       retrieved(

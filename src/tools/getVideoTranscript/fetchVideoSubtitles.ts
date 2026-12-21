@@ -1,20 +1,17 @@
 import type { youtube_v3 } from '@googleapis/youtube'
 
 import { ERROR_NAMES as EN } from '#src/errors/index'
-import { logger } from '#src/logging/index'
 import type { Result } from '#src/result/index'
 import { failure, success } from '#src/result/index'
+import { fetchSubtitleInventory } from '#src/tools/videoSubtitles/fetchSubtitleInventory'
+import { observeSubtitleCommand } from '#src/tools/videoSubtitles/observeSubtitleCommand'
+import { runTranscriptStage } from '#src/tools/videoSubtitles/runTranscriptStage'
 import { fetchDefaultAudioLanguage } from '#src/youtubeDataApi/audioLanguage/fetchDefaultAudioLanguage'
-import { prepareBinary } from '#src/ytDlp/binary/prepareBinary'
-import { YtDlpOutputLimitError } from '#src/ytDlp/process/observeYtDlpProcess'
 import { assessSubtitleAvailability } from '#src/ytDlp/subtitles/assessSubtitleAvailability'
 import type { SubtitleCandidate } from '#src/ytDlp/subtitles/collectSubtitleCandidates'
 import { fetchSelectedWebVtt } from '#src/ytDlp/subtitles/fetchSelectedWebVtt'
-import { fetchSubtitleInfo } from '#src/ytDlp/subtitles/fetchSubtitleInfo'
 import { selectSubtitleCandidate } from '#src/ytDlp/subtitles/selectSubtitleCandidate'
 import { normalizeSubtitleLanguage } from '#src/ytDlp/subtitles/subtitleLanguage'
-
-import { runTranscriptStage } from './runTranscriptStage.ts'
 
 /** One retrieved subtitle track and its WebVTT contents. */
 export type VideoSubtitleResult = {
@@ -38,41 +35,6 @@ const hasMultipleSubtitleLanguages = (candidates: readonly SubtitleCandidate[]):
 }
 
 /**
- * Maps an output limit exception to the public failure for the current stage.
- *
- * @param stage - Command stage that exceeded its limit.
- * @param cause - Exception from the command.
- * @returns A failure naming the stage, stream, and byte limit.
- * @throws Rethrows causes other than the output limit exception.
- */
-const mapSubtitleCommandFailure = (stage: 'list' | 'download', cause: unknown) => {
-  if (!(cause instanceof YtDlpOutputLimitError)) {
-    throw cause
-  }
-  return failure(EN.TRANSCRIPT_PROCESS_OUTPUT_TOO_LARGE, {
-    params: { stage, stream: cause.stream, limitBytes: cause.limitBytes },
-    cause,
-  })
-}
-
-/**
- * Logs a warning for unconfirmed cleanup and preserves the original state.
- *
- * @param stage - Command stage that initiated cleanup.
- * @param state - Completion state for that stage.
- * @returns The supplied completion state.
- */
-const reportCleanup = <T extends { readonly status: 'closed' | 'unconfirmed' }>(
-  stage: 'list' | 'download',
-  state: T,
-): T => {
-  if (state.status === 'unconfirmed') {
-    logger.warn('transcript.cleanup.unconfirmed', { params: { stage } })
-  }
-  return state
-}
-
-/**
  * Selects one subtitle track and retrieves its entire WebVTT body.
  *
  * @remarks
@@ -82,6 +44,7 @@ const reportCleanup = <T extends { readonly status: 'closed' | 'unconfirmed' }>(
  * @param videoId - Normalized video ID.
  * @param youtubeClient - Shared client for the default audio language lookup.
  * @param signal - Cancellation and deadline signal shared by all stages.
+ * @param checkDeadline - Synchronous deadline check shared with inventory and page processing.
  * @param knownAudioLanguage - Known default audio language. Null means confirmed absent. Omit to
  * allow a lookup.
  * @returns Separate promises for the acquisition result and cleanup. Expected preparation,
@@ -94,43 +57,28 @@ export const fetchVideoSubtitles = (
   videoId: string,
   youtubeClient: youtube_v3.Youtube,
   signal: AbortSignal,
+  checkDeadline: () => void,
   knownAudioLanguage?: string | null,
 ) => {
-  signal.throwIfAborted()
-  let listCleanup: ReturnType<typeof fetchSubtitleInfo>['cleanup'] | undefined
+  const inventory = fetchSubtitleInventory(videoId, signal, checkDeadline)
   let downloadCleanup: ReturnType<typeof fetchSelectedWebVtt>['cleanup'] | undefined
 
   /**
-   * Prepares the binary, lists the tracks, and downloads the selected WebVTT body.
+   * Selects a track from this request's inventory and downloads its WebVTT body.
    *
    * @returns A promise resolving to the selected track and text or a classified acquisition failure.
    * @throws Rejects with the signal's reason on cancellation or an unexpected acquisition exception.
    */
   const acquire = async (): Promise<Result<VideoSubtitleResult>> => {
-    const prepared = await runTranscriptStage('prepare', signal, () => prepareBinary(signal))
-    signal.throwIfAborted()
-    if (!prepared.ok) {
-      return prepared
+    const listed = await inventory.result
+    checkDeadline()
+    if (!listed.ok) {
+      return listed
     }
-    const binaryPath = prepared.data
-
-    const listResult = await runTranscriptStage('list', signal, () => {
-      const list = fetchSubtitleInfo(binaryPath, videoId, signal)
-      listCleanup = list.cleanup.then((state) => reportCleanup('list', state))
-      return list.result.catch((cause: unknown) => mapSubtitleCommandFailure('list', cause))
-    })
-    signal.throwIfAborted()
-    if (!listResult.ok) {
-      return listResult
-    }
-    const info = listResult.data
-    const availability = assessSubtitleAvailability(info)
+    // Keep the existing transcript policy until selection by user preferences is enabled.
+    const { binaryPath, info, groups } = listed.data
+    const availability = assessSubtitleAvailability(groups, info.live_status)
     switch (availability.status) {
-      case 'live':
-      case 'upcoming':
-        return failure(EN.TRANSCRIPT_STREAM_UNAVAILABLE, { params: { state: availability.status } })
-      case 'unknown-live-status':
-        return failure(EN.TRANSCRIPT_LIVE_STATUS_UNKNOWN)
       case 'archive-processing':
         return failure(EN.TRANSCRIPT_ARCHIVE_PROCESSING)
       case 'no-subtitles':
@@ -150,8 +98,9 @@ export const fetchVideoSubtitles = (
     const { candidates } = availability
     let audioLanguage = knownAudioLanguage ?? null
     if (knownAudioLanguage === undefined && hasMultipleSubtitleLanguages(candidates)) {
+      checkDeadline()
       const lookup = await fetchDefaultAudioLanguage(videoId, youtubeClient, signal)
-      signal.throwIfAborted()
+      checkDeadline()
       if (!lookup.ok) {
         return lookup
       }
@@ -159,14 +108,18 @@ export const fetchVideoSubtitles = (
     }
 
     const candidate = selectSubtitleCandidate(candidates, audioLanguage)
+    checkDeadline()
     if (candidate.download.status === 'unavailable') {
       return failure(EN.TRANSCRIPT_WEBVTT_UNAVAILABLE)
     }
 
     const downloadResult = await runTranscriptStage('download', signal, () => {
-      const download = fetchSelectedWebVtt(binaryPath, info, candidate, signal)
-      downloadCleanup = download.cleanup.then((state) => reportCleanup('download', state))
-      return download.result.catch((cause: unknown) => mapSubtitleCommandFailure('download', cause))
+      const download = observeSubtitleCommand(
+        'download',
+        fetchSelectedWebVtt(binaryPath, info, candidate, signal),
+      )
+      downloadCleanup = download.cleanup
+      return download.result
     })
     if (!downloadResult.ok) {
       return downloadResult
@@ -186,7 +139,10 @@ export const fetchVideoSubtitles = (
    * @returns A promise resolving to both stage outcomes, with undefined for a stage that never
    * started.
    */
-  const collectCleanup = async () => ({ list: await listCleanup, download: await downloadCleanup })
+  const collectCleanup = async () => ({
+    list: await inventory.cleanup,
+    download: await downloadCleanup,
+  })
   const result = acquire().finally(() => signal.throwIfAborted())
   return { result, cleanup: result.then(collectCleanup, collectCleanup) }
 }

@@ -10,7 +10,15 @@ export const fetchSubtitleInfoSuite = {
       condition:
         'The process exits successfully with a JSON document for the requested video and a warning.',
       expectedResult:
-        'Requests the video once in simulation mode with bounded output and the request signal. Returns the validated lists in a successful result and preserves the cleanup promise.',
+        'Requests the video once in simulation mode with bounded output and the request signal. Returns the validated lists with no gap and preserves the cleanup promise.',
+    },
+    gaps: {
+      id: 'unit.fetchSubtitleInfo.gaps',
+      title: 'returns validated metadata alongside the final warning classification',
+      condition:
+        'A successful command lists a manual tag but also warns that other manual languages are missing.',
+      expectedResult:
+        'Preserves both dictionaries and the manual gap without returning raw diagnostics or delaying cleanup.',
     },
     abnormalExit: {
       id: 'unit.fetchSubtitleInfo.abnormalExit',

@@ -4,47 +4,6 @@ import type { CaseSuite } from '#test/cases/types'
 export const assessSubtitleAvailabilitySuite = {
   testFile: 'test/unit/ytDlp/subtitles/assessSubtitleAvailability.test.ts',
   cases: {
-    liveState: {
-      id: 'unit.assessSubtitleAvailability.liveState',
-      title: 'checks live state before returning candidates',
-      condition: 'Manual subtitles are present.',
-      expectedResult:
-        'Returns the observed streaming status or reports that the status is unknown.',
-      patterns: {
-        live: {
-          label: 'live',
-          condition: 'Both live indicators are positive.',
-        },
-        flagOnly: {
-          label: 'live flag alone',
-          condition: 'The positive flag is the only live indicator.',
-        },
-        statusOnly: {
-          label: 'live status alone',
-          condition: 'Only the live status string is provided.',
-        },
-        upcoming: {
-          label: 'upcoming',
-          condition: 'The video has yet to start.',
-        },
-        conflictingLive: {
-          label: 'contradictory live status',
-          condition: 'The live status string conflicts with a false flag.',
-        },
-        conflictingArchive: {
-          label: 'contradictory archive status',
-          condition: 'The archive status conflicts with a true flag.',
-        },
-        missing: {
-          label: 'missing status',
-          condition: 'Only the false flag is available.',
-        },
-        unrecognized: {
-          label: 'unknown status',
-          condition: 'The value is not a recognized live status.',
-        },
-      },
-    },
     empty: {
       id: 'unit.assessSubtitleAvailability.empty',
       title: 'distinguishes an empty recording in progress from confirmed subtitle absence',

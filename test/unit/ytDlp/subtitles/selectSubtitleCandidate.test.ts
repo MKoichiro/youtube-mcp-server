@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import { assessSubtitleAvailability } from '#src/ytDlp/subtitles/assessSubtitleAvailability'
-import type { SubtitleCandidate } from '#src/ytDlp/subtitles/collectSubtitleCandidates'
+import {
+  collectSubtitleCandidates,
+  type SubtitleCandidate,
+} from '#src/ytDlp/subtitles/collectSubtitleCandidates'
 import { selectSubtitleCandidate } from '#src/ytDlp/subtitles/selectSubtitleCandidate'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { selectSubtitleCandidateSuite } from '#test/cases/unit/ytDlp/subtitles/selectSubtitleCandidate'
@@ -86,12 +89,16 @@ describe('selectSubtitleCandidate', () => {
 
   it(caseTitle(cases.preferredGroup), () => {
     const endpoint = 'https://www.youtube.com/api/timedtext?'
-    const availability = assessSubtitleAvailability({
+    const info = {
       id: '12345678901',
       live_status: 'not_live',
       subtitles: { en: [{ ext: 'vtt', url: endpoint + 'lang=en' }] },
       automatic_captions: { ja: [{ ext: 'vtt', url: endpoint + 'kind=asr&lang=ja' }] },
-    })
+    }
+    const availability = assessSubtitleAvailability(
+      collectSubtitleCandidates(info),
+      info.live_status,
+    )
     expect(availability.status).toBe('candidates')
     if (availability.status === 'candidates') {
       expect(selectSubtitleCandidate(availability.candidates, 'ja')).toMatchObject({

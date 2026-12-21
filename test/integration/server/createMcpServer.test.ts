@@ -648,6 +648,7 @@ describe('createMcpServer', () => {
       videoId,
       youtubeClient,
       expect.any(AbortSignal),
+      expect.any(Function),
     )
     expect(trackCleanup).toHaveBeenCalledTimes(1)
     expect(trackCleanup.mock.calls[0]?.[0]).toBe(cleanup)

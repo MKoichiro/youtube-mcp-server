@@ -2,7 +2,7 @@ import type { CaseSuite } from '#test/cases/types'
 
 /** Verify stage logging and propagation of transcript results, exceptions and cancellation reasons. */
 export const runTranscriptStageSuite = {
-  testFile: 'test/unit/tools/getVideoTranscript/runTranscriptStage.test.ts',
+  testFile: 'test/unit/tools/videoSubtitles/runTranscriptStage.test.ts',
   cases: {
     result: {
       id: 'unit.runTranscriptStage.result',

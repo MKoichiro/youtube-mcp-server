@@ -1,6 +1,7 @@
 import type { youtube_v3 } from '@googleapis/youtube'
 
 import { logger } from '#src/logging/index'
+import { runWithTranscriptDeadline } from '#src/tools/videoSubtitles/runWithTranscriptDeadline'
 import { normalizeVideoId } from '#src/videoId'
 import { convertWebVtt } from '#src/ytDlp/transcript/convertWebVtt'
 
@@ -8,7 +9,6 @@ import { createFirstTranscriptPage } from './createFirstTranscriptPage.ts'
 import type { TranscriptStore } from './createTranscriptStore.ts'
 import { fetchVideoSubtitles } from './fetchVideoSubtitles.ts'
 import { readNextTranscriptPage } from './readNextTranscriptPage.ts'
-import { runWithTranscriptDeadline } from './runWithTranscriptDeadline.ts'
 import type { GetVideoTranscriptInput } from './schema/inputSchema.ts'
 import type { TranscriptPageResult } from './transcriptPageResult.ts'
 
@@ -56,7 +56,7 @@ export const handleGetVideoTranscript = (
       return normalized
     }
 
-    const acquisition = fetchVideoSubtitles(normalized.data, youtubeClient, signal)
+    const acquisition = fetchVideoSubtitles(normalized.data, youtubeClient, signal, checkDeadline)
     trackCleanup(acquisition.cleanup)
     const retrieved = await acquisition.result
     checkDeadline()

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import { assessSubtitleAvailability } from '#src/ytDlp/subtitles/assessSubtitleAvailability'
+import {
+  collectSubtitleCandidates,
+  type SubtitleInfo,
+} from '#src/ytDlp/subtitles/collectSubtitleCandidates'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { assessSubtitleAvailabilitySuite } from '#test/cases/unit/ytDlp/subtitles/assessSubtitleAvailability'
 
@@ -15,30 +19,16 @@ const downloadable = {
   download: { status: 'candidate', unavailableReason: null },
 }
 
-describe('assessSubtitleAvailability', () => {
-  it.each(
-    caseRows(cases.liveState, {
-      live: { state: { live_status: 'is_live', is_live: true }, status: 'live' },
-      flagOnly: { state: { is_live: true }, status: 'live' },
-      statusOnly: { state: { live_status: 'is_live' }, status: 'live' },
-      upcoming: { state: { live_status: 'is_upcoming', is_live: false }, status: 'upcoming' },
-      conflictingLive: {
-        state: { live_status: 'is_live', is_live: false },
-        status: 'unknown-live-status',
-      },
-      conflictingArchive: {
-        state: { live_status: 'was_live', is_live: true },
-        status: 'unknown-live-status',
-      },
-      missing: { state: { is_live: false }, status: 'unknown-live-status' },
-      unrecognized: { state: { live_status: 'other' }, status: 'unknown-live-status' },
-    }),
-  )('$name', ({ data }) => {
-    expect(
-      assessSubtitleAvailability({ id, ...data.state, subtitles: { en: [manualVtt] } }),
-    ).toStrictEqual({ status: data.status })
-  })
+/**
+ * Applies the current selection policy to classified fixture data.
+ *
+ * @param info - Metadata with a supported stream status.
+ * @returns Preferred tracks or a reason to stop selection.
+ */
+const assessFromInfo = (info: SubtitleInfo) =>
+  assessSubtitleAvailability(collectSubtitleCandidates(info), info.live_status)
 
+describe('assessSubtitleAvailability', () => {
   it.each(
     caseRows(cases.empty, {
       normal: { live_status: 'not_live', status: 'no-subtitles' },
@@ -47,7 +37,7 @@ describe('assessSubtitleAvailability', () => {
     }),
   )('$name', ({ data }) => {
     expect(
-      assessSubtitleAvailability({
+      assessFromInfo({
         id,
         live_status: data.live_status,
         subtitles: {},
@@ -59,7 +49,7 @@ describe('assessSubtitleAvailability', () => {
   it(caseTitle(cases.manual), () => {
     // Pass all confirmed candidates to language selection in original order even alongside unresolved entries.
     expect(
-      assessSubtitleAvailability({
+      assessFromInfo({
         ...video,
         subtitles: { pending: [], 'en-alt': [manualVtt], de: [{ ext: 'vtt' }] },
         automatic_captions: automatic,
@@ -88,7 +78,7 @@ describe('assessSubtitleAvailability', () => {
 
   it(caseTitle(cases.noManualVtt), () => {
     expect(
-      assessSubtitleAvailability({
+      assessFromInfo({
         ...video,
         subtitles: { en: [{ ext: 'srt' }] },
         automatic_captions: automatic,
@@ -110,7 +100,7 @@ describe('assessSubtitleAvailability', () => {
 
   it(caseTitle(cases.recording), () => {
     expect(
-      assessSubtitleAvailability({
+      assessFromInfo({
         id,
         live_status: 'post_live',
         subtitles: {},
@@ -150,8 +140,8 @@ describe('assessSubtitleAvailability', () => {
       },
     }),
   )('$name', ({ data }) => {
-    expect(
-      assessSubtitleAvailability({ id, live_status: 'post_live', ...data.input }),
-    ).toStrictEqual(data.result)
+    expect(assessFromInfo({ id, live_status: 'post_live', ...data.input })).toStrictEqual(
+      data.result,
+    )
   })
 })

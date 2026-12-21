@@ -52,6 +52,22 @@ export const fetchVideoSubtitlesSuite = {
         },
       },
     },
+    classificationDeadline: {
+      id: 'unit.fetchVideoSubtitles.classificationDeadline',
+      title: 'checks the shared deadline during synchronous track classification',
+      condition:
+        'The monotonic clock reaches the request limit while reading the first format, before the timer can fire.',
+      expectedResult:
+        'Returns error 3118 without reading the next format, looking up audio or downloading. Preserves list cleanup.',
+    },
+    legacyPriority: {
+      id: 'unit.fetchVideoSubtitles.legacyPriority',
+      title: 'preserves the existing uploader preference when diagnostics are present',
+      condition:
+        'The list has one confirmed manual track, unresolved tags in both groups and a final manual warning.',
+      expectedResult:
+        'Lists and classifies once, then downloads the confirmed uploader track once without an audio lookup.',
+    },
     automatic: {
       id: 'unit.fetchVideoSubtitles.automatic',
       title: 'uses the API to select among regional variants of automatic subtitles',
