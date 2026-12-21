@@ -47,7 +47,9 @@ const manual: SubtitleCandidate = {
   subtitleType: 'manual',
   tag: 'ja',
   language: 'ja',
+  vttFormatCount: 2,
   vttFormats: [first, last],
+  download: { status: 'candidate', unavailableReason: null },
 }
 /**
  * Request the subtitle fixture selected by the test.
@@ -80,7 +82,9 @@ describe('fetchSelectedWebVtt', () => {
           subtitleType: 'automatic',
           tag: 'en',
           language: 'en',
+          vttFormatCount: 1,
           vttFormats: [automatic],
+          download: { status: 'candidate', unavailableReason: null },
         },
         group: 'automatic_captions',
         flag: '--write-auto-subs',

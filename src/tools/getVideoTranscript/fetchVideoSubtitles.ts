@@ -159,7 +159,7 @@ export const fetchVideoSubtitles = (
     }
 
     const candidate = selectSubtitleCandidate(candidates, audioLanguage)
-    if (candidate.vttFormats.length === 0) {
+    if (candidate.download.status === 'unavailable') {
       return failure(EN.TRANSCRIPT_WEBVTT_UNAVAILABLE)
     }
 

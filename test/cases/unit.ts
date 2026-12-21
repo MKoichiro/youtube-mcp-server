@@ -161,6 +161,8 @@ import { projectSubscriptionSuite } from './unit/tools/subscriptions/projectSubs
 import { handleUpdatePlaylistSuite } from './unit/tools/updatePlaylist/handleUpdatePlaylist.ts'
 import { updatePlaylistInputSchemaSuite } from './unit/tools/updatePlaylist/schema/inputSchema.ts'
 import { updatePlaylistOutputSchemaSuite } from './unit/tools/updatePlaylist/schema/structuredContentSchema.ts'
+import { buildSubtitleListSuite } from './unit/tools/videoSubtitles/buildSubtitleList.ts'
+import { subtitleRowSchemaSuite } from './unit/tools/videoSubtitles/subtitleRowSchema.ts'
 import { createLegacyHttpSessionRegistrySuite } from './unit/transport/createLegacyHttpSessionRegistry.ts'
 import { trackLegacyHttpResponseSuite } from './unit/transport/trackLegacyHttpResponse.ts'
 import { fetchDefaultAudioLanguageSuite } from './unit/youtubeDataApi/audioLanguage/fetchDefaultAudioLanguage.ts'
@@ -478,6 +480,8 @@ export const unitCases = {
   fetchSubtitleInfo: fetchSubtitleInfoSuite,
   classifyAutomaticCaptionUrl: classifyAutomaticCaptionUrlSuite,
   collectSubtitleCandidates: collectSubtitleCandidatesSuite,
+  buildSubtitleList: buildSubtitleListSuite,
+  subtitleRowSchema: subtitleRowSchemaSuite,
   assessSubtitleAvailability: assessSubtitleAvailabilitySuite,
   selectSubtitleCandidate: selectSubtitleCandidateSuite,
   subtitleLanguage: subtitleLanguageSuite,

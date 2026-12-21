@@ -8,6 +8,8 @@ const cases = collectSubtitleCandidatesSuite.cases
 const id = '12345678901'
 const endpoint = 'https://www.youtube.com/api/timedtext?'
 const emptyGroup = { candidates: [], unresolvedTags: [] }
+const downloadable = { status: 'candidate', unavailableReason: null }
+const oneWebVtt = { vttFormatCount: 1, download: downloadable }
 
 describe('collectSubtitleCandidates', () => {
   it.each(
@@ -39,14 +41,26 @@ describe('collectSubtitleCandidates', () => {
     expect(result).toStrictEqual({
       manual: {
         candidates: [
-          { subtitleType: 'manual', tag: 'fr', language: 'fr', vttFormats: [french] },
-          { subtitleType: 'manual', tag: 'en', language: 'en', vttFormats: [english] },
+          { subtitleType: 'manual', tag: 'fr', language: 'fr', ...oneWebVtt, vttFormats: [french] },
+          {
+            subtitleType: 'manual',
+            tag: 'en',
+            language: 'en',
+            ...oneWebVtt,
+            vttFormats: [english],
+          },
         ],
         unresolvedTags: [],
       },
       automatic: {
         candidates: [
-          { subtitleType: 'automatic', tag: 'en', language: 'en', vttFormats: [englishAutomatic] },
+          {
+            subtitleType: 'automatic',
+            tag: 'en',
+            language: 'en',
+            ...oneWebVtt,
+            vttFormats: [englishAutomatic],
+          },
         ],
         unresolvedTags: [],
       },
@@ -70,7 +84,9 @@ describe('collectSubtitleCandidates', () => {
           subtitleType: 'automatic',
           tag: 'en-orig',
           language: 'en',
+          vttFormatCount: 2,
           vttFormats: [first, second],
+          download: downloadable,
         },
       ],
       unresolvedTags: [],
@@ -102,13 +118,85 @@ describe('collectSubtitleCandidates', () => {
     })
     expect(result).toStrictEqual({
       manual: {
-        candidates: [{ subtitleType: 'manual', tag: 'de', language: 'de', vttFormats: [] }],
+        candidates: [
+          {
+            subtitleType: 'manual',
+            tag: 'de',
+            language: 'de',
+            vttFormatCount: 1,
+            vttFormats: [],
+            download: { status: 'unavailable', unavailableReason: 'missingDownloadUrl' },
+          },
+        ],
         unresolvedTags: [],
       },
       automatic: {
-        candidates: [{ subtitleType: 'automatic', tag: 'fr', language: 'fr', vttFormats: [] }],
+        candidates: [
+          {
+            subtitleType: 'automatic',
+            tag: 'fr',
+            language: 'fr',
+            vttFormatCount: 0,
+            vttFormats: [],
+            download: { status: 'unavailable', unavailableReason: 'noSupportedFormat' },
+          },
+        ],
         unresolvedTags: [],
       },
+    })
+  })
+
+  it(caseTitle(cases.downloadSources), () => {
+    const first = { ext: 'vtt', url: endpoint + 'lang=ja&variant=1' }
+    const second = { ext: 'vtt', url: endpoint + 'lang=ja&variant=2' }
+    const groups = collectSubtitleCandidates({
+      id,
+      subtitles: {
+        'uploader-translation': [{ ext: 'vtt' }, first, { ext: 'vtt', url: null }, second],
+        missing: [{ ext: 'vtt' }],
+      },
+      automatic_captions: {
+        original: [
+          { ext: 'srt', url: endpoint + 'kind=asr&lang=en' },
+          { ext: 'vtt', url: endpoint + 'kind=asr&lang=en&tlang=ja' },
+          { ext: 'vtt' },
+        ],
+        unknown: [{ ext: 'vtt', url: null }],
+      },
+    })
+    expect(groups.manual).toStrictEqual({
+      candidates: [
+        {
+          subtitleType: 'manual',
+          tag: 'uploader-translation',
+          language: 'ja',
+          vttFormatCount: 4,
+          vttFormats: [first, second],
+          download: downloadable,
+        },
+        {
+          subtitleType: 'manual',
+          tag: 'missing',
+          language: null,
+          vttFormatCount: 1,
+          vttFormats: [],
+          download: { status: 'unavailable', unavailableReason: 'missingDownloadUrl' },
+        },
+      ],
+      unresolvedTags: [],
+    })
+    expect(groups.automatic).toStrictEqual({
+      candidates: [
+        {
+          subtitleType: 'automatic',
+          tag: 'original',
+          language: 'en',
+          vttFormatCount: 0,
+          vttFormats: [],
+          download: { status: 'unavailable', unavailableReason: 'noSupportedFormat' },
+        },
+      ],
+      unresolvedTags: ['unknown'],
     })
   })
 
@@ -123,12 +211,26 @@ describe('collectSubtitleCandidates', () => {
       }),
     ).toStrictEqual({
       manual: {
-        candidates: [{ subtitleType: 'manual', tag: 'ja', language: null, vttFormats: [provided] }],
+        candidates: [
+          {
+            subtitleType: 'manual',
+            tag: 'ja',
+            language: null,
+            ...oneWebVtt,
+            vttFormats: [provided],
+          },
+        ],
         unresolvedTags: [],
       },
       automatic: {
         candidates: [
-          { subtitleType: 'automatic', tag: 'en-orig', language: null, vttFormats: [asr] },
+          {
+            subtitleType: 'automatic',
+            tag: 'en-orig',
+            language: null,
+            ...oneWebVtt,
+            vttFormats: [asr],
+          },
         ],
         unresolvedTags: [],
       },
@@ -152,7 +254,13 @@ describe('collectSubtitleCandidates', () => {
       subtitles: { track: formats },
       automatic_captions: { track: formats },
     })
-    const candidate = { tag: 'track', language: data.language, vttFormats: formats }
+    const candidate = {
+      tag: 'track',
+      language: data.language,
+      vttFormatCount: 2,
+      vttFormats: formats,
+      download: downloadable,
+    }
     expect(result).toStrictEqual({
       manual: { candidates: [{ ...candidate, subtitleType: 'manual' }], unresolvedTags: [] },
       automatic: { candidates: [{ ...candidate, subtitleType: 'automatic' }], unresolvedTags: [] },

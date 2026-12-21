@@ -7,6 +7,10 @@ import { caseRows, caseTitle } from '#test/cases/helpers'
 import { selectSubtitleCandidateSuite } from '#test/cases/unit/ytDlp/subtitles/selectSubtitleCandidate'
 
 const cases = selectSubtitleCandidateSuite.cases
+const downloadable = {
+  vttFormatCount: 1,
+  download: { status: 'candidate', unavailableReason: null },
+} as const
 /**
  * Create a manual subtitle candidate for language ranking.
  *
@@ -18,7 +22,9 @@ const candidate = (language: string | null, tag: string): SubtitleCandidate => (
   subtitleType: 'manual',
   language,
   tag,
+  vttFormatCount: 0,
   vttFormats: [],
+  download: { status: 'unavailable', unavailableReason: 'noSupportedFormat' },
 })
 
 describe('selectSubtitleCandidate', () => {
@@ -56,10 +62,12 @@ describe('selectSubtitleCandidate', () => {
   it(caseTitle(cases.sourceOrder), () => {
     const first = {
       ...candidate('en-US', 'en'),
+      ...downloadable,
       vttFormats: [{ ext: 'vtt', url: 'https://example.com/first.vtt' }],
     }
     const second = {
       ...candidate('en-us', 'en'),
+      ...downloadable,
       vttFormats: [{ ext: 'vtt', url: 'https://example.com/second.vtt' }],
     }
     expect(selectSubtitleCandidate([first, second], null)).toBe(first)
@@ -70,6 +78,7 @@ describe('selectSubtitleCandidate', () => {
     const exact = candidate('en', 'en')
     const other = {
       ...candidate('ja', 'ja'),
+      ...downloadable,
       vttFormats: [{ ext: 'vtt', url: 'https://example.com/ja.vtt' }],
     }
     expect(selectSubtitleCandidate([other, exact], 'en')).toBe(exact)

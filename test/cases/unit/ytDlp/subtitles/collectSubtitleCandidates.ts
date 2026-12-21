@@ -50,8 +50,18 @@ export const collectSubtitleCandidatesSuite = {
     noVtt: {
       id: 'unit.collectSubtitleCandidates.noVtt',
       title: 'retains original candidates without a downloadable WebVTT format',
-      condition: 'Original subtitles have an SRT but no WebVTT with a URL.',
-      expectedResult: 'Returns each candidate and reports an empty WebVTT array.',
+      condition:
+        'Both lists have SRT formats. Only the manual list has a WebVTT format with a null URL.',
+      expectedResult:
+        'Both tracks have empty download arrays. Only the manual track lacks a URL, while the automatic track lacks a supported format.',
+    },
+    downloadSources: {
+      id: 'unit.collectSubtitleCandidates.downloadSources',
+      title: 'counts only confirmed WebVTT formats and preserves every usable URL in order',
+      condition:
+        'An uploader translation has mixed URLs. A second manual track lacks a URL. Automatic formats include an original SRT, a translation and entries without URLs.',
+      expectedResult:
+        'Preserves the Japanese translation and both usable formats. Distinguishes missing URL, unsupported original format and unresolved automatic tag.',
     },
     unknownLanguage: {
       id: 'unit.collectSubtitleCandidates.unknownLanguage',

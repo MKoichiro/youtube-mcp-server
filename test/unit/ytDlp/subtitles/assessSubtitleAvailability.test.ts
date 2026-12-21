@@ -10,6 +10,10 @@ const manualVtt = { ext: 'vtt', url: 'https://www.youtube.com/api/timedtext?lang
 const automaticVtt = { ext: 'vtt', url: 'https://www.youtube.com/api/timedtext?kind=asr&lang=ja' }
 const automatic = { ja: [automaticVtt] }
 const video = { id, live_status: 'not_live' }
+const downloadable = {
+  vttFormatCount: 1,
+  download: { status: 'candidate', unavailableReason: null },
+}
 
 describe('assessSubtitleAvailability', () => {
   it.each(
@@ -63,8 +67,21 @@ describe('assessSubtitleAvailability', () => {
     ).toStrictEqual({
       status: 'candidates',
       candidates: [
-        { subtitleType: 'manual', tag: 'en-alt', language: 'en', vttFormats: [manualVtt] },
-        { subtitleType: 'manual', tag: 'de', language: null, vttFormats: [] },
+        {
+          subtitleType: 'manual',
+          tag: 'en-alt',
+          language: 'en',
+          ...downloadable,
+          vttFormats: [manualVtt],
+        },
+        {
+          subtitleType: 'manual',
+          tag: 'de',
+          language: null,
+          vttFormatCount: 1,
+          vttFormats: [],
+          download: { status: 'unavailable', unavailableReason: 'missingDownloadUrl' },
+        },
       ],
     })
   })
@@ -78,7 +95,16 @@ describe('assessSubtitleAvailability', () => {
       }),
     ).toStrictEqual({
       status: 'candidates',
-      candidates: [{ subtitleType: 'manual', tag: 'en', language: null, vttFormats: [] }],
+      candidates: [
+        {
+          subtitleType: 'manual',
+          tag: 'en',
+          language: null,
+          vttFormatCount: 0,
+          vttFormats: [],
+          download: { status: 'unavailable', unavailableReason: 'noSupportedFormat' },
+        },
+      ],
     })
   })
 
@@ -93,7 +119,13 @@ describe('assessSubtitleAvailability', () => {
     ).toStrictEqual({
       status: 'candidates',
       candidates: [
-        { subtitleType: 'automatic', tag: 'ja', language: 'ja', vttFormats: [automaticVtt] },
+        {
+          subtitleType: 'automatic',
+          tag: 'ja',
+          language: 'ja',
+          ...downloadable,
+          vttFormats: [automaticVtt],
+        },
       ],
     })
   })

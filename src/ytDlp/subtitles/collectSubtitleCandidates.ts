@@ -18,12 +18,54 @@ export type SubtitleList = NonNullable<SubtitleInfo['subtitles']>
  */
 export type SubtitleFormat = SubtitleList[string][number]
 
-/** Candidate for one subtitle tag, preserving the order of its available formats. */
+/**
+ * Download eligibility for a confirmed track, independent of language and source tag.
+ *
+ * @inline
+ */
+type SubtitleDownload =
+  | { readonly status: 'candidate'; readonly unavailableReason: null }
+  | {
+      readonly status: 'unavailable'
+      readonly unavailableReason: 'noSupportedFormat' | 'missingDownloadUrl'
+    }
+
+/** A confirmed subtitle tag, including tracks that cannot be downloaded. */
 export type SubtitleCandidate = {
   readonly subtitleType: 'manual' | 'automatic'
   readonly tag: string
   readonly language: string | null
+  /** All eligible WebVTT formats, including those without a URL. */
+  readonly vttFormatCount: number
+  /** Only eligible WebVTT formats with a URL, in source order. */
   readonly vttFormats: readonly SubtitleFormat[]
+  readonly download: SubtitleDownload
+}
+
+/** Confirmed tracks and unresolved tags from one present subtitle dictionary. */
+export type SubtitleGroup = {
+  readonly candidates: readonly SubtitleCandidate[]
+  readonly unresolvedTags: readonly string[]
+}
+
+/**
+ * Determines download eligibility once for both selection and public listing.
+ *
+ * @param vttFormatCount - Number of confirmed WebVTT formats, with or without a URL.
+ * @param vttFormats - Confirmed WebVTT formats with a URL.
+ * @returns A candidate with no failure reason, or the reason this track cannot be downloaded.
+ */
+const classifyDownload = (
+  vttFormatCount: number,
+  vttFormats: readonly SubtitleFormat[],
+): SubtitleDownload => {
+  if (vttFormats.length > 0) {
+    return { status: 'candidate', unavailableReason: null }
+  }
+  return {
+    status: 'unavailable',
+    unavailableReason: vttFormatCount === 0 ? 'noSupportedFormat' : 'missingDownloadUrl',
+  }
 }
 
 /**
@@ -61,7 +103,7 @@ const classifyFormat = (
 const collectGroup = (
   list: SubtitleList | undefined,
   subtitleType: SubtitleCandidate['subtitleType'],
-) => {
+): SubtitleGroup | undefined => {
   if (list === undefined) {
     return undefined
   }
@@ -74,6 +116,7 @@ const collectGroup = (
     }
 
     const languages = new Set<string>()
+    let vttFormatCount = 0
     const vttFormats: SubtitleFormat[] = []
     let hasEligibleFormat = false
     let hasUnknown = formats.length === 0
@@ -91,13 +134,23 @@ const collectGroup = (
       if (language !== null) {
         languages.add(language)
       }
-      if (format.ext === 'vtt' && format.url) {
-        vttFormats.push(format)
+      if (format.ext === 'vtt') {
+        vttFormatCount++
+        if (format.url) {
+          vttFormats.push(format)
+        }
       }
     }
 
     if (hasEligibleFormat && languages.size <= 1) {
-      candidates.push({ subtitleType, tag, language: [...languages][0] ?? null, vttFormats })
+      candidates.push({
+        subtitleType,
+        tag,
+        language: [...languages][0] ?? null,
+        vttFormatCount,
+        vttFormats,
+        download: classifyDownload(vttFormatCount, vttFormats),
+      })
     } else if (hasUnknown || languages.size > 1) {
       unresolvedTags.push(tag)
     }
@@ -110,7 +163,7 @@ const collectGroup = (
  *
  * @param info - Subtitle metadata validated by parseSubtitleInfo for one video.
  * @returns Candidates and indeterminate tags for the manual and automatic lists. An absent list yields undefined.
- * An empty vttFormats array means formats exist but none has a confirmed WebVTT URL.
+ * The download status distinguishes missing WebVTT formats from WebVTT formats with no URL.
  */
 export const collectSubtitleCandidates = (info: SubtitleInfo) => ({
   manual: collectGroup(info.subtitles, 'manual'),
