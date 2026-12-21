@@ -107,11 +107,14 @@ import { buildTranscriptPageSuite } from './unit/tools/getVideoTranscript/buildT
 import { countTranscriptJsonCharactersSuite } from './unit/tools/getVideoTranscript/countTranscriptJsonCharacters.ts'
 import { createFirstTranscriptPageSuite } from './unit/tools/getVideoTranscript/createFirstTranscriptPage.ts'
 import { createTranscriptStoreSuite } from './unit/tools/getVideoTranscript/createTranscriptStore.ts'
+import { decideSubtitleSelectionSuite } from './unit/tools/getVideoTranscript/decideSubtitleSelection.ts'
 import { fetchVideoSubtitlesSuite } from './unit/tools/getVideoTranscript/fetchVideoSubtitles.ts'
 import { handleGetVideoTranscriptSuite } from './unit/tools/getVideoTranscript/handleGetVideoTranscript.ts'
+import { matchSubtitleLanguageSuite } from './unit/tools/getVideoTranscript/matchSubtitleLanguage.ts'
 import { readNextTranscriptPageSuite } from './unit/tools/getVideoTranscript/readNextTranscriptPage.ts'
 import { getVideoTranscriptInputSchemaSuite } from './unit/tools/getVideoTranscript/schema/inputSchema.ts'
 import { getVideoTranscriptOutputSchemaSuite } from './unit/tools/getVideoTranscript/schema/structuredContentSchema.ts'
+import { subtitlePreferencesSchemaSuite } from './unit/tools/getVideoTranscript/schema/subtitlePreferencesSchema.ts'
 import { sliceTranscriptTextSuite } from './unit/tools/getVideoTranscript/sliceTranscriptText.ts'
 import { transcriptCursorCodecSuite } from './unit/tools/getVideoTranscript/transcriptCursorCodec.ts'
 import { languageTagSchemaSuite } from './unit/tools/languageTagSchema.ts'
@@ -160,6 +163,7 @@ import { handleUpdatePlaylistSuite } from './unit/tools/updatePlaylist/handleUpd
 import { updatePlaylistInputSchemaSuite } from './unit/tools/updatePlaylist/schema/inputSchema.ts'
 import { updatePlaylistOutputSchemaSuite } from './unit/tools/updatePlaylist/schema/structuredContentSchema.ts'
 import { buildSubtitleListSuite } from './unit/tools/videoSubtitles/buildSubtitleList.ts'
+import { checkSubtitleListSuite } from './unit/tools/videoSubtitles/checkSubtitleList.ts'
 import { fetchSubtitleInventorySuite } from './unit/tools/videoSubtitles/fetchSubtitleInventory.ts'
 import { runTranscriptStageSuite } from './unit/tools/videoSubtitles/runTranscriptStage.ts'
 import { runWithTranscriptDeadlineSuite } from './unit/tools/videoSubtitles/runWithTranscriptDeadline.ts'
@@ -371,6 +375,9 @@ export const unitCases = {
   createFirstTranscriptPage: createFirstTranscriptPageSuite,
   readNextTranscriptPage: readNextTranscriptPageSuite,
   getVideoTranscriptInputSchema: getVideoTranscriptInputSchemaSuite,
+  subtitlePreferencesSchema: subtitlePreferencesSchemaSuite,
+  matchSubtitleLanguage: matchSubtitleLanguageSuite,
+  decideSubtitleSelection: decideSubtitleSelectionSuite,
   handleListChannelPlaylists: handleListChannelPlaylistsSuite,
   listChannelPlaylistsInputSchema: listChannelPlaylistsInputSchemaSuite,
   listChannelPlaylistsOutputSchema: listChannelPlaylistsOutputSchemaSuite,
@@ -483,6 +490,7 @@ export const unitCases = {
   classifyAutomaticCaptionUrl: classifyAutomaticCaptionUrlSuite,
   collectSubtitleCandidates: collectSubtitleCandidatesSuite,
   buildSubtitleList: buildSubtitleListSuite,
+  checkSubtitleList: checkSubtitleListSuite,
   subtitleRowSchema: subtitleRowSchemaSuite,
   checkSubtitleStream: checkSubtitleStreamSuite,
   assessSubtitleAvailability: assessSubtitleAvailabilitySuite,

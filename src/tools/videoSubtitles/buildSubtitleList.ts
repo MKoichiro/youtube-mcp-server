@@ -1,5 +1,4 @@
-import type { SubtitleGroup } from '#src/ytDlp/subtitles/collectSubtitleCandidates'
-
+import type { CompleteSubtitleGroups } from './checkSubtitleList.ts'
 import type { SubtitleRow } from './subtitleRowSchema.ts'
 
 /**
@@ -42,10 +41,7 @@ const compareRows = (left: SubtitleRow, right: SubtitleRow): number => {
  * @returns One row per distinct language, kind, download status and reason, or an empty array
  * if neither group contains a confirmed track.
  */
-export const buildSubtitleList = (groups: {
-  readonly manual: SubtitleGroup
-  readonly automatic: SubtitleGroup
-}): SubtitleRow[] => {
+export const buildSubtitleList = (groups: CompleteSubtitleGroups): SubtitleRow[] => {
   const rows: SubtitleRow[] = []
   for (const group of [groups.manual, groups.automatic]) {
     for (const { language, subtitleType, download } of group.candidates) {
