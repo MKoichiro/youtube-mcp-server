@@ -234,6 +234,7 @@ import { assessSubtitleAvailabilitySuite } from './unit/ytDlp/subtitles/assessSu
 import { checkSubtitleCommandExitSuite } from './unit/ytDlp/subtitles/checkSubtitleCommandExit.ts'
 import { classifyAutomaticCaptionUrlSuite } from './unit/ytDlp/subtitles/classifyAutomaticCaptionUrl.ts'
 import { collectSubtitleCandidatesSuite } from './unit/ytDlp/subtitles/collectSubtitleCandidates.ts'
+import { detectSubtitleGapsSuite } from './unit/ytDlp/subtitles/detectSubtitleGaps.ts'
 import { fetchSelectedWebVttSuite } from './unit/ytDlp/subtitles/fetchSelectedWebVtt.ts'
 import { fetchSubtitleInfoSuite } from './unit/ytDlp/subtitles/fetchSubtitleInfo.ts'
 import { parseSubtitleInfoSuite } from './unit/ytDlp/subtitles/parseSubtitleInfo.ts'
@@ -473,6 +474,7 @@ export const unitCases = {
   runYtDlp: runYtDlpSuite,
   parseSubtitleInfo: parseSubtitleInfoSuite,
   checkSubtitleCommandExit: checkSubtitleCommandExitSuite,
+  detectSubtitleGaps: detectSubtitleGapsSuite,
   fetchSubtitleInfo: fetchSubtitleInfoSuite,
   classifyAutomaticCaptionUrl: classifyAutomaticCaptionUrlSuite,
   collectSubtitleCandidates: collectSubtitleCandidatesSuite,
