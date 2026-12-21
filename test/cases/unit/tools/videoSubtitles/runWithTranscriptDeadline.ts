@@ -17,6 +17,25 @@ export const runWithTranscriptDeadlineSuite = {
       condition: 'The operation resolves with a YouTube API timeout result.',
       expectedResult: 'Returns that same failure object.',
     },
+    alternatives: {
+      id: 'unit.runWithTranscriptDeadline.alternatives',
+      title: 'keeps the complete alternatives on a no-match failure',
+      condition: 'The operation returns error 3119 with a validated list before expiry.',
+      expectedResult:
+        'Both deadline functions preserve the original result and the type of its data.',
+    },
+    expiredAlternatives: {
+      id: 'unit.runWithTranscriptDeadline.expiredAlternatives',
+      title: 'discards alternatives when the request expires',
+      condition: 'The operation reaches the deadline before returning the no-match result.',
+      expectedResult: 'Returns error 3118 without the late list.',
+    },
+    incomplete: {
+      id: 'unit.runWithTranscriptDeadline.incomplete',
+      title: 'does not add a list to an incomplete response',
+      condition: 'The operation reports a gap before the deadline.',
+      expectedResult: 'Returns the same 3120 failure without data.',
+    },
     exception: {
       id: 'unit.runWithTranscriptDeadline.exception',
       title: 'propagates an unrelated timeout exception',

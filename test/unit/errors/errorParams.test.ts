@@ -391,6 +391,8 @@ describe('Application error parameter types', () => {
       | 'TRANSCRIPT_DOWNLOAD_FAILED'
       | 'TRANSCRIPT_WEBVTT_INVALID'
       | 'TRANSCRIPT_RESULT_UNAVAILABLE'
+      | 'TRANSCRIPT_NO_MATCHING_SUBTITLES'
+      | 'TRANSCRIPT_LIST_INCOMPLETE'
 
     expectTypeOf<AppErrorOptions<Name>>().toEqualTypeOf<
       { readonly cause?: unknown } & { readonly params?: never }

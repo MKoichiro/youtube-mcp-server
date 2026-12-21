@@ -1,12 +1,17 @@
 import { getEventListeners } from 'node:events'
 
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, assert, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 
-import { ERROR_NAMES as EN } from '#src/errors/index'
+import { AppError, ERROR_NAMES as EN } from '#src/errors/index'
 import { failure, type Result, success } from '#src/result/index'
+import {
+  type NoMatchingSubtitles,
+  noMatchingSubtitlesSchema,
+} from '#src/tools/getVideoTranscript/schema/noMatchingSubtitlesSchema'
 import { runWithTranscriptDeadline } from '#src/tools/videoSubtitles/runWithTranscriptDeadline'
 import { caseRows, caseTitle } from '#test/cases/helpers'
 import { runWithTranscriptDeadlineSuite } from '#test/cases/unit/tools/videoSubtitles/runWithTranscriptDeadline'
+import { YTF } from '#test/fixtures/youtube'
 
 const cases = runWithTranscriptDeadlineSuite.cases
 const timeoutMs = 50_000
@@ -19,6 +24,18 @@ const reason = { message: 'client cancelled' }
 const pending = () => new Promise<never>(() => {})
 const unexpected = new DOMException('Foreign timeout.', 'TimeoutError')
 const page = success('page')
+
+const noMatch = new AppError(EN.TRANSCRIPT_NO_MATCHING_SUBTITLES)
+const alternatives = failure(
+  noMatch,
+  noMatchingSubtitlesSchema.parse({
+    videoId: YTF.VIDEO_ID.DEFAULT,
+    error: { code: noMatch.code, message: noMatch.message },
+    subtitles: [
+      { language: 'ja', subtitleType: 'manual', status: 'candidate', unavailableReason: null },
+    ],
+  }),
+)
 
 let now: number
 beforeEach(() => {
@@ -71,7 +88,9 @@ describe('runWithTranscriptDeadline', () => {
       return page
     })
 
-    await expect(runWithTranscriptDeadline(new AbortController().signal, run)).resolves.toBe(page)
+    const result = await runWithTranscriptDeadline(new AbortController().signal, run)
+    expectTypeOf(result).toEqualTypeOf<Result<string>>()
+    expect(result).toBe(page)
     const signal = run.mock.calls[0]?.[0]
     assert.isDefined(signal)
     expect(getEventListeners(signal, 'abort')).toHaveLength(0)
@@ -82,6 +101,40 @@ describe('runWithTranscriptDeadline', () => {
     await expect(
       runWithTranscriptDeadline(new AbortController().signal, () => Promise.resolve(error)),
     ).resolves.toBe(error)
+  })
+
+  it(caseTitle(cases.alternatives), async () => {
+    const result = await runWithTranscriptDeadline(
+      new AbortController().signal,
+      (): Promise<Result<string, NoMatchingSubtitles>> => Promise.resolve(alternatives),
+    )
+    expectTypeOf(result).toEqualTypeOf<Result<string, NoMatchingSubtitles>>()
+    expect(result).toBe(alternatives)
+    assert(!result.ok)
+    expect(result.data).toBe(alternatives.data)
+    expect(result.error.code).toBe(3119)
+  })
+
+  it(caseTitle(cases.expiredAlternatives), async () => {
+    const result = await runWithTranscriptDeadline<string, NoMatchingSubtitles>(
+      new AbortController().signal,
+      () => {
+        now += timeoutMs
+        return alternatives
+      },
+    )
+    expect(result).toMatchObject({ ok: false, error: { code: 3118 } })
+    expect(result).not.toHaveProperty('data')
+  })
+
+  it(caseTitle(cases.incomplete), async () => {
+    const incomplete = failure(EN.TRANSCRIPT_LIST_INCOMPLETE)
+    const result = await runWithTranscriptDeadline<string, NoMatchingSubtitles>(
+      new AbortController().signal,
+      () => incomplete,
+    )
+    expect(result).toBe(incomplete)
+    expect(result).not.toHaveProperty('data')
   })
 
   it.each(

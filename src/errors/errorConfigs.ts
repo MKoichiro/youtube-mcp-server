@@ -120,6 +120,8 @@ export type ErrorParams = {
   TRANSCRIPT_TIMEOUT: {
     readonly timeoutMs: number
   }
+  TRANSCRIPT_NO_MATCHING_SUBTITLES: undefined
+  TRANSCRIPT_LIST_INCOMPLETE: undefined
   AUTH_CONNECTION_REQUIRED: {
     readonly loginCommand: 'auth login --client-file <path>' | 'auth login'
   }
@@ -568,6 +570,16 @@ export const errorConfigs = {
     code: 3118,
     level: 'warn',
     message: 'The transcript request timed out after {timeoutMs} ms.',
+  },
+  TRANSCRIPT_NO_MATCHING_SUBTITLES: {
+    code: 3119,
+    level: 'info',
+    message: 'No downloadable subtitles match the requested criteria.',
+  },
+  TRANSCRIPT_LIST_INCOMPLETE: {
+    code: 3120,
+    level: 'warn',
+    message: 'The subtitle list is incomplete. Some languages could not be retrieved.',
   },
   AUTH_CONNECTION_REQUIRED: {
     code: 3201,
