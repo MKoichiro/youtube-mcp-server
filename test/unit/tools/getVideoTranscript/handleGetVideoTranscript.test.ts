@@ -106,6 +106,7 @@ describe('handleGetVideoTranscript', () => {
     const firstPage = run({ video: `https://youtu.be/${video}?t=3` })
     expect(fetched).toHaveBeenCalledExactlyOnceWith(
       video,
+      {},
       youtubeClient,
       expect.any(AbortSignal),
       expect.any(Function),
@@ -261,7 +262,7 @@ describe('handleGetVideoTranscript', () => {
       params: { timeoutMs: 50_000 },
     })
     expect(controller.signal.aborted).toBe(false)
-    expect(fetched.mock.calls[0]?.[2].aborted).toBe(true)
+    expect(fetched.mock.calls[0]?.[3].aborted).toBe(true)
     expect(trackCleanup).toHaveBeenCalledExactlyOnceWith(cleanup.promise)
     result.resolve(retrieved('WEBVTT\n\n'))
     await result.promise
@@ -278,7 +279,7 @@ describe('handleGetVideoTranscript', () => {
     controller.abort(reason)
 
     await expect(response).rejects.toBe(reason)
-    expect(fetched.mock.calls[0]?.[2].reason).toBe(reason)
+    expect(fetched.mock.calls[0]?.[3].reason).toBe(reason)
     expect(trackCleanup).toHaveBeenCalledExactlyOnceWith(cleanup.promise)
     result.resolve(retrieved('WEBVTT\n\n'))
     await result.promise

@@ -33,6 +33,9 @@ export const fetchSubtitleInfo = (binaryPath: string, videoId: string, signal: A
       '--dump-single-json',
       '--write-subs',
       '--write-auto-subs',
+      // Reduce translated entries and avoid ambiguous tracks from HLS playlists.
+      '--extractor-args',
+      'youtube:skip=translated_subs,hls',
       `https://www.youtube.com/watch?v=${videoId}`,
     ],
     { stdoutBytes: STDOUT_LIMIT_BYTES, stderrBytes: STDERR_LIMIT_BYTES },

@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 import type { TranscriptPage } from '#src/tools/getVideoTranscript/transcriptPage'
 
+import { noMatchingSubtitlesSchema } from './noMatchingSubtitlesSchema.ts'
+
 /**
  * Validates a nonnegative time in seconds from the start of the video.
  *
@@ -57,7 +59,7 @@ const segmentWithErrorSchema = z.strictObject({
  *
  * @example
  * ```ts
- * getVideoTranscriptOutputSchema.parse({
+ * transcriptPageSchema.parse({
  *   videoId: 'dQw4w9WgXcQ', language: 'en', subtitleType: 'manual',
  *   segments: [{ startSeconds: 0, endSeconds: 2.5, text: 'Hello' }],
  *   nextCursor: 'cursor-for-next-page',
@@ -66,12 +68,12 @@ const segmentWithErrorSchema = z.strictObject({
  *
  * @example
  * ```ts
- * getVideoTranscriptOutputSchema.parse({
+ * transcriptPageSchema.parse({
  *   videoId: 'dQw4w9WgXcQ', language: 'en', subtitleType: 'manual', segments: [], nextCursor: null,
  * })
  * ```
  */
-export const getVideoTranscriptOutputSchema = z.strictObject({
+export const transcriptPageSchema = z.strictObject({
   videoId: z.string().describe('The normalized YouTube video ID.'),
   language: z.string().nullable().describe('Subtitle language, or null when unknown.'),
   subtitleType: z
@@ -87,3 +89,27 @@ export const getVideoTranscriptOutputSchema = z.strictObject({
   ),
   nextCursor: z.string().nullable().describe('Cursor for the next page, or null on the last page.'),
 }) satisfies z.ZodType<TranscriptPage>
+
+/**
+ * Validates either a transcript page or the complete list accompanying a no-match error.
+ *
+ * @example
+ * ```json
+ * { "videoId": "dQw4w9WgXcQ", "language": "en", "subtitleType": "manual", "segments": [], "nextCursor": null }
+ * ```
+ *
+ * @example
+ * ```json
+ * {
+ *   "videoId": "dQw4w9WgXcQ",
+ *   "error": { "code": 3119, "message": "No downloadable subtitles match the requested criteria." },
+ *   "subtitles": [
+ *     { "language": "ja", "subtitleType": "manual", "status": "candidate", "unavailableReason": null }
+ *   ]
+ * }
+ * ```
+ */
+export const getVideoTranscriptOutputSchema = z.union([
+  transcriptPageSchema,
+  noMatchingSubtitlesSchema,
+])

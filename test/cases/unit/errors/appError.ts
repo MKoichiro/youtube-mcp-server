@@ -413,12 +413,6 @@ export const appErrorSuite = {
           expectedResult:
             'The error has code 3109, level info, and the public message for this condition.',
         },
-        noWebVtt: {
-          label: 'no WebVTT format',
-          condition: 'The selected subtitle has no downloadable WebVTT format.',
-          expectedResult:
-            'The error has code 3110, level warn, and the public message for this condition.',
-        },
         download: {
           label: 'download failure',
           condition: 'Retrieving the selected subtitle failed.',
@@ -1046,6 +1040,12 @@ export const appErrorSuite = {
       condition: 'An invalid search cursor error wraps a cause containing a private page token.',
       expectedResult:
         'Code 2015 at level info suggests using the previous nextCursor or restarting the search without exposing the token.',
+    },
+    retiredSubtitleCode: {
+      id: 'unit.errors.transcriptClassification.noWebVtt',
+      title: 'reserves the retired WebVTT error number',
+      condition: 'The server excludes unavailable tracks before subtitle selection.',
+      expectedResult: 'No error category uses 3110.',
     },
     uniqueCodes: {
       id: 'unit.errors.uniqueCodes',

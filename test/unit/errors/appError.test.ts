@@ -432,12 +432,6 @@ describe('AppError', () => {
         level: 'info',
         message: 'No eligible subtitles are available for this video.',
       },
-      noWebVtt: {
-        args: ['TRANSCRIPT_WEBVTT_UNAVAILABLE'],
-        code: 3110,
-        level: 'warn',
-        message: 'The selected subtitle has no downloadable WebVTT format.',
-      },
       download: {
         args: ['TRANSCRIPT_DOWNLOAD_FAILED'],
         code: 3111,
@@ -1154,6 +1148,10 @@ describe('AppError', () => {
     expect(error.message).toBe(
       'Invalid search cursor. Use the nextCursor from the previous page or restart the search with the original conditions.',
     )
+  })
+
+  it(caseTitle(cases.retiredSubtitleCode), () => {
+    expect(Object.values(errorConfigs).map(({ code }) => code)).not.toContain(3110)
   })
 
   it(caseTitle(cases.uniqueCodes), () => {

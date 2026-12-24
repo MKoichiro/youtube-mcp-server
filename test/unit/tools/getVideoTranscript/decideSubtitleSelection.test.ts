@@ -22,6 +22,92 @@ const languages = ['en', 'ja']
 
 describe('decideSubtitleSelection', () => {
   it.each(
+    caseRows(cases.emptyDefault, {
+      normal: { live_status: 'not_live', status: 'no-subtitles' },
+      archived: { live_status: 'was_live', status: 'no-subtitles' },
+      processing: { live_status: 'post_live', status: 'archive-processing' },
+    }),
+  )('$name', ({ data }) => {
+    expect(
+      decideSubtitleSelection(inventory({ ...empty, live_status: data.live_status }), {}),
+    ).toStrictEqual({ status: data.status })
+  })
+
+  it(caseTitle(cases.manual), () => {
+    const listed = inventory({
+      ...both,
+      subtitles: { pending: [], 'en-alt': en, de: [{ ext: 'vtt' }] },
+    })
+    expect(decideSubtitleSelection(listed, {})).toStrictEqual({
+      status: 'unresolved-tags',
+      subtitleType: 'manual',
+    })
+  })
+
+  it(caseTitle(cases.noManualVtt), () => {
+    const listed = inventory({ ...both, subtitles: { en: [{ ext: 'srt' }] } })
+    const result = decideSubtitleSelection(listed, {})
+    assert(result.status === 'candidates')
+    expect(result.candidates.map(({ subtitleType }) => subtitleType)).toEqual([
+      'automatic',
+      'automatic',
+    ])
+  })
+
+  it(caseTitle(cases.recording), () => {
+    const listed = inventory({ ...both, live_status: 'post_live', subtitles: {} })
+    const result = decideSubtitleSelection(listed, {})
+    assert(result.status === 'candidates')
+    expect(result.candidates.map(({ tag }) => tag)).toEqual(['en-orig', 'en'])
+  })
+
+  it.each(
+    caseRows(cases.incompleteList, {
+      manualMissing: {
+        input: { automatic_captions: automatic },
+        result: { status: 'missing-list', subtitleType: 'manual' },
+      },
+      manualUnresolved: {
+        input: { subtitles: { fr: [], ja: [] }, automatic_captions: automatic },
+        result: { status: 'unresolved-tags', subtitleType: 'manual' },
+      },
+      automaticMissing: {
+        input: { subtitles: {} },
+        result: { status: 'missing-list', subtitleType: 'automatic' },
+      },
+      automaticUnresolved: {
+        input: { subtitles: {}, automatic_captions: { ja: [] } },
+        result: { status: 'unresolved-tags', subtitleType: 'automatic' },
+      },
+    }),
+  )('$name', ({ data }) => {
+    expect(
+      decideSubtitleSelection(inventory({ id, live_status: 'post_live', ...data.input }), {}),
+    ).toStrictEqual(data.result)
+  })
+
+  it(caseTitle(cases.missingWebVtt), () => {
+    const listed = inventory({
+      ...empty,
+      subtitles: { en: [{ ext: 'srt', url: endpoint + 'en' }], ja },
+    })
+    const result = decideSubtitleSelection(listed, {}, 'en')
+    assert(result.status === 'candidates')
+    expect(result.candidates.map(({ tag }) => tag)).toEqual(['ja'])
+    expect(selectSubtitleCandidate(result.candidates, result.audioLanguage).tag).toBe('ja')
+  })
+
+  it(caseTitle(cases.preferredGroup), () => {
+    const result = decideSubtitleSelection(inventory(both), {}, 'en')
+    assert(result.status === 'candidates')
+    expect(selectSubtitleCandidate(result.candidates, result.audioLanguage)).toMatchObject({
+      subtitleType: 'manual',
+      language: 'ja',
+      tag: 'ja',
+    })
+  })
+
+  it.each(
     caseRows(cases.priority, {
       requested: { info: both, preferences: { languages }, tags: ['en-orig', 'en'] },
       manual: { info: both, preferences: { languages, subtitleType: 'manual' }, tags: ['ja'] },

@@ -4,6 +4,85 @@ import type { CaseSuite } from '#test/cases/types'
 export const decideSubtitleSelectionSuite = {
   testFile: 'test/unit/tools/getVideoTranscript/decideSubtitleSelection.test.ts',
   cases: {
+    emptyDefault: {
+      id: 'unit.assessSubtitleAvailability.empty',
+      title: 'distinguishes an empty recording in progress from confirmed subtitle absence',
+      condition: 'Both subtitle lists have no candidates or unresolved tags.',
+      expectedResult:
+        'Reports no subtitles for a normal or archived video, or archive processing for a recording still being processed.',
+      patterns: {
+        normal: {
+          label: 'normal video',
+          condition: 'The video is not a live recording.',
+        },
+        archived: {
+          label: 'archived stream',
+          condition: 'The recording has completed processing.',
+        },
+        processing: {
+          label: 'processing recording',
+          condition: 'The recording is still being processed.',
+        },
+      },
+    },
+    manual: {
+      id: 'unit.assessSubtitleAvailability.manual',
+      title: 'stops when a manual tag may change the decision',
+      condition:
+        'Manual subtitles include confirmed and unresolved tags, and automatic subtitles also exist.',
+      expectedResult:
+        'Reports the unresolved manual group even if one confirmed tag is downloadable.',
+    },
+    noManualVtt: {
+      id: 'unit.assessSubtitleAvailability.noManualVtt',
+      title: 'skips a manual candidate without a WebVTT URL',
+      condition: 'A manual subtitle has only an SRT format and the automatic group offers WebVTT.',
+      expectedResult: 'Selects the automatic candidate with WebVTT.',
+    },
+    recording: {
+      id: 'unit.assessSubtitleAvailability.recording',
+      title: 'returns confirmed automatic subtitles on a recording being processed',
+      condition: 'The manual list is empty and the automatic list contains a confirmed candidate.',
+      expectedResult: 'Returns the confirmed automatic candidate for language selection.',
+    },
+    incompleteList: {
+      id: 'unit.assessSubtitleAvailability.incompleteList',
+      title: 'reports an incomplete subtitle list before declaring a recording unavailable',
+      condition: 'The video is a recording being processed.',
+      expectedResult: 'Identifies the first missing or unresolved group in priority order.',
+      patterns: {
+        manualMissing: {
+          label: 'missing manual list',
+          condition: 'Only a confirmed automatic candidate is reported.',
+        },
+        manualUnresolved: {
+          label: 'unresolved manual list',
+          condition: 'Both manual tags are unresolved, and automatic captions are available.',
+        },
+        automaticMissing: {
+          label: 'missing automatic list',
+          condition: 'The manual list is empty and the automatic list is omitted.',
+        },
+        automaticUnresolved: {
+          label: 'unresolved automatic list',
+          condition: 'The manual list is empty and the automatic tag is unresolved.',
+        },
+      },
+    },
+    missingWebVtt: {
+      id: 'unit.selectSubtitleCandidate.missingWebVtt',
+      title: 'excludes an unavailable audio match before ranking the remaining tracks',
+      condition: 'English audio matches a manual SRT track. Japanese manual WebVTT is available.',
+      expectedResult:
+        'Only Japanese reaches the comparator, which selects the original Japanese track.',
+    },
+    preferredGroup: {
+      id: 'unit.selectSubtitleCandidate.preferredGroup',
+      title: 'selects within the group supplied by the preference decision',
+      condition:
+        'The video has a manual subtitle in another language and an automatic subtitle matching the audio.',
+      expectedResult: 'Selects the manual subtitle from the preferred group.',
+    },
     priority: {
       id: 'unit.decideSubtitleSelection.priority',
       title: 'finds the first downloadable priority',

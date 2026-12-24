@@ -69,6 +69,8 @@ describe('fetchSubtitleInfo', () => {
         '--dump-single-json',
         '--write-subs',
         '--write-auto-subs',
+        '--extractor-args',
+        'youtube:skip=translated_subs,hls',
         'https://www.youtube.com/watch?v=12345678901',
       ],
       { stdoutBytes: 16 * 1024 * 1024, stderrBytes: 1024 * 1024 },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { getVideoTranscriptOutputSchema } from '#src/tools/getVideoTranscript/schema/structuredContentSchema'
-import { caseRows } from '#test/cases/helpers'
+import { caseRows, caseTitle } from '#test/cases/helpers'
 import { getVideoTranscriptOutputSchemaSuite } from '#test/cases/unit/tools/getVideoTranscript/schema/structuredContentSchema'
 import { YTF } from '#test/fixtures/youtube'
 
@@ -18,6 +18,23 @@ const page = {
 }
 
 describe('getVideoTranscriptOutputSchema', () => {
+  it(caseTitle(cases.noMatch), () => {
+    const body = {
+      videoId: page.videoId,
+      error: { code: 3119, message: 'No match.' },
+      subtitles: [
+        { language: 'en', subtitleType: 'manual', status: 'candidate', unavailableReason: null },
+      ],
+    }
+    expect(getVideoTranscriptOutputSchema.parse(body)).toStrictEqual(body)
+    expect(getVideoTranscriptOutputSchema.safeParse({ ...page, ...body }).success).toBe(false)
+    expect(getVideoTranscriptOutputSchema.safeParse({ ...body, subtitles: [] }).success).toBe(false)
+    expect(
+      getVideoTranscriptOutputSchema.safeParse({ ...body, error: { ...body.error, code: 3120 } })
+        .success,
+    ).toBe(false)
+  })
+
   it.each(
     caseRows(cases.validPage, {
       emptyFinal: {

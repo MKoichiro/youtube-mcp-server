@@ -64,7 +64,7 @@ export const fetchVideoSubtitlesSuite = {
       id: 'unit.fetchVideoSubtitles.legacyPriority',
       title: 'preserves the existing uploader preference when diagnostics are present',
       condition:
-        'The list has one confirmed manual track, unresolved tags in both groups and a final manual warning.',
+        'The list has one confirmed manual track, an unresolved automatic tag and a final automatic warning.',
       expectedResult:
         'Lists and classifies once, then downloads the confirmed uploader track once without an audio lookup.',
     },
@@ -119,15 +119,14 @@ export const fetchVideoSubtitlesSuite = {
     },
     webVttUnavailable: {
       id: 'unit.fetchVideoSubtitles.webVttUnavailable',
-      title: 'reports unavailable WebVTT for the selected candidate',
-      condition: 'The selected subtitle has no WebVTT format with a URL.',
+      title: 'excludes unavailable WebVTT before selecting a track',
+      condition: 'A subtitle has no WebVTT format with a URL.',
       expectedResult:
-        'Returns error 3110 with empty parameters, skips downloading and reports only list cleanup.',
+        'Skips the audio lookup, downloads the remaining English track or returns 3119 if no candidate remains.',
       patterns: {
         preferredLanguage: {
           label: 'preferred language has only SRT',
-          condition:
-            'The API returns Japanese. The Japanese manual subtitle is SRT and the English one is WebVTT.',
+          condition: 'The Japanese manual subtitle is SRT and the English one is WebVTT.',
         },
         missingUrl: {
           label: 'manual WebVTT without a URL',
@@ -138,6 +137,12 @@ export const fetchVideoSubtitlesSuite = {
           condition: 'The only candidate is an original automatic subtitle with an SRT URL.',
         },
       },
+    },
+    noRetry: {
+      id: 'unit.fetchVideoSubtitles.noRetry',
+      title: 'stops after failure to download the selected track',
+      condition: 'Japanese precedes English and downloading the Japanese track fails.',
+      expectedResult: 'Returns the original 3111 failure and downloads only the Japanese tag once.',
     },
     unselectedWithoutWebVtt: {
       id: 'unit.fetchVideoSubtitles.unselectedWithoutWebVtt',

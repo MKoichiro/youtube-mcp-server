@@ -77,17 +77,27 @@ describe('registerGetVideoTranscript', () => {
       annotations: { readOnlyHint: true },
       inputSchema: {
         type: 'object',
-        minProperties: 1,
-        maxProperties: 1,
+        if: { required: ['cursor'] },
+        then: { maxProperties: 1 },
+        else: { required: ['video'] },
         additionalProperties: false,
-        properties: { video: { type: 'string' }, cursor: { type: 'string' } },
       },
       outputSchema: {
         type: 'object',
-        required: ['videoId', 'language', 'subtitleType', 'segments', 'nextCursor'],
+        anyOf: [
+          { required: ['videoId', 'language', 'subtitleType', 'segments', 'nextCursor'] },
+          { required: ['videoId', 'error', 'subtitles'] },
+        ],
       },
     })
-    expect(Object.keys(tool?.inputSchema.properties ?? {}).sort()).toEqual(['cursor', 'video'])
+    expect(Object.keys(tool?.inputSchema.properties ?? {}).sort()).toEqual([
+      'cursor',
+      'languages',
+      'subtitleType',
+      'video',
+    ])
+    expect(tool?.description).toContain('languages')
+    expect(tool?.description).toContain('subtitleType')
     expect(tool?.description).toContain('timestamped subtitles')
     expect(tool?.description).toContain('previous nextCursor')
     expect(tool?.description).toContain('null nextCursor')
@@ -95,30 +105,35 @@ describe('registerGetVideoTranscript', () => {
     expect(handle).not.toHaveBeenCalled()
   })
 
-  it.each(caseRows(cases.dispatch, { first: { video }, next: { cursor } }))(
-    '$name',
-    async ({ data: input }) => {
-      const response = await client.callTool({ name, arguments: input })
-      expect(runTool).toHaveBeenCalledExactlyOnceWith(
-        name,
-        expect.any(AbortSignal),
-        expect.any(Function),
-      )
-      const signal = runTool.mock.calls[0]?.[1]
-      expect(handle).toHaveBeenCalledExactlyOnceWith(input, dependencies, signal)
-      expect(handle.mock.calls[0]?.[1]).toBe(dependencies)
-      expect(handle.mock.calls[0]?.[2]).toBe(signal)
-      expect(response).toMatchObject({
-        isError: false,
-        structuredContent: page,
-        content: [{ type: 'text', text: JSON.stringify(page) }],
-      })
-    },
-  )
+  it.each(
+    caseRows(cases.dispatch, {
+      first: { video },
+      preferred: { video, languages: ['en', 'ja'], subtitleType: 'automatic' },
+      next: { cursor },
+    }),
+  )('$name', async ({ data: input }) => {
+    const response = await client.callTool({ name, arguments: input })
+    expect(runTool).toHaveBeenCalledExactlyOnceWith(
+      name,
+      expect.any(AbortSignal),
+      expect.any(Function),
+    )
+    const signal = runTool.mock.calls[0]?.[1]
+    expect(handle).toHaveBeenCalledExactlyOnceWith(input, dependencies, signal)
+    expect(handle.mock.calls[0]?.[1]).toBe(dependencies)
+    expect(handle.mock.calls[0]?.[2]).toBe(signal)
+    expect(response).toMatchObject({
+      isError: false,
+      structuredContent: page,
+      content: [{ type: 'text', text: JSON.stringify(page) }],
+    })
+  })
 
   it.each(
     caseRows(cases.invalidInput, {
       neither: {},
+      mixed: { cursor, languages: ['en'] },
+      invalidTag: { video, languages: ['en', 'und'] },
       both: { video, cursor },
       extra: { video, other: 'value' },
       wrongType: { cursor: 1 },

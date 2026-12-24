@@ -34,6 +34,7 @@ import { YTF } from '#test/fixtures/youtube'
 import { createYoutubeHttpServer, type YoutubeHttpServer } from '#test/fixtures/youtubeHttpServer'
 import { respondWithYoutubeVideo } from '#test/fixtures/youtubeVideoHttpServer'
 import { expectChannelTools } from '#test/helpers/expectChannelTools'
+import { expectSubtitleTools } from '#test/helpers/expectSubtitleTools'
 import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
 
 const cases = httpTransportSuite.cases
@@ -212,19 +213,7 @@ describe('HTTP transport', () => {
       // For the older protocol the SDK wraps array output schemas in an object with a result property.
       outputSchema: { type: protocol === 'modern' ? 'array' : 'object' },
     })
-    expect(tools.find((tool) => tool.name === 'get-video-transcript')).toMatchObject({
-      annotations: { readOnlyHint: true },
-      inputSchema: {
-        type: 'object',
-        minProperties: 1,
-        maxProperties: 1,
-        properties: { video: { type: 'string' }, cursor: { type: 'string' } },
-      },
-      outputSchema: {
-        type: 'object',
-        required: ['videoId', 'language', 'subtitleType', 'segments', 'nextCursor'],
-      },
-    })
+    expectSubtitleTools(tools)
     expectChannelTools(tools)
     expect(tools.find((tool) => tool.name === 'search-youtube')).toMatchObject({
       annotations: { readOnlyHint: true },

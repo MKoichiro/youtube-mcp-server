@@ -4,6 +4,13 @@ import type { CaseSuite } from '#test/cases/types'
 export const getVideoTranscriptOutputSchemaSuite = {
   testFile: 'test/unit/tools/getVideoTranscript/schema/structuredContentSchema.test.ts',
   cases: {
+    noMatch: {
+      id: 'unit.getVideoTranscriptOutputSchema.noMatch',
+      title: 'accepts only a standalone 3119 failure body alongside successful pages',
+      condition: 'The supplied object is a complete alternative list, a hybrid or another error.',
+      expectedResult:
+        'Accepts the 3119 body and rejects mixed fields, empty lists and other codes.',
+    },
     validPage: {
       id: 'unit.getVideoTranscriptOutputSchema.validPage',
       title: 'preserves the page and its subtitle data',
