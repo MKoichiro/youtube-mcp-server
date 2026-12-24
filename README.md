@@ -11,6 +11,13 @@ the playlist to look up details and quote existing captions with timestamps.
 
 ## Features
 
+The development build for v1.9.0 adds `list-video-subtitles` for a total of 26 tools.
+Without a Google connection, [list subtitle languages and availability](./docs/guides/tools.md#list-video-subtitles),
+then [read a transcript](./docs/guides/tools.md#get-video-transcript) with `languages` in preference order
+and `subtitleType` to select the type.
+For example, request automatic English captions and Japanese uploader subtitles separately to compare them.
+The `npx` examples below run the published v1.8.0 package.
+
 Version 1.8.0 adds four read-only tools for channel details and subscriptions, bringing the total to 25.
 For example, ask your client to find channels that publish walking tours of Kyoto and check which ones
 you already subscribe to. The client collects each channel's `id` from [`search-youtube`][public-search].
@@ -27,6 +34,7 @@ Rows with "―" for the tool and version are features that are not built yet (se
 | ------------------------------------------------------------------------------------ | ----------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------- |
 | Search for public videos, channels, and playlists                                    | `search-youtube`              | No login                                                        | v1.6.0                                                          |
 | Look up a public video's title, description, or duration                             | `get-video-info`              | No login                                                        | v1.0.0                                                          |
+| List subtitle languages, types, and availability                                     | `list-video-subtitles`        | No login                                                        | v1.9.0 (development)                                            |
 | Read existing captions with timestamps                                               | `get-video-transcript`        | No login                                                        | v1.0.0                                                          |
 | Ask Gemini about what a public video shows or sounds like                            | `analyze-video`               | No login. Requires a Gemini API key                             | v1.4.0                                                          |
 | Read published top-level comments on a video or channel                              | `list-comment-threads`        | `youtube.force-ssl` for the viewing channel                     | v1.3.0                                                          |

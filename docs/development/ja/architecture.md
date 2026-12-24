@@ -179,8 +179,8 @@ MCP SDK が入力を検査した後，登録した処理が `getToolRequestSigna
 
 ## 連携済みチャンネルとコメントの書き込み
 
-`registerTools` は 25 本すべてを同じ `runTool` に接続します．
-読み取りは 15 本，繰り返すと重複し得る追加は 4 本，既存の内容を変更する操作は 6 本です．
+`registerTools` は 26 本すべてを同じ `runTool` に接続します．
+読み取りは 16 本，繰り返すと重複し得る追加は 4 本，既存の内容を変更する操作は 6 本です．
 `tools/list` は Google 連携前でも利用でき，保管庫の読み取りや外部通信は行いません．
 
 [createToolDependencies](../../../src/tools/createToolDependencies.ts) は起動時に実行環境の保管庫を一度選びます．
@@ -275,6 +275,35 @@ HTTP 200 の応答の項目 ID・リスト ID・位置が要求と一致する�
 現在位置は同じ項目 ID を一覧で読み直して確認します．
 
 [移動ハンドラー](../../../src/tools/movePlaylistItem/handleMovePlaylistItem.ts)・[更新要求](../../../src/youtubeDataApi/playlists/movePlaylistItem.ts)・[応答の判定](../../../src/youtubeDataApi/playlists/classifyPlaylistManagementResponse.ts)
+
+## 字幕一覧と本文の取得
+
+`list-video-subtitles` は動画の字幕を全件返し，`get-video-transcript` は選んだ 1 件の本文をページに分けて返します．
+たとえば英語の自動生成字幕と日本語の投稿者字幕があれば，一覧には両方が載ります．
+本文で `languages: ["en", "ja"]` を指定すると英語を，さらに `subtitleType: "manual"` を指定すると日本語を選びます．
+
+1. [一覧](../../../src/tools/listVideoSubtitles/handleListVideoSubtitles.ts) では動画 ID を正規化します．
+   [本文の初回](../../../src/tools/getVideoTranscript/handleGetVideoTranscript.ts) でも同じ正規化を行い，
+   どちらも [fetchSubtitleInventory](../../../src/tools/videoSubtitles/fetchSubtitleInventory.ts) を要求ごとに 1 回呼びます．
+   `fetchSubtitleInfo` は字幕情報を調べるときだけ yt-dlp に `youtube:skip=translated_subs,hls` を渡します．
+   `detectSubtitleGaps` は取得漏れを検出し，`collectSubtitleCandidates` は自動翻訳を除いて元のタグと形式を残します．
+2. 一覧は両種類の完全性を確かめ，[buildSubtitleList](../../../src/tools/videoSubtitles/buildSubtitleList.ts) で公開用の行にまとめます．
+   取得不可の字幕も理由付きで残し，本文の取得，音声言語の照会，保存は行いません．
+3. 本文では [decideSubtitleSelection](../../../src/tools/getVideoTranscript/decideSubtitleSelection.ts) が希望順に必要な種類の完全性を調べます．
+   取得可能な候補の順位が確定すれば，未使用の下位の種類に不備があっても選択できます．
+   言語未指定で，選んだ種類に既知の言語タグが 2 種類以上ある場合だけ，サーバーの API キーで既定音声言語を照会します．
+   [fetchVideoSubtitles](../../../src/tools/getVideoTranscript/fetchVideoSubtitles.ts) は，
+   `selectSubtitleCandidate` で 1 件に絞り，同じ要求で得た動画情報と元タグを `fetchSelectedWebVtt` に渡します．
+   取得失敗時にほかの候補は試しません．
+4. 候補がない場合は両種類の完全性を確認します．
+   不完全なら原因のエラーだけを返し，完全なら対象 0 件を `3109`，条件に合う取得候補なしを `3119` と区別します．
+   配信直後の対象 0 件は録画処理中の `3106` です．
+   `3119` のときだけ，`handleGetVideoTranscript` が同じエラーの番号・メッセージと全一覧を失敗応答に添えます．
+5. 本文を取得できたら，時刻付き字幕形式の WebVTT を区間に変換して保存します．
+   `cursor` 単独の要求では `readNextTranscriptPage` が保存済みの続きを返し，外部照会を行いません．
+
+両 Tool は要求ごとに 50 秒の期限と MCP の中断通知を処理全体に適用します．
+`trackCleanup` が子プロセスや一時ファイルの後始末を追跡し，サーバー終了時に完了を待ちます．
 
 ## 動画の解析
 
