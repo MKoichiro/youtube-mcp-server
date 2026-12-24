@@ -21,6 +21,7 @@ import { registerListMyLikedVideos } from '#src/tools/listMyLikedVideos/register
 import { registerListMyPlaylists } from '#src/tools/listMyPlaylists/registerListMyPlaylists'
 import { registerListMySubscriptions } from '#src/tools/listMySubscriptions/registerListMySubscriptions'
 import { registerListPlaylistItems } from '#src/tools/listPlaylistItems/registerListPlaylistItems'
+import { registerListVideoSubtitles } from '#src/tools/listVideoSubtitles/registerListVideoSubtitles'
 import { registerMovePlaylistItem } from '#src/tools/movePlaylistItem/registerMovePlaylistItem'
 import { registerPostComment } from '#src/tools/postComment/registerPostComment'
 import { registerTools } from '#src/tools/registerTools'
@@ -53,6 +54,7 @@ vi.mock('#src/tools/createPlaylist/registerCreatePlaylist')
 vi.mock('#src/tools/deletePlaylist/registerDeletePlaylist')
 vi.mock('#src/tools/getVideoInfo/registerGetVideoInfo')
 vi.mock('#src/tools/getVideoTranscript/registerGetVideoTranscript')
+vi.mock('#src/tools/listVideoSubtitles/registerListVideoSubtitles')
 vi.mock('#src/tools/listChannelPlaylists/registerListChannelPlaylists')
 vi.mock('#src/tools/listCommentReplies/registerListCommentReplies')
 vi.mock('#src/tools/listCommentThreads/registerListCommentThreads')
@@ -101,6 +103,14 @@ describe('registerTools', () => {
     }
     expect(vi.mocked(registerGetVideoTranscript).mock.calls[0]?.[1]).toBe(dependencies)
     expect(vi.mocked(registerAnalyzeVideo).mock.calls[0]?.[1]).toBe(dependencies)
+    expect(registerListVideoSubtitles).toHaveBeenCalledExactlyOnceWith(
+      server,
+      dependencies.trackCleanup,
+      runner.runTool,
+    )
+    expect(vi.mocked(registerGetVideoTranscript).mock.invocationCallOrder).toEqual(
+      vi.mocked(registerListVideoSubtitles).mock.invocationCallOrder.map((order) => order + 1),
+    )
     // tools/list follows registration order, so video analysis comes right after transcripts.
     expect(vi.mocked(registerAnalyzeVideo).mock.invocationCallOrder).toEqual(
       vi.mocked(registerGetVideoTranscript).mock.invocationCallOrder.map((order) => order + 1),

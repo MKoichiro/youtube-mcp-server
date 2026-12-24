@@ -18,6 +18,10 @@ export const registerToolCancellationSuite = {
         },
         createPlaylist: { label: 'create playlist', condition: 'The tool is create-playlist.' },
         getVideoInfo: { label: 'video info', condition: 'The tool is get-video-info.' },
+        listVideoSubtitles: {
+          label: 'subtitle list',
+          condition: 'The tool is list-video-subtitles.',
+        },
         getVideoTranscript: { label: 'transcript', condition: 'The tool is get-video-transcript.' },
         listMyLikedVideos: {
           label: 'liked videos',

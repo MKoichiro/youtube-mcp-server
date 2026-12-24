@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 
 /**
- * Check the transcript definition as advertised by the negotiated MCP protocol.
+ * Check both subtitle definitions as advertised by the negotiated MCP protocol.
  *
  * @param tools - All definitions returned by tools/list.
  * @returns No value. Fails when input, output or permissions differ.
@@ -9,6 +9,21 @@ import { expect } from 'vitest'
 export const expectSubtitleTools = (tools: readonly { name: string }[]): void => {
   const annotations = { readOnlyHint: true }
   const video = { type: 'string' }
+  expect(tools.find((tool) => tool.name === 'list-video-subtitles')).toMatchObject({
+    title: 'List YouTube video subtitles',
+    annotations,
+    inputSchema: {
+      type: 'object',
+      required: ['video'],
+      properties: { video },
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: 'object',
+      required: ['videoId', 'subtitles'],
+      properties: { subtitles: { type: 'array' } },
+    },
+  })
   expect(tools.find((tool) => tool.name === 'get-video-transcript')).toMatchObject({
     title: 'Get YouTube video transcript',
     annotations,

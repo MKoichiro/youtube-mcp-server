@@ -23,7 +23,7 @@ export const channelSubscriptionsSuite = {
       condition:
         'The client searches before linking, requests details using an ID, handle and URL, links two channels in turn and reuses a cursor after switching back.',
       expectedResult:
-        'All 25 tools are listed. Public details omit owner data. Private tools require linking. Only the work channel subscribes to the target. The page and check agree, times and counts remain distinct, and the stale cursor fails with 2017. JSON matches structured data, requests are read-only and logs exclude sensitive values.',
+        'All 26 tools are listed. Public details omit owner data. Private tools require linking. Only the work channel subscribes to the target. The page and check agree, times and counts remain distinct, and the stale cursor fails with 2017. JSON matches structured data, requests are read-only and logs exclude sensitive values.',
       patterns,
     },
     failures: {

@@ -6,6 +6,7 @@ const destructive = { readOnlyHint: false, destructiveHint: true }
 export const publishedToolAnnotations = {
   'search-youtube': read,
   'get-video-info': read,
+  'list-video-subtitles': read,
   'get-video-transcript': read,
   'analyze-video': read,
   'list-connected-channels': read,
