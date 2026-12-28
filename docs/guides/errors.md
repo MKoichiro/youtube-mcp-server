@@ -3,8 +3,8 @@
 [日本語](./ja/errors.md)
 
 Use this guide to look up a YouTube MCP Server error and find out how to recover.
-The development build for v1.9.0 adds `3119` for no matching subtitle candidates and `3120` for missing languages.
-Version 1.8.0 adds `2016` for too many distinct handles and `2017` for an invalid subscription list cursor.
+Version 1.9.0 adds `3119` when no downloadable subtitles match and `3120` for missing languages in a subtitle list.
+Version 1.8.0 added `2016` for too many distinct handles and `2017` for an invalid subscription list cursor.
 See [channel details and subscriptions](#channel-details-and-subscriptions) for recovery steps.
 Version 1.7.0 added `3237` and `3601`–`3607` for comment writes.
 For [search-youtube](#search-youtube), check the search criteria for `2014` and the search cursor for `2015`.
@@ -168,7 +168,7 @@ Check the endpoint in the MCP client and the server's HTTP settings.
 When there are no tracks, [listing subtitles](./tools.md#list-video-subtitles) succeeds with `subtitles: []`.
 A [transcript request](./tools.md#get-video-transcript) for the same video returns `3109`.
 If tracks exist but all are unavailable or none meet the preferences, the transcript error is `3119`.
-The development build filters out unavailable tracks before selection and retires `3110`.
+Starting in v1.9.0, the server filters out unavailable tracks before selection and no longer returns `3110`.
 
 With `3107`, `3108` or `3120`, the server lacks information needed to answer the request.
 Neither tool returns a partial list. The video may still have subtitles.
