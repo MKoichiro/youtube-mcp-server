@@ -2,7 +2,8 @@
 
 [English](../tools.md)
 
-v1.8.0 では，stdio と Streamable HTTP のどちらでも 25 本の Tool を利用できます．
+開発版（v1.9.0 向け）では，stdio と Streamable HTTP のどちらでも 26 本の Tool を利用できます．
+npm 配布版 v1.8.0 は 25 本で，字幕一覧と本文の希望条件には対応していません．
 サーバーの起動には YouTube Data API の API キー（`YOUTUBE_API_KEY`）が必要です．
 `analyze-video` を使うには，Gemini API キー（`YOUTUBE_MCP_GEMINI_API_KEY`）も必要です．
 Google 連携前でも，すべての Tool が一覧に表示されます．
@@ -14,6 +15,7 @@ Google 連携前でも，すべての Tool が一覧に表示されます．
 | したいこと                                               | Tool                          | 必要な Google 連携の権限                                                   |
 | -------------------------------------------------------- | ----------------------------- | -------------------------------------------------------------------------- |
 | 公開動画のタイトル・説明・長さなどを調べる               | `get-video-info`              | 不要                                                                       |
+| 公開動画の字幕の言語・種類・取得可否を調べる             | `list-video-subtitles`        | 不要                                                                       |
 | 公開動画の既存字幕と発言時刻を調べる                     | `get-video-transcript`        | 不要                                                                       |
 | 自分のチャンネルが所有する非公開を含む再生リストを探す   | `list-my-playlists`           | 読み取り                                                                   |
 | ID・URL が分かる通常の再生リストを読む                   | `list-playlist-items`         | API キーで読めるリストは不要．チャンネルが閲覧できる非公開リストは読み取り |
@@ -300,10 +302,56 @@ MCP `2025-11-25` では `structuredContent.result` にこの配列が入りま�
 `liveStatus` は `none`・`upcoming`・`live` または `null` です．
 `liveStreamingDetails` の開始予定・実際の開始・終了は各キーが必須で，値は日時または `null` です．
 
+## list-video-subtitles
+
+ログインせずに視聴できる公開動画の字幕を，本文をダウンロードせずに調べます．
+動画 ID または対応 URL を文字列の `video` だけで渡します．
+投稿者字幕（`manual`）には投稿者による翻訳を含み，自動生成字幕（`automatic`）は元の言語だけを対象にします．
+ライブチャットと YouTube の自動翻訳は両 Tool とも対象外です．
+
+```json
+{ "video": "abcdefghijk" }
+```
+
+この例では，英語と日本語を取得できる見込みがあります．
+
+```json
+{
+  "videoId": "abcdefghijk",
+  "subtitles": [
+    {
+      "language": "en",
+      "subtitleType": "automatic",
+      "status": "candidate",
+      "unavailableReason": null
+    },
+    {
+      "language": "fr",
+      "subtitleType": "manual",
+      "status": "unavailable",
+      "unavailableReason": "noSupportedFormat"
+    },
+    { "language": "ja", "subtitleType": "manual", "status": "candidate", "unavailableReason": null }
+  ]
+}
+```
+
+`videoId` は正規化した動画 ID です．
+`subtitles` には全件が入り，対象の字幕がなければ空配列で成功します．
+各行の 4 キーは必須で，4 項目すべてが同じ行は 1 件にまとまります．
+
+- `language` は言語タグの文字列で，不明なら `null` です．
+- `subtitleType` は `manual` または `automatic` です．
+- `status` が `candidate` なら `unavailableReason` は `null` です．
+  実際のダウンロードは失敗することがあります．
+- `status` が `unavailable` なら，時刻付き字幕形式の WebVTT がない場合は `noSupportedFormat`，
+  WebVTT に取得先 URL がない場合は `missingDownloadUrl` が `unavailableReason` に入ります．
+
 ## get-video-transcript
 
 ログインせずに視聴できる公開動画 1 本から，既存の字幕を動画の先頭からの秒数とともに取得します．
-初回は文字列の `video` だけを渡します．
+初回は文字列の `video` が必須です．
+一覧を先に取得する必要はありません．
 通常の動画，Shorts，処理が完了した配信アーカイブが対象です．
 
 ```json
@@ -325,11 +373,58 @@ MCP `2025-11-25` では `structuredContent.result` にこの配列が入りま�
 各ページにこの 5 キーが必ず入ります．
 例の発言は 0.5 秒から 2 秒までで，このページが最後です．
 `language` は選んだ字幕の言語で，不明なら `null` です．
-投稿者字幕（`manual`）を優先し，対象となる投稿者字幕がなければ元の自動生成字幕（`automatic`）を選びます．
-同じ種類に複数言語があれば，既定音声言語との完全一致，基本言語の一致を順に優先します．
-ライブチャットと自動翻訳字幕は対象外です．
-言語・時間範囲・ページサイズを指定する引数はありません．
-選んだ字幕に取得可能な WebVTT（時刻付き字幕形式）がなければ，Tool は失敗します．
+初回には `languages` と `subtitleType` をそれぞれ省略できます．
+次の例では上の一覧から日本語の投稿者字幕を選びます．
+
+```json
+{ "video": "abcdefghijk", "languages": ["en", "ja"], "subtitleType": "manual" }
+```
+
+| `video` に加える条件          | 上の一覧から選ぶ字幕 | 選び方                                                 |
+| ----------------------------- | -------------------- | ------------------------------------------------------ |
+| なし                          | 日本語の投稿者字幕   | 取得候補のうち投稿者字幕を優先し，なければ自動生成字幕 |
+| `"languages": ["en", "ja"]`   | 英語の自動生成字幕   | 言語の希望順を優先し，同じ希望順位なら投稿者字幕を優先 |
+| `"subtitleType": "automatic"` | 英語の自動生成字幕   | 指定した種類だけが対象                                 |
+| 上の例の両条件                | 日本語の投稿者字幕   | どの希望言語でも投稿者字幕だけが対象                   |
+
+`languages` は BCP 47 言語タグの文字列を希望順に並べた空でない配列です．
+表記を標準化して重複を除き，最初の位置を残します．
+`en-GB` は `en-US` に一致しませんが，`["en-GB", "en"]` なら次に英語全般を探します．
+文字体系も明記が必要で，繁体字の `zh-Hant` は `zh-TW` や簡体字の `zh-Hans` に一致しません．
+異体表記や拡張を指定した場合はタグ全体の一致が必要です．
+言語不明の字幕は言語指定時には選びません．
+`subtitleType` は `manual` または `automatic` です．
+空配列，配列でない言語指定，`en_US`，`und`，`null` や未知のキーは入力エラーになります．
+
+言語指定がなく，同じ種類に異なる既知の言語が複数あれば，既定音声言語との完全一致，主言語の一致を順に優先します．
+本文の初回に字幕情報を取り直すので，一覧の取得後に字幕が変わることがあります．
+ダウンロードに失敗した場合は別の候補に切り替えません．
+
+対象の字幕が 0 件なら `3109` です．
+上の一覧で `"languages": ["fr"]` だけを指定すると，条件に合う取得候補がないため `3119` になります．
+`isError: true` で，`structuredContent` とテキストの JSON に条件外も含む全一覧が入ります．
+
+```json
+{
+  "videoId": "abcdefghijk",
+  "error": { "code": 3119, "message": "No downloadable subtitles match the requested criteria." },
+  "subtitles": [
+    {
+      "language": "en",
+      "subtitleType": "automatic",
+      "status": "candidate",
+      "unavailableReason": null
+    },
+    {
+      "language": "fr",
+      "subtitleType": "manual",
+      "status": "unavailable",
+      "unavailableReason": "noSupportedFormat"
+    },
+    { "language": "ja", "subtitleType": "manual", "status": "candidate", "unavailableReason": null }
+  ]
+}
+```
 
 `segments` は字幕順の配列です．
 正常な区間の `startSeconds`・`endSeconds` は数値，`text` は文字列です．
@@ -337,7 +432,8 @@ MCP `2025-11-25` では `structuredContent.result` にこの配列が入りま�
 ページの上限は JSON にしたページ全体で 50,000 書記素です．
 長い本文を分割したときは，最後を含む各断片に元の時刻と `partial: true` が付きます．
 
-`nextCursor` が文字列なら，同じ Tool に次の形で続きを要求します．
+`nextCursor` が文字列なら，同じ Tool に `cursor` だけを渡します．
+`video` や希望条件は再指定せず，保存済みの同じ字幕の続きを読みます．
 実際には `example-cursor` を直前に返った値に置き換えます．
 `nextCursor` が `null` なら取得完了です．
 
@@ -347,7 +443,7 @@ MCP `2025-11-25` では `structuredContent.result` にこの配列が入りま�
 
 カーソルは，同じサーバープロセスが保持する字幕の続きを指します．
 保存または最後の正常利用から 30 分経過した場合，サーバーの再起動時，保持上限（100 件・合計 64 MiB）による退避時には使えなくなります．
-保存済み字幕を参照できないエラー `3117` を受けたら，元の `video` で先頭から取得し直します．
+保存済み字幕を参照できないエラー `3117` を受けたら，元の `video` と希望条件で先頭から取得し直します．
 
 ## analyze-video
 
@@ -447,8 +543,9 @@ YouTube が返す動画の長さは，再生ページの表示より 1 秒長い
 
 ## 動画を指定できる URL
 
-`get-video-info`・`get-video-transcript`・`analyze-video` の `video` と `add-videos-to-playlist` の `videos` の各要素には，
+`get-video-info`・`list-video-subtitles`・`get-video-transcript`・`analyze-video` の `video` には，
 ASCII 英数字・`_`・`-` からなる 11 文字の動画 ID または次の HTTP・HTTPS URL を指定できます．
+`add-videos-to-playlist` の `videos` の各要素にも同じ形式を使います．
 表の `ID` は動画 ID に置き換えます．
 
 | ホスト                                             | パス                                                          |

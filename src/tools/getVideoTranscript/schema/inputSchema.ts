@@ -1,13 +1,19 @@
 import { z } from 'zod'
 
+import { type SubtitlePreferences, subtitlePreferencesSchema } from './subtitlePreferencesSchema.ts'
+
 /** Validated arguments with a video on the first request or a cursor on a continuation. */
 export type GetVideoTranscriptInput =
-  | { readonly video: string; readonly cursor?: never }
-  | { readonly video?: never; readonly cursor: string }
+  | (SubtitlePreferences & { readonly video: string; readonly cursor?: never })
+  | {
+      readonly video?: never
+      readonly languages?: never
+      readonly subtitleType?: never
+      readonly cursor: string
+    }
 
 /**
- * Accepts exactly one of video and cursor. Runtime refinement and JSON Schema property counts
- * enforce the same shape.
+ * Accepts video with optional preferences for a first page, or cursor alone for a continuation.
  *
  * @remarks
  * Empty strings reach the handler, which validates the video reference or decodes the cursor.
@@ -15,6 +21,11 @@ export type GetVideoTranscriptInput =
  * @example
  * ```ts
  * getVideoTranscriptInputSchema.parse({ video: 'dQw4w9WgXcQ' })
+ * ```
+ *
+ * @example
+ * ```json
+ * { "video": "dQw4w9WgXcQ", "languages": ["en-GB", "en"], "subtitleType": "manual" }
  * ```
  *
  * @example
@@ -29,12 +40,21 @@ export const getVideoTranscriptInputSchema = z
       .string()
       .describe('A YouTube video ID or supported video URL for the first page.')
       .exactOptional(),
+    ...subtitlePreferencesSchema.shape,
     cursor: z
       .string()
       .describe('The nextCursor from the previous page, passed unchanged.')
       .exactOptional(),
   })
-  .refine((input): input is GetVideoTranscriptInput => Object.keys(input).length === 1, {
-    error: 'Provide exactly one of video or cursor.',
+  .refine(
+    (input): input is GetVideoTranscriptInput =>
+      input.cursor !== undefined ? Object.keys(input).length === 1 : input.video !== undefined,
+    {
+      error: 'Pass video with optional languages and subtitleType, or pass cursor alone.',
+    },
+  )
+  .meta({
+    if: { required: ['cursor'] },
+    then: { maxProperties: 1 },
+    else: { required: ['video'] },
   })
-  .meta({ minProperties: 1, maxProperties: 1 })

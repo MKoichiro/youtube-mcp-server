@@ -11,7 +11,7 @@ import { success } from '#src/result/index'
 import { runApplication } from '#src/runtime/runApplication'
 import { createHttpRunner } from '#src/runtime/runHttpServer'
 import { fetchVideoSubtitles } from '#src/tools/getVideoTranscript/fetchVideoSubtitles'
-import { getVideoTranscriptOutputSchema } from '#src/tools/getVideoTranscript/schema/structuredContentSchema'
+import { transcriptPageSchema } from '#src/tools/getVideoTranscript/schema/structuredContentSchema'
 import { type HttpServerHandle, startHttpServer } from '#src/transport/http'
 import { caseTitle } from '#test/cases/helpers'
 import { runHttpServerSuite } from '#test/cases/integration/runtime/runHttpServer'
@@ -225,14 +225,14 @@ describe('HTTP runner', () => {
         arguments: { video: YTF.VIDEO_ID.DEFAULT },
       })
       expect(first.isError).toBe(false)
-      const firstPage = getVideoTranscriptOutputSchema.parse(first.structuredContent)
+      const firstPage = transcriptPageSchema.parse(first.structuredContent)
       assert(typeof firstPage.nextCursor === 'string')
       const next = await client.callTool({
         name: 'get-video-transcript',
         arguments: { cursor: firstPage.nextCursor },
       })
       expect(next.isError).toBe(false)
-      const lastPage = getVideoTranscriptOutputSchema.parse(next.structuredContent)
+      const lastPage = transcriptPageSchema.parse(next.structuredContent)
       expect(lastPage.nextCursor).toBeNull()
       expect(
         [...firstPage.segments, ...lastPage.segments].map((segment) => segment.text).join(''),

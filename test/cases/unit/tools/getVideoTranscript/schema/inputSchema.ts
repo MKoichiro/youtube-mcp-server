@@ -17,13 +17,25 @@ export const getVideoTranscriptInputSchemaSuite = {
         emptyCursor: { label: 'empty cursor', condition: 'The cursor string is empty.' },
       },
     },
+    preferences: {
+      id: 'unit.getVideoTranscriptInputSchema.preferences',
+      title: 'normalizes preferences on initial input',
+      condition: 'A video has repeated language tags and a restriction to uploader captions.',
+      expectedResult: 'Keeps the first occurrence of each canonical tag and the requested kind.',
+    },
     exclusive: {
       id: 'unit.getVideoTranscriptInputSchema.exclusive',
       title: 'requires exactly one of video and cursor',
-      condition: 'The object contains both supported keys or neither of them.',
+      condition: 'An initial request lacks a video or a continuation includes another key.',
       expectedResult: 'A root validation issue explains how to choose one input.',
       patterns: {
         both: { label: 'both keys', condition: 'Both keys have string values.' },
+        onlyPreferences: { label: 'no video', condition: 'Only language preferences are present.' },
+        withKind: { label: 'cursor with kind', condition: 'A subtitle type accompanies a cursor.' },
+        withLanguages: {
+          label: 'cursor with languages',
+          condition: 'Languages accompany a cursor.',
+        },
         neither: { label: 'neither key', condition: 'The object has no properties.' },
       },
     },
@@ -33,6 +45,16 @@ export const getVideoTranscriptInputSchemaSuite = {
       condition: 'The request violates the object, string, or allowed-key constraints.',
       expectedResult: 'Input validation fails.',
       patterns: {
+        emptyList: {
+          label: 'no languages',
+          condition: 'An empty language array accompanies a video.',
+        },
+        invalidLanguage: {
+          label: 'unknown language',
+          condition: 'An undetermined language follows a valid one.',
+        },
+        invalidKind: { label: 'invalid kind', condition: 'The type is translated.' },
+        undefinedKind: { label: 'undefined kind', condition: 'The type is explicitly undefined.' },
         videoNumber: { label: 'numeric video', condition: 'The video value is a number.' },
         cursorNull: { label: 'null cursor', condition: 'The cursor value is null.' },
         videoUndefined: { label: 'undefined video', condition: 'The video key holds undefined.' },
@@ -52,7 +74,7 @@ export const getVideoTranscriptInputSchemaSuite = {
       title: 'publishes the same input constraints to MCP clients',
       condition: 'The input schema is converted to JSON Schema.',
       expectedResult:
-        'Lists only video and cursor as described strings. Exactly one property is allowed, either key may be omitted, and extra keys are forbidden.',
+        'Requires video with optional languages and subtitleType, or cursor alone. Extra keys are forbidden.',
     },
     parsedType: {
       id: 'unit.getVideoTranscriptInputSchema.parsedType',

@@ -3,8 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '#src/errors/index'
 import { logger } from '#src/logging/index'
 import { failure, success } from '#src/result/index'
-import { fetchVideoSubtitles } from '#src/tools/getVideoTranscript/fetchVideoSubtitles'
+import {
+  fetchVideoSubtitles,
+  type VideoSubtitleResult,
+} from '#src/tools/getVideoTranscript/fetchVideoSubtitles'
 import { runWithTranscriptDeadline } from '#src/tools/videoSubtitles/runWithTranscriptDeadline'
+import type { SubtitleRow } from '#src/tools/videoSubtitles/subtitleRowSchema'
 import { fetchDefaultAudioLanguage } from '#src/youtubeDataApi/audioLanguage/fetchDefaultAudioLanguage'
 import { createYoutubeClient } from '#src/youtubeDataApi/createYoutubeClient'
 import { prepareBinary } from '#src/ytDlp/binary/prepareBinary'
@@ -79,7 +83,7 @@ const provideList = (data: SubtitleInfo, gaps: SubtitleGaps = 'none') =>
  * @throws Throws for an already aborted signal. Later cancellation rejects the result.
  */
 const start = (signal = new AbortController().signal, knownAudioLanguage?: string | null) =>
-  fetchVideoSubtitles(id, client, signal, () => signal.throwIfAborted(), knownAudioLanguage)
+  fetchVideoSubtitles(id, {}, client, signal, () => signal.throwIfAborted(), knownAudioLanguage)
 
 /**
  * Checks the exact sequence of stage debug events.
@@ -286,10 +290,10 @@ describe('fetchVideoSubtitles', () => {
       },
     })
     let cleanup: ReturnType<typeof fetchVideoSubtitles>['cleanup'] | undefined
-    const result = await runWithTranscriptDeadline(
+    const result = await runWithTranscriptDeadline<VideoSubtitleResult, SubtitleRow[]>(
       new AbortController().signal,
       (signal, checkDeadline) => {
-        const request = fetchVideoSubtitles(id, client, signal, checkDeadline)
+        const request = fetchVideoSubtitles(id, {}, client, signal, checkDeadline)
         cleanup = request.cleanup
         return request.result
       },
@@ -305,8 +309,8 @@ describe('fetchVideoSubtitles', () => {
   it(caseTitle(cases.legacyPriority), async () => {
     using classify = vi.spyOn(subtitleCandidates, 'collectSubtitleCandidates')
     provideList(
-      { ...info, subtitles: { pending: [], jp: japanese }, automatic_captions: { other: [] } },
-      'manual',
+      { ...info, subtitles: { jp: japanese }, automatic_captions: { other: [] } },
+      'automatic',
     )
     const request = start()
     await expect(request.result).resolves.toMatchObject({
@@ -441,30 +445,56 @@ describe('fetchVideoSubtitles', () => {
       preferredLanguage: {
         subtitles: { jp: japaneseSrt, us: english },
         automatic_captions: {},
-        lookups: 1,
+        kind: 'manual',
       },
       missingUrl: {
         subtitles: { jp: [{ ext: 'vtt' }] },
         automatic_captions: { us: automaticEnglish },
-        lookups: 0,
+        kind: 'automatic',
       },
       automatic: {
         subtitles: {},
         automatic_captions: { jp: [{ ...format('ja', 'automatic'), ext: 'srt' }] },
-        lookups: 0,
+        kind: null,
       },
     }),
   )('$name', async ({ data }) => {
     provideList({ ...info, subtitles: data.subtitles, automatic_captions: data.automatic_captions })
     const request = start()
-    const error = expectFailureResult(await request.result)
-    expect(error).toBeInstanceOf(AppError)
-    expect(error.name).toBe('TRANSCRIPT_WEBVTT_UNAVAILABLE')
-    expect(error.code).toBe(3110)
-    expect(error.params).toStrictEqual({})
-    expect(lookup).toHaveBeenCalledTimes(data.lookups)
-    expect(download).not.toHaveBeenCalled()
-    await expect(request.cleanup).resolves.toStrictEqual({ list: closed, download: undefined })
+    const result = await request.result
+    expect(list).toHaveBeenCalledOnce()
+    expect(lookup).not.toHaveBeenCalled()
+    if (data.kind === null) {
+      expect(expectFailureResult(result).code).toBe(3119)
+      expect(result.data).toStrictEqual([
+        {
+          language: 'ja',
+          subtitleType: 'automatic',
+          status: 'unavailable',
+          unavailableReason: 'noSupportedFormat',
+        },
+      ])
+      expect(download).not.toHaveBeenCalled()
+      await expect(request.cleanup).resolves.toStrictEqual({ list: closed, download: undefined })
+      return
+    }
+    expect(result).toMatchObject({ ok: true, data: { language: 'en-US', subtitleType: data.kind } })
+    expect(download).toHaveBeenCalledOnce()
+    expect(download.mock.calls[0]?.[2].tag).toBe('us')
+    await expect(request.cleanup).resolves.toStrictEqual({ list: closed, download: closed })
+  })
+
+  it(caseTitle(cases.noRetry), async () => {
+    const failed = failure('TRANSCRIPT_DOWNLOAD_FAILED')
+    download.mockReturnValue({ result: Promise.resolve(failed), cleanup: Promise.resolve(closed) })
+    const signal = new AbortController().signal
+    const request = fetchVideoSubtitles(id, { languages: ['ja', 'en'] }, client, signal, () =>
+      signal.throwIfAborted(),
+    )
+    await expect(request.result).resolves.toBe(failed)
+    expect(lookup).not.toHaveBeenCalled()
+    expect(download).toHaveBeenCalledOnce()
+    expect(download.mock.calls[0]?.[2].tag).toBe('jp')
   })
 
   it(caseTitle(cases.unselectedWithoutWebVtt), async () => {

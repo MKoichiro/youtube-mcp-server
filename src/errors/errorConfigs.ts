@@ -99,7 +99,6 @@ export type ErrorParams = {
     readonly subtitleType: 'manual' | 'automatic'
   }
   TRANSCRIPT_NO_SUBTITLES: undefined
-  TRANSCRIPT_WEBVTT_UNAVAILABLE: undefined
   TRANSCRIPT_DOWNLOAD_FAILED: undefined
   TRANSCRIPT_PROCESS_OUTPUT_TOO_LARGE: {
     readonly stage: 'list' | 'download'
@@ -525,11 +524,7 @@ export const errorConfigs = {
     level: 'info',
     message: 'No eligible subtitles are available for this video.',
   },
-  TRANSCRIPT_WEBVTT_UNAVAILABLE: {
-    code: 3110,
-    level: 'warn',
-    message: 'The selected subtitle has no downloadable WebVTT format.',
-  },
+  // 3110 retired: unavailable tracks are excluded before selection.
   TRANSCRIPT_DOWNLOAD_FAILED: {
     code: 3111,
     level: 'warn',

@@ -39,7 +39,7 @@ const compareText = (left: string, right: string): number => {
  * Prefers an exact match, then a primary language match, another known language, and finally an unknown language.
  * Breaks ties by normalized language code, source tag, and original order.
  *
- * @param candidates - Candidates of one kind returned in source order by assessSubtitleAvailability.
+ * @param candidates - Downloadable tracks at the chosen priority, in source order.
  * @param defaultAudioLanguage - Default audio language of the video, or null if unavailable.
  * @returns The original candidate, retaining its language, source tag, and WebVTT formats.
  * @throws A RangeError if the candidate list is empty.

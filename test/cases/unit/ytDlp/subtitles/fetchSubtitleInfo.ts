@@ -10,7 +10,7 @@ export const fetchSubtitleInfoSuite = {
       condition:
         'The process exits successfully with a JSON document for the requested video and a warning.',
       expectedResult:
-        'Requests the video once in simulation mode with bounded output and the request signal. Returns the validated lists with no gap and preserves the cleanup promise.',
+        'Requests the video once in simulation mode skipping translated subtitles and HLS, with bounded output and the request signal. Returns the validated lists with no gap and preserves the cleanup promise.',
     },
     gaps: {
       id: 'unit.fetchSubtitleInfo.gaps',

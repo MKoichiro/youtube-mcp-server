@@ -27,12 +27,13 @@ Windows でサーバーを起動するなら Windows の Node.js と npm を，W
 
 サーバーの起動には，YouTube Data API v3 を有効にしたプロジェクトの API キーを `YOUTUBE_API_KEY` に設定します．
 `analyze-video` を使う場合は，Gemini API キーを `YOUTUBE_MCP_GEMINI_API_KEY` にも設定します．
-字幕を読む場合は，サーバーが `yt-dlp` を保存・実行できるユーザーキャッシュと，初回ダウンロード時に GitHub Releases へ接続できる環境も必要です．
+字幕一覧と本文の取得には，サーバーが `yt-dlp` を保存・実行できるユーザーキャッシュと，初回ダウンロード時に GitHub Releases へ接続できる環境も必要です．
 
 | 対象                                                                   | Tool                                                                   | 必要な Google 連携                                                                  |
 | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | 公開動画・チャンネル・再生リストの検索                                 | `search-youtube`                                                       | 不要．連携済みでもサーバーの `YOUTUBE_API_KEY` を使う                               |
-| 公開動画の情報・字幕                                                   | `get-video-info`，`get-video-transcript`                               | 不要                                                                                |
+| 公開動画の情報                                                         | `get-video-info`                                                       | 不要                                                                                |
+| 公開動画の字幕一覧と本文                                               | `list-video-subtitles`，`get-video-transcript`                         | 不要．一覧と本文の希望条件は開発版から                                              |
 | 指定したチャンネルの公開リスト一覧                                     | `list-channel-playlists`                                               | 不要．連携済みでもサーバーの API キーを使う                                         |
 | 公開リスト，URL または ID が分かる限定公開リストの収録項目             | `list-playlist-items`                                                  | YouTube が API キーでの読み取りを許可したリストでは不要                             |
 | 本人の所有リスト，高評価動画，非公開リストの収録項目                   | `list-my-playlists`，`list-my-liked-videos`，`list-playlist-items`     | 使用中のチャンネルの読み取り権限                                                    |
@@ -81,7 +82,13 @@ stdio は，MCP クライアントがサーバーを子プロセスとして起�
 
 Windows の `/d` はコマンドプロンプトの自動実行設定を無効にし，`/c` は `npx.cmd` を実行して終了します．
 クライアントのサーバー用環境変数に `YOUTUBE_API_KEY` を設定し，接続します．
-v1.8.0 では，Google 連携前でも stdio と Streamable HTTP の両方で 25 本の Tool が表示されます．
+Google 連携前でも stdio と Streamable HTTP の両方で，npm 配布版 v1.8.0 は 25 本，開発版（v1.9.0 向け）は 26 本の Tool が表示されます．
+
+開発版の [字幕一覧](./tools.md#list-video-subtitles) と [字幕本文](./tools.md#get-video-transcript) はどちらも Google 連携不要です．
+本文の初回で `languages` を省略し，選んだ種類の取得候補に既知の言語タグが 2 種類以上ある場合だけ，
+サーバーの `YOUTUBE_API_KEY` で動画の既定音声言語を調べます．
+一覧と本文の続きではこの照会を行いません．
+
 HTTP のどちらのセッション方式でも使える Tool は同じです．
 Google 連携の状態に応じて，実行できる操作が決まります．
 

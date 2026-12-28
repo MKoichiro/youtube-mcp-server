@@ -241,7 +241,6 @@ import { runYtDlpSuite } from './unit/ytDlp/process/runYtDlp.ts'
 import { signalRunningYtDlpGroupSuite } from './unit/ytDlp/process/signalRunningYtDlpGroup.ts'
 import { startYtDlpProcessSuite } from './unit/ytDlp/process/startYtDlpProcess.ts'
 import { terminateWindowsYtDlpTreeSuite } from './unit/ytDlp/process/terminateWindowsYtDlpTree.ts'
-import { assessSubtitleAvailabilitySuite } from './unit/ytDlp/subtitles/assessSubtitleAvailability.ts'
 import { checkSubtitleCommandExitSuite } from './unit/ytDlp/subtitles/checkSubtitleCommandExit.ts'
 import { checkSubtitleStreamSuite } from './unit/ytDlp/subtitles/checkSubtitleStream.ts'
 import { classifyAutomaticCaptionUrlSuite } from './unit/ytDlp/subtitles/classifyAutomaticCaptionUrl.ts'
@@ -501,7 +500,6 @@ export const unitCases = {
   checkSubtitleList: checkSubtitleListSuite,
   subtitleRowSchema: subtitleRowSchemaSuite,
   checkSubtitleStream: checkSubtitleStreamSuite,
-  assessSubtitleAvailability: assessSubtitleAvailabilitySuite,
   selectSubtitleCandidate: selectSubtitleCandidateSuite,
   subtitleLanguage: subtitleLanguageSuite,
   fetchSelectedWebVtt: fetchSelectedWebVttSuite,

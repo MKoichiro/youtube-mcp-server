@@ -20,6 +20,7 @@ describe('registered tool cancellation', () => {
       addVideosToPlaylist: 'add-videos-to-playlist',
       createPlaylist: 'create-playlist',
       getVideoInfo: 'get-video-info',
+      listVideoSubtitles: 'list-video-subtitles',
       getVideoTranscript: 'get-video-transcript',
       listMyLikedVideos: 'list-my-liked-videos',
       listMyPlaylists: 'list-my-playlists',

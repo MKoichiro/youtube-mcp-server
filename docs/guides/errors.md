@@ -3,6 +3,7 @@
 [日本語](./ja/errors.md)
 
 Use this guide to look up a YouTube MCP Server error and find out how to recover.
+The development build for v1.9.0 adds `3119` for no matching subtitle candidates and `3120` for missing languages.
 Version 1.8.0 adds `2016` for too many distinct handles and `2017` for an invalid subscription list cursor.
 See [channel details and subscriptions](#channel-details-and-subscriptions) for recovery steps.
 Version 1.7.0 added `3237` and `3601`–`3607` for comment writes.
@@ -29,13 +30,14 @@ On first login, replace `<path>` in `--client-file <path>` with the path to your
 | -------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Tool failure without a result body     | `isError: true`. The text in `content[0].text` ends with `[code]`.                                | The response omits `structuredContent`.                                                                                              |
 | One input to `get-video-info`          | The affected video's entry in a successful response contains `error.code` and `error.message`.    | Use `input` to identify the video. The other entries are still usable.                                                               |
+| No matching transcript                 | `isError: true`. `structuredContent.error.code` is `3119`. The text contains the same JSON.       | Review the complete `subtitles` list before changing preferences.                                                                    |
 | One subtitle segment                   | The affected entry in `segments` contains `error.message` on an otherwise successful page.        | The explanation has no numeric code. Other segments and any values the server could read from the affected segment remain available. |
 | Authentication command in a terminal   | `auth login`, `auth use`, and `auth logout` write a message ending in `[code]` to standard error. | Carry out the recovery steps in the terminal.                                                                                        |
 | Server startup, connection, or runtime | The JSON log on the server's standard error contains `error.code`.                                | Even if you cannot call a tool, you can check the terminal where you started the server or the server logs in your MCP client.       |
 
 The MCP SDK rejects argument types and keys that do not match the input schema. Such errors have no application code.
 For example, a transcript request containing both `video` and `cursor` fails validation.
-Send only `video` for the first page or only `cursor` for the next page.
+Send `video` with optional `languages` and `subtitleType` for the first page or only `cursor` for the next page.
 The same validation rejects an addition with zero videos or more than ten before any write is sent.
 It also rejects `mediaResolution: "ultra_high"` for `analyze-video` before anything is sent to Gemini.
 
@@ -81,7 +83,8 @@ Changes can take time to appear. Recheck if the results disagree.
 ## Inputs and cursors (2001–2011)
 
 Codes `2001`–`2005` apply to one video in `get-video-info` or `add-videos-to-playlist`, and to the entire call in
-`get-video-transcript`, `analyze-video`, `list-comment-threads` with a `video` argument, and comment writes.
+`list-video-subtitles`, `get-video-transcript`, `analyze-video`,
+`list-comment-threads` with a `video` argument, and comment writes.
 A `list-playlist-items` search reports invalid `match` references in `inputErrors`.
 A cursor is the `nextCursor` string returned on the previous page.
 
@@ -160,11 +163,15 @@ If it rejected authentication or permissions while identifying the channel durin
 An HTTP 403 from the local MCP server's Host or Origin check happens before the server contacts YouTube.
 Check the endpoint in the MCP client and the server's HTTP settings.
 
-## Subtitles (3101–3118)
+## Subtitles (3101–3120)
 
-These codes apply to the entire `get-video-transcript` call.
-Codes `3107` and `3108` leave subtitle availability unknown.
-With `3109`, the server checked the list and found no eligible subtitles.
+When there are no tracks, [listing subtitles](./tools.md#list-video-subtitles) succeeds with `subtitles: []`.
+A [transcript request](./tools.md#get-video-transcript) for the same video returns `3109`.
+If tracks exist but all are unavailable or none meet the preferences, the transcript error is `3119`.
+The development build filters out unavailable tracks before selection and retires `3110`.
+
+With `3107`, `3108` or `3120`, the server lacks information needed to answer the request.
+Neither tool returns a partial list. The video may still have subtitles.
 
 | Code | Cause                                                                                             | What to do                                                                                                              |
 | ---- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -176,8 +183,7 @@ With `3109`, the server checked the list and found no eligible subtitles.
 | 3106 | YouTube is still processing the archive of a completed stream.                                    | Try again after processing finishes.                                                                                    |
 | 3107 | A subtitle list needed to determine availability is missing.                                      | Treat availability as unknown and retry if needed.                                                                      |
 | 3108 | The server could not determine which entries in the subtitle list are eligible.                   | Treat availability as unknown and report the code if the error recurs.                                                  |
-| 3109 | The server checked the list and found no eligible subtitles.                                      | Tell the user that no subtitles could be found for retrieval.                                                           |
-| 3110 | The selected subtitle track has no downloadable WebVTT format.                                    | Tell the user that timestamped text is unavailable for that track.                                                      |
+| 3109 | The initial transcript request confirmed there are no tracks.                                     | Tell the user there were no uploader subtitles or original automatic captions.                                          |
 | 3111 | The server could not retrieve the selected subtitle text.                                         | Wait and retry with the original `video`.                                                                               |
 | 3112 | Standard output or standard error from the subtitle command exceeded its limit.                   | The message identifies the stage (listing tracks or downloading the text) and the output stream involved.               |
 | 3113 | The downloaded WebVTT file exceeds the input size limit.                                          | Tell the user the subtitles for this video exceed the file size limit.                                                  |
@@ -185,7 +191,9 @@ With `3109`, the server checked the list and found no eligible subtitles.
 | 3115 | The server could not fit one transcript page within the response limit.                           | Report the video and code. The transcript tool has no page size setting.                                                |
 | 3116 | The transcript exceeds the storage capacity for a single result.                                  | Tell the user the server cannot keep the complete transcript for subsequent requests, so it cannot return a page.       |
 | 3117 | The server no longer holds the transcript referenced by the cursor.                               | Start again with the original `video`. The result may have expired or been removed after a restart or to free up space. |
-| 3118 | The transcript request reached its 50-second deadline, including any first-time executable setup. | Check the connection and the stage the request had reached, then retry.                                                 |
+| 3118 | A subtitle list or transcript request reached its 50-second deadline, including first-time setup. | Check the connection and the stage the request had reached, then retry.                                                 |
+| 3119 | Tracks exist but no download candidate matches the request.                                       | Review `status` and `unavailableReason` in the full list in this response and adjust the language or type.              |
+| 3120 | The provider reported missing languages for a required subtitle type.                             | The list is incomplete. Wait and retry.                                                                                 |
 
 ## Google connections, playlists, and comments (3201–3237)
 

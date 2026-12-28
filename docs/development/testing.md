@@ -145,7 +145,7 @@ Automated tests count preflight reads separately from writes and use no real acc
 | [Connected channels](../../test/unit/tools/listConnectedChannels/handleListConnectedChannels.test.ts) | Empty store, batches of 50, missing names, partial failure and the final store read.                                               |
 | [Preparation](../../test/integration/tools/commentWrite/prepareCommentWrite.test.ts)                  | Selected channel, thread and comment membership, ownership and permissions. A failed check prevents all writes.                    |
 | [Dispatch and response](../../test/integration/youtubeDataApi/comments/sendCommentWrite.test.ts)      | Zero writes after a last-minute switch, one on rejection or lost response, no retries or automatic reads after deletion.           |
-| [Server](../../test/integration/server/createMcpServer.test.ts)                                       | All 25 names in order and annotations before linking, published schemas, actual input validation and cancellation during shutdown. |
+| [Server](../../test/integration/server/createMcpServer.test.ts)                                       | All 26 names in order and annotations before linking, published schemas, actual input validation and cancellation during shutdown. |
 
 The [built-server tests](../../test/e2e/commentWrites.test.ts) run two scenarios over stdio and both versions of
 Streamable HTTP (`2025-11-25` and `2026-07-28`) with
@@ -174,6 +174,24 @@ Use aliases for channels and videos. Keep credentials and other users' text out 
    reads belong to the test.
 
 Test posts and replies on members-only videos by channel when available. Record reasons for untested conditions.
+
+## Subtitle listing and transcript tests
+
+Automated tests for `list-video-subtitles` and `get-video-transcript` run without live YouTube access.
+Fixed responses reproduce cases such as uploader subtitles with no supported format.
+
+| Scope                                                                                                                                                                       | What to check                                                                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [Selection](../../test/unit/tools/getVideoTranscript/decideSubtitleSelection.test.ts) and [retrieval](../../test/unit/tools/getVideoTranscript/fetchVideoSubtitles.test.ts) | Language order, region and script, type, availability, incomplete information, audio language lookup counts and download failure.                                              |
+| [In-memory MCP](../../test/integration/tools/registerVideoSubtitles.test.ts)                                                                                                | With fixed command and API responses, compare JSON and error flags for listings, transcripts and `3119`. Check timestamps, reassembly, cancellation, cleanup and log contents. |
+| [stdio and HTTP](../../test/e2e/http.test.ts)                                                                                                                               | Check the built server's tool definitions, invalid video references, mixed first-page and continuation fields, and invalid cursors.                                            |
+
+For live checks, use a public video, a Short and a processed livestream archive without a linked Google account.
+Compare the list with the actual metadata, keeping uploader translations and excluding automatic translations.
+Request transcripts with the video alone and with language and type preferences.
+Check the language, type and timestamps through the last page. Compare the full list returned on `3119`.
+Stage logs should show no text download on listings or `3119` and no external calls for subsequent pages.
+Record external failures separately from retries.
 
 ## Video analysis tests
 

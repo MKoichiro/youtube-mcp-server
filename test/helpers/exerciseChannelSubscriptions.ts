@@ -65,7 +65,7 @@ export const exerciseChannelSubscriptions = async (
   recordPath: string,
 ): Promise<string> => {
   const { tools } = await client.listTools()
-  expect(tools).toHaveLength(25)
+  expect(tools).toHaveLength(26)
   expectChannelTools(tools)
   const search = searchYoutubeOutputSchema.parse(
     await call(client, 'search-youtube', { q: 'fixture-query', types: ['channel'] }),

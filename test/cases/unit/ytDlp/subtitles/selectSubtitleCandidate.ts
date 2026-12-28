@@ -60,19 +60,6 @@ export const selectSubtitleCandidateSuite = {
       condition: 'Two candidates have equal canonical codes and tags but different formats.',
       expectedResult: 'Chooses the first original object in either input order.',
     },
-    missingWebVtt: {
-      id: 'unit.selectSubtitleCandidate.missingWebVtt',
-      title: 'retains the preferred candidate without a WebVTT format',
-      condition: 'The best language match has no WebVTT format and another language has a format.',
-      expectedResult: 'Returns the language match with its original format list.',
-    },
-    preferredGroup: {
-      id: 'unit.selectSubtitleCandidate.preferredGroup',
-      title: 'selects within the group supplied by availability assessment',
-      condition:
-        'The video has a manual subtitle in another language and an automatic subtitle matching the audio.',
-      expectedResult: 'Selects the manual subtitle from the preferred group.',
-    },
     empty: {
       id: 'unit.selectSubtitleCandidate.empty',
       title: 'rejects an empty candidate list',

@@ -28,13 +28,14 @@ For a client configuration example, see the [README](../../README.md#connect-an-
 
 To start the server, set `YOUTUBE_API_KEY` to a key from a project with YouTube Data API v3 enabled.
 To use `analyze-video`, also set a Gemini API key in `YOUTUBE_MCP_GEMINI_API_KEY`.
-For transcripts, the server also needs a user cache where it can save and run `yt-dlp`, and access to GitHub Releases
-for the first download.
+Both subtitle tools need a user cache where the server can save and run `yt-dlp`.
+The first download also requires access to GitHub Releases.
 
 | What you want to access                                                                     | Tools                                                                  | Google access required                                                                 |
 | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Search for public videos, channels, and playlists                                           | `search-youtube`                                                       | None. The server uses `YOUTUBE_API_KEY` even when a channel is connected.              |
-| Public video information and transcripts                                                    | `get-video-info`, `get-video-transcript`                               | None                                                                                   |
+| Public video information                                                                    | `get-video-info`                                                       | None                                                                                   |
+| Public subtitle listings and transcripts                                                    | `list-video-subtitles`, `get-video-transcript`                         | None. Listing and transcript preferences require the development build.                |
 | Public playlists belonging to a channel                                                     | `list-channel-playlists`                                               | None. The server uses the API key, even when a channel is connected.                   |
 | Items in a public or unlisted playlist with a known URL or ID                               | `list-playlist-items`                                                  | None if YouTube allows the API key to read the playlist.                               |
 | Your own playlists, liked videos, or private playlist items                                 | `list-my-playlists`, `list-my-liked-videos`, `list-playlist-items`     | Read access for the active channel                                                     |
@@ -83,7 +84,14 @@ In the client's local MCP server settings, enter the command for your environmen
 
 On Windows, `/d` skips Command Prompt's AutoRun commands and `/c` runs `npx.cmd` and exits.
 Set `YOUTUBE_API_KEY` in the client's environment variables for the server, then connect.
-In v1.8.0, both stdio and Streamable HTTP list all 25 tools before you link a Google account.
+Before you link a Google account, both stdio and Streamable HTTP list 25 tools in the published v1.8.0 package
+and 26 tools in the development build for v1.9.0.
+
+Neither [listing subtitles](./tools.md#list-video-subtitles) nor [reading transcripts](./tools.md#get-video-transcript)
+requires a linked account. On the first transcript call, the server uses `YOUTUBE_API_KEY` to check the default audio
+language only if you omit `languages` and the chosen type has candidates with at least two distinct known tags.
+Listing subtitles and reading later pages skip this lookup.
+
 Both HTTP session modes expose the same tools. Login determines which calls the server can complete.
 
 If your client still starts an older version, change the package argument to `@bird-at-nemo/youtube-mcp-server@1.8.0`

@@ -10,7 +10,7 @@ import type { Result } from '#src/result/index'
  * @returns The original error reference for further assertions.
  * @throws If the result succeeded or its message or code fails validation.
  */
-export const expectFailureResult = (result: Result<unknown>): AppError => {
+export const expectFailureResult = (result: Result<unknown, unknown>): AppError => {
   assert(!result.ok, 'Expected a failure result')
   expect(result.error.message).toMatch(/\S/)
   expect(Number.isSafeInteger(result.error.code)).toBe(true)

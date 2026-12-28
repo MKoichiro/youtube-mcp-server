@@ -2,7 +2,8 @@
 
 [日本語](./ja/tools.md) · [Setup](../../README.md)
 
-Version 1.8.0 provides 25 tools over both stdio and Streamable HTTP.
+The development build for v1.9.0 provides 26 tools over both stdio and Streamable HTTP.
+The published v1.8.0 package has 25 tools and does not support subtitle listing or transcript preferences.
 The server needs a YouTube Data API key (`YOUTUBE_API_KEY`).
 `analyze-video` also needs a Gemini API key (`YOUTUBE_MCP_GEMINI_API_KEY`).
 Clients can list every tool before connecting a Google account.
@@ -14,6 +15,7 @@ See [Google connection instructions](./connections.md).
 | Task                                                                 | Tool                          | Google access                                                                                           |
 | -------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Get the title, description, or duration of a public video            | `get-video-info`              | None                                                                                                    |
+| List subtitle languages, types, and availability                     | `list-video-subtitles`        | None                                                                                                    |
 | Read existing subtitles with timestamps                              | `get-video-transcript`        | None                                                                                                    |
 | Find playlists owned by your channel, including private playlists    | `list-my-playlists`           | Read                                                                                                    |
 | Read a regular playlist by ID or URL                                 | `list-playlist-items`         | None for playlists accessible with the API key. Read access for private playlists the channel can view. |
@@ -297,10 +299,55 @@ All other keys in the video details are required.
   `liveStreamingDetails` always has `scheduledStartTime`, `actualStartTime`, and `actualEndTime`.
   Each is a timestamp or `null`.
 
+## list-video-subtitles
+
+List subtitles without downloading their text for a public video that requires no login.
+Pass only `video`, a video ID or supported URL string.
+Uploader subtitles (`manual`) include uploader translations.
+Auto-generated captions (`automatic`) use the original language.
+Both subtitle tools exclude live chat and YouTube's automatic translations.
+
+```json
+{ "video": "abcdefghijk" }
+```
+
+In this example, English and Japanese are candidates for download.
+
+```json
+{
+  "videoId": "abcdefghijk",
+  "subtitles": [
+    {
+      "language": "en",
+      "subtitleType": "automatic",
+      "status": "candidate",
+      "unavailableReason": null
+    },
+    {
+      "language": "fr",
+      "subtitleType": "manual",
+      "status": "unavailable",
+      "unavailableReason": "noSupportedFormat"
+    },
+    { "language": "ja", "subtitleType": "manual", "status": "candidate", "unavailableReason": null }
+  ]
+}
+```
+
+`videoId` is the normalized video ID.
+`subtitles` contains the complete list, or an empty array when there are no tracks.
+All four keys are required on each row. Rows with identical values for all four keys appear only once.
+
+- `language` is a language tag string or `null` when unknown.
+- `subtitleType` is `manual` or `automatic`.
+- A `status` of `candidate` means `unavailableReason` is `null`. The download can still fail.
+- For `unavailable`, `unavailableReason` is `noSupportedFormat` if there is no WebVTT (timed text) format,
+  or `missingDownloadUrl` if none of the WebVTT entries has a download URL.
+
 ## get-video-transcript
 
 Read existing subtitles for one public video that can be watched without signing in.
-On the first call, pass only the `video` string.
+The first call requires a `video` string. You can request a transcript without listing subtitles first.
 This works with regular videos, Shorts, and processed livestream archives.
 
 ```json
@@ -322,11 +369,58 @@ This response contains the entire transcript on one page.
 All five top-level keys are present on every page. Here the speaker says “Boil the water” from 0.5 to 2 seconds
 after the start of the video. `language` identifies the selected subtitle track and can be `null` if unknown.
 
-The server prefers uploader-provided subtitles (`manual`). If none are eligible, it selects original
-auto-generated subtitles (`automatic`). Among tracks of the same type, it prefers an exact match to the default
-audio language, followed by a match on the base language. Live chat and automatically translated tracks are excluded.
-The tool accepts no language, time range, or page size argument.
-It fails if the selected track has no downloadable WebVTT subtitles.
+Both `languages` and `subtitleType` are optional on the first call.
+This request selects Japanese uploader subtitles from the list above.
+
+```json
+{ "video": "abcdefghijk", "languages": ["en", "ja"], "subtitleType": "manual" }
+```
+
+| Additional fields alongside `video` | Result from the list above  | Selection rule                                                           |
+| ----------------------------------- | --------------------------- | ------------------------------------------------------------------------ |
+| None                                | Japanese uploader subtitles | Prefer downloadable uploader subtitles, then automatic captions.         |
+| `"languages": ["en", "ja"]`         | English automatic captions  | Follow language order. Prefer uploader subtitles within each preference. |
+| `"subtitleType": "automatic"`       | English automatic captions  | Only the specified type qualifies.                                       |
+| Both fields as shown above          | Japanese uploader subtitles | Only uploader subtitles qualify for each language.                       |
+
+`languages` is a nonempty array of BCP 47 language tag strings in preference order.
+After normalization, duplicate tags keep their first position.
+`en-GB` excludes `en-US`. Use `["en-GB", "en"]` to allow any English track as a second choice.
+A requested script must also be explicit.
+Traditional Chinese (`zh-Hant`) excludes `zh-TW` and Simplified Chinese (`zh-Hans`).
+Variants or extensions in a preference require an exact tag match. Unknown languages never match a preference.
+`subtitleType` accepts `manual` or `automatic`.
+An empty array, a string for `languages`, tags such as `en_US` or `und`, `null` and unknown keys fail validation.
+
+Without language preferences, if the chosen type has multiple distinct known language tags, the server prefers
+an exact match to the default audio language, then a match on the base language.
+The first call checks subtitles again, so they can change after listing. A failed download ends the request.
+
+If there are no tracks, the error is `3109`. With the tracks above, `"languages": ["fr"]` returns `3119` because
+no matching track is downloadable. The response sets `isError: true` and includes the full list in both
+`structuredContent` and the JSON text.
+
+```json
+{
+  "videoId": "abcdefghijk",
+  "error": { "code": 3119, "message": "No downloadable subtitles match the requested criteria." },
+  "subtitles": [
+    {
+      "language": "en",
+      "subtitleType": "automatic",
+      "status": "candidate",
+      "unavailableReason": null
+    },
+    {
+      "language": "fr",
+      "subtitleType": "manual",
+      "status": "unavailable",
+      "unavailableReason": "noSupportedFormat"
+    },
+    { "language": "ja", "subtitleType": "manual", "status": "candidate", "unavailableReason": null }
+  ]
+}
+```
 
 `segments` is an array in subtitle order.
 A normal segment has numeric `startSeconds` and `endSeconds` and a string `text`.
@@ -342,10 +436,10 @@ from the preceding page. Stop when `nextCursor` is `null`.
 { "cursor": "example-cursor" }
 ```
 
-The cursor refers to a transcript held by the same server process.
+Pass only `cursor`, omitting `video` and both preferences. The same server process reads the saved transcript.
 It expires 30 minutes after storage or the last successful use. A restart or eviction to enforce the cache limits
 (100 transcripts and 64 MiB total) can also invalidate it.
-If you receive error `3117`, start again with the original `video`.
+If you receive error `3117`, start again with the original `video` and preferences.
 
 ## analyze-video
 
@@ -456,7 +550,8 @@ For other errors, see [Error codes and recovery](./errors.md).
 
 ## Accepted video URLs
 
-`get-video-info`, `get-video-transcript`, `analyze-video`, and entries in `add-videos-to-playlist`'s `videos` array
+`get-video-info`, `list-video-subtitles`, `get-video-transcript`, `analyze-video`,
+and entries in `add-videos-to-playlist`'s `videos` array
 accept an 11-character video ID made up of ASCII letters, digits, `_`, or `-`.
 They also accept HTTP and HTTPS URLs in the following forms. Replace `ID` with the video ID.
 

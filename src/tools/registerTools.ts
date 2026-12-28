@@ -19,6 +19,7 @@ import { registerListMyLikedVideos } from './listMyLikedVideos/registerListMyLik
 import { registerListMyPlaylists } from './listMyPlaylists/registerListMyPlaylists.ts'
 import { registerListMySubscriptions } from './listMySubscriptions/registerListMySubscriptions.ts'
 import { registerListPlaylistItems } from './listPlaylistItems/registerListPlaylistItems.ts'
+import { registerListVideoSubtitles } from './listVideoSubtitles/registerListVideoSubtitles.ts'
 import { registerMovePlaylistItem } from './movePlaylistItem/registerMovePlaylistItem.ts'
 import { registerPostComment } from './postComment/registerPostComment.ts'
 import { registerRemoveVideosFromPlaylist } from './removeVideosFromPlaylist/registerRemoveVideosFromPlaylist.ts'
@@ -46,6 +47,7 @@ export const registerTools = (
 
   registerSearchYoutube(server, dependencies.youtubeClient, runTool)
   registerGetVideoInfo(server, dependencies.youtubeClient, runTool)
+  registerListVideoSubtitles(server, dependencies.trackCleanup, runTool)
   registerGetVideoTranscript(server, dependencies, runTool)
   registerAnalyzeVideo(server, dependencies, runTool)
   registerListConnectedChannels(

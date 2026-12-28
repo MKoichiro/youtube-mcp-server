@@ -30,6 +30,7 @@ import { createMcpServerSuite } from '#test/cases/integration/server/createMcpSe
 import { publishedNames, publishedToolAnnotations } from '#test/fixtures/publishedTools'
 import { YTF } from '#test/fixtures/youtube'
 import { expectChannelTools } from '#test/helpers/expectChannelTools'
+import { expectSubtitleTools } from '#test/helpers/expectSubtitleTools'
 import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
 
 const cases = createMcpServerSuite.cases
@@ -155,7 +156,6 @@ describe('createMcpServer', () => {
     )
     expect(dependencies.readConnectedChannels).not.toHaveBeenCalled()
     const info = tools.find((tool) => tool.name === 'get-video-info')
-    const transcript = tools.find((tool) => tool.name === 'get-video-transcript')
     expect(info).toMatchObject({
       name: 'get-video-info',
       title: 'Get YouTube video information',
@@ -183,20 +183,7 @@ describe('createMcpServer', () => {
       },
     })
     expect(Object.keys(info?.inputSchema.properties ?? {})).toEqual(['videos', 'globalOptions'])
-    expect(transcript).toMatchObject({
-      title: 'Get YouTube video transcript',
-      annotations: { readOnlyHint: true },
-      inputSchema: {
-        type: 'object',
-        minProperties: 1,
-        maxProperties: 1,
-        properties: { video: { type: 'string' }, cursor: { type: 'string' } },
-      },
-      outputSchema: {
-        type: 'object',
-        required: ['videoId', 'language', 'subtitleType', 'segments', 'nextCursor'],
-      },
-    })
+    expectSubtitleTools(tools)
     expectChannelTools(tools)
     expect(tools.find((tool) => tool.name === 'search-youtube')).toMatchObject({
       annotations: { readOnlyHint: true },
@@ -646,6 +633,7 @@ describe('createMcpServer', () => {
     })
     expect(fetchVideoSubtitles).toHaveBeenCalledExactlyOnceWith(
       videoId,
+      {},
       youtubeClient,
       expect.any(AbortSignal),
       expect.any(Function),

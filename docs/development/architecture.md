@@ -175,7 +175,7 @@ See the [thread handler](../../src/tools/listCommentThreads/handleListCommentThr
 
 ## Connected channels and comment writes
 
-`registerTools` connects all 25 tools to one `runTool`. Fifteen are read-only, four add resources and can create
+`registerTools` connects all 26 tools to one `runTool`. Sixteen are read-only, four add resources and can create
 duplicates, and six modify or remove existing data. Listing tools before Google authorization requires no
 credential reads or external requests.
 
@@ -271,6 +271,38 @@ yields `unconfirmed` (`3304`). The server does not retry the update. Read the sa
 See the [move handler](../../src/tools/movePlaylistItem/handleMovePlaylistItem.ts),
 [write request](../../src/youtubeDataApi/playlists/movePlaylistItem.ts) and
 [response classification](../../src/youtubeDataApi/playlists/classifyPlaylistManagementResponse.ts).
+
+## Subtitle listings and transcripts
+
+`list-video-subtitles` lists all tracks. `get-video-transcript` returns one selected track in pages.
+For a video with automatic English captions and Japanese uploader subtitles, the list contains both.
+`languages: ["en", "ja"]` selects English. Adding `subtitleType: "manual"` selects Japanese.
+
+1. [Listing](../../src/tools/listVideoSubtitles/handleListVideoSubtitles.ts) and the
+   [first transcript call](../../src/tools/getVideoTranscript/handleGetVideoTranscript.ts) normalize the video ID and
+   call [fetchSubtitleInventory](../../src/tools/videoSubtitles/fetchSubtitleInventory.ts) once per request.
+   Only `fetchSubtitleInfo` passes `youtube:skip=translated_subs,hls` to yt-dlp when retrieving metadata.
+   `detectSubtitleGaps` detects missing languages. `collectSubtitleCandidates` excludes automatic translations
+   and retains original tags and formats.
+2. Listing requires complete information for both types.
+   [buildSubtitleList](../../src/tools/videoSubtitles/buildSubtitleList.ts) groups public rows and keeps reasons for
+   unavailable tracks. Listing skips text downloads, audio language lookups and storage.
+3. For transcripts, [decideSubtitleSelection](../../src/tools/getVideoTranscript/decideSubtitleSelection.ts) checks
+   the required types in preference order. Once a winning group is known, gaps in lower priorities do not affect it.
+   Only when languages are omitted and candidates of that type have at least two distinct known tags does the server
+   look up the default audio language with its API key.
+   [fetchVideoSubtitles](../../src/tools/getVideoTranscript/fetchVideoSubtitles.ts) uses `selectSubtitleCandidate`
+   to pick one track and passes its original tag and the same metadata to `fetchSelectedWebVtt`.
+   A failed download ends the request.
+4. If no candidate matches, both types must be complete. Missing information yields only the cause of the failure.
+   No tracks gives `3109`, except immediately after a stream, when the archive is still processing (`3106`).
+   If tracks exist but none qualify (`3119`), `handleGetVideoTranscript` attaches the full list and the code and
+   message from the same error to the failure response.
+5. The handler converts WebVTT timed text into segments for storage.
+   With `cursor` alone, `readNextTranscriptPage` returns the saved continuation without external calls.
+
+Both tools apply one 50-second deadline and MCP cancellation across each request.
+`trackCleanup` lets shutdown wait for child process and temporary file cleanup.
 
 ## Video analysis
 

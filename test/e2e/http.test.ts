@@ -16,6 +16,7 @@ import { parseHttpRecords, startHttpProcess } from '#test/fixtures/httpProcess'
 import { publishedNames, publishedToolAnnotations } from '#test/fixtures/publishedTools'
 import { YTF } from '#test/fixtures/youtube'
 import { createYoutubeVideoHttpServer } from '#test/fixtures/youtubeVideoHttpServer'
+import { expectSubtitleTools } from '#test/helpers/expectSubtitleTools'
 import { expectMcpErrorContaining } from '#test/helpers/mcpAssertions'
 
 const cases = httpSuite.cases
@@ -65,11 +66,43 @@ const expectPlaylistToolContract = async (
   )
   expect(invalidVideo.content).toStrictEqual([{ type: 'text', text: JSON.stringify(rows) }])
 
+  expectSubtitleTools(result.tools)
+  const invalidList = await client.callTool(
+    { name: 'list-video-subtitles', arguments: { video: input } },
+    requestOptions,
+  )
+  expectMcpErrorContaining(invalidList, '[2001]')
   const invalidTranscript = await client.callTool(
     { name: 'get-video-transcript', arguments: { video: input } },
     requestOptions,
   )
   expectMcpErrorContaining(invalidTranscript, `${inputError.message} [2001]`)
+  const transcript = 'get-video-transcript'
+  for (const request of [
+    { name: 'list-video-subtitles', arguments: { video: input, languages: ['en'] } },
+    { name: transcript, arguments: { video: input, cursor: 'bad' } },
+    { name: transcript, arguments: { cursor: 'bad', subtitleType: 'manual' } },
+    { name: transcript, arguments: { video: input, languages: ['en', 'und'] } },
+  ]) {
+    expectMcpErrorContaining(
+      await client.callTool(request, requestOptions),
+      'Input validation error:',
+    )
+  }
+  expectMcpErrorContaining(
+    await client.callTool({ name: transcript, arguments: { cursor: 'bad' } }, requestOptions),
+    '[2006]',
+  )
+  expectMcpErrorContaining(
+    await client.callTool(
+      {
+        name: transcript,
+        arguments: { video: input, languages: ['en', 'ja'], subtitleType: 'automatic' },
+      },
+      requestOptions,
+    ),
+    '[2001]',
+  )
   const playlist = 'PL-test'
   const video = YTF.VIDEO_ID.DEFAULT
   const loginError = {
