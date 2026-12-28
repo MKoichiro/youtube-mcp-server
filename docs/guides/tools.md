@@ -2,8 +2,8 @@
 
 [日本語](./ja/tools.md) · [Setup](../../README.md)
 
-The development build for v1.9.0 provides 26 tools over both stdio and Streamable HTTP.
-The published v1.8.0 package has 25 tools and does not support subtitle listing or transcript preferences.
+Version 1.9.0 provides 26 tools over both stdio and Streamable HTTP.
+You can [list subtitles](#list-video-subtitles) and [choose a transcript](#get-video-transcript) by language and type.
 The server needs a YouTube Data API key (`YOUTUBE_API_KEY`).
 `analyze-video` also needs a Gemini API key (`YOUTUBE_MCP_GEMINI_API_KEY`).
 Clients can list every tool before connecting a Google account.
@@ -15,7 +15,7 @@ See [Google connection instructions](./connections.md).
 | Task                                                                 | Tool                          | Google access                                                                                           |
 | -------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Get the title, description, or duration of a public video            | `get-video-info`              | None                                                                                                    |
-| List subtitle languages, types, and availability                     | `list-video-subtitles`        | None                                                                                                    |
+| List subtitle languages, types, and availability (v1.9.0)            | `list-video-subtitles`        | None                                                                                                    |
 | Read existing subtitles with timestamps                              | `get-video-transcript`        | None                                                                                                    |
 | Find playlists owned by your channel, including private playlists    | `list-my-playlists`           | Read                                                                                                    |
 | Read a regular playlist by ID or URL                                 | `list-playlist-items`         | None for playlists accessible with the API key. Read access for private playlists the channel can view. |

@@ -9,14 +9,13 @@ AI クライアントから YouTube の公開動画・チャンネル・再生�
 
 ## 機能
 
-開発版（v1.9.0 向け）は，Google 連携なしで字幕を一覧できる `list-video-subtitles` を加え，計 26 本の Tool を提供します．
-[字幕一覧](./docs/guides/ja/tools.md#list-video-subtitles) で言語・種類・取得可否を確かめ，
-[字幕本文](./docs/guides/ja/tools.md#get-video-transcript) の `languages` で言語の希望順を，`subtitleType` で種類を指定できます．
-たとえば英語の自動生成字幕を読み，日本語の投稿者字幕と読み比べるには，条件を変えて 2 回取得します．
-以下の `npx` の設定例は npm 配布版 v1.8.0 用です．
+v1.9.0 では，[`list-video-subtitles`][subtitle-list] が加わり，計 26 本の Tool を使えます．
+字幕本文をダウンロードせずに，字幕の言語・種類・取得可否を一覧できます．
+[`get-video-transcript`][transcript] では，`languages` で言語の希望順を，`subtitleType` で投稿者字幕か自動生成字幕かを指定できます．
+たとえば英語の自動生成字幕と日本語の投稿者字幕がある動画なら，それぞれの字幕を取得して同じ場面の発言を読み比べられます．
+どちらの Tool も Google 連携は不要です．
 
-v1.8.0 では，チャンネルの詳細や登録状況を調べる読み取り専用 Tool が 4 本加わり，計 25 本になりました．
-たとえば「京都の散歩動画を配信するチャンネルを探して，すでに登録しているか教えて」と頼めます．
+「京都の散歩動画を配信するチャンネルを探して，すでに登録しているか教えて」と頼むこともできます．
 クライアントは [`search-youtube`][public-search] で見つけたチャンネルの `id` を集めます．
 その一覧を [`get-channel-info`][channel-info] の `channels` に渡すと，Google 連携前でも公開情報を比較できます．
 
@@ -30,8 +29,8 @@ Google 連携後は，`get-my-channel-info` で使用中のチャンネルの詳
 | ------------------------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------------- | -------------------------------------------------------- |
 | 公開動画・チャンネル・再生リストを検索する                                            | `search-youtube`              | 不要                                                 | v1.6.0                                                   |
 | 公開動画のタイトル・説明・長さなどを調べる                                            | `get-video-info`              | 不要                                                 | v1.0.0                                                   |
-| 公開動画の字幕の言語・種類・取得可否を調べる                                          | `list-video-subtitles`        | 不要                                                 | v1.9.0（開発版）                                         |
-| 公開動画の既存字幕を発言時刻と一緒に読む                                              | `get-video-transcript`        | 不要                                                 | v1.0.0                                                   |
+| 公開動画の字幕の言語・種類・取得可否を調べる                                          | `list-video-subtitles`        | 不要                                                 | v1.9.0                                                   |
+| 言語と種類を選んで公開動画の字幕を発言時刻と一緒に読む                                | `get-video-transcript`        | 不要                                                 | v1.0.0．言語と種類の指定は v1.9.0                        |
 | 公開動画の映像と音声について Gemini に質問する                                        | `analyze-video`               | 不要．Gemini API キーが必要                          | v1.4.0                                                   |
 | 動画またはチャンネルの公開済み親コメントを読む                                        | `list-comment-threads`        | 閲覧に使うチャンネルの `youtube.force-ssl`           | v1.3.0                                                   |
 | 親コメントに付いた公開済みの返信を読む                                                | `list-comment-replies`        | 閲覧に使うチャンネルの `youtube.force-ssl`           | v1.3.0                                                   |
@@ -81,13 +80,15 @@ Google 連携後は，`get-my-channel-info` で使用中のチャンネルの詳
 [親コメント][parent-comments]・[返信][comment-replies]・[収録項目の移動][playlist-item-moves] のガイドで，それぞれの入出力例を確認できます．
 権限の設定は [Google 連携][release-connections-ja]，呼び出しに失敗した場合は [エラー番号と対処][release-errors-ja] を参照してください．
 
-[channel-info]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.8.0/docs/guides/ja/tools.md#get-channel-info
-[subscription-checks]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.8.0/docs/guides/ja/tools.md#check-my-subscriptions
-[comment-actions]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.8.0/docs/guides/ja/tools.md#list-connected-channels
-[public-search]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.8.0/docs/guides/ja/tools.md#search-youtube
-[parent-comments]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.8.0/docs/guides/ja/tools.md#list-comment-threads
-[comment-replies]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.8.0/docs/guides/ja/tools.md#list-comment-replies
-[playlist-item-moves]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.8.0/docs/guides/ja/tools.md#move-playlist-item
+[subtitle-list]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.9.0/docs/guides/ja/tools.md#list-video-subtitles
+[transcript]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.9.0/docs/guides/ja/tools.md#get-video-transcript
+[channel-info]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.9.0/docs/guides/ja/tools.md#get-channel-info
+[subscription-checks]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.9.0/docs/guides/ja/tools.md#check-my-subscriptions
+[comment-actions]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.9.0/docs/guides/ja/tools.md#list-connected-channels
+[public-search]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.9.0/docs/guides/ja/tools.md#search-youtube
+[parent-comments]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.9.0/docs/guides/ja/tools.md#list-comment-threads
+[comment-replies]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.9.0/docs/guides/ja/tools.md#list-comment-replies
+[playlist-item-moves]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.9.0/docs/guides/ja/tools.md#move-playlist-item
 
 ### 開発を支援
 
@@ -113,8 +114,8 @@ Google Cloud でプロジェクトを選び，YouTube Data API v3 を有効に�
 
 | 環境           | コマンド  | 引数（左から 1 項目ずつ）                                             |
 | -------------- | --------- | --------------------------------------------------------------------- |
-| Windows        | `cmd.exe` | `/d`，`/c`，`npx.cmd`，`-y`，`@bird-at-nemo/youtube-mcp-server@1.8.0` |
-| WSL2（Ubuntu） | `npx`     | `-y`，`@bird-at-nemo/youtube-mcp-server@1.8.0`                        |
+| Windows        | `cmd.exe` | `/d`，`/c`，`npx.cmd`，`-y`，`@bird-at-nemo/youtube-mcp-server@1.9.0` |
+| WSL2（Ubuntu） | `npx`     | `-y`，`@bird-at-nemo/youtube-mcp-server@1.9.0`                        |
 
 どちらもサーバー用の環境変数 `YOUTUBE_API_KEY` に，先ほど作成したキーを設定します．
 `mcpServers` 形式の設定ファイルを使う場合は，次の WSL2 用の例の `replace_with_your_api_key` を置き換えてください．
@@ -125,7 +126,7 @@ Windows では，同じ例の `command` と `args` を表の Windows の値に�
   "mcpServers": {
     "youtube": {
       "command": "npx",
-      "args": ["-y", "@bird-at-nemo/youtube-mcp-server@1.8.0"],
+      "args": ["-y", "@bird-at-nemo/youtube-mcp-server@1.9.0"],
       "env": { "YOUTUBE_API_KEY": "replace_with_your_api_key" }
     }
   }
@@ -134,7 +135,7 @@ Windows では，同じ例の `command` と `args` を表の Windows の値に�
 
 `npx` は指定版のパッケージを初回に取得して起動し，`-y` は取得時の確認を省きます．
 Windows の `/d` はコマンドプロンプトの自動実行設定を無効にし，`/c` は後続のコマンドを実行して終了します．
-設定を保存して接続すると，Google 連携前でも npm 配布版 v1.8.0 の 25 本の Tool が表示されます．
+設定を保存して接続すると，Google 連携前でも npm 配布版 v1.9.0 の 26 本の Tool が表示されます．
 起動時に `1001` が出たら，クライアントのサーバー用環境変数に API キーが設定されているかを確認してください．
 
 ### 3. 公開動画のタイトルを取得する
@@ -149,7 +150,9 @@ Tool を直接呼べる画面では，`get-video-info` に次の JSON を渡し�
 
 取得できると，返った配列の先頭要素の `result.title` が動画のタイトルです．
 MCP の生の応答を確認する場合は，`content[0].text` を JSON として読むと同じ配列を得られます．
-字幕も読むには，`get-video-transcript` に `{ "video": "dQw4w9WgXcQ" }` を渡します．
+
+利用できる字幕を調べるには，`list-video-subtitles` に `{ "video": "dQw4w9WgXcQ" }` を渡します．
+一覧を調べずに，同じ入力を `get-video-transcript` に直接渡して字幕を読むこともできます．
 初回は字幕取得用の `yt-dlp` を準備するため，GitHub Releases への接続とキャッシュへの書き込み・実行権限が必要です．
 対象の字幕があれば，最初のページに字幕本文と時刻が入ります．
 
@@ -171,13 +174,13 @@ Windows と WSL2 の両方から使う場合は，それぞれの環境で登録
 Windows（PowerShell）で初回連携する例です．
 
 ```text
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.8.0' auth login --client-file 'C:\path\to\desktop-client.json'
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.9.0' auth login --client-file 'C:\path\to\desktop-client.json'
 ```
 
 WSL2（Bash）で初回連携する例です．
 
 ```bash
-npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0' auth login --client-file '/path/to/desktop-client.json'
+npx -y '@bird-at-nemo/youtube-mcp-server@1.9.0' auth login --client-file '/path/to/desktop-client.json'
 ```
 
 端末に表示された URL を同じ PC のブラウザーで開き，対象のチャンネルを選び，YouTube の読み書き権限に同意します．
@@ -220,13 +223,13 @@ npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0' auth login --client-file '/path/
 
 ## 利用者向けガイド
 
-以下のリンクから，v1.8.0 公開版のガイドを読めます．
+以下のリンクから，v1.9.0 公開版のガイドを読めます．
 
-- [Tool リファレンス][release-tools-ja] — 全 25 本の使い方と，チャンネル詳細の取得，登録確認，コメント操作，収録項目の移動の例．
+- [Tool リファレンス][release-tools-ja] — 全 26 本の使い方と，字幕の選択，チャンネル詳細の取得，登録確認，コメント操作，収録項目の移動の例．
 - [エラー番号と対処][release-errors-ja] — 途中まで処理した結果の読み方と，再試行前に変更内容を確かめる方法．
 - [Windows・WSL2 での接続と Google 連携][release-connections-ja] — クライアントの接続と，読み取り・書き込みに必要なチャンネル連携．
 
-過去のガイドは [v1.7.0 版][guides-v1-7]，[v1.6.0 版][guides-v1-6]，[v1.4.0 版][guides-v1-4]，
+過去のガイドは [v1.8.0 版][guides-v1-8]，[v1.7.0 版][guides-v1-7]，[v1.6.0 版][guides-v1-6]，[v1.4.0 版][guides-v1-4]，
 [v1.3.0 版][guides-v1-3]，[v1.2.0 版][guides-v1-2]，[v1.1.0 版][guides-v1-1]，[v1.0.0 版][guides-v1-0] を参照してください．
 [GitHub Pages の文書][pages] は `main` ブランチに対応します．
 
@@ -235,8 +238,8 @@ npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0' auth login --client-file '/path/
 Windows の PowerShell では，先頭の `npm` を `npm.cmd` に置き換えます．
 
 ```bash
-npm pack '@bird-at-nemo/youtube-mcp-server@1.8.0'
-tar -xf bird-at-nemo-youtube-mcp-server-1.8.0.tgz
+npm pack '@bird-at-nemo/youtube-mcp-server@1.9.0'
+tar -xf bird-at-nemo-youtube-mcp-server-1.9.0.tgz
 ```
 
 `npm pack` は指定版の配布ファイルをダウンロードします．
@@ -252,7 +255,7 @@ HTTP で使う場合は，`YOUTUBE_API_KEY` を設定した端末で次のコマ
 Windows の PowerShell では，先頭の `npx` を `npx.cmd` に置き換えます．
 
 ```bash
-npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0' --transport http
+npx -y '@bird-at-nemo/youtube-mcp-server@1.9.0' --transport http
 ```
 
 `--transport http` が Streamable HTTP を選ぶ指定です．
@@ -264,9 +267,10 @@ HTTP 要求本文の上限は 4 MiB，ヘッダーの上限は 16 KiB です．
 
 [guides-v1-0]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs/guides/ja
 [guides-v1-1]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.1.0/docs/guides/ja
-[release-tools-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.8.0/docs/guides/ja/tools.md
-[release-errors-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.8.0/docs/guides/ja/errors.md
-[release-connections-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.8.0/docs/guides/ja/connections.md
+[release-tools-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.9.0/docs/guides/ja/tools.md
+[release-errors-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.9.0/docs/guides/ja/errors.md
+[release-connections-ja]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.9.0/docs/guides/ja/connections.md
+[guides-v1-8]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.8.0/docs/guides/ja
 [guides-v1-7]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.7.0/docs/guides/ja
 [guides-v1-6]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.6.0/docs/guides/ja
 [guides-v1-4]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.4.0/docs/guides/ja
@@ -279,10 +283,10 @@ HTTP 要求本文の上限は 4 MiB，ヘッダーの上限は 16 KiB です．
 
 ## 再生リストの Tool を使う
 
-v1.8.0 で `auth login` を実行すると，YouTube の読み書き権限（`youtube.force-ssl`）を求めます．
+v1.9.0 で `auth login` を実行すると，YouTube の読み書き権限（`youtube.force-ssl`）を求めます．
 v1.0.0 の読み取り専用の連携が有効な間は，再生リストとその収録項目を引き続き取得できます．
 以前に付与した `youtube.force-ssl` が有効なら，同じ連携でコメントの取得・書き込みや収録項目の移動もできます．
-書き込み権限を追加するには，`npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0' auth login` を実行し，同じチャンネルを選んで同意します．
+書き込み権限を追加するには，`npx -y '@bird-at-nemo/youtube-mcp-server@1.9.0' auth login` を実行し，同じチャンネルを選んで同意します．
 Windows の PowerShell では `npx.cmd` を使います．
 
 公開再生リストを読むには，`list-playlist-items` の `playlist` にリストの ID または URL を渡します．
@@ -350,7 +354,7 @@ v1.2.0 以降，`list-playlist-items` の各行には `playlistItemId` と `play
 入口は `docs/api/index.html` です．
 
 開発資料は，リポジトリと生成した HTML のどちらでも日本語と英語で読めます．
-GitHub では，[v1.8.0 の日本語版][github-dev-docs] と [v1.0.0 時点の開発資料][github-dev-docs-v1] を参照できます．
+GitHub では，[v1.9.0 の日本語版][github-dev-docs] と [v1.0.0 時点の開発資料][github-dev-docs-v1] を参照できます．
 
 | 文書                                                      | 内容                                                 |
 | --------------------------------------------------------- | ---------------------------------------------------- |
@@ -360,7 +364,7 @@ GitHub では，[v1.8.0 の日本語版][github-dev-docs] と [v1.0.0 時点の�
 | [依存パッケージ一覧](docs/development/ja/dependencies.md) | 直接依存の用途と更新時の確認事項                     |
 | [ログの仕様](docs/development/ja/logging.md)              | イベント，出力項目，伏字，終了時の扱い               |
 
-[github-dev-docs]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.8.0/docs/development/ja
+[github-dev-docs]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.9.0/docs/development/ja
 [github-dev-docs-v1]: https://github.com/MKoichiro/youtube-mcp-server/tree/v1.0.0/docs
 
 ## ライセンス

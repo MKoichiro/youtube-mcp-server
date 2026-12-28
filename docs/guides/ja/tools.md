@@ -2,8 +2,8 @@
 
 [English](../tools.md)
 
-開発版（v1.9.0 向け）では，stdio と Streamable HTTP のどちらでも 26 本の Tool を利用できます．
-npm 配布版 v1.8.0 は 25 本で，字幕一覧と本文の希望条件には対応していません．
+v1.9.0 では，stdio と Streamable HTTP のどちらでも 26 本の Tool を利用できます．
+[字幕の一覧](#list-video-subtitles) を調べたり，言語と種類を指定して [字幕本文](#get-video-transcript) を取得したりできます．
 サーバーの起動には YouTube Data API の API キー（`YOUTUBE_API_KEY`）が必要です．
 `analyze-video` を使うには，Gemini API キー（`YOUTUBE_MCP_GEMINI_API_KEY`）も必要です．
 Google 連携前でも，すべての Tool が一覧に表示されます．
@@ -15,7 +15,7 @@ Google 連携前でも，すべての Tool が一覧に表示されます．
 | したいこと                                               | Tool                          | 必要な Google 連携の権限                                                   |
 | -------------------------------------------------------- | ----------------------------- | -------------------------------------------------------------------------- |
 | 公開動画のタイトル・説明・長さなどを調べる               | `get-video-info`              | 不要                                                                       |
-| 公開動画の字幕の言語・種類・取得可否を調べる             | `list-video-subtitles`        | 不要                                                                       |
+| 公開動画の字幕の言語・種類・取得可否を調べる（v1.9.0）   | `list-video-subtitles`        | 不要                                                                       |
 | 公開動画の既存字幕と発言時刻を調べる                     | `get-video-transcript`        | 不要                                                                       |
 | 自分のチャンネルが所有する非公開を含む再生リストを探す   | `list-my-playlists`           | 読み取り                                                                   |
 | ID・URL が分かる通常の再生リストを読む                   | `list-playlist-items`         | API キーで読めるリストは不要．チャンネルが閲覧できる非公開リストは読み取り |

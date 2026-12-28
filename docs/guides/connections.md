@@ -2,12 +2,13 @@
 
 [日本語](./ja/connections.md)
 
-The `npx` commands below run the v1.8.0 npm package.
+The `npx` commands below run the v1.9.0 npm package.
 See the [tool reference](./tools.md) for each tool's inputs and results.
-For earlier releases, see the connection guide for [v1.7.0][connections-v17], [v1.6.0][connections-v16],
+For earlier connection guides, see [v1.8.0][connections-v18], [v1.7.0][connections-v17], [v1.6.0][connections-v16],
 [v1.4.0][connections-v14], [v1.3.0][connections-v13], [v1.2.0][connections-v12], [v1.1.0][connections-v11],
 or [v1.0.0][connections-v10].
 
+[connections-v18]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.8.0/docs/guides/connections.md
 [connections-v17]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.7.0/docs/guides/connections.md
 [connections-v16]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.6.0/docs/guides/connections.md
 [connections-v14]: https://github.com/MKoichiro/youtube-mcp-server/blob/v1.4.0/docs/guides/connections.md
@@ -35,7 +36,7 @@ The first download also requires access to GitHub Releases.
 | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Search for public videos, channels, and playlists                                           | `search-youtube`                                                       | None. The server uses `YOUTUBE_API_KEY` even when a channel is connected.              |
 | Public video information                                                                    | `get-video-info`                                                       | None                                                                                   |
-| Public subtitle listings and transcripts                                                    | `list-video-subtitles`, `get-video-transcript`                         | None. Listing and transcript preferences require the development build.                |
+| Public subtitle listings and transcripts                                                    | `list-video-subtitles`, `get-video-transcript`                         | None                                                                                   |
 | Public playlists belonging to a channel                                                     | `list-channel-playlists`                                               | None. The server uses the API key, even when a channel is connected.                   |
 | Items in a public or unlisted playlist with a known URL or ID                               | `list-playlist-items`                                                  | None if YouTube allows the API key to read the playlist.                               |
 | Your own playlists, liked videos, or private playlist items                                 | `list-my-playlists`, `list-my-liked-videos`, `list-playlist-items`     | Read access for the active channel                                                     |
@@ -79,13 +80,12 @@ In the client's local MCP server settings, enter the command for your environmen
 
 | Server environment | Command   | Arguments in order                                                    |
 | ------------------ | --------- | --------------------------------------------------------------------- |
-| Windows            | `cmd.exe` | `/d`, `/c`, `npx.cmd`, `-y`, `@bird-at-nemo/youtube-mcp-server@1.8.0` |
-| WSL2 (Ubuntu)      | `npx`     | `-y`, `@bird-at-nemo/youtube-mcp-server@1.8.0`                        |
+| Windows            | `cmd.exe` | `/d`, `/c`, `npx.cmd`, `-y`, `@bird-at-nemo/youtube-mcp-server@1.9.0` |
+| WSL2 (Ubuntu)      | `npx`     | `-y`, `@bird-at-nemo/youtube-mcp-server@1.9.0`                        |
 
 On Windows, `/d` skips Command Prompt's AutoRun commands and `/c` runs `npx.cmd` and exits.
 Set `YOUTUBE_API_KEY` in the client's environment variables for the server, then connect.
-Before you link a Google account, both stdio and Streamable HTTP list 25 tools in the published v1.8.0 package
-and 26 tools in the development build for v1.9.0.
+Both stdio and Streamable HTTP list all 26 tools in v1.9.0 before you link a Google account.
 
 Neither [listing subtitles](./tools.md#list-video-subtitles) nor [reading transcripts](./tools.md#get-video-transcript)
 requires a linked account. On the first transcript call, the server uses `YOUTUBE_API_KEY` to check the default audio
@@ -94,7 +94,7 @@ Listing subtitles and reading later pages skip this lookup.
 
 Both HTTP session modes expose the same tools. Login determines which calls the server can complete.
 
-If your client still starts an older version, change the package argument to `@bird-at-nemo/youtube-mcp-server@1.8.0`
+If your client still starts an older version, change the package argument to `@bird-at-nemo/youtube-mcp-server@1.9.0`
 and restart the server from the client. You can use [search-youtube](./tools.md#search-youtube)
 and [get-channel-info](./tools.md#get-channel-info) without running `auth login`.
 
@@ -116,14 +116,14 @@ On Windows, run the following in PowerShell.
 
 ```powershell
 $env:YOUTUBE_API_KEY = 'replace_with_your_api_key'
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.8.0' --transport http
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.9.0' --transport http
 ```
 
 In WSL2, run the following in Bash.
 
 ```bash
 export YOUTUBE_API_KEY='replace_with_your_api_key'
-npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0' --transport http
+npx -y '@bird-at-nemo/youtube-mcp-server@1.9.0' --transport http
 ```
 
 The `--transport http` option selects HTTP.
@@ -180,13 +180,13 @@ Google consent authorizes the server to access YouTube on behalf of the selected
 In Windows PowerShell, supply the path to the saved JSON file.
 
 ```powershell
-npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.8.0' auth login --client-file 'C:\path\to\desktop-client.json'
+npx.cmd -y '@bird-at-nemo/youtube-mcp-server@1.9.0' auth login --client-file 'C:\path\to\desktop-client.json'
 ```
 
 In WSL2 Bash, supply a path readable from WSL2.
 
 ```bash
-npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0' auth login --client-file '/path/to/desktop-client.json'
+npx -y '@bird-at-nemo/youtube-mcp-server@1.9.0' auth login --client-file '/path/to/desktop-client.json'
 ```
 
 Open the URL printed in the terminal in a browser on the same PC.
@@ -198,7 +198,7 @@ From your connected MCP client, call `list-my-playlists` with `{}` to see the pl
 
 ## Use an existing channel registration
 
-If you use the same OS account and credential store, v1.8.0 can reuse an existing valid `youtube.force-ssl` grant
+If you use the same OS account and credential store, v1.9.0 can reuse an existing valid `youtube.force-ssl` grant
 to read and write comments and manage playlists.
 If your channel has only the v1.0.0 read-only grant, follow these steps to read or write comments or change a playlist.
 
@@ -206,7 +206,7 @@ If your channel has only the v1.0.0 read-only grant, follow these steps to read 
    channel’s details, subscriptions, playlists, liked videos, and private playlist items.
    With only that grant, reading comments returns `3236`.
    Writing a comment or changing a playlist returns `3233`. The server checks the grant before contacting YouTube.
-2. Run `npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0' auth login` in the server environment.
+2. Run `npx -y '@bird-at-nemo/youtube-mcp-server@1.9.0' auth login` in the server environment.
    In Windows PowerShell, use `npx.cmd` in place of `npx`.
    The command reuses your saved desktop client configuration. Select the **same YouTube channel** in the browser,
    approve read and write access, and check the channel ID printed by the command.
@@ -217,8 +217,8 @@ If your channel has only the v1.0.0 read-only grant, follow these steps to read 
 
 ## Add a channel, switch channels, or disconnect all channels
 
-In the server environment, append the arguments for your task to `npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0'`.
-For example, run `npx -y '@bird-at-nemo/youtube-mcp-server@1.8.0' auth use` to switch the active channel.
+In the server environment, append the arguments for your task to `npx -y '@bird-at-nemo/youtube-mcp-server@1.9.0'`.
+For example, run `npx -y '@bird-at-nemo/youtube-mcp-server@1.9.0' auth use` to switch the active channel.
 Use `npx.cmd` in Windows PowerShell.
 
 | Task                                        | Arguments     | What happens                                                                                                                                                               |
@@ -232,8 +232,8 @@ You can still use `search-youtube` after switching or disconnecting channels.
 If the previous search returned a string in `nextCursor`, pass that value in `cursor` with no other arguments
 to get the next page.
 After disconnecting all channels, you can still list any channel's public playlists with `list-channel-playlists`.
-The API key also gives access to public video information, transcripts, and the items in public or known unlisted
-playlists that YouTube makes available to the key.
+You can still list subtitles and read transcripts. The API key gives access to public video information and
+the items in public or known unlisted playlists that YouTube makes available to the key.
 A playlist you started reading with the API key can continue with the same cursor
 after a channel switch. For a playlist you started with Google authorization, keep the same channel selected.
 For comment threads and replies, keep the same viewing channel, including when reading another channel's comments.
